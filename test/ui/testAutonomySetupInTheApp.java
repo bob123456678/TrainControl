@@ -1,33 +1,67 @@
 package ui;
 
-import java.lang.reflect.Field;
+import java.awt.Window;
+import java.awt.event.MouseEvent;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
-import java.util.concurrent.Callable;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
+import javax.swing.JCheckBox;
+import javax.swing.JDialog;
+import javax.swing.JSlider;
 import javax.swing.SwingUtilities;
+import org.json.JSONObject;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySetup;
+import org.traincontrol.automationui.SetupGuards;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.AutonomyConfigurationsPanel;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.base.Route;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.app.BackupAction;
+import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.autonomy.AutonomySettingsTab;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.autonomyeditor.LiveSetupMenus;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.DiskState;
+import support.EditorWindow;
+import support.LogTap;
+import support.MainWindow;
+import support.Menus;
+import support.Mouse;
 import support.Narrowed;
+import support.Questions;
 import support.Reflect;
+import support.SavedData;
+import support.SettingsFixture;
+import support.Settle;
+import support.StandingTrain;
 
 /**
  * `MarklinControlStation.getAutonomySetup()` with the window open (FR-327): the facade writes the window's own setup,
@@ -36,14 +70,14 @@ import support.Reflect;
  */
 public class testAutonomySetupInTheApp
 {
-    private static support.SettingsFixture fixture;
+    private static SettingsFixture fixture;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        fixture = support.SettingsFixture.open();
+        fixture = SettingsFixture.open();
         model = fixture.model;
         ui = fixture.ui;
         model.setNetworkCommState(false);
@@ -66,7 +100,7 @@ public class testAutonomySetupInTheApp
      * A script's station row and globals are in the editor's session at once; after save the running railway is
      * rebuilt from the setup and carries them (the configuration path, D372 C).
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.saved`, skip the rebuild and the railway keeps its old settings.
+     * MUTATION: in `WindowSetupHost.saved`, skip the rebuild and the railway keeps its old settings.
      */
     @Test(timeOut = 120000)
     public void testASaveCarriesTheSettingsIntoTheRailway() throws Exception
@@ -79,18 +113,17 @@ public class testAutonomySetupInTheApp
 
         AutonomySession session = ui.getAutonomySession();
 
-        assertEquals(session.getGlobal("defaultLocSpeed"), "40", "the editor's session does not have the write");
+        assertEquals(session.fold().getGlobal("defaultLocSpeed"), "40", "the editor's session does not have the write");
 
-        setup.save();
-        Components.settle();
+        saveAndSettle(setup);
 
         Layout railway = model.getAutoLayout();
 
         assertEquals(railway.getDefaultLocSpeed(), 40, "the rebuilt railway does not carry the default speed");
         assertEquals(railway.getMaxLocInactiveSeconds(), 120, "the rebuilt railway does not carry the minutes");
-        assertFalse(session.pointNamesFor("BottomMainC").isEmpty(), "precondition: BottomMainC is a point");
+        assertFalse(session.stations().pointNamesFor("BottomMainC").isEmpty(), "precondition: BottomMainC is a point");
 
-        for (String copy : session.pointNamesFor("BottomMainC"))
+        for (String copy : session.stations().pointNamesFor("BottomMainC"))
         {
             Point point = railway.getPoint(copy);
 
@@ -105,7 +138,7 @@ public class testAutonomySetupInTheApp
      * Renaming the configuration the window runs through the setup leaves the window running it under the new name, as
      * the Autonomy tab's Rename does, so its next fold and save go to the renamed file.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.configurationRenamed`, do nothing and the window keeps the old name.
+     * MUTATION: in `WindowSetupHost.configurationRenamed`, do nothing and the window keeps the old name.
      */
     @Test(timeOut = 120000)
     public void testARenameOfTheRunningConfigurationIsTheWindows() throws Exception
@@ -129,10 +162,10 @@ public class testAutonomySetupInTheApp
 
     /**
      * After a rename through the setup, the Autonomy menu's Save As copies the configuration the window runs, under its
-     * new name: the Autonomy tab, whose steps the menu's are, shows the configurations as they are after each step.
+     * new name.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.configurationsChanged`, do nothing and Save As copies a configuration
-     * that is gone: an empty one.
+     * MUTATION: in `AutonomyConfigurationsPanel.selected`, answer the name in use when the actions were built and Save As
+     * copies a configuration that is gone: an empty one.
      */
     @Test(timeOut = 120000)
     public void testTheMenusSaveAsCopiesTheRealConfigurationAfterARename() throws Exception
@@ -161,7 +194,7 @@ public class testAutonomySetupInTheApp
         }
         finally
         {
-            if (setup.getConfigurationNames().contains(copy)) setup.deleteConfiguration(copy);
+            deleteIfThere(copy);
             setup.renameConfiguration(running + " renamed", running);
         }
     }
@@ -170,7 +203,7 @@ public class testAutonomySetupInTheApp
      * A write waits while the track diagram's Station Settings is open, with the sentence a run is refused with there:
      * the window counts it a setup edit in progress, as it counts the editor.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.whyAnEditHoldsTheSetup`, answer only for the editor and the write
+     * MUTATION: in `WindowSetupHost.whyAnEditHoldsTheSetup`, answer only for the editor and the write
      * goes through under the open window.
      */
     @Test(timeOut = 120000)
@@ -201,7 +234,7 @@ public class testAutonomySetupInTheApp
      * Save As in the app leaves the configuration the window runs in use, as the Autonomy tab's does: the copy waits to
      * be chosen.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.runningConfiguration`, answer null and the copy takes its place.
+     * MUTATION: in `WindowSetupHost.runningConfiguration`, answer null and the copy takes its place.
      */
     @Test(timeOut = 120000)
     public void testASaveAsInTheAppKeepsTheRunningConfigurationInUse() throws Exception
@@ -225,18 +258,47 @@ public class testAutonomySetupInTheApp
 
     private static final String TRAIN = "FR327 app train";
 
+    private static void addTheTrain() throws Exception
+    {
+        if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
+    }
+
+    /** A file to export to, not there yet. */
+    private static File anExportFile()
+    {
+        File file = new File(System.getProperty("java.io.tmpdir"), "fr327-" + System.nanoTime() + ".json");
+        file.deleteOnExit();
+        return file;
+    }
+
+    private static void saveAndSettle(AutonomySetup setup) throws Exception
+    {
+        setup.save();
+        Components.settle();
+    }
+
+    private static void deleteIfThere(String configuration) throws Exception
+    {
+        AutonomySetup setup = model.getAutonomySetup();
+        if (setup.getConfigurationNames().contains(configuration)) setup.deleteConfiguration(configuration);
+    }
+
+    /** BottomMainC's square in this session. */
+    private static TileKey square(AutonomySession session)
+    {
+        return StandingTrain.squareNamed(session, "BottomMainC");
+    }
+
     /** Puts TRAIN on BottomMainC in the setup and on the railway; @return the placements to put back after */
-    private static java.util.Map<TileKey, String> trainOnBottomMainC() throws Exception
+    private static Map<TileKey, String> trainOnBottomMainC() throws Exception
     {
         AutonomySession session = ui.getAutonomySession();
-        java.util.Map<TileKey, String> before = session.placementsAutonomyWillWrite();
-        if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
-        Components.onTheEventThread(() ->
+        Map<TileKey, String> before = session.trains().placementsAutonomyWillWrite();
+        addTheTrain();
+        Components.run(() ->
         {
-            for (TileKey tile : session.getStore().getNamedTiles())
-                if ("BottomMainC".equals(session.getStore().getPointName(tile))) session.placeLocomotive(tile, TRAIN);
-            ui.rebuildRunningLayoutFromSetup(false, java.util.Collections.singleton(TRAIN));
-            return null;
+            session.trains().placeLocomotive(square(session), TRAIN);
+            ui.rebuildRunningLayoutFromSetup(false, Collections.singleton(TRAIN));
         });
         assertNotNull(standing(TRAIN), "precondition: the train stands on the railway");
         return before;
@@ -247,24 +309,23 @@ public class testAutonomySetupInTheApp
     {
         for (Point point : model.getAutoLayout().getPoints())
         {
-            org.traincontrol.base.Locomotive on = point.getCurrentLocomotive();
+            Locomotive on = point.getCurrentLocomotive();
             if (on != null && name.equals(on.getName())) return point;
         }
         return null;
     }
 
     /** The placements `before` back in the setup and on the railway, and TRAIN gone. */
-    private static void putBack(java.util.Map<TileKey, String> before) throws Exception
+    private static void putBack(Map<TileKey, String> before) throws Exception
     {
         AutonomySession session = ui.getAutonomySession();
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
-            for (java.util.Map.Entry<TileKey, String> now : session.placementsAutonomyWillWrite().entrySet())
-                if (TRAIN.equals(now.getValue())) session.placeLocomotive(now.getKey(), null);
-            for (java.util.Map.Entry<TileKey, String> was : before.entrySet())
-                session.placeLocomotive(was.getKey(), was.getValue());
-            ui.rebuildRunningLayoutFromSetup(false, new java.util.HashSet<>(before.values()));
-            return null;
+            for (Map.Entry<TileKey, String> now : session.trains().placementsAutonomyWillWrite().entrySet())
+                if (TRAIN.equals(now.getValue())) session.trains().placeLocomotive(now.getKey(), null);
+            for (Map.Entry<TileKey, String> was : before.entrySet())
+                session.trains().placeLocomotive(was.getKey(), was.getValue());
+            ui.rebuildRunningLayoutFromSetup(false, new HashSet<>(before.values()));
         });
         model.deleteLoc(TRAIN);
     }
@@ -273,19 +334,18 @@ public class testAutonomySetupInTheApp
      * Clear Locomotives through the setup, then a save: the rebuilt railway has no train, as after the editor's Clear
      * Locomotives, rather than each put back where it stood.
      *
-     * MUTATION: in `AutonomySetup.save`, skip `lifted.addAll(s.takePlacementsEdited())` and the trains come back.
+     * MUTATION: in `AutonomySetup.save`, skip `lifted.addAll(s.trains().takePlacementsEdited())` and the trains come back.
      */
     @Test(timeOut = 120000)
     public void testClearLocomotivesInTheAppLeavesTheRailwayWithoutTrains() throws Exception
     {
-        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+        Map<TileKey, String> before = trainOnBottomMainC();
 
         try
         {
             AutonomySetup setup = model.getAutonomySetup();
             assertTrue(setup.clearEveryPlacement() >= 1);
-            setup.save();
-            Components.settle();
+            saveAndSettle(setup);
 
             for (Point point : model.getAutoLayout().getPoints())
                 assertNull(point.getCurrentLocomotive(), point.getName() + " has its train back");
@@ -300,12 +360,12 @@ public class testAutonomySetupInTheApp
      * Save As in the app folds the railway into the configuration it runs first, as the tab's does: a train taken off
      * the railway is off the setup too.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.captureRunningLayout`, do nothing and the setup still places it.
+     * MUTATION: in `WindowSetupHost.captureRunningLayout`, do nothing and the setup still places it.
      */
     @Test(timeOut = 120000)
     public void testASaveAsInTheAppFoldsTheRailwayFirst() throws Exception
     {
-        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+        Map<TileKey, String> before = trainOnBottomMainC();
         AutonomySetup setup = model.getAutonomySetup();
         String running = ui.getActiveDiagramConfiguration();
 
@@ -313,7 +373,7 @@ public class testAutonomySetupInTheApp
         {
             Components.onTheEventThread(() -> standing(TRAIN).setLocomotive(null));
             setup.saveConfigurationAs(running + " folded");
-            assertFalse(ui.getAutonomySession().placementsAutonomyWillWrite().containsValue(TRAIN),
+            assertFalse(ui.getAutonomySession().trains().placementsAutonomyWillWrite().containsValue(TRAIN),
                 "the train taken off the railway is still placed in the setup");
         }
         finally
@@ -337,8 +397,7 @@ public class testAutonomySetupInTheApp
         String running = ui.getActiveDiagramConfiguration();
         int speed = setup.getDefaultLocSpeed();
         int priority = station.getPriority();
-        java.io.File file = java.nio.file.Files.createTempFile("fr327", ".json").toFile();
-        file.deleteOnExit();
+        File file = anExportFile();
 
         assertNotNull(running, "precondition: the window runs a configuration");
 
@@ -358,8 +417,7 @@ public class testAutonomySetupInTheApp
         }
         finally
         {
-            if (setup.getConfigurationNames().contains(running + " imported"))
-                setup.deleteConfiguration(running + " imported");
+            deleteIfThere(running + " imported");
             setup.setDefaultLocSpeed(speed);
             station.setPriority(priority);
             setup.save();
@@ -375,11 +433,10 @@ public class testAutonomySetupInTheApp
     @Test(timeOut = 120000)
     public void testClearLocomotivesSurvivesAnExportAndASaveAs() throws Exception
     {
-        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+        Map<TileKey, String> before = trainOnBottomMainC();
         AutonomySetup setup = model.getAutonomySetup();
         String copy = ui.getActiveDiagramConfiguration() + " cleared";
-        java.io.File file = java.nio.file.Files.createTempFile("fr327", ".json").toFile();
-        file.deleteOnExit();
+        File file = anExportFile();
 
         try
         {
@@ -392,7 +449,7 @@ public class testAutonomySetupInTheApp
         }
         finally
         {
-            if (setup.getConfigurationNames().contains(copy)) setup.deleteConfiguration(copy);
+            deleteIfThere(copy);
             putBack(before);
         }
     }
@@ -414,7 +471,7 @@ public class testAutonomySetupInTheApp
 
         for (boolean rename : new boolean[] {true, false})
         {
-            java.util.Map<TileKey, String> before = trainOnBottomMainC();
+            Map<TileKey, String> before = trainOnBottomMainC();
 
             try
             {
@@ -427,14 +484,14 @@ public class testAutonomySetupInTheApp
             finally
             {
                 if (setup.getConfigurationNames().contains(renamed)) setup.renameConfiguration(renamed, running);
-                if (setup.getConfigurationNames().contains(copy)) setup.deleteConfiguration(copy);
+                deleteIfThere(copy);
                 putBack(before);
             }
         }
     }
 
     /**
-     * Unavailable while occupied set through the setup and not saved, then Export: the Export saves it first, so the
+     * Closed while occupied set through the setup and not saved, then Export: the Export saves it first, so the
      * running railway holds the new rule.
      *
      * MUTATION: in `AutonomySetup.Station.setUnavailableWhileOccupied`, skip `s.touched()` and the railway lacks it.
@@ -445,10 +502,9 @@ public class testAutonomySetupInTheApp
         AutonomySetup setup = model.getAutonomySetup();
         AutonomySetup.Station station = setup.station("BottomMainC");
         List<String> was = station.getUnavailableWhileOccupied();
-        List<String> wanted = new java.util.ArrayList<>(was);
+        List<String> wanted = new ArrayList<>(was);
         wanted.add("BottomCrossover");
-        java.io.File file = java.nio.file.Files.createTempFile("fr327", ".json").toFile();
-        file.deleteOnExit();
+        File file = anExportFile();
 
         assertFalse(was.contains("BottomCrossover"), "precondition: not unavailable yet");
 
@@ -479,7 +535,7 @@ public class testAutonomySetupInTheApp
      * a configuration step does not rebuild the railway.  A speed the Autonomy tab changed still makes the step save
      * and rebuild.
      *
-     * MUTATION: in `AutonomySession.captureTheRailwaysSettings`, mark the setup unsaved with nothing changed, and the
+     * MUTATION: in `RailwayFold.captureTheRailwaysSettings`, mark the setup unsaved with nothing changed, and the
      * Export after a read rebuilds the railway.
      */
     @Test(timeOut = 120000)
@@ -489,13 +545,11 @@ public class testAutonomySetupInTheApp
         String running = ui.getActiveDiagramConfiguration();
         String loaded = I18n.f("autosetup.ui.infoLoadedConfiguration", running);
         int speed = setup.getDefaultLocSpeed();
-        java.io.File file = java.nio.file.Files.createTempFile("fr327", ".json").toFile();
-        file.deleteOnExit();
+        File file = anExportFile();
 
         try
         {
-            setup.save();
-            Components.settle();
+            saveAndSettle(setup);
             setup.getDefaultLocSpeed();
             Object railway = model.getAutoLayoutIfLoaded();
             List<String> said = loggedByAnExport(running, file);
@@ -525,7 +579,7 @@ public class testAutonomySetupInTheApp
     @Test(timeOut = 180000)
     public void testOpeningTheEditorKeepsTheProgramsUnsavedChanges() throws Exception
     {
-        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+        Map<TileKey, String> before = trainOnBottomMainC();
         AutonomySetup setup = model.getAutonomySetup();
         AutonomySetup.Station station = setup.station("BottomMainC");
         int speed = setup.getDefaultLocSpeed();
@@ -537,16 +591,15 @@ public class testAutonomySetupInTheApp
             setup.setDefaultLocSpeed(speed + 5);
             station.setPriority(priority + 6);
             assertTrue(setup.clearEveryPlacement() >= 1, "precondition: trains placed");
-            support.WindowRailway.closeEditor(ui, openTheEditor());
+            EditorWindow.closeAnsweringYes(ui, openTheEditor());
             assertEquals(setup.getDefaultLocSpeed(), speed + 5, "opening the editor undid an unsaved speed");
             assertEquals(station.getPriority(), priority + 6, "opening the editor undid an unsaved priority");
             assertEquals(setup.clearEveryPlacement(), 0, "opening the editor put the cleared trains back on the setup");
 
-            setup.save();
-            Components.settle();
+            saveAndSettle(setup);
             Layout railway = model.getAutoLayout();
             assertEquals(railway.getDefaultLocSpeed(), speed + 5, "the program's save built the old speed");
-            for (String copy : ui.getAutonomySession().pointNamesFor("BottomMainC"))
+            for (String copy : ui.getAutonomySession().stations().pointNamesFor("BottomMainC"))
                 assertEquals(railway.getPoint(copy).getPriority(), priority + 6, copy + " has the old priority");
             assertNull(standing(TRAIN), "the program's save put the cleared train back on the railway");
         }
@@ -560,25 +613,42 @@ public class testAutonomySetupInTheApp
     }
 
     /** The autonomy editor, opened on BottomMainC's page as Autonomy > Edit Autonomy opens it. */
-    private static java.awt.Window openTheEditor() throws Exception
+    private static LayoutEditor openTheEditor() throws Exception
     {
-        String page = null;
-        AutonomySession session = ui.getAutonomySession();
-        for (TileKey tile : session.getStore().getNamedTiles())
-            if ("BottomMainC".equals(session.getStore().getPointName(tile))) page = tile.getPage();
-        String onPage = page;
-        SwingUtilities.invokeLater(() -> ui.editorWindows().openAutonomyEditorOnPage(onPage));
+        String page = square(ui.getAutonomySession()).getPage();
+        SwingUtilities.invokeLater(() -> ui.editorWindows().openAutonomyEditorOnPage(page));
 
-        assertTrue(Components.waitFor(() -> editorShowing() != null, 60000), "the autonomy editor did not open on " + page);
+        assertTrue(Components.waitFor(() -> EditorWindow.editorOn(page) != null && EditorWindow.editorOn(page).isShowing(),
+            60000), "the autonomy editor did not open on " + page);
         Components.settle();
-        return editorShowing();
+        return EditorWindow.editorOn(page);
     }
 
-    private static java.awt.Window editorShowing()
+    /** The fold every door of the window takes first. */
+    private static void fold()
     {
-        for (java.awt.Window window : java.awt.Window.getWindows())
-            if (window.isShowing() && "LayoutEditor".equals(window.getClass().getSimpleName())) return window;
-        return null;
+        Components.run(() -> ui.captureRunningLayout());
+    }
+
+    private static void foldDuringARun() throws Exception
+    {
+        flag("stagingFlowActive", true);
+
+        try
+        {
+            fold();
+        }
+        finally
+        {
+            flag("stagingFlowActive", false);
+        }
+    }
+
+    private static void assertAFoldRebuildsNothing(String failure)
+    {
+        Object railway = model.getAutoLayoutIfLoaded();
+        fold();
+        assertSame(model.getAutoLayoutIfLoaded(), railway, failure);
     }
 
     /**
@@ -594,8 +664,7 @@ public class testAutonomySetupInTheApp
         AutonomySetup.Station station = setup.station("BottomMainC");
         int speed = setup.getDefaultLocSpeed();
         int priority = station.getPriority();
-        java.io.File file = new java.io.File(System.getProperty("java.io.tmpdir"), "d430-" + System.nanoTime() + ".json");
-        file.deleteOnExit();
+        File file = anExportFile();
 
         try
         {
@@ -604,7 +673,7 @@ public class testAutonomySetupInTheApp
             assertEquals(station.getPriority(), priority + 4, "the tab's Export undid an unsaved priority");
 
             setup.setDefaultLocSpeed(speed + 3);
-            SwingUtilities.invokeAndWait(ui::captureRunningLayout);
+            fold();
             assertEquals(setup.getDefaultLocSpeed(), speed + 3, "the fold undid an unsaved speed");
             assertEquals(model.getAutoLayout().getDefaultLocSpeed(), speed + 3, "the fold did not build the speed first");
         }
@@ -626,7 +695,7 @@ public class testAutonomySetupInTheApp
     @Test(timeOut = 120000)
     public void testTheFoldKeepsAPriorityADoorSavedAfterARename() throws Exception
     {
-        if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
+        addTheTrain();
         AutonomySetup setup = model.getAutonomySetup();
         AutonomySetup.Station station = setup.station("BottomMainC");
         int priority = station.getPriority();
@@ -639,7 +708,7 @@ public class testAutonomySetupInTheApp
             assertFalse(ui.getAutonomySession().isDirty(), "precondition: Is Active saved the setup, the priority with it");
             setup.renameConfiguration(running, running + " fix317b");
 
-            SwingUtilities.invokeAndWait(ui::captureRunningLayout);
+            fold();
             Components.settle();
             assertEquals(station.getPriority(), priority + 4, "the fold undid a priority the program wrote");
         }
@@ -670,19 +739,10 @@ public class testAutonomySetupInTheApp
         try
         {
             setup.setDefaultLocSpeed(speed + 2);
-            flag("stagingFlowActive", true);
-            try
-            {
-                SwingUtilities.invokeAndWait(ui::captureRunningLayout);
-            }
-            finally
-            {
-                flag("stagingFlowActive", false);
-            }
+            foldDuringARun();
             assertEquals(setup.getDefaultLocSpeed(), speed + 2, "a fold during a run undid an unsaved speed");
 
-            setup.save();
-            Components.settle();
+            saveAndSettle(setup);
             assertEquals(model.getAutoLayout().getDefaultLocSpeed(), speed + 2, "the program's save built the old speed");
         }
         finally
@@ -704,24 +764,18 @@ public class testAutonomySetupInTheApp
         AutonomySetup setup = model.getAutonomySetup();
         AutonomySetup.Station station = setup.station("BottomMainC");
         int priority = station.getPriority();
-        java.io.File file = java.nio.file.Files.createTempFile("d430", ".json").toFile();
-        file.deleteOnExit();
+        File file = anExportFile();
 
         try
         {
-            setup.save();
-            Components.settle();
+            saveAndSettle(setup);
             setup.getDefaultLocSpeed();
-            Object railway = model.getAutoLayoutIfLoaded();
-            SwingUtilities.invokeAndWait(ui::captureRunningLayout);
-            assertSame(model.getAutoLayoutIfLoaded(), railway, "a fold after a save and a read rebuilt the railway");
+            assertAFoldRebuildsNothing("a fold after a save and a read rebuilt the railway");
 
             station.setPriority(priority + 1);
             setup.exportConfiguration(ui.getActiveDiagramConfiguration(), file);
             Components.settle();
-            railway = model.getAutoLayoutIfLoaded();
-            SwingUtilities.invokeAndWait(ui::captureRunningLayout);
-            assertSame(model.getAutoLayoutIfLoaded(), railway, "a fold after an Export rebuilt the railway");
+            assertAFoldRebuildsNothing("a fold after an Export rebuilt the railway");
         }
         finally
         {
@@ -746,25 +800,15 @@ public class testAutonomySetupInTheApp
         try
         {
             setup.setDefaultLocSpeed(speed + 2);
-            SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true, null));
+            Components.run(() -> ui.rebuildRunningLayoutFromSetup(true, null));
             Components.settle();
             assertEquals(model.getAutoLayout().getDefaultLocSpeed(), speed + 2,
                 "precondition: the editor's rebuild did not build the speed");
 
-            flag("stagingFlowActive", true);
-            try
-            {
-                SwingUtilities.invokeAndWait(ui::captureRunningLayout);
-            }
-            finally
-            {
-                flag("stagingFlowActive", false);
-            }
+            foldDuringARun();
             assertFalse(ui.isSetupNewerThanTheRunningLayout(), "a fold held by a run says a setup already built waits");
 
-            Object railway = model.getAutoLayoutIfLoaded();
-            SwingUtilities.invokeAndWait(ui::captureRunningLayout);
-            assertSame(model.getAutoLayoutIfLoaded(), railway, "a fold after the editor's rebuild saved and rebuilt");
+            assertAFoldRebuildsNothing("a fold after the editor's rebuild saved and rebuilt");
         }
         finally
         {
@@ -784,7 +828,7 @@ public class testAutonomySetupInTheApp
     public void testUnloadDuringARunKeepsWhereTheTrainsStandAndTheProgramsChanges() throws Exception
     {
         String running = ui.getActiveDiagramConfiguration();
-        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+        Map<TileKey, String> before = trainOnBottomMainC();
         AutonomySetup setup = model.getAutonomySetup();
         int speed = setup.getDefaultLocSpeed();
 
@@ -793,10 +837,10 @@ public class testAutonomySetupInTheApp
             String to = movedByARun();
             setup.setDefaultLocSpeed(speed + 7);
             flag("stagingFlowActive", true);
-            try (Answering answering = Answering.start(message -> Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[0]))))
+            try (Answering answering = Answering.start(message -> Answering.press(Questions.YES)))
             {
                 SwingUtilities.invokeLater(() -> ui.autonomyLifecycle().unloadAutonomy());
-                assertTrue(support.Settle.until(() -> ui.getActiveDiagramConfiguration() == null, 30000),
+                assertTrue(Settle.until(() -> ui.getActiveDiagramConfiguration() == null, 30000),
                     "Unload did not go ahead: " + answering.asked());
                 Components.settle();
             }
@@ -811,8 +855,8 @@ public class testAutonomySetupInTheApp
         {
             if (ui.getActiveDiagramConfiguration() == null)
             {
-                SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(running, false));
-                assertTrue(support.Settle.until(() -> running.equals(ui.getActiveDiagramConfiguration()), 30000));
+                Components.run(() -> ui.getAutonomyViewerPanel().load(running, false));
+                assertTrue(Settle.until(() -> running.equals(ui.getActiveDiagramConfiguration()), 30000));
                 Components.settle();
             }
             setup.setDefaultLocSpeed(speed);
@@ -831,32 +875,29 @@ public class testAutonomySetupInTheApp
     @Test(timeOut = 180000)
     public void testTheEditorOpenedOverStationSettingsShowsWhereTheTrainsStand() throws Exception
     {
-        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+        Map<TileKey, String> before = trainOnBottomMainC();
         AutonomySetup setup = model.getAutonomySetup();
         int speed = setup.getDefaultLocSpeed();
-        List<String> said = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
-        java.util.logging.Logger at = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
 
         try
         {
             String to = movedByARun();
             setup.setDefaultLocSpeed(speed + 5);
             stationSettingsOpen();
-            at.addHandler(tap);
-            java.awt.Window editor = openTheEditor();
-            assertPlacedOn(to, "the editor opened over Station Settings");
-            assertEquals(support.WindowRailway.closeEditor(ui, editor), 0, "closing the untouched editor asked to throw away changes");
-            for (String line : new java.util.ArrayList<>(said))
+            List<String> said = loggedDuring(() ->
+            {
+                LayoutEditor editor = openTheEditor();
+                assertPlacedOn(to, "the editor opened over Station Settings");
+                assertEquals(EditorWindow.closeAnsweringYes(ui, editor), 0, "closing the untouched editor asked to throw away changes");
+            });
+            for (String line : said)
                 assertFalse(line.contains(I18n.t("autosetup.ui.errorStationSettingsOpen")), "the fold logged the refusal: " + line);
 
-            setup.save();
-            Components.settle();
+            saveAndSettle(setup);
             assertEquals(model.getAutoLayout().getDefaultLocSpeed(), speed + 5, "the program's save built the old speed");
         }
         finally
         {
-            at.removeHandler(tap);
             closeStationSettings();
             setup.setDefaultLocSpeed(speed);
             setup.save();
@@ -873,11 +914,10 @@ public class testAutonomySetupInTheApp
     @Test(timeOut = 180000)
     public void testTheTabsExportAndABackupOverStationSettingsKeepWhereTheTrainsStand() throws Exception
     {
-        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+        Map<TileKey, String> before = trainOnBottomMainC();
         AutonomySetup setup = model.getAutonomySetup();
         int speed = setup.getDefaultLocSpeed();
-        java.io.File file = new java.io.File(System.getProperty("java.io.tmpdir"), "d430-" + System.nanoTime() + ".json");
-        file.deleteOnExit();
+        File file = anExportFile();
 
         try
         {
@@ -886,11 +926,10 @@ public class testAutonomySetupInTheApp
             stationSettingsOpen();
             exportOnTheTab(file);
             TileKey placed = assertPlacedOn(to, "after the tab's Export over Station Settings");
-            org.json.JSONObject points = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(file.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8)).getJSONObject("configuration").getJSONObject("points");
+            JSONObject points = DiskState.json(file).getJSONObject("configuration").getJSONObject("points");
             assertTrue(String.valueOf(points.optJSONObject(placed.toString())).contains(TRAIN), "the exported file has the train elsewhere");
             assertEquals(setup.getDefaultLocSpeed(), speed + 9, "the tab's Export undid an unsaved speed");
-            assertNull(Components.onTheEventThread(() -> org.traincontrol.gui.widgets.BackupAction.foldTheStoppedRun(ui)),
+            assertNull(Components.onTheEventThread(() -> BackupAction.foldTheStoppedRun(ui)),
                 "the backup's fold named a part it could not save");
         }
         finally
@@ -906,23 +945,22 @@ public class testAutonomySetupInTheApp
      * A program's Clear Locomotives, not saved, survives a fold whose save is refused: the train standing on the
      * railway is not put back on the setup, and the program's save then takes it off the railway.
      *
-     * MUTATION: in `AutonomySession.capture`, drop the `lifted` check and the fold places the cleared train again.
+     * MUTATION: in `RailwayFold.capture`, drop the `lifted` check and the fold places the cleared train again.
      */
     @Test(timeOut = 120000)
     public void testAPendingClearSurvivesARefusedFold() throws Exception
     {
-        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+        Map<TileKey, String> before = trainOnBottomMainC();
 
         try
         {
             AutonomySetup setup = savedThenCleared();
             stationSettingsOpen();
-            SwingUtilities.invokeAndWait(ui::captureRunningLayout);
+            fold();
             closeStationSettings();
             assertEquals(setup.clearEveryPlacement(), 0, "the refused fold put the cleared trains back on the setup");
 
-            setup.save();
-            Components.settle();
+            saveAndSettle(setup);
             assertNull(standing(TRAIN), "the program's save left the cleared train on the railway");
         }
         finally
@@ -945,10 +983,10 @@ public class testAutonomySetupInTheApp
         aProgramsClearOutlives("the carried reload", () ->
         {
             stationSettingsOpen();
-            SwingUtilities.invokeAndWait(ui::captureRunningLayout);
+            fold();
             closeStationSettings();
             assertTrue(ui.isSetupNewerThanTheRunningLayout(), "precondition: the setup waits for a load");
-            return reloadTheRunningConfiguration();
+            reloadTheRunningConfiguration();
         });
     }
 
@@ -963,13 +1001,12 @@ public class testAutonomySetupInTheApp
     {
         aProgramsClearOutlives("the menus' rebuild", () ->
         {
-            AutonomyEditorPanel menus = Components.onTheEventThread(() -> (AutonomyEditorPanel) Reflect.method(
-                org.traincontrol.gui.AutonomyLifecycle.class, "liveSetupPanel").invoke(ui.autonomyLifecycle()));
+            AutonomyEditorPanel menus = Components.onTheEventThread(() -> Reflect.call(LiveSetupMenus.class,
+                MainWindow.part(ui, "liveSetupMenus"), "liveSetupPanel"));
             assertNotNull(menus, "precondition: the diagram has its autonomy menus");
-            Components.onTheEventThread(() -> Reflect.method(AutonomyEditorPanel.class, "rebuildRunningLayoutSoon").invoke(menus));
+            Components.run(() -> Reflect.call(AutonomyEditorPanel.class, menus, "rebuildRunningLayoutSoon"));
             Components.settle();
             assertNotNull(standing(TRAIN), "precondition: the rebuild put the train back on the railway");
-            return null;
         });
     }
 
@@ -977,22 +1014,21 @@ public class testAutonomySetupInTheApp
     private static AutonomySetup savedThenCleared() throws Exception
     {
         AutonomySetup setup = model.getAutonomySetup();
-        setup.save();
-        Components.settle();
+        saveAndSettle(setup);
         assertTrue(setup.clearEveryPlacement() >= 1, "precondition: trains placed");
         return setup;
     }
 
     /** TRAIN placed and saved, a program's Clear Locomotives, then `door` and a fold: the setup and railway stay clear. */
-    private static void aProgramsClearOutlives(String door, Callable<?> then) throws Exception
+    private static void aProgramsClearOutlives(String door, Components.Action then) throws Exception
     {
-        java.util.Map<TileKey, String> before = trainOnBottomMainC();
+        Map<TileKey, String> before = trainOnBottomMainC();
 
         try
         {
             AutonomySetup setup = savedThenCleared();
-            then.call();
-            SwingUtilities.invokeAndWait(ui::captureRunningLayout);
+            then.run();
+            fold();
             Components.settle();
             assertEquals(setup.clearEveryPlacement(), 0, "the fold after " + door + " put the cleared trains back on the setup");
             assertNull(standing(TRAIN), "the fold after " + door + " left the cleared train on the railway");
@@ -1016,7 +1052,7 @@ public class testAutonomySetupInTheApp
     @Test(timeOut = 120000)
     public void testReloadingTheRunningConfigurationKeepsAProgramsUnsavedPriority() throws Exception
     {
-        aProgramsPriorityOutlives("the reload", () -> null, testAutonomySetupInTheApp::reloadTheRunningConfiguration);
+        aProgramsPriorityOutlives("the reload", () -> { }, testAutonomySetupInTheApp::reloadTheRunningConfiguration);
         assertFalse(ui.getAutonomySession().holdsAProgramsWrites(), "the reload built the write and still holds it");
     }
 
@@ -1029,7 +1065,7 @@ public class testAutonomySetupInTheApp
     @Test(timeOut = 120000)
     public void testReloadingTheRunningConfigurationKeepsAPriorityIsActiveSaved() throws Exception
     {
-        if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
+        addTheTrain();
 
         try
         {
@@ -1037,7 +1073,6 @@ public class testAutonomySetupInTheApp
             {
                 model.getAutonomySetup().setLocomotiveActive(TRAIN, false);
                 assertFalse(ui.getAutonomySession().isDirty(), "precondition: Is Active saved the setup, the priority with it");
-                return null;
             }, testAutonomySetupInTheApp::reloadTheRunningConfiguration);
         }
         finally
@@ -1062,13 +1097,11 @@ public class testAutonomySetupInTheApp
             aProgramsPriorityOutlives("a reload whose save was refused", () ->
             {
                 stationSettingsOpen();
-                return null;
             }, () ->
             {
                 reloadTheRunningConfiguration();
                 closeStationSettings();
                 assertFalse(ui.isSetupNewerThanTheRunningLayout(), "the reload built the setup and still says it waits");
-                return null;
             });
         }
         finally
@@ -1081,16 +1114,14 @@ public class testAutonomySetupInTheApp
     /**
      * The control: a priority the program saved and built survives the same reload, before and after the fix.
      *
-     * MUTATION: in `AutonomySession.capture`, write each point's priority as the default.
+     * MUTATION: in `RailwayFold.capture`, write each point's priority as the default.
      */
     @Test(timeOut = 120000)
     public void testReloadingTheRunningConfigurationKeepsABuiltPriority() throws Exception
     {
         aProgramsPriorityOutlives("the reload of a built priority", () ->
         {
-            model.getAutonomySetup().save();
-            Components.settle();
-            return null;
+            saveAndSettle(model.getAutonomySetup());
         }, testAutonomySetupInTheApp::reloadTheRunningConfiguration);
     }
 
@@ -1105,22 +1136,21 @@ public class testAutonomySetupInTheApp
     public void testAnOldFileImportedIntoTheRunningConfigurationKeepsAProgramsUnsavedPriority() throws Exception
     {
         String running = ui.getActiveDiagramConfiguration();
-        java.io.File old = new java.io.File("test/autonomy_formats/autonomy-2.7.4c.json");
+        File old = new File("test/autonomy_formats/autonomy-2.7.4c.json");
         assertTrue(old.isFile(), "precondition: the 2.7.4c file is not in test/autonomy_formats");
 
         // The name typed is the configuration running; Yes to filling its gaps, OK to what it says after
-        aProgramsPriorityOutlives("the import into the configuration running", () -> null, () ->
+        aProgramsPriorityOutlives("the import into the configuration running", () -> { }, () ->
         {
             try (Answering answering = Answering.start(message -> message.equals(I18n.t("autosetup.ui.promptImportName"))
                 ? Answering.type(running) : Answering.pressAt(0)).choosing(old))
             {
                 SwingUtilities.invokeLater(() -> ui.getAutonomyViewerPanel().importConfiguration());
-                assertTrue(Components.waitFor(() -> answering.asked().size() >= 3 && java.util.Arrays.stream(
-                    java.awt.Window.getWindows()).noneMatch(window -> window instanceof javax.swing.JDialog
+                assertTrue(Components.waitFor(() -> answering.asked().size() >= 3 && Arrays.stream(
+                    Window.getWindows()).noneMatch(window -> window instanceof JDialog
                     && window.isShowing()), 60000), "the import did not finish: " + answering.asked());
             }
             Components.settle();
-            return null;
         });
     }
 
@@ -1134,16 +1164,11 @@ public class testAutonomySetupInTheApp
     public void testTheExitSaveKeepsAProgramsUnsavedPriority() throws Exception
     {
         // The window's state file the save writes, put back for the classes after this one
-        support.SavedData found = support.SavedData.take();
+        SavedData found = SavedData.take();
 
         try
         {
-            aProgramsPriorityOutlives("the exit's fold", () -> null, () ->
-            {
-                SwingUtilities.invokeAndWait(() -> ui.saveState(false));
-                Components.settle();
-                return null;
-            });
+            aProgramsPriorityOutlives("the exit's fold", () -> { }, testAutonomySetupInTheApp::saveOnTheWayOut);
         }
         finally
         {
@@ -1162,36 +1187,28 @@ public class testAutonomySetupInTheApp
     @Test(timeOut = 120000)
     public void testTheExitSaveLogsTheReportRatherThanShowingIt() throws Exception
     {
-        support.SavedData found = support.SavedData.take();
+        SavedData found = SavedData.take();
         AutonomySession session = ui.getAutonomySession();
-        java.util.Map<TileKey, String> before = session.placementsAutonomyWillWrite();
+        Map<TileKey, String> before = session.trains().placementsAutonomyWillWrite();
         String gone = "FIX317E not in the database";
         AutonomySetup setup = model.getAutonomySetup();
         AutonomySetup.Station station = setup.station("BottomMainC");
         int priority = station.getPriority();
         @SuppressWarnings("unchecked")
-        java.util.Map<String, String> written = (java.util.Map<String, String>) Reflect.get(
-            org.traincontrol.automationui.AutonomyCompanionStore.class, session.getStore(), "pageNamesWhenWritten");
-        List<String> said = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
-        java.util.logging.Logger at = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        Map<String, String> written = (Map<String, String>) Reflect.get(
+            AutonomyCompanionStore.class, session.getStore(), "pageNamesWhenWritten");
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            setup.save();
-            Components.settle();
-            Components.onTheEventThread(() ->
+            saveAndSettle(setup);
+            Components.run(() ->
             {
-                session.placeLocomotive(support.AskingWindows.stationNamed(session, "BottomMainC"), gone);
+                session.trains().placeLocomotive(square(session), gone);
                 session.saveWithoutReconciling();
-                return null;
             });
             written.put("FIX317E", "fix317e page not downloaded");
             station.setPriority(priority + 6);
-            at.addHandler(tap);
-            SwingUtilities.invokeAndWait(() -> ui.saveState(false));
-            Components.settle();
-            at.removeHandler(tap);
+            List<String> said = loggedDuring(testAutonomySetupInTheApp::saveOnTheWayOut);
 
             assertTrue(answering.asked().isEmpty(), "the exit's save put up a dialog: " + answering.asked());
             assertTrue(said.stream().filter(line -> line.contains("fix317e page not downloaded")).count() >= 2,
@@ -1201,7 +1218,6 @@ public class testAutonomySetupInTheApp
         }
         finally
         {
-            at.removeHandler(tap);
             written.remove("FIX317E");
             station.setPriority(priority);
             setup.save();
@@ -1214,7 +1230,7 @@ public class testAutonomySetupInTheApp
      * BottomMainC's priority raised by 6 from a built setup, then `write` and `door`: asserts the setup and the railway
      * keep it, and puts the priority back.
      */
-    private static void aProgramsPriorityOutlives(String door, Callable<?> write, Callable<?> then) throws Exception
+    private static void aProgramsPriorityOutlives(String door, Components.Action write, Components.Action then) throws Exception
     {
         AutonomySetup setup = model.getAutonomySetup();
         AutonomySetup.Station station = setup.station("BottomMainC");
@@ -1222,11 +1238,10 @@ public class testAutonomySetupInTheApp
 
         try
         {
-            setup.save();
-            Components.settle();
+            saveAndSettle(setup);
             station.setPriority(priority + 6);
-            write.call();
-            then.call();
+            write.run();
+            then.run();
             assertEquals(station.getPriority(), priority + 6, door + " undid a program's priority");
             assertBuilt(priority + 6);
         }
@@ -1237,26 +1252,25 @@ public class testAutonomySetupInTheApp
         }
     }
 
-    /** The configuration running, picked again through `loadByRequest`, as the Autonomy menu, banner and tab pick it. */
-    private static Void reloadTheRunningConfiguration() throws Exception
+    /** The configuration running, picked again on the Autonomy menu. */
+    private static void reloadTheRunningConfiguration() throws Exception
     {
         Object railway = model.getAutoLayoutIfLoaded();
         String running = ui.getActiveDiagramConfiguration();
-        SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().loadByRequest(running));
+        Components.press(Menus.item(MainWindow.openMenu(ui, "autosetup.ui.menuAutonomy"), running));
         Components.settle();
         assertNotSame(model.getAutoLayoutIfLoaded(), railway, "precondition: the reload did not replace the railway");
-        return null;
     }
 
     /** Asserts each of BottomMainC's points on the railway has `priority`. */
     private static void assertBuilt(int priority)
     {
-        for (String copy : ui.getAutonomySession().pointNamesFor("BottomMainC"))
+        for (String copy : ui.getAutonomySession().stations().pointNamesFor("BottomMainC"))
             assertEquals(model.getAutoLayout().getPoint(copy).getPriority(), priority, copy + " was not built with it");
     }
 
     /** The `Autonomy` tab's Export of the configuration it shows, its file chooser answered with `file`. */
-    private static void exportOnTheTab(java.io.File file) throws Exception
+    private static void exportOnTheTab(File file) throws Exception
     {
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.cancel"))).choosing(file))
         {
@@ -1268,18 +1282,16 @@ public class testAutonomySetupInTheApp
     /** TRAIN, placed and saved, moved on the railway alone to a free station, as a run leaves it; @return that Point */
     private static String movedByARun() throws Exception
     {
-        model.getAutonomySetup().save();
-        Components.settle();
+        saveAndSettle(model.getAutonomySetup());
         Point to = null;
         for (Point point : model.getAutoLayout().getPoints())
             if (to == null && point.isDestination() && !point.isOccupied() && !point.getName().startsWith("BottomMainC")) to = point;
         assertNotNull(to, "precondition: a free station");
         Point target = to;
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             standing(TRAIN).setLocomotive(null);
             target.setLocomotive(model.getLocByName(TRAIN));
-            return null;
         });
         Components.settle();
         return target.getName();
@@ -1290,12 +1302,12 @@ public class testAutonomySetupInTheApp
     {
         TileKey placed = Components.onTheEventThread(() ->
         {
-            for (java.util.Map.Entry<TileKey, String> at : ui.getAutonomySession().placementsAutonomyWillWrite().entrySet())
+            for (Map.Entry<TileKey, String> at : ui.getAutonomySession().trains().placementsAutonomyWillWrite().entrySet())
                 if (TRAIN.equals(at.getValue())) return at.getKey();
             return null;
         });
         String name = placed == null ? null : ui.getAutonomySession().getStore().getPointName(placed);
-        assertTrue(name != null && ui.getAutonomySession().pointNamesFor(name).contains(to),
+        assertTrue(name != null && ui.getAutonomySession().stations().pointNamesFor(name).contains(to),
             when + ": the setup places the train on " + name + ", where it stands is " + to);
         return placed;
     }
@@ -1304,9 +1316,9 @@ public class testAutonomySetupInTheApp
     private static void stationSettingsOpen() throws Exception
     {
         AutonomySession session = ui.getAutonomySession();
-        TileKey tile = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "BottomMainC"));
+        TileKey tile = Components.onTheEventThread(() -> square(session));
         assertNotNull(Components.onTheEventThread(() -> ui.stationSettingsItem(tile)), "precondition: the diagram offers it");
-        AutonomyEditorPanel menus = (AutonomyEditorPanel) Reflect.get(TrainControlUI.class, ui, "autonomyTileMenus");
+        AutonomyEditorPanel menus = Reflect.liveSetupPanel(ui);
         Components.onTheEventThread(() -> menus.openStationSettings(tile));
         Components.settle();
         assertNotNull(menus.stationSettingsWindow(), "precondition: Station Settings is open");
@@ -1314,75 +1326,85 @@ public class testAutonomySetupInTheApp
 
     private static void closeStationSettings() throws Exception
     {
-        AutonomyEditorPanel menus = (AutonomyEditorPanel) Reflect.get(TrainControlUI.class, ui, "autonomyTileMenus");
-        Components.onTheEventThread(() ->
+        AutonomyEditorPanel menus = Reflect.liveSetupPanel(ui);
+        Components.run(() ->
         {
             if (menus != null) menus.closeStationWindows();
-            return null;
         });
         Components.settle();
     }
 
     /** What the station logs while the setup exports `name` to `file`, the window's work included. */
-    private static List<String> loggedByAnExport(String name, java.io.File file) throws Exception
+    private static List<String> loggedByAnExport(String name, File file) throws Exception
     {
-        List<String> said = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
-        java.util.logging.Logger at = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        return loggedDuring(() ->
+        {
+            model.getAutonomySetup().exportConfiguration(name, file);
+            Components.settle();
+        });
+    }
+
+    /** What the station logs while this runs. */
+    private static List<String> loggedDuring(Components.Action doing) throws Exception
+    {
+        List<String> said = Collections.synchronizedList(new ArrayList<>());
+        Handler tap = LogTap.messagesInto(said);
+        Logger at = Logger.getLogger(MarklinControlStation.class.getName());
         at.addHandler(tap);
 
         try
         {
-            model.getAutonomySetup().exportConfiguration(name, file);
-            Components.settle();
+            doing.run();
         }
         finally
         {
             at.removeHandler(tap);
         }
 
-        return said;
+        synchronized (said)
+        {
+            return new ArrayList<>(said);
+        }
+    }
+
+    /** The window's save as TrainControl closes. */
+    private static void saveOnTheWayOut() throws Exception
+    {
+        Components.run(() -> MainWindow.call(ui, "saveState", false));
+        Components.settle();
     }
 
     /**
-     * After a Save As through the setup the Autonomy tab lists the copy, so its Manage actions can point at it; after
-     * a Delete of the one it points at, it points at one that exists.
+     * After a Save As through the setup the Autonomy menu lists the copy, and no longer once the setup deleted it.
      *
-     * MUTATION: in `AutonomySetup.configure`, tell the window only after a rename and the tab cannot point at the copy.
+     * MUTATION: in `AutonomyMenu`, fill the menu when it is built and not at each opening, and it never lists the copy.
      */
     @Test(timeOut = 120000)
-    public void testTheTabListsACopySavedThroughTheSetup() throws Exception
+    public void testTheMenuListsACopySavedThroughTheSetup() throws Exception
     {
         AutonomySetup setup = model.getAutonomySetup();
-        AutonomyConfigurationsPanel tab = ui.getAutonomyViewerPanel();
-        String copy = ui.getActiveDiagramConfiguration() + " pointed";
+        String copy = ui.getActiveDiagramConfiguration() + " listed";
 
         setup.saveConfigurationAs(copy);
 
         try
         {
-            Components.onTheEventThread(() ->
-            {
-                tab.setSelectedConfiguration(copy);
-                return null;
-            });
-            assertEquals(Components.onTheEventThread(tab::selected), copy, "the tab does not list the copy");
+            assertTrue(Menus.has(MainWindow.openMenu(ui, "autosetup.ui.menuAutonomy"), copy), "the menu does not list the copy");
         }
         finally
         {
             setup.deleteConfiguration(copy);
         }
 
-        String after = Components.onTheEventThread(tab::selected);
-        assertTrue(setup.getConfigurationNames().contains(after), "the tab points at a deleted one: " + after);
+        assertFalse(Menus.has(MainWindow.openMenu(ui, "autosetup.ui.menuAutonomy"), copy), "the menu lists a deleted one");
     }
 
     /**
      * Choosing a configuration through the setup in the app loads it, as the Autonomy tab's choice does: the window
      * runs it.  Deleting the one the window runs then lets the window go, as the tab's Delete does.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.load`, answer false and the window keeps running the old one.
-     * MUTATION: in `MarklinControlStation.SetupHost.configurationDeleted`, do nothing and the window runs the deleted
+     * MUTATION: in `WindowSetupHost.load`, answer false and the window keeps running the old one.
+     * MUTATION: in `WindowSetupHost.configurationDeleted`, do nothing and the window runs the deleted
      * one.
      */
     @Test(timeOut = 120000)
@@ -1403,8 +1425,7 @@ public class testAutonomySetupInTheApp
         }
         finally
         {
-            boolean left = setup.getConfigurationNames().contains(running + " chosen");
-            if (left) setup.deleteConfiguration(running + " chosen");
+            deleteIfThere(running + " chosen");
             setup.setActiveConfiguration(running);
         }
 
@@ -1414,17 +1435,11 @@ public class testAutonomySetupInTheApp
     /** A railway built from the setup, then the Autonomy tab's default speed slider moved to `percent` and let go. */
     private static void builtThenSlid(int percent) throws Exception
     {
-        Object tab = Reflect.get(TrainControlUI.class, ui, "autonomySettingsTab");
-        javax.swing.JSlider slider = (javax.swing.JSlider) Reflect.get(TrainControlUI.class, ui, "defaultLocSpeed");
-        java.lang.reflect.Method release = Reflect.method(tab.getClass(), "defaultLocSpeedMouseReleased",
-            java.awt.event.MouseEvent.class);
-
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             ui.rebuildRunningLayoutFromSetup();
-            slider.setValue(percent);
-            release.invoke(tab, (Object) null);
-            return null;
+            MainWindow.<JSlider>part(ui, "defaultLocSpeed").setValue(percent);
+            release("defaultLocSpeed");
         });
 
         assertEquals(model.getAutoLayout().getDefaultLocSpeed(), percent, "precondition: the tab wrote the railway");
@@ -1448,8 +1463,7 @@ public class testAutonomySetupInTheApp
         assertEquals(read, moved, "the script read the setup's old speed, not the tab's");
 
         setup.setPrioritizeAfterMinutes(read / 11);
-        setup.save();
-        Components.settle();
+        saveAndSettle(setup);
 
         assertEquals(model.getAutoLayout().getDefaultLocSpeed(), moved, "the tab's speed was lost");
         assertEquals(model.getAutoLayout().getMaxLocInactiveSeconds(), moved / 11 * 60, "the script's minutes were lost");
@@ -1469,8 +1483,7 @@ public class testAutonomySetupInTheApp
         builtThenSlid(model.getAutoLayout().getDefaultLocSpeed() == 60 ? 61 : 60);
 
         setup.setDefaultLocSpeed(45);
-        setup.save();
-        Components.settle();
+        saveAndSettle(setup);
 
         assertEquals(model.getAutoLayout().getDefaultLocSpeed(), 45, "the tab's older speed won over the script's");
     }
@@ -1482,20 +1495,16 @@ public class testAutonomySetupInTheApp
      * The railway built from the setup, then `first` run while a path search holds its monitor; whether `then`, put on
      * the event thread after it, ran while the monitor was still held. The latch is the signal, not a clock.
      */
-    private static boolean answeredWhileASearchHolds(Callable<?> first, Runnable then) throws Exception
+    private static boolean answeredWhileASearchHolds(Components.Action first, Runnable then) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            ui.rebuildRunningLayoutFromSetup();
-            return null;
-        });
+        Components.run(() -> ui.rebuildRunningLayoutFromSetup());
         // The rebuild queues a repaint that reads the railway; let it finish before the monitor is held
         Components.settle();
 
         CountDownLatch ran = new CountDownLatch(1);
         return Components.withTheMonitorHeld(model.getAutoLayout(), () ->
         {
-            first.call();
+            first.run();
             SwingUtilities.invokeLater(() ->
             {
                 then.run();
@@ -1509,7 +1518,7 @@ public class testAutonomySetupInTheApp
      * A script's read off the event thread, while a path search holds the railway, waits for it there: the window
      * stays free, and the read comes back with the railway's speed once the search lets go (OB-192).
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.foldTheRailway`, call `settingsAtRest` inside `withTheWindow`, on
+     * MUTATION: in `WindowSetupHost.foldTheRailway`, call `settingsAtRest` inside `withTheWindow`, on
      * the event thread, and the window waits for the search.
      */
     @Test(timeOut = 120000)
@@ -1525,7 +1534,6 @@ public class testAutonomySetupInTheApp
             assertTrue(Components.waitFor(() -> script.getState() == Thread.State.BLOCKED
                 || script.getState() == Thread.State.WAITING, HANG_GUARD_SECONDS * 1000),
                 "precondition: the script's read waits");
-            return null;
         }, () -> { }), "the event thread waited for the search's railway on a script's read");
 
         script.join(HANG_GUARD_SECONDS * 1000);
@@ -1536,7 +1544,7 @@ public class testAutonomySetupInTheApp
      * A script's read on the event thread while autonomy is busy does not wait for the railway: it reads the saved
      * settings (OB-192).
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.foldTheRailway`, drop the busy event thread from the early return
+     * MUTATION: in `WindowSetupHost.foldTheRailway`, drop the busy event thread from the early return
      * and the read waits for the search.
      */
     @Test(timeOut = 120000)
@@ -1551,7 +1559,6 @@ public class testAutonomySetupInTheApp
             assertTrue(answeredWhileASearchHolds(() ->
             {
                 flag("stagingFlowActive", true);
-                return null;
             }, () -> read.set(setup.getDefaultLocSpeed())), "a script's read on the busy event thread waited");
         }
         finally
@@ -1564,9 +1571,9 @@ public class testAutonomySetupInTheApp
 
     private static void flag(String name, boolean on) throws Exception
     {
-        Field field = TrainControlUI.class.getDeclaredField(name);
-        field.setAccessible(true);
-        field.setBoolean(ui, on);
+        // The run's flags are held by its AutonomyRun, the editor's by the window
+        if ("stagingFlowActive".equals(name)) Reflect.setRun(ui, name, on);
+        else MainWindow.set(ui, name, on);
     }
 
     /**
@@ -1575,35 +1582,35 @@ public class testAutonomySetupInTheApp
      */
     private static void refusedWhileTheEditorOrARun(Runnable write, Runnable unchanged) throws Exception
     {
-        String[] fields = {"editorOnItsWay", "stagingFlowActive"};
-        String[] keys = {"autosetup.ui.menuEditorOpen", "ui.main.errorNoEditsWhileRunning"};
+        refusedWhile("editorOnItsWay", "autosetup.ui.menuEditorOpen", write, unchanged);
+        refusedWhile("stagingFlowActive", "ui.main.errorNoEditsWhileRunning", write, unchanged);
+    }
 
-        for (int i = 0; i < fields.length; i++)
+    private static void refusedWhile(String flag, String why, Runnable write, Runnable unchanged) throws Exception
+    {
+        flag(flag, true);
+
+        try
         {
-            flag(fields[i], true);
-
-            try
-            {
-                write.run();
-                fail("a write went through while " + fields[i]);
-            }
-            catch (IllegalStateException e)
-            {
-                assertEquals(e.getMessage(), I18n.t(keys[i]));
-            }
-            finally
-            {
-                flag(fields[i], false);
-            }
-
-            unchanged.run();
+            write.run();
+            fail("a write went through while " + flag);
         }
+        catch (IllegalStateException e)
+        {
+            assertEquals(e.getMessage(), I18n.t(why));
+        }
+        finally
+        {
+            flag(flag, false);
+        }
+
+        unchanged.run();
     }
 
     /**
      * A write waits while the editor is on its way, and while a run holds the setup; reading works in both.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.running`, answer false with a window and the write during the run
+     * MUTATION: in `WindowSetupHost.running`, answer false with a window and the write during the run
      * goes through.
      */
     @Test(timeOut = 120000)
@@ -1628,7 +1635,7 @@ public class testAutonomySetupInTheApp
     {
         AutonomySetup.Station c = model.getAutonomySetup().station("BottomMainC");
         c.addExitGuard(1998);
-        java.util.List<String> was = c.getExitGuards();
+        List<String> was = c.getExitGuards();
 
         try
         {
@@ -1648,7 +1655,7 @@ public class testAutonomySetupInTheApp
      * event thread is busy the script waits and the session is unchanged; once it is free the write is there.  The
      * latch holds the event thread, not a clock.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.write`, run `task.get()` with the window too and the write lands
+     * MUTATION: in `WindowSetupHost.write`, run `task.get()` with the window too and the write lands
      * while the event thread is busy.
      */
     @Test(timeOut = 120000)
@@ -1657,23 +1664,47 @@ public class testAutonomySetupInTheApp
         AutonomySetup.Station c = model.getAutonomySetup().station("BottomMainC");
         int was = c.getPriority();
 
-        withTheEventThreadHeld(() -> null, new Thread(() -> c.setPriority(was + 7), "a script"),
+        withTheEventThreadHeld(() -> { }, new Thread(() -> c.setPriority(was + 7), "a script"),
             () -> assertEquals(priorityInTheWindow("BottomMainC"), was, "the script wrote the session off the event thread while it was busy"));
 
         assertEquals(c.getPriority(), was + 7, "the script's write did not land once the event thread was free");
         c.setPriority(was);
     }
 
+    /**
+     * With the window open the station's setup is the window's own (FR-327): a program's write is in the session the
+     * window shows.
+     *
+     * MUTATION: drop `TrainControlUI.autonomySetupWindow`, and the station reads a setup of its own from the folder.
+     */
+    @Test(timeOut = 120000)
+    public void testTheStationsSetupIsTheWindowsOwn() throws Exception
+    {
+        AutonomySetup.Station c = model.getAutonomySetup().station("BottomMainC");
+        int was = c.getPriority();
+
+        try
+        {
+            c.setPriority(was + 3);
+
+            assertEquals(priorityInTheWindow("BottomMainC"), was + 3, "the program's write is not in the window's session");
+        }
+        finally
+        {
+            c.setPriority(was);
+        }
+    }
+
     /** A station's priority in the window's session, read here, without waiting for a held event thread. */
     private static int priorityInTheWindow(String station)
     {
-        AutonomySession session = ui.autonomySession();
-        for (TileKey tile : session.getStore().getNamedTiles())
-        {
-            Object value = session.getPointProperty(tile, "priority");
-            if (station.equals(session.getStore().getPointName(tile))) return value instanceof Number ? ((Number) value).intValue() : 0;
-        }
-        throw new IllegalStateException("no square named " + station);
+        return priorityIn(ui.autonomySession(), station);
+    }
+
+    private static int priorityIn(AutonomySession session, String station)
+    {
+        Object value = session.stations().getPointProperty(StandingTrain.squareNamed(session, station), "priority");
+        return value instanceof Number ? ((Number) value).intValue() : 0;
     }
 
     /**
@@ -1690,7 +1721,7 @@ public class testAutonomySetupInTheApp
         AtomicReference<List<String>> names = new AtomicReference<>();
         AtomicInteger priority = new AtomicInteger(-1);
 
-        withTheEventThreadHeld(() -> null, new Thread(() ->
+        withTheEventThreadHeld(() -> { }, new Thread(() ->
         {
             names.set(setup.getStationNames());
             priority.set(setup.station("BottomMainC").getPriority());
@@ -1704,7 +1735,7 @@ public class testAutonomySetupInTheApp
      * Runs `first` on the event thread and holds it there; starts `script` and, once it waits or is done, runs
      * `check`; then lets the event thread go and waits for the script.
      */
-    private static void withTheEventThreadHeld(Callable<?> first, Thread script, Runnable check) throws Exception
+    private static void withTheEventThreadHeld(Components.Action first, Thread script, Runnable check) throws Exception
     {
         CountDownLatch held = new CountDownLatch(1);
         CountDownLatch letGo = new CountDownLatch(1);
@@ -1713,7 +1744,7 @@ public class testAutonomySetupInTheApp
         {
             try
             {
-                first.call();
+                first.run();
                 held.countDown();
                 letGo.await(HANG_GUARD_SECONDS, TimeUnit.SECONDS);
             }
@@ -1761,8 +1792,8 @@ public class testAutonomySetupInTheApp
             for (LayoutDiagramComponent each : model.getLayout(page).getAll())
             {
                 String label = new GuardSignal(each.getAddress(), each.getProtocol(), null).label();
-                if (signal == null && AutonomySession.isPairableSignal(each) && each.getAddress() > 0
-                    && session.squaresOf(new GuardSignal(each.getAddress(), each.getProtocol(), null)).size() == 1
+                if (signal == null && SetupGuards.isPairableSignal(each) && each.getAddress() > 0
+                    && session.guards().squaresOf(new GuardSignal(each.getAddress(), each.getProtocol(), null)).size() == 1
                     && !c.getExitGuards().contains(label) && !c.getEntryGuards().contains(label))
                 {
                     signal = new TileKey(page, each.getX(), each.getY());
@@ -1774,20 +1805,13 @@ public class testAutonomySetupInTheApp
         assertNotNull(drawn, "precondition: test_layout draws a signal on one square that guards nothing at BottomMainC");
         GuardSignal guard = new GuardSignal(drawn.getAddress(), drawn.getProtocol(), null);
         c.addExitGuard(drawn.getAddress());
-        setup.save();
-        Components.settle();
-
-        TileKey tile = null;
-        for (TileKey each : session.getStore().getNamedTiles())
-        {
-            if ("BottomMainC".equals(session.getStore().getPointName(each))) tile = each;
-        }
+        saveAndSettle(setup);
 
         boolean onTheSquare = false;
-        for (GuardSignal each : session.getGuards(tile, false)) onTheSquare |= signal.equals(each.square);
+        for (GuardSignal each : session.guards().getGuards(square(session), false)) onTheSquare |= signal.equals(each.square);
         assertTrue(onTheSquare, "the window's session has no guard on " + signal + ": " + c.getExitGuards());
 
-        for (String copy : session.pointNamesFor("BottomMainC"))
+        for (String copy : session.stations().pointNamesFor("BottomMainC"))
         {
             assertTrue(model.getAutoLayout().getPoint(copy).getProtectingSignals().contains(Narrowed.accessoryName(guard)),
                 copy + " is not guarded by " + Narrowed.accessoryName(guard) + " on the rebuilt railway");
@@ -1804,78 +1828,147 @@ public class testAutonomySetupInTheApp
     @Test(timeOut = 120000)
     public void testEachSettingLetGoWritesItsOwnValue() throws Exception
     {
-        Object tab = Reflect.get(TrainControlUI.class, ui, "autonomySettingsTab");
-
         for (String name : new String[] {"autoRouteList", "toggleSpecifiedRoutes", "maxActiveTrains", "maximumLatency",
             "turnOnFunctionsOnDeparture", "turnOffFunctionsOnArrival", "atomicRoutes", "preArrivalSpeedReduction",
             "defaultLocSpeed", "maxDelay", "maxLocInactiveSeconds", "minDelay"})
         {
-            assertNotNull(Reflect.method(tab.getClass(), name + "MouseReleased", java.awt.event.MouseEvent.class), name);
+            assertNotNull(Reflect.method(AutonomySettingsTab.class, name + "MouseReleased", MouseEvent.class), name);
         }
 
-        Components.onTheEventThread(() ->
-        {
-            ui.rebuildRunningLayoutFromSetup();
-            return null;
-        });
+        Components.run(() -> ui.rebuildRunningLayoutFromSetup());
 
         Layout railway = model.getAutoLayout();
-        int moved = letGo(tab, "maxDelay", railway.getMaxDelay());
+        int moved = letGo("maxDelay", railway.getMaxDelay());
 
         assertEquals(railway.getMaxDelay(), moved, "the maximum delay");
-        moved = letGo(tab, "minDelay", railway.getMinDelay());
+        moved = letGo("minDelay", railway.getMinDelay());
         assertEquals(railway.getMinDelay(), moved, "the minimum delay");
-        moved = letGo(tab, "maxActiveTrains", railway.getMaxActiveTrains());
+        moved = letGo("maxActiveTrains", railway.getMaxActiveTrains());
         assertEquals(railway.getMaxActiveTrains(), moved, "the trains at once");
-        moved = letGo(tab, "defaultLocSpeed", railway.getDefaultLocSpeed());
+        moved = letGo("defaultLocSpeed", railway.getDefaultLocSpeed());
         assertEquals(railway.getDefaultLocSpeed(), moved, "the default speed");
-        moved = letGo(tab, "maxLocInactiveSeconds", railway.getMaxLocInactiveSeconds() / 60);
+        moved = letGo("maxLocInactiveSeconds", railway.getMaxLocInactiveSeconds() / 60);
         assertEquals(railway.getMaxLocInactiveSeconds(), 60 * moved, "the inactive seconds");
-        moved = letGo(tab, "preArrivalSpeedReduction", (int) Math.round(railway.getPreArrivalSpeedReduction() * 100));
+        moved = letGo("preArrivalSpeedReduction", (int) Math.round(railway.getPreArrivalSpeedReduction() * 100));
         assertEquals(railway.getPreArrivalSpeedReduction(), moved / 100.0, 1e-12, "the pre-arrival speed reduction");
 
         for (int twice = 0; twice < 2; twice++)
         {
-            boolean ticked = tick(tab, "turnOnFunctionsOnDeparture");
+            boolean ticked = tick("turnOnFunctionsOnDeparture");
 
             assertEquals(railway.isTurnOnFunctionsOnDeparture(), ticked, "departure");
-            ticked = tick(tab, "turnOffFunctionsOnArrival");
+            ticked = tick("turnOffFunctionsOnArrival");
             assertEquals(railway.isTurnOffFunctionsOnArrival(), ticked, "arrival");
         }
     }
 
-    /** Moves the slider `name` to a value other than `now`, at or under the maximum delay, lets it go and answers it. */
-    private static int letGo(Object tab, String name, int now) throws Exception
+    /**
+     * Only a click switches Toggle specified routes (OB-640): a right-click and a press dragged off the box leave the
+     * setting and every route as they were, those switched by hand since too, with the box off and on; a click switches
+     * it and arms the picked route alone.
+     *
+     * MUTATION: in `AutonomySettingsTab.toggleSpecifiedRoutesMouseReleased`, write `!auto.isActivateRoutes()` for
+     * `ticked`, and the right-click switches it; or take out `ticked != auto.isActivateRoutes()`, and with the box on it
+     * undoes what was switched by hand.
+     */
+    @Test(timeOut = 120000)
+    public void testOnlyAClickSwitchesToggleSpecifiedRoutes() throws Exception
     {
-        javax.swing.JSlider slider = (javax.swing.JSlider) Reflect.get(TrainControlUI.class, ui, name);
+        final JCheckBox box = MainWindow.part(ui, "toggleSpecifiedRoutes");
+        final String picked = "OB-640 picked", other = "OB-640 other";
+        final boolean was = model.getAutoLayout().isActivateRoutes();
+        final List<Integer> idsWere = new ArrayList<>(model.getAutoLayout().getActivateRouteIDs());
+        int sensor = 4790;
+
+        for (String name : new String[] {picked, other})
+        {
+            assertTrue(model.newRoute(name, new ArrayList<>(), sensor++,
+                Route.s88Triggers.CLEAR_THEN_OCCUPIED, false, null), "precondition: no " + name);
+        }
+
+        try
+        {
+            model.getAutoLayout().setActivateRoutes(false);
+            model.getAutoLayout().setActivateRouteIDs(Collections.singletonList(model.getRouteId(picked)));
+            Components.run(() -> ui.updateAutoRouteList());
+            Components.select(box);
+
+            for (boolean on : new boolean[] {false, true})
+            {
+                if (on)
+                {
+                    Mouse.click(box);
+                    Components.settle();
+                    assertEquals(armed(picked, other), "true true false", "a click did not switch the setting and arm the"
+                        + " picked route alone (the setting, the picked route, the other)");
+                }
+
+                ((MarklinRoute) model.getRoute(picked)).disable();
+                ((MarklinRoute) model.getRoute(other)).enable();
+
+                Mouse.click(box, MouseEvent.BUTTON3, 1, 0);
+                Components.settle();
+                assertEquals(armed(picked, other), on + " false true", "a right-click on the box, " + on + ", switched"
+                    + " something (the setting, the picked route, the other)");
+
+                Mouse.press(box, MouseEvent.BUTTON1);
+                Mouse.exit(box);
+                Mouse.release(box, MouseEvent.BUTTON1);
+                Components.settle();
+                assertEquals(armed(picked, other), on + " false true", "a press dragged off the box, " + on + ", switched"
+                    + " something (the setting, the picked route, the other)");
+                assertEquals(Components.onTheEventThread(box::isSelected), Boolean.valueOf(on), "the box changed");
+            }
+        }
+        finally
+        {
+            model.deleteRoute(picked);
+            model.deleteRoute(other);
+            model.getAutoLayout().setActivateRoutes(was);
+            model.getAutoLayout().setActivateRouteIDs(idsWere);
+        }
+    }
+
+    /** Whether the setting is on, then whether each route is armed. */
+    private static String armed(String picked, String other)
+    {
+        return model.getAutoLayout().isActivateRoutes() + " " + model.getRoute(picked).isEnabled() + " "
+            + model.getRoute(other).isEnabled();
+    }
+
+    /** Moves the slider `name` to a value other than `now`, at or under the maximum delay, lets it go and answers it. */
+    private static int letGo(String name, int now)
+    {
+        JSlider slider = MainWindow.part(ui, name);
         int ceiling = "minDelay".equals(name) ? model.getAutoLayout().getMaxDelay() : slider.getMaximum();
         int value = now < ceiling ? now + 1 : now - 1;
-        java.lang.reflect.Method release = Reflect.method(tab.getClass(), name + "MouseReleased",
-            java.awt.event.MouseEvent.class);
 
         assertTrue(value != now && value >= slider.getMinimum() && value <= ceiling, "precondition: " + name + " moves");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             slider.setValue(value);
-            release.invoke(tab, (Object) null);
-            return null;
+            release(name);
         });
 
         return value;
     }
 
-    /** Flips the box `name`, lets it go and answers whether it is now ticked. */
-    private static boolean tick(Object tab, String name) throws Exception
+    /** Lets go of a control of the Auto tab, on the event thread. */
+    private static void release(String name)
     {
-        javax.swing.JCheckBox box = (javax.swing.JCheckBox) Reflect.get(TrainControlUI.class, ui, name);
-        java.lang.reflect.Method release = Reflect.method(tab.getClass(), name + "MouseReleased",
-            java.awt.event.MouseEvent.class);
+        Reflect.call(AutonomySettingsTab.class, ui.autonomySettingsTab(), name + "MouseReleased", (Object) null);
+    }
+
+    /** Flips the box `name`, lets it go and answers whether it is now ticked. */
+    private static boolean tick(String name)
+    {
+        JCheckBox box = MainWindow.part(ui, name);
 
         return Components.onTheEventThread(() ->
         {
             box.setSelected(!box.isSelected());
-            release.invoke(tab, (Object) null);
+            release(name);
             return box.isSelected();
         });
     }
@@ -1896,7 +1989,7 @@ public class testAutonomySetupInTheApp
         int c = held.station("BottomMainC").getPriority();
 
         final CountDownLatch done = new CountDownLatch(1);
-        SwingUtilities.invokeAndWait(() -> ui.layoutEditingComplete(done::countDown));
+        Components.run(() -> ui.layoutEditingComplete(done::countDown));
         assertTrue(done.await(180, TimeUnit.SECONDS), "precondition: the page refresh never finished");
         Components.settle();
         assertNotSame(Components.onTheEventThread(() -> ui.getAutonomySession()), before,
@@ -1904,27 +1997,18 @@ public class testAutonomySetupInTheApp
 
         AutonomySetup fresh = model.getAutonomySetup();
         fresh.station("BottomMainB").setPriority(b + 5);
-        fresh.save();
-        Components.settle();
+        saveAndSettle(fresh);
 
         held.station("BottomMainC").setPriority(c + 7);
-        held.save();
-        Components.settle();
+        saveAndSettle(held);
 
         AutonomySetup window = model.getAutonomySetup();
-        AutonomySession disk = new AutonomySession(new java.io.File(ui.localLayoutPath()));
-        java.util.List<org.traincontrol.base.LayoutDiagram> pages = new java.util.ArrayList<>();
+        AutonomySession disk = new AutonomySession(new File(ui.localLayoutPath()));
+        List<LayoutDiagram> pages = new ArrayList<>();
         for (String name : model.getLayoutListByName()) pages.add(model.getLayout(name));
         disk.open(pages);
-        int diskB = -1;
-        int diskC = -1;
-        for (TileKey tile : disk.getStore().getNamedTiles())
-        {
-            Object value = disk.getPointProperty(tile, "priority");
-            int number = value instanceof Number ? ((Number) value).intValue() : 0;
-            if ("BottomMainB".equals(disk.getStore().getPointName(tile))) diskB = number;
-            if ("BottomMainC".equals(disk.getStore().getPointName(tile))) diskC = number;
-        }
+        int diskB = priorityIn(disk, "BottomMainB");
+        int diskC = priorityIn(disk, "BottomMainC");
         String facts = "wanted B=" + (b + 5) + " C=" + (c + 7)
             + "; window B=" + window.station("BottomMainB").getPriority() + " C=" + window.station("BottomMainC").getPriority()
             + "; disk B=" + diskB + " C=" + diskC
@@ -1934,51 +2018,45 @@ public class testAutonomySetupInTheApp
 
         window.station("BottomMainB").setPriority(b);
         window.station("BottomMainC").setPriority(c);
-        window.save();
-        Components.settle();
+        saveAndSettle(window);
     }
 
     /**
      * A script's first `getAutonomySetup` while the window has no session (as between a reset and the next request)
      * builds it on the event thread, never on the script's.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.session`, call `ui.getAutonomySession()` directly, not through
+     * MUTATION: in `WindowSetupHost.session`, call `ui.getAutonomySession()` directly, not through
      * `write`, and the script builds the session while the event thread is held.
      */
     @Test(timeOut = 120000)
     public void testAScriptsFirstSetupBuildsTheSessionOnTheEventThread() throws Exception
     {
         AutonomySession was = ui.autonomySession();
-        java.util.concurrent.atomic.AtomicReference<AutonomySetup> got = new java.util.concurrent.atomic.AtomicReference<>();
+        AtomicReference<AutonomySetup> got = new AtomicReference<>();
 
         withTheEventThreadHeld(() ->
         {
-            Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
-            return null;
+            Reflect.setRun(ui, "autonomySession", null);
         }, new Thread(() -> got.set(model.getAutonomySetup()), "a script"),
             () -> assertNull(ui.autonomySession(), "the script built the window's session off the event thread"));
 
         assertNotNull(got.get(), "the script got no setup once the event thread was free");
         assertNotNull(ui.autonomySession(), "the script's call did not build the window's session");
         // The window's parts still hold the session dropped above: it goes back
-        Components.onTheEventThread(() ->
-        {
-            Reflect.set(TrainControlUI.class, ui, "autonomySession", was);
-            return null;
-        });
+        Components.run(() -> Reflect.setRun(ui, "autonomySession", was));
     }
 
     /**
      * Pausing a train through the setup while a run holds it is the window's Is Active door (D423): the train is paused
      * in the run rather than refused, and set going again; an editor on its way refuses it with the window's sentence.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.setActive`, record the setup alone with the window too, and the train
+     * MUTATION: in `WindowSetupHost.setActive`, record the setup alone with the window too, and the train
      * in the run is not paused.
      */
     @Test
     public void testPausingATrainDuringARunIsTheWindowsIsActive() throws Exception
     {
-        if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
+        addTheTrain();
         AutonomySetup setup = model.getAutonomySetup();
         flag("stagingFlowActive", true);
 
@@ -2013,16 +2091,16 @@ public class testAutonomySetupInTheApp
     @Test(timeOut = 120000)
     public void testAProgramsPauseDuringARunIsListed() throws Exception
     {
-        if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
+        addTheTrain();
         AutonomySetup setup = model.getAutonomySetup();
         Layout railway = model.getAutoLayout();
-        assertTrue(railway.claimTheRun(false) != 0, "precondition: the railway could not be claimed");
+        assertTrue(railway.runs().claimTheRun(false) != 0, "precondition: the railway could not be claimed");
 
         try
         {
             // As AutomationAPI.md writes it
             setup.setLocomotiveActive(TRAIN, false);
-            java.util.Set<String> during = setup.getPausedLocomotives();
+            Set<String> during = setup.getPausedLocomotives();
             setup.setLocomotiveActive(TRAIN, true);
 
             assertTrue(during.contains(TRAIN), "getPausedLocomotives() during a run does not list " + TRAIN
@@ -2048,12 +2126,12 @@ public class testAutonomySetupInTheApp
     @Test(timeOut = 120000)
     public void testAProgramsGoDuringARunLeavesTheList() throws Exception
     {
-        if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
+        addTheTrain();
         AutonomySetup setup = model.getAutonomySetup();
         Layout railway = model.getAutoLayout();
         setup.setLocomotiveActive(TRAIN, false);
         assertTrue(setup.getPausedLocomotives().contains(TRAIN), "precondition: the setup does not pause the train");
-        assertTrue(railway.claimTheRun(false) != 0, "precondition: the railway could not be claimed");
+        assertTrue(railway.runs().claimTheRun(false) != 0, "precondition: the railway could not be claimed");
 
         try
         {

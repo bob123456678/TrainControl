@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -23,6 +24,7 @@ import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.LayoutFile;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.model.ViewListener;
@@ -106,13 +108,20 @@ public final class AutonomySetup
         {
             try
             {
-                s.setLocomotivePaused(locomotive, !active);
+                s.fold().setLocomotivePaused(locomotive, !active);
             }
             catch (IOException e)
             {
                 throw new UncheckedIOException(e);
             }
         }
+    }
+
+    /** A host with the window open: the setup is the window's own. */
+    public interface Window extends Host
+    {
+        /** The window's session as it is now, built on the event thread where it has none yet; refused where it has none. */
+        AutonomySession session();
     }
 
     private static final Layout DEFAULTS = Layout.forSettings();
@@ -160,8 +169,11 @@ public final class AutonomySetup
         return host.write(() ->
         {
             AutonomySession s = editable();
+            final int before = s.changes.get();
             T answered = write.apply(s);
             s.programWrote |= s.isDirty();
+            // Told to the window at the program's save, not by a gesture going on meanwhile (FR-345)
+            s.changes.set(before);
             return answered;
         });
     }
@@ -256,7 +268,7 @@ public final class AutonomySetup
     /** Captions a station no square names, as the editor does; `refused` says why there was no room. */
     private static void caption(AutonomySession s, TileKey tile, boolean refused)
     {
-        String why = s.lacksACaption(tile) ? s.placeCaption(tile) : null;
+        String why = s.captions().lacksACaption(tile) ? s.captions().placeCaption(tile) : null;
         if (refused && why != null) refuse(I18n.f(why, s.getStore().getPointName(tile)));
     }
     /** One station's Station Settings rows. */
@@ -281,6 +293,11 @@ public final class AutonomySetup
             }
         }
 
+        private <T> T ask(BiFunction<SetupStations, TileKey, T> question)
+        {
+            return read(s -> question.apply(s.stations(), tile(s)));
+        }
+
         /** @return the name the editor shows */
         public String getName()
         {
@@ -293,9 +310,9 @@ public final class AutonomySetup
             edit(s ->
             {
                 TileKey tile = tile(s);
-                String typed = AutonomySession.asAName(newName);
-                refuse(s.whyNotNamed(tile, typed));
-                s.setPointName(tile, typed);
+                String typed = SetupStations.asAName(newName);
+                refuse(s.stations().whyNotNamed(tile, typed));
+                s.stations().setPointName(tile, typed);
                 caption(s, tile, false);
                 name = typed;
             });
@@ -303,7 +320,7 @@ public final class AutonomySetup
         /** @return whether a square of some page shows this station's name */
         public boolean hasCaption()
         {
-            return read(s -> s.getLabelledStationTiles().contains(tile(s)));
+            return read(s -> s.captions().getLabelledStationTiles().contains(tile(s)));
         }
         /** Captions a station that has none, where the editor would; refused where there is no room. */
         public void showCaption()
@@ -319,8 +336,8 @@ public final class AutonomySetup
         {
             return answer(s ->
             {
-                Set<TileKey> shown = new LinkedHashSet<>(s.captionsFor(tile(s)));
-                for (TileKey square : shown) s.setCaption(square, null);
+                Set<TileKey> shown = new LinkedHashSet<>(s.captions().captionsFor(tile(s)));
+                for (TileKey square : shown) s.captions().setCaption(square, null);
                 return shown.size();
             });
         }
@@ -339,7 +356,7 @@ public final class AutonomySetup
         /** @return whether trains stop here and none runs through */
         public boolean isStopOnly()
         {
-            return read(s -> s.isStopOnly(tile(s)));
+            return ask(SetupStations::isStopOnly);
         }
 
         /** Sets the two boxes: both a station, only `stops` stop only, only `runsThrough` pass through. */
@@ -347,7 +364,7 @@ public final class AutonomySetup
         {
             edit(s ->
             {
-                s.setStopsAndRunsThrough(tile(s), stops, runsThrough);
+                s.stations().setStopsAndRunsThrough(tile(s), stops, runsThrough);
                 if (stops) caption(s, tile(s), false);
             });
         }
@@ -363,7 +380,7 @@ public final class AutonomySetup
         {
             edit(s ->
             {
-                s.applyPreset(tile(s), preset);
+                s.stations().applyPreset(tile(s), preset);
                 caption(s, tile(s), false);
             });
         }
@@ -371,36 +388,36 @@ public final class AutonomySetup
         /** @return whether full autonomy may choose this station */
         public boolean getMayChoose()
         {
-            return read(s -> s.isAutoDestination(tile(s)));
+            return ask(SetupStations::isAutoDestination);
         }
 
         /** @param on as the getter reads it */
         public void setMayChoose(boolean on)
         {
-            edit(s -> s.setAutoDestination(tile(s), on));
+            edit(s -> s.stations().setAutoDestination(tile(s), on));
         }
 
         /** @return whether trains may change direction here */
         public boolean getMayTurn()
         {
-            return read(s -> s.isTurnAround(tile(s)) && !s.isMustTurnAround(tile(s)));
+            return read(s -> s.stations().isTurnAround(tile(s)) && !s.stations().isMustTurnAround(tile(s)));
         }
 
         /** @return whether trains must change direction here */
         public boolean getMustTurn()
         {
-            return read(s -> s.isMustTurnAround(tile(s)));
+            return ask(SetupStations::isMustTurnAround);
         }
 
         /** Sets whether trains may, and must, change direction here. */
         public void setTurning(boolean may, boolean must)
         {
-            edit(s -> s.setTurning(tile(s), may, must));
+            edit(s -> s.stations().setTurning(tile(s), may, must));
         }
 
         private int number(String key)
         {
-            Object value = read(s -> s.getPointProperty(tile(s), key));
+            Object value = read(s -> s.stations().getPointProperty(tile(s), key));
             return value instanceof Number ? ((Number) value).intValue() : 0;
         }
 
@@ -413,7 +430,7 @@ public final class AutonomySetup
         /** @param length the maximum train length, 0 for any; a negative one is refused */
         public void setMaxTrainLength(int length)
         {
-            refuse(answer(s -> s.setPointNumber(tile(s), "maxTrainLength", length, 0)));
+            refuse(answer(s -> s.stations().setPointNumber(tile(s), "maxTrainLength", length, 0)));
         }
 
         /** @return the importance, 0 when unset */
@@ -425,25 +442,25 @@ public final class AutonomySetup
         /** @param priority the importance, 0 for none */
         public void setPriority(int priority)
         {
-            refuse(answer(s -> s.setPointNumber(tile(s), "priority", priority, 0)));
+            refuse(answer(s -> s.stations().setPointNumber(tile(s), "priority", priority, 0)));
         }
 
         /** @return the speed into here, in percent of the train's own */
         public int getSpeedPercent()
         {
-            return read(s -> s.getSpeedPercent(tile(s)));
+            return ask(SetupStations::getSpeedPercent);
         }
 
         /** @param percent the speed into here, 1 to 200 percent */
         public void setSpeedPercent(int percent)
         {
-            refuse(answer(s -> s.setSpeedPercent(tile(s), percent)));
+            refuse(answer(s -> s.stations().setSpeedPercent(tile(s), percent)));
         }
 
         /** @return the home locomotive, or null */
         public String getHome()
         {
-            return read(s -> s.getHome(tile(s)));
+            return ask(SetupStations::getHome);
         }
 
         /** @param locomotive the home locomotive, null for none */
@@ -452,26 +469,26 @@ public final class AutonomySetup
             edit(s ->
             {
                 if (locomotive != null) knownLocomotives(Collections.singleton(locomotive));
-                s.setHome(tile(s), locomotive);
+                s.trains().setHome(tile(s), locomotive);
             });
         }
 
         /** @return which trains the whole station lets in */
         public WhichTrains getWhichTrains()
         {
-            return read(s -> s.getWhichTrains(tile(s)));
+            return ask(SetupStations::getWhichTrains);
         }
 
         /** @return the station's list of trains */
         public List<String> getTrainList()
         {
-            return read(s -> s.getTrainList(tile(s)));
+            return ask(SetupStations::getTrainList);
         }
 
         /** @return whether the allowed trains differ by side */
         public boolean hasTrainsBySide()
         {
-            return read(s -> s.hasTrainsBySide(tile(s)));
+            return ask(SetupStations::hasTrainsBySide);
         }
 
         /** Sets Allowed trains for the whole station, by locomotive name. */
@@ -480,20 +497,20 @@ public final class AutonomySetup
             edit(s ->
             {
                 knownLocomotives(names);
-                s.setWhichTrains(tile(s), which, names);
+                s.stations().setWhichTrains(tile(s), which, names);
             });
         }
 
         /** @return which trains this side lets in, stopping or (`through`) running through */
         public WhichTrains getWhichTrains(Side side, boolean through)
         {
-            return read(s -> s.getWhichTrains(tile(s), side, through));
+            return read(s -> s.stations().getWhichTrains(tile(s), side, through));
         }
 
         /** @return this side's list of trains, stopping or (`through`) running through */
         public List<String> getTrainList(Side side, boolean through)
         {
-            return read(s -> s.getTrainList(tile(s), side, through));
+            return read(s -> s.stations().getTrainList(tile(s), side, through));
         }
 
         /** Sets Allowed trains for one side, stopping or (`through`) running through. */
@@ -502,20 +519,20 @@ public final class AutonomySetup
             edit(s ->
             {
                 knownLocomotives(names);
-                s.setWhichTrains(tile(s), side, through, which, names);
+                s.stations().setWhichTrains(tile(s), side, through, which, names);
             });
         }
 
         /** @return the sides a train can arrive by */
         public List<Side> getArrivalSides()
         {
-            return read(s -> s.arrivalSides(tile(s)));
+            return ask(SetupStations::arrivalSides);
         }
 
         /** @return the sides trains may not arrive by */
         public Set<Side> getBarredArrivals()
         {
-            return read(s -> s.getBarredArrivals(tile(s)));
+            return ask(SetupStations::getBarredArrivals);
         }
 
         /** Sets May arrive from for one of a station's ways in; the last one cannot be shut. */
@@ -524,11 +541,11 @@ public final class AutonomySetup
             edit(s ->
             {
                 refuse(!s.getStore().isStation(tile(s)) ? I18n.t("autolayout.rules.notAStation")
-                    : !s.arrivalSides(tile(s)).contains(side) ? I18n.t("autosetup.ui.stationPicCannot")
-                    : allowed || s.getBarredArrivals(tile(s)).contains(side)
-                        || s.arrivalsCanBeClosed(tile(s), Collections.singleton(side)) ? null
+                    : !s.stations().arrivalSides(tile(s)).contains(side) ? I18n.t("autosetup.ui.stationPicCannot")
+                    : allowed || s.stations().getBarredArrivals(tile(s)).contains(side)
+                        || s.checks().arrivalsCanBeClosed(tile(s), Collections.singleton(side)) ? null
                     : I18n.f("autosetup.ui.hintOneWayIn", I18n.t("autosetup.ui.side" + side.name())));
-                s.setArrivalAllowed(tile(s), side, allowed);
+                s.stations().setArrivalAllowed(tile(s), side, allowed);
             });
         }
 
@@ -538,14 +555,14 @@ public final class AutonomySetup
             return read(s ->
             {
                 List<List<Side>> roads = new ArrayList<>();
-                for (Route road : s.getRoutes(tile(s)).values()) roads.add(Arrays.asList(road.getA(), road.getB()));
+                for (Route road : s.directions().getRoutes(tile(s)).values()) roads.add(Arrays.asList(road.getA(), road.getB()));
                 return roads;
             });
         }
         /** The road with these two ends; refused where the station has none. */
         private Map.Entry<RouteId, Route> road(AutonomySession s, Side end, Side otherEnd)
         {
-            for (Map.Entry<RouteId, Route> road : s.getRoutes(tile(s)).entrySet())
+            for (Map.Entry<RouteId, Route> road : s.directions().getRoutes(tile(s)).entrySet())
             {
                 Route ends = road.getValue();
                 if (end != otherEnd && EnumSet.of(end, otherEnd).equals(EnumSet.of(ends.getA(), ends.getB()))) return road;
@@ -558,9 +575,9 @@ public final class AutonomySetup
             return read(s ->
             {
                 Map.Entry<RouteId, Route> road = road(s, end, otherEnd);
-                Direction forced = s.departForced(tile(s), road.getKey());
+                Direction forced = s.directions().departForced(tile(s), road.getKey());
                 Direction way = forced != null ? forced
-                    : TileGraph.inForce(s.directionAsDrawn(tile(s), road.getKey()), road.getValue());
+                    : TileGraph.inForce(s.directions().directionAsDrawn(tile(s), road.getKey()), road.getValue());
                 List<Side> ends = new ArrayList<>();
                 if (way == Direction.BOTH || way == Direction.TOWARD_A) ends.add(road.getValue().getA());
                 if (way == Direction.BOTH || way == Direction.TOWARD_B) ends.add(road.getValue().getB());
@@ -578,11 +595,11 @@ public final class AutonomySetup
                 Direction way = toward == null ? Direction.BOTH : toward == route.getA() ? Direction.TOWARD_A
                     : toward == route.getB() ? Direction.TOWARD_B : Direction.NONE;
                 refuse(!s.getStore().isStation(tile) ? I18n.t("autolayout.rules.notAStation")
-                    : s.departForced(tile, road.getKey()) != null
-                        ? I18n.f("autosetup.ui.flyDepartForced", I18n.t("autosetup.ui.side" + s.deadEndSide(tile).name()))
-                    : !s.canCarryDirection(tile) || way == Direction.NONE || !TileGraph.directionIsPossible(way, route)
+                    : s.directions().departForced(tile, road.getKey()) != null
+                        ? I18n.f("autosetup.ui.flyDepartForced", I18n.t("autosetup.ui.side" + s.directions().deadEndSide(tile).name()))
+                    : !s.directions().canCarryDirection(tile) || way == Direction.NONE || !TileGraph.directionIsPossible(way, route)
                         ? I18n.t("autosetup.ui.stationPicCannot") : null);
-                s.setRunDirection(tile, road.getKey(), way, false);
+                s.directions().setRunDirection(tile, road.getKey(), way, false);
             });
         }
 
@@ -608,8 +625,7 @@ public final class AutonomySetup
             {
                 List<TileKey> blockers = new ArrayList<>();
                 for (String name : stations) blockers.add(find(s, name));
-                s.getStore().setBlockingPoints(tile(s), blockers);
-                s.touched();
+                s.stations().setBlockingPoints(tile(s), blockers);
             });
         }
 
@@ -658,7 +674,7 @@ public final class AutonomySetup
         /** @return whether an exit guard on this address and protocol was removed */
         public boolean removeExitGuard(int address, Accessory.accessoryDecoderType protocol)
         {
-            return answer(s -> s.removeGuard(tile(s), false, s.typedGuard(address, protocol)));
+            return answer(s -> s.guards().removeGuard(tile(s), false, s.guards().typedGuard(address, protocol)));
         }
 
         /** @return whether the entry guard on this address was removed, whatever its protocol; both listed: as an add reads it */
@@ -670,26 +686,26 @@ public final class AutonomySetup
         /** @return whether an entry guard on this address and protocol was removed */
         public boolean removeEntryGuard(int address, Accessory.accessoryDecoderType protocol)
         {
-            return answer(s -> s.removeGuard(tile(s), true, s.typedGuard(address, protocol)));
+            return answer(s -> s.guards().removeGuard(tile(s), true, s.guards().typedGuard(address, protocol)));
         }
 
         public void clearExitGuards()
         {
-            edit(s -> s.setGuards(tile(s), false, null));
+            edit(s -> s.guards().setGuards(tile(s), false, null));
         }
 
         public void clearEntryGuards()
         {
-            edit(s -> s.setGuards(tile(s), true, null));
+            edit(s -> s.guards().setGuards(tile(s), true, null));
         }
 
         private boolean removeGuard(boolean entry, int address)
         {
             return answer(s ->
             {
-                List<GuardSignal> listed = s.getGuards(tile(s), entry);
+                List<GuardSignal> listed = s.guards().getGuards(tile(s), entry);
                 listed.removeIf(guard -> guard.address != address);
-                return s.removeGuard(tile(s), entry, listed.size() == 1 ? listed.get(0) : s.typedGuard(address, null));
+                return s.guards().removeGuard(tile(s), entry, listed.size() == 1 ? listed.get(0) : s.guards().typedGuard(address, null));
             });
         }
 
@@ -698,7 +714,7 @@ public final class AutonomySetup
             return read(s ->
             {
                 List<String> labels = new ArrayList<>();
-                for (GuardSignal guard : s.getGuards(tile(s), entry)) labels.add(guard.label());
+                for (GuardSignal guard : s.guards().getGuards(tile(s), entry)) labels.add(guard.label());
                 return labels;
             });
         }
@@ -710,9 +726,9 @@ public final class AutonomySetup
             {
                 refuse(!s.getStore().isStation(tile(s)) ? I18n.t("autolayout.rules.notAStation")
                     : address <= 0 ? I18n.f("autosetup.ui.errorSignalAddressNotANumber", address) : null);
-                GuardSignal guard = s.typedGuard(address, protocol);
-                refuse(s.addGuard(tile(s), entry, guard));
-                if (host.model() != null && s.isSwitchAddress(guard))
+                GuardSignal guard = s.guards().typedGuard(address, protocol);
+                refuse(s.guards().addGuard(tile(s), entry, guard));
+                if (host.model() != null && s.guards().isSwitchAddress(guard))
                 {
                     host.model().log(I18n.f("autosetup.ui.warnGuardIsASwitch", guard.label()));
                 }
@@ -748,36 +764,36 @@ public final class AutonomySetup
     /** As Allow Every Path; @return how many squares opened */
     public int allowEveryPath()
     {
-        return answer(AutonomySession::allowEveryPath);
+        return answer(s -> s.directions().allowEveryPath());
     }
     /** Forgets every track length on every page; @return how many squares had one */
     public int clearEveryTrackLength()
     {
-        return answer(AutonomySession::clearEveryTileLength);
+        return answer(s -> s.lengths().clearEveryTileLength());
     }
     /** Takes the maximum train length off every station; @return how many had one */
     public int clearEveryMaxTrainLength()
     {
-        return answer(AutonomySession::clearEveryMaxTrainLength);
+        return answer(s -> s.lengths().clearEveryMaxTrainLength());
     }
     /** Takes the home locomotive off every station; @return how many had one */
     public int clearEveryHome()
     {
-        return answer(AutonomySession::clearEveryHome);
-    }
-    /** Makes the square each placed train stands on its home; @return how many homes changed */
-    public int homeEveryPlacedTrain()
-    {
-        return answer(AutonomySession::homeEveryPlacedTrain);
+        return answer(s -> s.trains().clearEveryHome());
     }
     /** As Clear Locomotives: every train off the setup, and off the railway at the next save; @return how many */
     public int clearEveryPlacement()
     {
         return answer(s ->
         {
-            s.notePlacementsEdited(s.placementsAutonomyWillWrite().values());
-            return s.clearEveryPlacement();
+            s.trains().notePlacementsEdited(s.trains().placementsAutonomyWillWrite().values());
+            return s.trains().clearEveryPlacement();
         });
+    }
+    /** Makes the square each placed train stands on its home; @return how many homes changed */
+    public int homeEveryPlacedTrain()
+    {
+        return answer(s -> s.trains().homeEveryPlacedTrain());
     }
     /** What a step of Mass Assign Lengths measures: track between two fixed points, or a page's switches or crossings */
     public enum PieceKind
@@ -789,9 +805,9 @@ public final class AutonomySetup
     {
         private final PieceKind kind;
         private final String page;
-        private final AutonomySession.Stretch stretch;
+        private final SetupLengths.Stretch stretch;
         private final List<String> squares = new ArrayList<>();
-        private Piece(PieceKind kind, String page, AutonomySession.Stretch stretch, Collection<TileKey> tiles)
+        private Piece(PieceKind kind, String page, SetupLengths.Stretch stretch, Collection<TileKey> tiles)
         {
             this.kind = kind;
             this.page = page;
@@ -827,9 +843,9 @@ public final class AutonomySetup
         {
             refuse(length < 0 || length > 999 ? I18n.t("autosetup.api.errorLengthOutOfRange") : null);
             return answer(s -> kind == PieceKind.TRACK
-                ? s.needsALength(stretch) && s.assignStretchLength(stretch, length)
-                : s.assignSwitchLength(kind == PieceKind.SWITCHES ? s.switchesNeedingALengthOn(page)
-                    : s.sharedSquaresNeedingALengthOn(page), length));
+                ? s.lengths().needsALength(stretch) && s.lengths().assignStretchLength(stretch, length)
+                : s.lengths().assignSwitchLength(kind == PieceKind.SWITCHES ? s.lengths().switchesNeedingALengthOn(page)
+                    : s.lengths().sharedSquaresNeedingALengthOn(page), length));
         }
     }
     /** @return Mass Assign Lengths' steps on a page, in order: each piece of track with no length, switches, crossings */
@@ -839,10 +855,10 @@ public final class AutonomySetup
         {
             String on = page(s, page);
             List<Piece> pieces = new ArrayList<>();
-            for (AutonomySession.Stretch piece : s.stretchesNeedingALengthOn(on))
+            for (SetupLengths.Stretch piece : s.lengths().stretchesNeedingALengthOn(on))
                 pieces.add(new Piece(PieceKind.TRACK, on, piece, piece.getTiles()));
-            Set<TileKey> switches = s.switchesNeedingALengthOn(on);
-            Set<TileKey> crossings = s.sharedSquaresNeedingALengthOn(on);
+            Set<TileKey> switches = s.lengths().switchesNeedingALengthOn(on);
+            Set<TileKey> crossings = s.lengths().sharedSquaresNeedingALengthOn(on);
             if (!switches.isEmpty()) pieces.add(new Piece(PieceKind.SWITCHES, on, null, switches));
             if (!crossings.isEmpty()) pieces.add(new Piece(PieceKind.CROSSINGS, on, null, crossings));
             return pieces;
@@ -877,7 +893,7 @@ public final class AutonomySetup
     /** As the link's `Autonomy Uses This Link` tick; its partner follows. */
     public void setLinkUsed(String link, boolean used)
     {
-        edit(s -> s.setPortalDisabled(link(s, link), !used));
+        edit(s -> s.directions().setPortalDisabled(link(s, link), !used));
     }
     /** @return the link this one is paired with, as "page x,y", or null */
     public String getLinkPartner(String link)
@@ -914,9 +930,9 @@ public final class AutonomySetup
         {
             TileKey start = square(s, from);
             TileKey end = square(s, to);
-            refuse(s.ignores(start) ? I18n.t("autosetup.ui.infoTileIgnored")
+            refuse(s.ignores(start) ? s.whyIgnored(start)
                 : start.equals(end) ? I18n.t("autosetup.ui.oneWaySameSquare") : null);
-            int changed = s.setOneWayRun(start, end);
+            int changed = s.directions().setOneWayRun(start, end);
             refuse(changed < 0 ? I18n.t("autosetup.ui.oneWayNoPath") : null);
             return changed;
         });
@@ -927,12 +943,12 @@ public final class AutonomySetup
         host.foldTheRailway();
         return read(s ->
         {
-            Set<String> paused = s.getPausedLocomotives();
+            Set<String> paused = s.fold().getPausedLocomotives();
             // The fold waits for the run's end, so each train the railway knows is read off its own pause, as its tick is
             if (host.running() && host.model() != null)
             {
                 paused.removeIf(name -> host.model().getLocByName(name) != null);
-                paused.addAll(Layout.pausedNamesOf(host.model()));
+                paused.addAll(LayoutFile.pausedNamesOf(host.model()));
             }
             return paused;
         });
@@ -986,7 +1002,7 @@ public final class AutonomySetup
                 }
                 catch (IOException e)
                 {
-                    refuse(AutonomyCompanionStore.nameRefused(e, named, null));
+                    refuse(ConfigurationFiles.nameRefused(e, named, null));
                     throw new UncheckedIOException(e);
                 }
                 finally
@@ -999,6 +1015,27 @@ public final class AutonomySetup
         {
             throw e.getCause();
         }
+    }
+    /** As `configure`, then logs what the step's save queued (OB-611); without the window, not what its open queued. */
+    private void configureAndSay(String named, Configure step) throws IOException
+    {
+        configureAndSay(named, step, false);
+    }
+    /** Import's save runs while the configuration in use is still active, so what the open queued is owed there. */
+    private void configureAndSay(String named, Configure step, boolean saysTheOpen) throws IOException
+    {
+        configure(named, s ->
+        {
+            boolean fresh = !saysTheOpen && !(host instanceof Window);
+            List<String> opened = fresh ? s.migration().takeSquaresBroughtToTheirArrows() : Collections.emptyList();
+            String inUse = s.getStore().getActiveConfiguration();
+            step.on(s);
+            // the open's lines are this save's own while the same configuration stays in use (vob611b C1)
+            List<String> said = new ArrayList<>(inUse != null && inUse.equals(s.getStore().getActiveConfiguration()) ? opened
+                : Collections.emptyList());
+            said.addAll(s.migration().takeSquaresBroughtToTheirArrows());
+            if (host.model() != null) for (String line : said) host.model().log(line);
+        });
     }
     /** Saves and builds the program's changes not yet built as `save` does, so a step's fold of the railway cannot undo them. */
     private void saveFirst() throws IOException
@@ -1029,11 +1066,11 @@ public final class AutonomySetup
     /** As the tab's copy: the window's running configuration stays in use; with none running, the copy is. */
     private void copyConfiguration(String name, boolean withTrains) throws IOException
     {
-        configure(name, s ->
+        configureAndSay(name, s ->
         {
             host.captureRunningLayout();
             String from = s.getStore().getActiveConfiguration();
-            s.getStore().createConfiguration(name, from, withTrains || from == null);
+            s.getStore().configurationFiles().createConfiguration(name, from, withTrains || from == null);
             String inUse = host.runningConfiguration();
             s.getStore().setActiveConfiguration(inUse != null ? inUse : name);
             s.save();
@@ -1043,10 +1080,10 @@ public final class AutonomySetup
     public void renameConfiguration(String from, String to) throws IOException
     {
         String typed = named(to);
-        configure(typed, s ->
+        configureAndSay(typed, s ->
         {
             known(s, from);
-            s.getStore().renameConfiguration(from, typed);
+            s.getStore().configurationFiles().renameConfiguration(from, typed);
             s.save();
             host.configurationRenamed(from, typed);
         });
@@ -1054,11 +1091,11 @@ public final class AutonomySetup
     /** Deletes a configuration and saves at once, as the Autonomy tab's Delete; the last one may go too. */
     public void deleteConfiguration(String name) throws IOException
     {
-        configure(name, s ->
+        configureAndSay(name, s ->
         {
             known(s, name);
             boolean wasRunning = name.equals(host.runningConfiguration());
-            s.getStore().deleteConfiguration(name);
+            s.getStore().configurationFiles().deleteConfiguration(name);
             s.save();
             boolean none = s.getStore().getConfigurationNames().isEmpty();
             if (none || wasRunning && host.runningConfiguration() != null) host.configurationDeleted();
@@ -1072,7 +1109,7 @@ public final class AutonomySetup
         {
             known(s, name);
             host.captureRunningLayout();
-            return s.getStore().exportBundle(name);
+            return s.getStore().bundles().exportBundle(name);
         });
         Files.write(file.toPath(), bundle.toString(4).getBytes(StandardCharsets.UTF_8));
     }
@@ -1082,7 +1119,7 @@ public final class AutonomySetup
      */
     public void setActiveConfiguration(String name) throws IOException
     {
-        configure(name, s ->
+        configureAndSay(name, s ->
         {
             known(s, name);
             if (host.load(name, false))
@@ -1105,24 +1142,24 @@ public final class AutonomySetup
         String typed = named(name);
         JSONObject read = importable(file);
         int[] filled = new int[1];
-        configure(typed, s ->
+        configureAndSay(typed, s ->
         {
             String inUse = host.runningConfiguration();
             refuse(typed.equals(inUse) ? I18n.f("autosetup.ui.errorImportIntoConfigurationInUse", inUse,
                 I18n.t("autosetup.ui.menuAutonomy") + " > " + I18n.f("autosetup.ui.menuConfigurations", inUse)) : null);
             boolean taken = s.getStore().getConfigurationNames().contains(typed);
             refuse(taken ? I18n.f("autosetup.ui.errorNameInUse", typed) : null);
-            filled[0] = s.importBundle(typed, read);
-            List<String> said = new ArrayList<>(s.takeSquaresBroughtToTheirArrows());
-            List<String> notHere = s.getPagesLeftOutOfLastImport();
+            filled[0] = s.imports().importBundle(typed, read);
+            List<String> said = new ArrayList<>(s.migration().takeSquaresBroughtToTheirArrows());
+            List<String> notHere = s.imports().getPagesLeftOutOfLastImport();
             if (!notHere.isEmpty()) said.add(I18n.f("autosetup.ui.warnImportPagesNotHere", String.join(", ", notHere)));
             if (host.model() != null) for (String line : said) host.model().log(line);
-            s.forgetLocomotivesNotInTheDatabase(typed, host.model());
+            s.trains().forgetLocomotivesNotInTheDatabase(typed, host.model());
             s.save();
-            String toLoad = AutonomySession.configurationToLoadAfterImport(inUse, typed);
+            String toLoad = SessionImport.configurationToLoadAfterImport(inUse, typed);
             s.getStore().setActiveConfiguration(toLoad);
             if (!host.load(toLoad, true)) s.save();
-        });
+        }, true);
         return filled[0];
     }
     /** A file the Import takes; one unreadable or of another kind is refused, and an old autonomy.json is the menu's. */
@@ -1138,18 +1175,18 @@ public final class AutonomySetup
         {
             throw new IllegalArgumentException(I18n.f("autosetup.ui.errorImportUnreadable", e.getMessage()), e);
         }
-        AutonomySession.ImportFormat format = AutonomySession.detectImportFormat(read);
-        refuse(format == AutonomySession.ImportFormat.UNKNOWN ? I18n.t("autosetup.ui.errorImportUnrecognised") : null);
+        SessionImport.ImportFormat format = SessionImport.detectImportFormat(read);
+        refuse(format == SessionImport.ImportFormat.UNKNOWN ? I18n.t("autosetup.ui.errorImportUnrecognised") : null);
         // The Autonomy menu has Manage Configurations only once there is a configuration
         String manage = getConfigurationNames().isEmpty() ? "" : I18n.t("autosetup.ui.btnManage") + " > ";
-        refuse(format == AutonomySession.ImportFormat.LEGACY_GRAPH ? I18n.f("autosetup.api.errorImportLegacy",
+        refuse(format == SessionImport.ImportFormat.LEGACY_GRAPH ? I18n.f("autosetup.api.errorImportLegacy",
             I18n.t("autosetup.ui.menuAutonomy") + " > " + manage + I18n.t("autosetup.ui.btnImportConfiguration")) : null);
         return read;
     }
     private Object global(String key)
     {
         host.foldTheRailway();
-        return read(s -> s.activeGlobals() == null ? null : s.activeGlobals().opt(key));
+        return read(s -> s.fold().activeGlobals() == null ? null : s.fold().activeGlobals().opt(key));
     }
 
     private int globalInt(String key, int fallback)
@@ -1191,7 +1228,7 @@ public final class AutonomySetup
         Object value = checked(check);
         boolean active = answer(s ->
         {
-            if (!s.putGlobal(key, value)) return false;
+            if (!s.fold().putGlobal(key, value)) return false;
             s.touched();
             return true;
         });
@@ -1424,7 +1461,7 @@ public final class AutonomySetup
                 {
                     AutonomyCompanionStore.Reconciliation done = s.save();
                     s.programWrote = false;
-                    lifted.addAll(s.takePlacementsEdited());
+                    lifted.addAll(s.trains().takePlacementsEdited());
                     return done;
                 }
                 catch (IOException e)

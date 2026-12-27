@@ -127,7 +127,7 @@ public class ArrivalSidePrompt
 
     /**
      * The sides a placement here may be recorded as having come from: the BUILD'S SIDES when the caller has them, else
-     * `Layout.entrySideOf`.  One list for the buttons, the combo and `wouldAsk`.  Never null, in a stable order.
+     * `StandingTrains.entrySideOf`.  One list for the buttons, the combo and `wouldAsk`.  Never null, in a stable order.
      */
     public static List<String> choicesFor(Layout layout, Point at,
         List<TilePorts.Side> arrivalSides)
@@ -242,7 +242,7 @@ public class ArrivalSidePrompt
      * Both directions, because a tail is not directional - the train lies across that rail whether the
      * graph runs traffic into this point along it or out.
      *
-     * **Through `Layout.entrySideOf`, the ONE definition**: where an edge carries a side it is the build's, else
+     * **Through `StandingTrains.entrySideOf`, the ONE definition**: where an edge carries a side it is the build's, else
      * geometry.
      *
      * @param layout the layout
@@ -255,7 +255,7 @@ public class ArrivalSidePrompt
 
         for (Edge edge : layout.getNeighborsAndIncoming(at))
         {
-            String side = layout.entrySideOf(edge, at);
+            String side = layout.standingTrains().entrySideOf(edge, at);
 
             if (side != null) sides.add(side);
         }

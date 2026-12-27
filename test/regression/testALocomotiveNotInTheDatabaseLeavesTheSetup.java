@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.util.Preference;
 import java.awt.Container;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -20,10 +21,10 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
-import static regression.testTheImportDoorReadsAnOldFile.importFromTheMenu;
-import static regression.testTheImportDoorReadsAnOldFile.loggedEntries;
-import static regression.testTheImportDoorReadsAnOldFile.openTheWindow;
-import static regression.testTheImportDoorReadsAnOldFile.textOf;
+import support.SandboxedWindow;
+import static support.SetupImport.importFromTheMenu;
+import static support.LogTap.loggedEntries;
+import static support.SetupImport.textOf;
 
 /**
  * A locomotive the database does not hold leaves the setup when a configuration naming it is loaded or imported
@@ -64,7 +65,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
 
         final TrainControlUI[] ui = new TrainControlUI[1];
 
-        String loadAutonomyWas = TrainControlUI.getPrefs().get(TrainControlUI.AUTO_LOAD_AUTONOMY, null);
+        String loadAutonomyWas = TrainControlUI.getPrefs().get(Preference.LOAD_AUTONOMY.key, null);
 
         Dismisser dialogs = null;
 
@@ -87,7 +88,8 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
 
             // RENAMED, as a locomotive sold since the file was written: standing, homed and on another station's list
             stands.getJSONObject("loc").put("name", GONE);
-            stands.put("home", GONE);
+            stands.put("home", GONE).put("homeFacing", "E");
+            stands.put("arrivedAlong", new org.json.JSONArray().put(new org.json.JSONArray().put("a").put("b")));
 
             org.json.JSONArray listed = points.getJSONObject(LISTED.toString()).getJSONArray("excludedLocs");
 
@@ -97,13 +99,13 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
 
             Files.write(file.toPath(), configuration.toString(4).getBytes(StandardCharsets.UTF_8));
 
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.AUTO_LOAD_AUTONOMY, true);
+            TrainControlUI.getPrefs().putBoolean(Preference.LOAD_AUTONOMY.key, true);
 
             int logBefore = loggedEntries().size();
 
             dialogs = Dismisser.start();
 
-            ui[0] = openTheWindow();
+            ui[0] = SandboxedWindow.openSettled();
 
             for (int wait = 0; wait < 200 && ui[0].getActiveDiagramConfiguration() == null; wait++)
             {
@@ -115,14 +117,18 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
             final AutonomySession session = ui[0].getAutonomySession();
 
             // GONE FROM THE SETUP: the train, its facing and arrival, its home, its name on the list
-            assertNull(session.getLocomotiveNameAt(STANDS), "the setup still stands " + GONE + ", a locomotive the database"
+            assertNull(session.trains().getLocomotiveNameAt(STANDS), "the setup still stands " + GONE + ", a locomotive the database"
                 + " does not hold, at " + STANDS + " after the start loaded it");
-            assertNull(session.getPointProperty(STANDS, "home"), "the setup still homes " + GONE + " at " + STANDS);
-            assertNull(session.getPointProperty(STANDS, "arrivedFrom"), "the setup kept the arrival of a train it no longer"
+            assertNull(session.stations().getPointProperty(STANDS, "home"), "the setup still homes " + GONE + " at " + STANDS);
+            assertNull(session.stations().getPointProperty(STANDS, "arrivedFrom"), "the setup kept the arrival of a train it no longer"
                 + " stands at " + STANDS);
-            assertNull(session.getPointProperty(STANDS, "facing"), "the setup kept the facing of a train it no longer"
+            assertNull(session.stations().getPointProperty(STANDS, "arrivedAlong"), "the setup kept the road of a train it no"
+                + " longer stands at " + STANDS);
+            assertNull(session.stations().getPointProperty(STANDS, "homeFacing"), "the setup kept which way " + GONE
+                + " faces at a home it no longer has at " + STANDS);
+            assertNull(session.stations().getPointProperty(STANDS, "facing"), "the setup kept the facing of a train it no longer"
                 + " stands at " + STANDS);
-            assertEquals(((org.json.JSONArray) session.getPointProperty(LISTED, "excludedLocs")).toList(), listedBefore,
+            assertEquals(((org.json.JSONArray) session.stations().getPointProperty(LISTED, "excludedLocs")).toList(), listedBefore,
                 "the list at " + LISTED + " still names " + GONE + ", or lost a locomotive the database holds");
 
             // AND EVERY READER WITH IT: the facing menu, the captions, the placements a build writes
@@ -141,17 +147,17 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
                 + " (OB-349)");
             assertNull(ui[0].stationCaptions().autonomyCaptionTextAt(STANDS), "the editor's caption at " + STANDS + " still names a train");
             assertNull(ui[0].stationCaptions().autonomyHomeAt(STANDS), "the home caption at " + STANDS + " still names " + GONE);
-            assertFalse(session.tilesWithALocomotive().contains(STANDS), "the setup's placements still include " + STANDS);
-            assertFalse(session.placementsAutonomyWillWrite().containsValue(GONE), "a build would still place " + GONE);
+            assertFalse(session.trains().tilesWithALocomotive().contains(STANDS), "the setup's placements still include " + STANDS);
+            assertFalse(session.trains().placementsAutonomyWillWrite().containsValue(GONE), "a build would still place " + GONE);
 
             // THE REST OF THE SQUARE KEPT, and a train the database does hold untouched
             assertTrue(session.getStore().getPointName(STANDS) != null && session.getStore().isStation(STANDS),
                 "the station at " + STANDS + " lost its name or stopped being a station with the train");
-            assertEquals(session.getPointProperty(STANDS, "maxTrainLength"), stands.opt("maxTrainLength"),
+            assertEquals(session.stations().getPointProperty(STANDS, "maxTrainLength"), stands.opt("maxTrainLength"),
                 "the station at " + STANDS + " lost its maximum train length with the train");
-            assertEquals(session.getLocomotiveNameAt(KEPT), "2-8-4 3505 SP", "a train the database holds was taken off "
+            assertEquals(session.trains().getLocomotiveNameAt(KEPT), "2-8-4 3505 SP", "a train the database holds was taken off "
                 + KEPT);
-            assertEquals(session.getPointProperty(KEPT, "home"), "2-8-4 3505 SP", "a home the database holds was taken"
+            assertEquals(session.stations().getPointProperty(KEPT, "home"), "2-8-4 3505 SP", "a home the database holds was taken"
                 + " off " + KEPT);
 
             // THE FILE NO LONGER NAMES IT
@@ -160,9 +166,9 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
 
             // SAID ONCE, IN THE LOG, with what it lost where - and no dialog
             String line = I18n.f("autosetup.ui.leftOutLine", GONE, String.join(", ",
-                I18n.f("autosetup.ui.leftOutStanding", session.describeTile(STANDS)),
-                I18n.f("autosetup.ui.leftOutHome", session.describeTile(STANDS)),
-                I18n.f("autosetup.ui.leftOutExcluded", session.describeTile(LISTED))));
+                I18n.f("autosetup.ui.leftOutStanding", session.stations().describeTile(STANDS)),
+                I18n.f("autosetup.ui.leftOutHome", session.stations().describeTile(STANDS)),
+                I18n.f("autosetup.ui.leftOutExcluded", session.stations().describeTile(LISTED))));
 
             List<String> naming = entriesNaming(GONE, logBefore);
 
@@ -182,7 +188,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
             // AN ORDINARY RELOAD, of a configuration given a home the database does not hold since
             final String later = "OB-349 Later";
 
-            SwingUtilities.invokeAndWait(() -> session.setHome(STANDS, later));
+            SwingUtilities.invokeAndWait(() -> session.trains().setHome(STANDS, later));
 
             int reloadBefore = loggedEntries().size();
 
@@ -190,7 +196,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
 
             AutonomySession reloaded = ui[0].getAutonomySession();
 
-            assertNull(reloaded.getPointProperty(STANDS, "home"), "a reload kept the home of " + later + ", a locomotive"
+            assertNull(reloaded.stations().getPointProperty(STANDS, "home"), "a reload kept the home of " + later + ", a locomotive"
                 + " the database does not hold");
 
             List<String> reloadNaming = entriesNaming(later, reloadBefore);
@@ -206,21 +212,21 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
             assertEquals(dialogs.naming(GONE).size(), 1, "the reload showed " + GONE + " again: " + dialogs.naming(GONE));
 
             // AND NOTHING AGAINST AN EMPTY DATABASE, which a missing or unread one would look like
-            java.util.Map<TileKey, String> standing = new java.util.LinkedHashMap<>(session.placementsAutonomyWillWrite());
+            java.util.Map<TileKey, String> standing = new java.util.LinkedHashMap<>(session.trains().placementsAutonomyWillWrite());
 
             assertFalse(standing.isEmpty(), "precondition: no train stands in the setup");
 
-            assertTrue(session.forgetLocomotivesNotIn("Main", java.util.Collections.<String>emptySet()).isEmpty(),
+            assertTrue(session.trains().forgetLocomotivesNotIn("Main", java.util.Collections.<String>emptySet()).isEmpty(),
                 "an empty database took trains out of the setup");
 
-            assertEquals(session.placementsAutonomyWillWrite(), standing, "an empty database changed the setup");
+            assertEquals(session.trains().placementsAutonomyWillWrite(), standing, "an empty database changed the setup");
         }
         finally
         {
             if (dialogs != null) dialogs.stop();
 
-            if (loadAutonomyWas == null) TrainControlUI.getPrefs().remove(TrainControlUI.AUTO_LOAD_AUTONOMY);
-            else TrainControlUI.getPrefs().put(TrainControlUI.AUTO_LOAD_AUTONOMY, loadAutonomyWas);
+            if (loadAutonomyWas == null) TrainControlUI.getPrefs().remove(Preference.LOAD_AUTONOMY.key);
+            else TrainControlUI.getPrefs().put(Preference.LOAD_AUTONOMY.key, loadAutonomyWas);
 
             if (ui[0] != null)
             {
@@ -266,11 +272,11 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
             sandboxed.sandbox().withNoTrains().standing(STANDS, "75 407 DB", "E", "W")
                 .standing(KEPT, "2-8-4 3505 SP", "E", "N");
 
-            ui[0] = sandboxed.hold(openTheWindow());
+            ui[0] = sandboxed.hold(SandboxedWindow.openSettled());
 
             AutonomySession session = ui[0].getAutonomySession();
 
-            org.json.JSONObject bundle = session.getStore().exportBundle("Main");
+            org.json.JSONObject bundle = session.getStore().bundles().exportBundle("Main");
 
             assertNotNull(bundle, "precondition: the frozen railway has no configuration Main to export");
 
@@ -319,14 +325,14 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
             String told = said.get(shown);
 
             assertTrue(told.contains(I18n.f("autosetup.ui.leftOutLine", GONE, String.join(", ",
-                I18n.f("autosetup.ui.leftOutStanding", session.describeTile(STANDS)),
-                I18n.f("autosetup.ui.leftOutHome", session.describeTile(STANDS))))), "the import's dialog does not say "
-                + GONE + " stood and was homed at " + session.describeTile(STANDS) + ": " + told);
+                I18n.f("autosetup.ui.leftOutStanding", session.stations().describeTile(STANDS)),
+                I18n.f("autosetup.ui.leftOutHome", session.stations().describeTile(STANDS))))), "the import's dialog does not say "
+                + GONE + " stood and was homed at " + session.stations().describeTile(STANDS) + ": " + told);
 
             for (String one : sold)
             {
                 assertTrue(told.contains(I18n.f("autosetup.ui.leftOutLine", one,
-                    I18n.f("autosetup.ui.leftOutExcluded", session.describeTile(LISTED)))), "the import's dialog does not"
+                    I18n.f("autosetup.ui.leftOutExcluded", session.stations().describeTile(LISTED)))), "the import's dialog does not"
                     + " name " + one + ": " + told);
             }
 
@@ -400,7 +406,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
 
             Files.write(file.toPath(), old.toString(2).getBytes(StandardCharsets.UTF_8));
 
-            ui[0] = sandboxed.hold(openTheWindow());
+            ui[0] = sandboxed.hold(SandboxedWindow.openSettled());
 
             int logBefore = loggedEntries().size();
 

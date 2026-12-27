@@ -113,7 +113,8 @@ public final class SetupDump
 
             writeText(new File(out, "railway.json"), railway.toJSON());
 
-            session.captureFromLayout(railway.toJSON());
+            Object fold = whatFolds(session);
+            fold.getClass().getMethod("captureFromLayout", String.class).invoke(fold, railway.toJSON());
             session.save();
 
             copyTree(files, new File(out, "saved-captured"));
@@ -168,6 +169,14 @@ public final class SetupDump
         {
             sandbox.close();
         }
+    }
+
+    /** What holds the exit's capture, by name: the session in builds before FR-343's AS8, its `fold()` since. */
+    private static Object whatFolds(AutonomySession session) throws Exception
+    {
+        boolean since = Arrays.stream(AutonomySession.class.getMethods()).anyMatch(m -> m.getName().equals("fold"));
+
+        return since ? AutonomySession.class.getMethod("fold").invoke(session) : session;
     }
 
     /** The railway this text builds, or null, having said why in the dump. */
@@ -605,7 +614,7 @@ public final class SetupDump
 
         List<String> findings = new ArrayList<>();
 
-        for (AutonomyChecks.Finding finding : session.check()) findings.add(said(finding));
+        for (AutonomyChecks.Finding finding : session.checks().check()) findings.add(said(finding));
 
         Collections.sort(findings);
 
@@ -638,7 +647,7 @@ public final class SetupDump
             points.add(String.join(" ", "point", canonical(p.toJSON()), "terminus=" + p.isTerminus(),
                 "reversing=" + p.isReversing(), "active=" + p.isActive(), "auto=" + p.isAutoDestination(),
                 "block=" + p.getBlock(), "sendable=" + railway.isSendableDestination(p),
-                "stationSquare=" + railway.isAStationSquare(p), "reach=" + railway.canReachAnyDestination(p)));
+                "stationSquare=" + railway.journeys().isAStationSquare(p), "reach=" + railway.standingTrains().canReachAnyDestination(p)));
         }
 
         lines.addAll(points);
@@ -716,7 +725,7 @@ public final class SetupDump
                     seed(loc.getName() + from.getName());
 
                     offerLines.println(loc.getName() + " at " + from.getName() + " cannot start: "
-                        + railway.explainCannotStart(loc) + " / by hand " + railway.explainCannotStart(loc, true));
+                        + railway.explainCannotStart(loc) + " / by hand " + railway.explanations().explainCannotStart(loc, true));
 
                     offerLines.println("  autonomy " + railway.explainDestinations(loc, false));
                     offerLines.println("  by hand " + railway.explainDestinations(loc, true));
@@ -834,7 +843,7 @@ public final class SetupDump
                 List<Edge> picked = i % 2 == 0 ? null : railway.pickPath(loc);
 
                 boolean arrived = picked != null ? railway.executePath(picked, loc, 50, null)
-                    : railway.executePathByHand(offers.get(chosen), loc, 50, Layout.ALWAYS_REVERSE, -1);
+                    : railway.journeys().executePathByHand(offers.get(chosen), loc, 50, Layout.ALWAYS_REVERSE, -1);
 
                 if (picked != null) chosen = namesOf(picked);
 

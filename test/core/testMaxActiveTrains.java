@@ -9,8 +9,9 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Reflect;
+import support.Settle;
+import support.TrackPlan;
 
 /**
  * The limit on how many trains may be out at once is a limit, not a suggestion.
@@ -39,42 +40,8 @@ public class testMaxActiveTrains
     }
 
     /**
-     * A second train is refused while the first has locked a route but has not yet set off; the routes do not touch, so
-     * only the cap can say no.
-     */
-    @Test
-    public void testATrainThatHasClaimedARouteCounts() throws Exception
-    {
-        Layout layout = twoSeparateRoutes();
-
-        layout.setMaxActiveTrains(1);
-
-        Locomotive first = model.getLocByName(model.getLocList().get(0));
-        Locomotive second = model.getLocByName(model.getLocList().get(1));
-
-        // running, with nothing to run: the cap is only enforced during autonomous operation, and
-        // this layout has no locomotives assigned, so no threads start
-        layout.runLocomotives();
-
-        try
-        {
-            assertTrue(layout.configureAndLockPath(routeOne(layout), first),
-                "the first train's route should lock - if this fails the rest proves nothing");
-
-            assertFalse(layout.isPathClear(routeTwo(layout), second, false),
-                "a second train was allowed out under a cap of one, because the first had locked its "
-                + "route and was still waiting for its accessories to confirm - which is seconds, not "
-                + "microseconds.  The cap counted only trains already registered as running");
-        }
-        finally
-        {
-            layout.stopLocomotives();
-        }
-    }
-
-    /**
-     * And a cap of two still lets the second train out: a fix that simply refused the second train would pass the test
-     * above and halve the railway.
+     * A cap of two still lets the second train out: a fix that simply refused the second train would pass a claim that
+     * asks only for the refusal, and halve the railway.
      */
     @Test
     public void testTheCapStillAllowsWhatItAllows() throws Exception
@@ -157,11 +124,11 @@ public class testMaxActiveTrains
         Locomotive first = model.getLocByName(model.getLocList().get(0));
         Locomotive second = model.getLocByName(model.getLocList().get(1));
 
-        // NOT RUNNING is the whole fixture: nothing else differs from testATrainThatHasClaimedARouteCounts, which
-        // asserts the opposite answer.
+        // NOT RUNNING is the whole fixture: during a run the same second train is refused, as
+        // testAHandSendDuringARunIsNotRefusedByTheCap asserts.
         assertFalse(layout.isAutoRunning(),
             "the layout came up already running, so this is the autonomy case again and the claim"
-            + " below is a copy of testATrainThatHasClaimedARouteCounts asserting the reverse");
+            + " below is the reverse of what testAHandSendDuringARunIsNotRefusedByTheCap asserts");
 
         try
         {
@@ -187,7 +154,8 @@ public class testMaxActiveTrains
      * one reached by the first train's claim, and the second sent by hand down a route that touches nothing: it
      * arrives.
      *
-     * MUTATION: let the cap refuse a train on a hand send again, and this fails.
+     * MUTATION: let the cap refuse a train on a hand send again, and this fails; or leave the routes claimed but not
+     * yet driven out of `trainsUnderway`, and the cap refuses nothing.
      */
     @Test
     public void testAHandSendDuringARunIsNotRefusedByTheCap() throws Exception
@@ -216,7 +184,7 @@ public class testMaxActiveTrains
             assertFalse(layout.isPathClear(routeTwo(layout), second, false), "precondition: the cap does not refuse the"
                 + " second train for the run, so a hand send's exemption asks nothing");
 
-            assertTrue(layout.executePathByHand(routeTwo(layout), second, 30, Layout.ALWAYS_REVERSE, -1), "a train sent by"
+            assertTrue(layout.journeys().executePathByHand(routeTwo(layout), second, 30, Layout.ALWAYS_REVERSE, -1), "a train sent by"
                 + " hand while a run is going was refused by the cap on trains out (" + Layout.getLastError() + ") - a hand"
                 + " send is neither counted nor refused (behaviour.md 1)");
         }
@@ -326,8 +294,8 @@ public class testMaxActiveTrains
     private static Layout twoSeparateRoutes() throws Exception
     {
         // The four sensors clear first: the tests share them, and a train an earlier test sent clears its arrival's
-        // sensor from its own thread a moment after that test has ended.
-        long until = System.currentTimeMillis() + 5000;
+        // sensor from its own thread up to 5 seconds after it arrived.
+        long until = System.currentTimeMillis() + 15000;
 
         for (int sensor = 190; sensor <= 193; sensor++)
         {
@@ -355,5 +323,64 @@ public class testMaxActiveTrains
     private static List<Edge> routeTwo(Layout layout)
     {
         return Arrays.asList(layout.getEdge("CAP_c", "CAP_d"));
+    }
+
+    /**
+     * Trains that share track take turns when the minimum delay is 0 (OB-790): neither of two trains over one crossing
+     * goes four times in a row, as the one that arrives would by choosing again before the other looks.
+     *
+     * MUTATION: in `Layout.runLocomotive`, delay by `getMinDelay() * 1000` after a trip whatever the minimum is, and it
+     * fails without a maximum; in `Layout.pickPath`, wait `delay(minDelay, maxDelay)` whatever the minimum is, and with one.
+     */
+    @Test(dataProvider = "maximumDelays", timeOut = 120000)
+    public void testTrainsThatShareTrackTakeTurnsWithoutADelay(int maximum) throws Exception
+    {
+        final TrackPlan plan = TrackPlan.on(model, 47700).stations("TT A1", "TT A2", "TT A3", "TT A4", "TT B1", "TT B2",
+            "TT B3", "TT B4").unsensed("TT M");
+
+        for (String station : new String[] {"TT A1", "TT A2", "TT A3", "TT A4", "TT B1", "TT B2", "TT B3", "TT B4"})
+        {
+            plan.rail(station, "TT M").rail("TT M", station);
+        }
+
+        final Layout layout = plan.simulated();
+        final List<String> order = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+
+        layout.setMinDelay(0);
+        layout.setMaxDelay(maximum);
+
+        for (int i = 1; i <= 2; i++)
+        {
+            Locomotive train = model.newMM2Locomotive("TT train " + i, 73 + i);
+
+            train.setReversible(true);
+            train.setPreferredSpeed(40);
+            train.setCallback(Layout.CB_ROUTE_START, loc -> order.add(loc.getName()));
+            assertTrue(layout.moveLocomotive(train.getName(), "TT A" + i, false), "precondition: not placed");
+        }
+
+        layout.runLocomotives();
+
+        try
+        {
+            assertTrue(Settle.until(() -> order.size() >= 16, 90000), "precondition: too few trips: " + order);
+        }
+        finally
+        {
+            layout.stopLocomotives();
+            Settle.idle(layout, 30000);
+        }
+
+        for (int at = 3; at < order.size(); at++)
+        {
+            assertTrue(new java.util.HashSet<>(order.subList(at - 3, at + 1)).size() > 1,
+                "one train went four times in a row while the other waited: " + order);
+        }
+    }
+
+    @org.testng.annotations.DataProvider
+    public static Object[][] maximumDelays()
+    {
+        return new Object[][] {{0}, {2}};
     }
 }

@@ -18,8 +18,8 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.CommandRow;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.RouteEditorWindow;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -232,8 +232,9 @@ public class testBuildingARouteByHand
         final int exitSwitch = switchAt(model(), 40);
         final int sidingSwitch = switchAt(model(), exitSwitch + 1);
 
-        final String unaddressed = I18n.f("route.ui.frameRowNumberIsWrong", "1", I18n.f("route.ui.frameNotAnAddress",
-            "0 (" + org.traincontrol.base.Accessory.DEFAULT_IMPLICIT_PROTOCOL + ")"));
+        final String unaddressed = I18n.f("route.ui.frameRowNumberIsWrong", "1", I18n.t("route.ui.frameNoAddressYet"));
+        final String notAnAddress = I18n.f("route.ui.frameRowNumberIsWrong", "1", I18n.f("route.ui.frameNotAnAddress",
+            "9999 (" + org.traincontrol.base.Accessory.DEFAULT_IMPLICIT_PROTOCOL + ")"));
         final String noSensor = I18n.t("route.ui.frameAutomaticNeedsSensor");
 
         final RouteEditorWindow frame = addRoute(SIDING);
@@ -256,6 +257,12 @@ public class testBuildingARouteByHand
                 + " with no address and the missing sensor: " + first);
             assertTrue(frame.isShowing(), "Go Back and Fix closed the editor");
             assertNull(model().getRoute(SIDING), "a refused Save made the route anyway");
+
+            // An address past the last one is named, as ever
+            type(commands, 0, COMMAND_TARGET, "9999");
+            String high = refusal(frame);
+            assertTrue(high.contains(notAnAddress) && !high.contains(unaddressed), "Save's refusal should name the address"
+                + " that cannot be used: " + high);
 
             type(commands, 0, COMMAND_TARGET, String.valueOf(exitSwitch));
 
@@ -400,12 +407,7 @@ public class testBuildingARouteByHand
 
     private static void refresh()
     {
-        Components.onTheEventThread(() ->
-        {
-            ui().routeListPanel().refreshRouteList();
-
-            return null;
-        });
+        Components.run(() -> ui().routeListPanel().refreshRouteList());
 
         Components.settle();
     }
@@ -583,21 +585,17 @@ public class testBuildingARouteByHand
                 + " Add Command did");
 
             // Back to the top with the first row chosen, as a user looking there when the capture comes
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 if (commands.isEditing()) commands.getCellEditor().cancelCellEditing();
 
                 commands.changeSelection(0, COMMAND_KIND, false, false);
-
-                return null;
             });
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 frame.appendCommand(RouteCommand.RouteCommandAccessory(31, Accessory.accessoryDecoderType.MM2, true)
                     .toLine(null));
-
-                return null;
             });
             Components.settle();
 
@@ -662,12 +660,10 @@ public class testBuildingARouteByHand
 
             assertSame(support.Keys.focusOwnerOf(frame), field, "precondition: the keyboard is in the route's name");
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 frame.appendCommand(RouteCommand.RouteCommandAccessory(2, Accessory.accessoryDecoderType.MM2, false)
                     .toLine(null));
-
-                return null;
             });
             Components.settle();
 

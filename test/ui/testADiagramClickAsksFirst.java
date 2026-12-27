@@ -1,6 +1,5 @@
 package ui;
 
-import java.awt.event.MouseEvent;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -20,8 +19,8 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
@@ -117,14 +116,12 @@ public class testADiagramClickAsksFirst
     {
         Mouse.closeMenus();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (java.awt.Window window : java.awt.Window.getWindows())
             {
                 if (window instanceof JDialog && window.isShowing()) window.dispose();
             }
-
-            return null;
         });
 
         Layout layout = model.getAutoLayoutIfLoaded();
@@ -198,7 +195,8 @@ public class testADiagramClickAsksFirst
 
         assertTrue(Components.waitFor(() -> turnout.isSwitched() != was, PATIENCE_MS), "Proceed did not throw it");
 
-        assertTrue(accessoryCommandsSince(mark) >= 1, "the turnout's command was not sent");
+        assertTrue(Components.waitFor(() -> accessoryCommandsSince(mark) >= 1, PATIENCE_MS),
+            "the turnout's command was not sent");
         assertEquals(systemCommandsSince(mark, CS2Message.CMD_SYSSUB_GO), 0, "Proceed turned the power on");
         assertFalse(model.getPowerState(), "the power came on");
     }
@@ -206,7 +204,7 @@ public class testADiagramClickAsksFirst
     /**
      * Turn Power On & Proceed sends the power on first, then throws the turnout.
      *
-     * MUTATION: drop `tcUI.getModel().go()` from the worker and the power stays off.
+     * MUTATION: drop `model.go()` from `TrackPower.turnOn` and `turnOnToSwitch` and the power stays off.
      */
     @Test
     public void testTurnPowerOnAndProceedDoesBoth() throws Exception
@@ -258,7 +256,8 @@ public class testADiagramClickAsksFirst
             assertEquals(answering.asked(), Collections.emptyList(), "a click with the power on asked a question");
         }
 
-        assertTrue(accessoryCommandsSince(mark) >= 1, "the turnout's command was not sent");
+        assertTrue(Components.waitFor(() -> accessoryCommandsSince(mark) >= 1, PATIENCE_MS),
+            "the turnout's command was not sent");
     }
 
     // ---------------------------------------------------------------- the protecting signal
@@ -307,7 +306,8 @@ public class testADiagramClickAsksFirst
 
         assertTrue(Components.waitFor(() -> !signal.isSwitched(), PATIENCE_MS), "OK did not set the signal green");
 
-        assertTrue(accessoryCommandsSince(mark) >= 1, "the signal's command was not sent");
+        assertTrue(Components.waitFor(() -> accessoryCommandsSince(mark) >= 1, PATIENCE_MS),
+            "the signal's command was not sent");
     }
 
     /**
@@ -424,7 +424,7 @@ public class testADiagramClickAsksFirst
 
         assertTrue(model.isAutonomyRunning(), "precondition: autonomy is running");
 
-        assertTrue(layout.clearsProtection(signal, true), "precondition: green would clear the protection");
+        assertTrue(layout.locks().clearsProtection(signal, true), "precondition: green would clear the protection");
 
         return signal;
     }

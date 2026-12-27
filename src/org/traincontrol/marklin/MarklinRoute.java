@@ -1,9 +1,9 @@
 package org.traincontrol.marklin;
 
+import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.LayoutLabel;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -35,7 +35,7 @@ public class MarklinRoute extends Route
     // ConcurrentHashMap-backed set: addTile is called from the EDT as track diagram windows open,
     // while updateTiles iterates and prunes from a Central Station message thread.  A plain HashSet
     // threw ConcurrentModificationException there, silently killing the thread mid-refresh.
-    private final Set<LayoutLabel> tiles;
+    private final Set<DeviceTile> tiles;
     
     // Extra delay between route commands
     // Floor under any delay a command carries; public so the editor can raise a smaller typed value to it.
@@ -243,10 +243,10 @@ public class MarklinRoute extends Route
      */
     public void updateTiles()
     {        
-        Iterator<LayoutLabel> i = this.tiles.iterator();
+        Iterator<DeviceTile> i = this.tiles.iterator();
         while (i.hasNext())
         {
-            LayoutLabel nxtTile = i.next();
+            DeviceTile nxtTile = i.next();
             nxtTile.updateImage(false);
 
             if (!nxtTile.isParentVisible())
@@ -260,12 +260,10 @@ public class MarklinRoute extends Route
      * Adds a UI tile to be updated whenever a CS2 event fires
      */
     @Override
-    public void addTile(LayoutLabel l)//, boolean dynamic)
+    public void addTile(DeviceTile l)//, boolean dynamic)
     {   
-        // The labels this one replaces go now; nothing else can drop them on the main window
-        // (LayoutLabel.forgetReplaced).
-        LayoutLabel.forgetReplaced(this.tiles, l);
-
+        // The tiles this one replaces go now; nothing else can drop them on the main window.
+        DeviceTile.forgetReplaced(this.tiles, l);
         this.tiles.add(l);
     }
     
@@ -455,13 +453,13 @@ public class MarklinRoute extends Route
 
         // Each with the setting its path holds it at.  Adam: "make sure the code allows switching to the correct (same)
         // setting that autonomy is using"
-        java.util.Map<Accessory, Boolean> locked = railway.getActiveAccSettings();
+        java.util.Map<Accessory, Boolean> locked = railway.locks().getActiveAccSettings();
 
         if (locked == null) return null;
 
         // The signals protecting squares somebody is standing on, which getActiveAccs cannot see: a protecting signal
         // is usually driven separately, by occupancy, so a route could turn a platform's signal green with a train
-        // standing at it.  The rule lives in `Layout.protectsAnOccupiedSquare`.
+        // standing at it.  The rule lives in `PathLocks.protectsAnOccupiedSquare`.
 
         // By address AND protocol, which is how the route names it and how the station resolves it -
         // a bare address is ambiguous across decoder types on this railway.
@@ -487,11 +485,11 @@ public class MarklinRoute extends Route
         // protection may have set it red for a train standing beside another path's.
         boolean heldGreenAndShowing = Boolean.FALSE.equals(locked.get(accessory)) && !accessory.isSwitched();
 
-        if (!rc.getSetting() && railway.protectsAnOccupiedSquare(accessory) && !heldGreenAndShowing)
+        if (!rc.getSetting() && railway.locks().protectsAnOccupiedSquare(accessory) && !heldGreenAndShowing)
         {
             // Standing, or only reserved: a locked path reserves every point along it, so a platform holds this signal
             // red before any train is at it.  The refusal is the same either way; only what it says differs.
-            return new String[] {accessory.getName(), railway.protectsAStandingTrain(accessory)
+            return new String[] {accessory.getName(), railway.locks().protectsAStandingTrain(accessory)
                 ? "route.refusedSignalProtectingOccupiedPlatform" : "route.refusedSignalProtectingReservedPlatform"};
         }
 
@@ -1055,8 +1053,8 @@ public class MarklinRoute extends Route
     public static MarklinRoute fromJSON(JSONObject jsonObject, MarklinControlStation network)
     {
         String name = jsonObject.getString("name");
-        int id = Math.abs(jsonObject.getInt("id"));
-        int s88 = Math.abs(jsonObject.optInt("s88", 0));
+        int id = magnitude(jsonObject.getLong("id"));
+        int s88 = magnitude(jsonObject.optLong("s88", 0));
         boolean enabled = jsonObject.getBoolean("auto");
 
         // Defaults to CLEAR_THEN_OCCUPIED, the same default the simple constructor documents.  This was
@@ -1088,6 +1086,12 @@ public class MarklinRoute extends Route
         }
 
         return new MarklinRoute(network, name, id, routeCommands, s88, triggerType, enabled, conditionExpression);
+    }
+
+    /** A route file's id or sensor as fromJSON reads it: its absolute value, capped to the int range (OB-605). */
+    static int magnitude(long number)
+    {
+        return (int) Math.min(Math.abs(number), Integer.MAX_VALUE);
     }
     
     /**

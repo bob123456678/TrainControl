@@ -12,13 +12,14 @@ import javax.swing.Timer;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.util.TypedText;
+import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
 public class LayoutEditorAddressPopup extends javax.swing.JPanel
 {
-    private final TrainControlUI tcui;
+    private final LayoutEditor.Main tcui;
     private final LayoutDiagramComponent lc;
 
     /** The page this square is on, so a link cannot be offered it.  May be null. */
@@ -27,7 +28,7 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
     /**
      * Creates new form LayourEditorAddressPopup
      */
-    public LayoutEditorAddressPopup(LayoutDiagramComponent lc, TrainControlUI tcui)
+    public LayoutEditorAddressPopup(LayoutDiagramComponent lc, LayoutEditor.Main tcui)
     {
         this(lc, tcui, null);
     }
@@ -39,7 +40,7 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
      * @param tcui the window
      * @param onPage the name of the page this square is on, so a link is not offered it; null to offer every page
      */
-    public LayoutEditorAddressPopup(LayoutDiagramComponent lc, TrainControlUI tcui, String onPage)
+    public LayoutEditorAddressPopup(LayoutDiagramComponent lc, LayoutEditor.Main tcui, String onPage)
     {
         initComponents();
 
@@ -156,7 +157,10 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
         {
             if (lc.isRoute())
             {
-                this.addressSelector.setSelectedItem(addRouteId(tcui.getModel().getRoute(Integer.parseInt(addr))));
+                Route route = tcui.getModel().getRoute(Integer.parseInt(addr));
+                // A route that is gone shows as such, as a link's page does (OB-644)
+                if (route == null) this.addressSelector.insertItemAt(NO_PAGE, 0);
+                this.addressSelector.setSelectedItem(route == null ? NO_PAGE : addRouteId(route));
             }
             else if (lc.isLink())
             {
@@ -207,6 +211,8 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
         {
             if (lc.isRoute() && this.addressSelector.getSelectedItem() != null)
             {
+                // The square as it was
+                if (NO_PAGE.equals(addressSelector.getSelectedItem())) return Integer.toString(lc.getLogicalAddress());
                 return extractRouteId(this.addressSelector.getSelectedItem().toString());
             }
             else if (lc.isLink())
@@ -266,8 +272,8 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
     }
 
     /**
-     * The combo entry that means a link points at no page.  Compared BY REFERENCE where it is read, so a page cannot
-     * collide with it by being called "(none)": the combo is given this very object.
+     * The combo entry that means a link points at no page, or that a square's route is gone.  A link's is compared BY
+     * REFERENCE, so a page cannot collide with it by being called "(none)": the combo is given this very object.
      */
     private static final String NO_PAGE = I18n.t("autosetup.ui.labelNone");
 
@@ -296,8 +302,8 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
     boolean ask(Component over)
     {
         while (JOptionPane.showOptionDialog(over, this, I18n.t("layout.ui.editAddress"), JOptionPane.OK_CANCEL_OPTION,
-            JOptionPane.PLAIN_MESSAGE, null, TrainControlUI.OK_CANCEL_OPTS, TrainControlUI.OK_CANCEL_OPTS[0])
-            == JOptionPane.OK_OPTION)
+            JOptionPane.PLAIN_MESSAGE, null, WrappingOptionPaneUI.OK_CANCEL_OPTS,
+            WrappingOptionPaneUI.OK_CANCEL_OPTS[0]) == JOptionPane.OK_OPTION)
         {
             String why = refusal();
             if (why == null) return true;
@@ -445,8 +451,8 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
     }// </editor-fold>//GEN-END:initComponents
 
     private void addressKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_addressKeyReleased
-        TrainControlUI.validateInt(evt, false);
-        TrainControlUI.limitLength(evt, 5);
+        TypedText.validateInt(evt, false);
+        TypedText.limitLength(evt, 5);
     }//GEN-LAST:event_addressKeyReleased
 
     private void addressAncestorAdded(javax.swing.event.AncestorEvent evt) {//GEN-FIRST:event_addressAncestorAdded

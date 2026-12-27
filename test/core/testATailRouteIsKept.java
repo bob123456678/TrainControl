@@ -1,5 +1,6 @@
 package core;
 
+import org.traincontrol.gui.autonomy.RunningLayoutSync;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -99,7 +100,7 @@ public class testATailRouteIsKept
 
         assertTrue(built.isValid(), "precondition: the regenerated layout does not load: " + built.getInvalidReason());
 
-        TrainControlUI.putTheTrainsBack(built, standing, null);
+        RunningLayoutSync.putTheTrainsBack(built, standing, null);
 
         Map<Edge, Locomotive> covered = built.edgesCoveredByStandingTrains();
 
@@ -144,7 +145,7 @@ public class testATailRouteIsKept
 
     /**
      * A -> J -> S with C -> J, every edge measured, the platform's approach at one; a three-unit train standing at S
-     * having driven A -> J -> S.  The arrival is written as the arrival writes it (`Layout.executePath`);
+     * having driven A -> J -> S.  The arrival is written as the arrival writes it (`Journeys.executePath`);
      * `testATailFollowsTheRouteItCameIn` is the claim that a real run writes exactly that.
      */
     private static Layout aTrainThatDroveAToS(int s88) throws Exception
@@ -165,7 +166,7 @@ public class testATailRouteIsKept
         path.add(built.getEdge("TK_A", "TK_J"));
         path.add(built.getEdge("TK_J", "TK_S"));
 
-        s.setArrivedFrom(built.entrySideOf(built.getEdge("TK_J", "TK_S"), s));
+        s.setArrivedFrom(built.standingTrains().entrySideOf(built.getEdge("TK_J", "TK_S"), s));
         s.setArrivedAlong(path);
 
         loc.setTrainLength(3);

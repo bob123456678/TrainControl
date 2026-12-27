@@ -239,7 +239,7 @@ public class testLayoutEditorBulkEdits
 
     /**
      * A paste that overlaps the squares it was cut from still carries all of them: pasteSelection places its tiles
-     * first, so an origin that is also a LANDING was refilled before cutMoves looked, and its setup was forgotten as
+     * first, so an origin that is also a LANDING was refilled before the paste looked, and its setup was forgotten as
      * built-over.  Two stations one square apart cover both the landing case and the ordinary one.
      */
     @Test
@@ -269,7 +269,7 @@ public class testLayoutEditorBulkEdits
 
             assertTrue(session.getStore().isStation(at(page, 5, 5)),
                 "the LOWER station did not arrive.  Its origin square (5,4) is also where the upper "
-                + "one landed, so the paste had already refilled it by the time cutMoves asked "
+                + "one landed, so the paste had already refilled it by the time it asked "
                 + "whether it was empty - and a refilled origin is a landing, so its setup was then "
                 + "forgotten as built over rather than carried (RC-A6)");
 
@@ -279,35 +279,68 @@ public class testLayoutEditorBulkEdits
     }
 
     /**
-     * Undo after a shrink does not put a station's name back outside the page: the page SIZE is not part of an undo
-     * entry, so the restored caption would be present in the setup, never drawn, with no square to click to remove it.
+     * Undo after a shrink puts a station's name back with the row it stood in (OB-670), never outside the page: there it
+     * would be present in the setup, never drawn, with no square to click to remove it.
      */
     @Test
-    public void testUndoingAShrinkDoesNotRestoreACaptionOffThePage() throws Exception
+    public void testUndoingAShrinkRestoresACaptionWithItsRow() throws Exception
     {
         withEditor("tc-shrink-undo", (editor, session, page) ->
         {
-            // On the last row, which is what the shrink takes away.
-            session.setCaption(at(page, 3, 15), at(page, 5, 3));
+            // On the last row, which is what the shrink takes away: at the smallest size it takes none (OB-671)
+            editor.addRowsAndColumns(1, 0);
+            session.captions().setCaption(at(page, 3, 16), at(page, 5, 3));
 
             // THE CAPTION IS THERE BEFORE THE SHRINK, or the absence below means nothing
-            assertEquals(session.captionsOnPage(page).get(at(page, 3, 15)), at(page, 5, 3),
+            assertEquals(session.captions().captionsOnPage(page).get(at(page, 3, 16)), at(page, 5, 3),
                 "precondition: the caption was not set on the last row, so its absence after the undo shows nothing");
 
             editor.shrinkEdges();
 
+            assertFalse(session.captions().captionsOnPage(page).containsKey(at(page, 3, 16)),
+                "the shrink left the station name on a square the page no longer has (LE-B1)");
+
             editor.undo();
+
+            assertEquals(editor.getMarklinLayout().getSy(), 17, "undo did not give the page its last row back, so the name"
+                + " put back would stand off the page (RC-B1)");
         }, (session, page) ->
         {
-            assertFalse(session.captionsOnPage(page).containsKey(at(page, 3, 15)),
-                "undo put the station name back on a square the page no longer has - present in the "
-                + "setup, never drawn, and with nowhere left to click to remove it, which is the whole "
-                + "of LE-B1 reached through undo instead of through the shrink (RC-B1)");
+            assertEquals(session.captions().captionsOnPage(page).get(at(page, 3, 16)), at(page, 5, 3),
+                "undo did not put the station name back with its row");
         });
     }
 
     /**
-     * A cut still carries its setup when the paste is not the very next thing the user does: `clipboardWasCut` is the
+     * "-" takes a station's name away only with its square: at the smallest size it does nothing, and on a page only wider
+     * than that it takes the last column's name and leaves the last row's (OB-671).
+     *
+     * MUTATION: in `shrinkEdges`, make `rows` one less whatever the size, or leave out the early `return`.
+     */
+    @Test
+    public void testAShrinkTakesNoCaptionWhoseSquareStays() throws Exception
+    {
+        withEditor("tc-shrink-smallest", (editor, session, page) ->
+        {
+            session.getStore().setCaption(at(page, 3, 15), at(page, 5, 3));
+            session.getStore().setCaption(at(page, 20, 3), at(page, 5, 3));
+
+            editor.shrinkEdges();
+
+            assertEquals(session.captions().captionsOnPage(page).size(), 2, "names left at the smallest size");
+            assertFalse(editor.canUndo(), "an undo step for a page that got no smaller");
+
+            editor.addRowsAndColumns(0, 1);
+            session.getStore().setCaption(at(page, 21, 3), at(page, 5, 3));
+            editor.shrinkEdges();
+
+            assertEquals(editor.getMarklinLayout().getSx(), 21, "precondition: the page got no narrower");
+        }, (session, page) -> assertEquals(session.captions().captionsOnPage(page).keySet(),
+            new java.util.HashSet<>(Arrays.asList(at(page, 3, 15), at(page, 20, 3))), "names left after the last column went"));
+    }
+
+    /**
+     * A cut still carries its setup when the paste is not the very next thing the user does: the held group's `cut` is the
      * only thing that carries a group cut's setup, and an edit between the halves must not turn the move into a
      * delete-and-lose.  A source scan cannot see this, since what is wrong is the order.
      */
@@ -368,11 +401,12 @@ public class testLayoutEditorBulkEdits
     }
 
     /**
-     * A paste that carried nothing does not use up the cut: `cutMoves` returns an empty map after an undo or on another
-     * page, and clearing `clipboardWasCut` then destroyed the setup the next paste should carry.  One square, not a
+     * A paste that carried nothing does not use up the cut: nothing moves after an undo or on another page, and clearing
+     * the group's `cut` then destroyed the setup the next paste should carry.  One square, not a
      * column, because `emptyCutOrigins` counts a column's never-occupied squares as vacated.
      *
-     * MUTATION: clearing `clipboardWasCut` unconditionally fails this.
+     * MUTATION: `LayoutEditorSelection.keepsItsOwn` always false fails this.  Clearing the group's `cut` at every paste
+     * fails `ui.testLeavingWithUnsavedWork.testACutStationBuiltOverWaitsForItsOwnPage`, which pastes on another page first.
      */
     @Test
     public void testAPasteThatCarriedNothingDoesNotUseUpTheCut() throws Exception
@@ -409,7 +443,7 @@ public class testLayoutEditorBulkEdits
             assertTrue(session.getStore().isStation(at(page, 5, 3)),
                 "pasting the square back where it came from destroyed its setup.  The paste before "
                 + "it carried nothing - undo had put the track back on the origin - but it spent "
-                + "clipboardWasCut all the same, so this paste took the else branch and called "
+                + "the cut all the same, so this paste took the else branch and called "
                 + "forgetBuiltOver on the square the block came from (SVN-B11)");
         });
     }
@@ -419,7 +453,7 @@ public class testLayoutEditorBulkEdits
      * tile, since a square that was always empty answers "empty now" whether or not the cut was undone.  One assertion,
      * not two: a second (the station did not travel to `9,3`) no implementation can make false.
      *
-     * MUTATION: dropping the `clipboardCutHadTiles` check from `emptyCutOrigins` fails this.
+     * MUTATION: `LayoutEditorSelection.keepsItsOwn` always false fails this.
      */
     @Test
     public void testAnUndoneCutIsNotStillOutstandingOnItsEmptySquares() throws Exception
@@ -481,20 +515,8 @@ public class testLayoutEditorBulkEdits
 
             model = support.TestStation.simulatedInDebug();
 
-            final org.traincontrol.marklin.MarklinControlStation finalModel = model;
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    ui[0] = new org.traincontrol.gui.TrainControlUI();
-                    ui[0].setViewListener(finalModel, new java.util.concurrent.CountDownLatch(1));
-                }
-                catch (Exception e)
-                {
-                    throw new RuntimeException(e);
-                }
-            });
+            javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new org.traincontrol.gui.TrainControlUI());
+            support.SandboxedWindow.wire(ui[0], model);
 
             java.io.File autonomyFolder = java.nio.file.Files.createTempDirectory(folder).toFile();
 
@@ -515,7 +537,7 @@ public class testLayoutEditorBulkEdits
             session.getStore().setStation(at(page, 5, 3), true);
             session.getStore().setPointName(at(page, 5, 3), "Cut And Carried");
 
-            Reflect.set(org.traincontrol.gui.TrainControlUI.class, ui[0], "autonomySession", session);
+            Reflect.setRun(ui[0], "autonomySession", session);
 
             javax.swing.SwingUtilities.invokeAndWait(() ->
                 editor[0] = new org.traincontrol.gui.layouteditor.LayoutEditor(diagram, 30, ui[0], 0));
@@ -523,17 +545,7 @@ public class testLayoutEditorBulkEdits
             java.lang.reflect.Method drawGrid =
                 Reflect.method(org.traincontrol.gui.layouteditor.LayoutEditor.class, "drawGrid");
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    drawGrid.invoke(editor[0]);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
-            });
+            support.Components.run(() -> drawGrid.invoke(editor[0]));
 
             // ON A DEADLINE, not invokeAndWait: a gesture that raises a modal dialog (an out-of-bounds paste) deadlocks
             // it, and a suite once sat on that for six hours reporting nothing.  A minute is far more than any gesture
@@ -637,12 +649,12 @@ public class testLayoutEditorBulkEdits
         {
             try
             {
-                org.traincontrol.gui.LayoutGrid grid =
-                    (org.traincontrol.gui.LayoutGrid) Reflect.get(LayoutEditor.class, editor, "grid");
+                org.traincontrol.gui.layout.LayoutGrid grid =
+                    (org.traincontrol.gui.layout.LayoutGrid) Reflect.get(LayoutEditor.class, editor, "grid");
 
                 // The fixture's diagram is 21 x 16, so the padding is row 16; asserted, or the test would look at
                 // nothing.
-                org.traincontrol.gui.LayoutLabel padding = grid.getValueAt(5, 16);
+                org.traincontrol.gui.layout.LayoutLabel padding = grid.getValueAt(5, 16);
 
                 assertNotNull(padding, "the grid has no row 16, so this test is looking at nothing");
 

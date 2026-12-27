@@ -9,9 +9,8 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import org.traincontrol.gui.Preference;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 
 /**
  * Frame that remembers where it was located using Preferences
@@ -26,15 +25,14 @@ public class PositionAwareJFrame extends JFrame
     // throws leaves the class unusable.
     static
     {
-        if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
+        if (!java.awt.GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
     }
 
     public static final String REMEMBER_WINDOW_LOCATION = Preference.REMEMBER_WINDOW_LOCATIONS.key;
     public static boolean remembersWindowLocations() { return Preference.REMEMBER_WINDOW_LOCATIONS.flag(); }
 
     // Preferences store - can be changed
-    // TODO - could be replaced and de-coupled by an abstract method call
-    private final Preferences prefs = TrainControlUI.getPrefs();
+    private final Preferences prefs = Preference.node();
     
     // The key saved positions are kept under, and the index that tells windows of one class apart
     private final String thisWindowName;
@@ -183,6 +181,7 @@ public class PositionAwareJFrame extends JFrame
                             this.setExtendedState(state);
                         }
                     }
+                    if (ApplicationLook.windowsEnlarges()) keepOnTheScreen();
                 }
             }
         }
@@ -195,6 +194,15 @@ public class PositionAwareJFrame extends JFrame
         }
     }
     
+    /** Whole on its screen, which holds fewer pixels once Windows enlarges the program (OB-793). */
+    private void keepOnTheScreen()
+    {
+        Rectangle screen = usableScreen();
+        if (isResizable()) setSize(Math.min(getWidth(), screen.width), Math.min(getHeight(), screen.height));
+        setLocation(Math.max(screen.x, Math.min(getX(), screen.x + screen.width - getWidth())),
+            Math.max(screen.y, Math.min(getY(), screen.y + screen.height - getHeight())));
+    }
+
     /**
      * Shows or hides the window - and, shown, maximizes it where it was remembered maximized, and brings it forward
      * (OB-328).

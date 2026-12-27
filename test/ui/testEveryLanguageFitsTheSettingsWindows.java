@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -9,17 +10,17 @@ import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.LocomotiveSettingsWindow;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.util.I18n;
-import support.AskingWindows;
 import support.Components;
 import support.FrozenEditor;
 import support.LanguageFit;
+import support.MainWindow;
 import support.Reflect;
 import support.SettingsWindow;
 import support.StationDoors;
@@ -121,7 +122,7 @@ public class testEveryLanguageFitsTheSettingsWindows
      * Every pencil's X shows, a gap clear of its pencil and inside the window as it opens, its narrowest (FR-263).  No
      * drop-down is wider than its longest choice, and each pencil sits right after its setting (OB-555).
      *
-     * MUTATION: see the class; for the X, take the gap out of `StationSettingsWindow.withReset`; for the lists, give the
+     * MUTATION: see the class; for the X, take the gap out of `StationSettingsForm.withReset`; for the lists, give the
      * May depart lists `fill = HORIZONTAL` again in `fillDepart`; for the pencils, put a guard's pencil in the row's last
      * column again in `guardRow`; and this fails.
      */
@@ -143,21 +144,20 @@ public class testEveryLanguageFitsTheSettingsWindows
                 TileKey station = aStationWithATrain();
 
                 // A priority, so the Advanced heading wears its * (FR-226)
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
-                    railway.session.setPointProperty(station, "priority", 5);
+                    railway.session.stations().setPointProperty(station, "priority", 5);
                     awayFromTheDefaults(station);
-                    return null;
                 });
 
-                StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(editor::getAutonomyPanel),
+                StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor)),
                     station);
 
                 List<String> found = LanguageFit.measureNow(LEDGER, "station-settings", language, window, 20);
 
                 // Advanced open, Allowed trains' row with Different per side, then ticked: its rows per side under each
                 // heading, which never widen the form (FR-263)
-                Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+                Components.run(() -> window.openAdvancedForTest());
                 found.addAll(LanguageFit.measureNow(LEDGER, "station-settings", language, window, 20));
                 crowded.addAll(Components.onTheEventThread(() -> xsClear(window, language + " with the row")));
                 loose.addAll(Components.onTheEventThread(() -> looseFits(window, language + " with the row")));
@@ -231,13 +231,13 @@ public class testEveryLanguageFitsTheSettingsWindows
 
             try
             {
-                StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(editor::getAutonomyPanel),
+                StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor)),
                     aStationWithATrain());
                 List<String> said = new ArrayList<>();
 
                 said.addAll(cutAtTheSmallest(window, language + " as opened"));
                 // Advanced open, the window opens taller than its smallest, so the drag shrinks it
-                Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
+                Components.run(() -> window.openAdvancedForTest());
                 said.addAll(cutAtTheSmallest(window, language + " with Advanced open"));
 
                 StationDoors.close(window);
@@ -278,7 +278,7 @@ public class testEveryLanguageFitsTheSettingsWindows
         });
     }
 
-    /** Both guards, Unavailable while and a blacklist of the shortest name set, so every pencil's X shows. */
+    /** Both guards, Closed while occupied and a blacklist of the shortest name set, so every pencil's X shows. */
     private static void awayFromTheDefaults(TileKey station)
     {
         List<TileKey> signals = new ArrayList<>();
@@ -291,10 +291,10 @@ public class testEveryLanguageFitsTheSettingsWindows
         TileKey other = railway.session.getStore().getNamedTiles().stream()
             .filter(each -> !each.equals(station) && railway.session.getStore().isStation(each)).findFirst().get();
 
-        railway.session.setProtectingSignals(station, signals.subList(0, 1));
-        railway.session.setEntrySignals(station, signals.subList(1, 2));
+        railway.session.guards().setProtectingSignals(station, signals.subList(0, 1));
+        railway.session.guards().setEntrySignals(station, signals.subList(1, 2));
         railway.session.getStore().setBlockingPoints(station, java.util.Collections.singletonList(other));
-        railway.session.setWhichTrains(station, org.traincontrol.automationui.AutonomySession.WhichTrains.BLACKLIST,
+        railway.session.stations().setWhichTrains(station, org.traincontrol.automationui.AutonomySession.WhichTrains.BLACKLIST,
             java.util.Collections.singletonList(railway.model.getLocList().stream()
                 .min(java.util.Comparator.comparingInt(String::length)).get()));
     }
@@ -399,7 +399,7 @@ public class testEveryLanguageFitsTheSettingsWindows
 
         for (int f = 0; f < 6; f++) train.setFunctionType(f, f + 1, 0);
 
-        SettingsWindow.power(railway.ui, railway.model, false);
+        MainWindow.power(railway.ui, railway.model, false);
 
         assertTrue(SettingsWindow.open(railway.ui, train, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null), "the window did not open");
         assertNotNull(SettingsWindow.awaited(), "the window is not on screen");
@@ -421,7 +421,7 @@ public class testEveryLanguageFitsTheSettingsWindows
      */
     private static void functionIconsLoaded() throws Exception
     {
-        ((java.util.concurrent.ExecutorService) Reflect.get(Class.forName("org.traincontrol.gui.LocomotiveFunctionsTab"),
+        ((java.util.concurrent.ExecutorService) Reflect.get(Class.forName("org.traincontrol.gui.locomotive.LocomotiveFunctionsTab"),
             null, "ICON_LOADER")).submit(() -> { }).get(20, java.util.concurrent.TimeUnit.SECONDS);
         Components.settle();
     }
@@ -429,7 +429,7 @@ public class testEveryLanguageFitsTheSettingsWindows
     /** The Functions table's right-click menu for its first row, as a right-click builds it. */
     private static JPopupMenu rowMenu(LocomotiveSettingsWindow window) throws Exception
     {
-        Class<?> tab = Class.forName("org.traincontrol.gui.LocomotiveFunctionsTab");
+        Class<?> tab = Class.forName("org.traincontrol.gui.locomotive.LocomotiveFunctionsTab");
         Object functions = Components.find(window.getContentPane(), java.awt.Component.class, tab::isInstance);
 
         assertNotNull(functions, "Locomotive Settings has no Functions tab");
@@ -438,7 +438,7 @@ public class testEveryLanguageFitsTheSettingsWindows
 
         assertFalse(rows.isEmpty(), "precondition: the Functions table has no rows");
 
-        Class<?> row = Class.forName("org.traincontrol.gui.LocomotiveFunctionsTab$Row");
+        Class<?> row = Class.forName("org.traincontrol.gui.locomotive.LocomotiveFunctionsTab$Row");
 
         return (JPopupMenu) Reflect.method(tab, "rowMenu", row).invoke(functions, rows.get(0));
     }
@@ -446,9 +446,9 @@ public class testEveryLanguageFitsTheSettingsWindows
     /** A station on the page with the setup's own train standing on it. */
     private static TileKey aStationWithATrain()
     {
-        return railway.session.trainsWhereTheyStand().keySet().stream()
+        return railway.session.lengths().trainsWhereTheyStand().keySet().stream()
             .filter(square -> PAGE.equals(square.getPage()) && railway.session.getStore().isStation(square)
-                && railway.session.trainsWhereTheyStand().get(square).equals(railway.session.getLocomotiveNameAt(square)))
+                && railway.session.lengths().trainsWhereTheyStand().get(square).equals(railway.session.trains().getLocomotiveNameAt(square)))
             .findFirst().orElseThrow(() -> new AssertionError("precondition: no train stands on a station of " + PAGE));
     }
 }

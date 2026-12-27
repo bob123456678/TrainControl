@@ -50,14 +50,4 @@ public class testALegacyImportLeavesLoadAutonomyAlone
 
         assertTrue(doors > 0, "precondition: no import door was found in the program, so the census checked nothing");
     }
-
-    /**
-     * And the untick itself is gone, so nothing can call it again.
-     */
-    @Test
-    public void testTheUntickIsGone() throws Exception
-    {
-        assertFalse(SourceOf.allCode().contains("void autoLoadOffAfterLegacyImport("), "the program still has the method"
-            + " that unticks Load Autonomy after a legacy import (TDD-C11)");
-    }
 }

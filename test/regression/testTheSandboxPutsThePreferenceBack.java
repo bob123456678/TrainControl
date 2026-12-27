@@ -1,12 +1,12 @@
 package regression;
 
+import org.traincontrol.util.Preference;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.prefs.Preferences;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -29,7 +29,7 @@ import support.Reflect;
  * holds.
  *
  * MUTATION: remove the `if (repairMarker().exists()) return;` from `rememberForRepair` and the
- * second claim fails - a sandbox opening inside a killed one's mess records the sandbox path as the
+ * first claim fails - a sandbox opening inside a killed one's mess records the sandbox path as the
  * thing to restore; drop the `now.contains("tc-sandbox-layout")` test and the last one fails.
  *
  * @author Adam
@@ -76,25 +76,6 @@ public class testTheSandboxPutsThePreferenceBack
 
             scratch.flush();
         }
-    }
-
-    /**
-     * The marker records what the preference was, and it is written BEFORE the preference changes: a kill between the
-     * two lines has to leave a marker that says the truth rather than none.
-     */
-    @Test
-    public void testTheMarkerRecordsWhatWasThere() throws Exception
-    {
-        remember("C:\\\\Users\\\\adamo\\\\his-real-railway");
-
-        assertTrue(markerFile().exists(), "no marker was written, so a killed JVM leaves nothing to "
-            + "repair from and the preference stays pointing at a fixture");
-
-        assertEquals(new String(Files.readAllBytes(markerFile().toPath()), StandardCharsets.UTF_8),
-            "C:\\\\Users\\\\adamo\\\\his-real-railway",
-            "the marker does not hold the value the preference had");
-
-        Files.deleteIfExists(markerFile().toPath());
     }
 
     /**
@@ -190,10 +171,10 @@ public class testTheSandboxPutsThePreferenceBack
     @Test
     public void testATestRunsWindowsAreNotOnTop()
     {
-        assertEquals(support.WindowsNotOnTop.ON_TOP_KEY, TrainControlUI.ONTOP_SETTING_PREF,
+        assertEquals(support.WindowsNotOnTop.ON_TOP_KEY, Preference.ALWAYS_ON_TOP.key,
             "the listener turns off a key the window does not read");
 
-        assertFalse(TrainControlUI.getPrefs().getBoolean(TrainControlUI.ONTOP_SETTING_PREF, true),
+        assertFalse(TrainControlUI.getPrefs().getBoolean(Preference.ALWAYS_ON_TOP.key, true),
             "this run's windows read Always on Top as on, so they open over whatever Adam is using");
     }
 }

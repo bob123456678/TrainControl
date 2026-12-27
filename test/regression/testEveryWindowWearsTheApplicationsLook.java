@@ -1,18 +1,28 @@
 package regression;
 
-import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
+import com.formdev.flatlaf.FlatLightLaf;
+import com.formdev.flatlaf.ui.FlatRootPaneUI;
+import com.formdev.flatlaf.util.SystemInfo;
+import com.formdev.flatlaf.util.UIScale;
+import java.awt.Font;
+import java.awt.Toolkit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
+import javax.swing.UIManager;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
+import org.traincontrol.gui.Startup;
+import org.traincontrol.gui.route.RouteEditorWindow;
+import org.traincontrol.gui.widgets.ApplicationLook;
+import support.Components;
 import support.Display;
 import support.Reflect;
+import support.SourceOf;
 
 /**
  * A window of this application looks the same whoever built it, and is the same SIZE.
@@ -50,36 +60,32 @@ public class testEveryWindowWearsTheApplicationsLook
      * asserts its own precondition.  `RouteEditorWindow` is the window four test classes build this way.
      */
     @Test
-    public void testAWindowBuiltColdStillWearsTheApplicationsLook() throws Exception
+    public void testAWindowBuiltColdStillWearsTheApplicationsLook()
     {
         Display.needed("a look and feel needs a display");
 
-        assertFalse(javax.swing.UIManager.getLookAndFeel() instanceof com.formdev.flatlaf.FlatLightLaf,
+        assertFalse(UIManager.getLookAndFeel() instanceof FlatLightLaf,
             "the application's look and feel was already installed before this test built anything, so "
             + "the question it asks - does a window install it ITSELF - cannot be answered in this JVM. "
             + "Something in this class now calls init, or the runner installs it");
 
         // WHAT THE MENUS LOOKED LIKE BEFORE, to compare against afterwards.
-        java.awt.Font menuFontBefore = javax.swing.UIManager.getFont("MenuBar.font");
+        Font menuFontBefore = UIManager.getFont("MenuBar.font");
 
-        final org.traincontrol.gui.RouteEditorWindow[] built =
-            new org.traincontrol.gui.RouteEditorWindow[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-            built[0] = new org.traincontrol.gui.RouteEditorWindow(null, null));
+        RouteEditorWindow built = Components.onTheEventThread(() -> new RouteEditorWindow(null, null));
 
         try
         {
-            assertTrue(javax.swing.UIManager.getLookAndFeel() instanceof com.formdev.flatlaf.FlatLightLaf,
+            assertTrue(UIManager.getLookAndFeel() instanceof FlatLightLaf,
                 "a window of this application was built and the look and feel is still "
-                + javax.swing.UIManager.getLookAndFeel().getName() + ". Every window a test builds "
+                + UIManager.getLookAndFeel().getName() + ". Every window a test builds "
                 + "cold is then drawn in a different typeface from the one the operator sees - which "
                 + "is what Adam reported, and what makes a test that MEASURES text fitting its "
                 + "controls measure the wrong thing");
 
             // AND THE MENU FONT MOVED, the symptom of the report: asserted too, since the look and feel could be
             // installed without its fonts reaching the menus.
-            java.awt.Font menusNow = javax.swing.UIManager.getFont("MenuBar.font");
+            Font menusNow = UIManager.getFont("MenuBar.font");
 
             assertTrue(menusNow != null, "the installed look and feel has no menu font at all");
 
@@ -93,30 +99,16 @@ public class testEveryWindowWearsTheApplicationsLook
             // by AWT state (a Swing component built first gave 1.25, a look and feel QUERY first gave 1.0).  Asserted
             // against the display rather than a number written here; the expected scale is asked of the program itself
             // (96 dpi baseline, the guard on a display that reports none, the UI_SCALE override).
-            double expected;
+            double expected = Double.parseDouble(Reflect.call(ApplicationLook.class, null, "uiScaleFor",
+                Toolkit.getDefaultToolkit().getScreenResolution(), UIScale.isSystemScalingEnabled(),
+                SystemInfo.isWindows));
 
-            try
-            {
-                java.lang.reflect.Method states =
-                    Reflect.method(org.traincontrol.gui.TrainControlUI.class, "uiScaleFor", int.class, boolean.class,
-                        boolean.class);
-
-                expected = Double.parseDouble((String) states.invoke(null,
-                    java.awt.Toolkit.getDefaultToolkit().getScreenResolution(),
-                    com.formdev.flatlaf.util.UIScale.isSystemScalingEnabled(),
-                    com.formdev.flatlaf.util.SystemInfo.isWindows));
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new AssertionError("org.traincontrol.gui.TrainControlUI.uiScaleFor is not there to be asked: " + e, e);
-            }
-
-            assertEquals(com.formdev.flatlaf.util.UIScale.getUserScaleFactor(), (float) expected, 0.001f,
-                "the interface is scaled " + com.formdev.flatlaf.util.UIScale.getUserScaleFactor()
+            assertEquals(UIScale.getUserScaleFactor(), (float) expected, 0.001f,
+                "the interface is scaled " + UIScale.getUserScaleFactor()
                 + " on a display that implies " + expected + ", so every font, inset and button padding "
                 + "in this window is the wrong size - and the wrongness depends on what ran first, which "
                 + "is why some test windows match the production app and others do not. "
-                + "`TrainControlUI.installLookAndFeel` states this scale; if it has stopped being "
+                + "`ApplicationLook.installLookAndFeel` states this scale; if it has stopped being "
                 + "stated, or UI_SCALE has been pinned to something else, this is where it shows");
 
             // ON A PLAIN DISPLAY THE CLAIM ABOVE IS TRUE EITHER WAY, so the symptom is asserted too: scaled fonts must
@@ -132,16 +124,16 @@ public class testEveryWindowWearsTheApplicationsLook
             // AND THE WINDOW'S OWN CHROME, which a constructor cannot fix and a static block can: `JFrame`'s
             // constructor creates the root pane before any subclass constructor body runs, giving FlatLaf's components
             // with METAL'S root pane (an OS title bar with the menu bar below it).
-            assertTrue(built[0].getRootPane().getUI() instanceof com.formdev.flatlaf.ui.FlatRootPaneUI,
+            assertTrue(built.getRootPane().getUI() instanceof FlatRootPaneUI,
                 "this window's root pane is a "
-                + built[0].getRootPane().getUI().getClass().getSimpleName()
+                + built.getRootPane().getUI().getClass().getSimpleName()
                 + ", so it has the operating system's title bar and not the application's. The look and "
                 + "feel has to be installed before the window is CONSTRUCTED, which is why every window "
                 + "class asks in a static initialiser rather than in its constructor");
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> built[0].dispose());
+            Components.run(built::dispose);
         }
     }
 
@@ -151,28 +143,11 @@ public class testEveryWindowWearsTheApplicationsLook
      * extending a window class that asks (`LayoutEditor` via `PositionAwareJFrame`).
      */
     @Test
-    public void testEveryWindowClassAsksForIt() throws Exception
+    public void testEveryWindowClassAsksForIt()
     {
-        Map<String, String> windows = new LinkedHashMap<>();
+        Map<String, String> windows = new LinkedHashMap<>(SourceOf.textsUnder(GUI, ".java"));
 
-        // Walked, not listed: window classes live in gui's sub-packages too.
-        List<File> files = new ArrayList<>();
-
-        try (java.util.stream.Stream<java.nio.file.Path> walked = Files.walk(new File(GUI).toPath()))
-        {
-            walked.filter(path -> path.toString().endsWith(".java")).forEach(path -> files.add(path.toFile()));
-        }
-
-        assertTrue(!files.isEmpty(), "cannot read " + GUI);
-
-        for (File f : files)
-        {
-            String source = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
-
-            if (!isAWindow(source)) continue;
-
-            windows.put(f.getName(), source);
-        }
+        windows.values().removeIf(source -> !isAWindow(source));
 
         assertTrue(windows.size() >= 7,
             "only " + windows.size() + " window classes were found under " + GUI + ", which is fewer "
@@ -208,37 +183,32 @@ public class testEveryWindowWearsTheApplicationsLook
      * MUTATION: take the install out of any of the four and this names the file.
      */
     @Test
-    public void testATestThatBuildsABareWindowInstallsItToo() throws Exception
+    public void testATestThatBuildsABareWindowInstallsItToo()
     {
         List<String> bare = new ArrayList<>();
 
-        for (File source : everyTestSource(new File("test")))
+        for (Map.Entry<String, String> source : SourceOf.textsUnder("test", ".java").entrySet())
         {
-            String code = withoutComments(new String(Files.readAllBytes(source.toPath()),
-                StandardCharsets.UTF_8));
+            // A comment that mentions `new JFrame(` is not a test building one
+            String code = SourceOf.withoutComments(source.getValue());
 
             if (!standsUpABareWindow(code)) continue;
 
             // Calling init is the application's own door and installs it; so is asking directly.
             if (code.contains("installLookAndFeel") || code.contains("MarklinControlStation.init(")
                 || code.contains("= init(") || code.contains("TestStation.simulated")
-                || code.contains("WindowRailway.open(")) continue;
+                || code.contains("Railway.open(") || code.contains("Restart.open(")
+                || code.contains("FrozenEditor.window(")) continue;
 
-            bare.add(source.getName());
+            bare.add(source.getKey());
         }
 
         assertEquals(bare.toString(), "[]",
             "these tests stand up a Swing window of their own without installing the application's "
             + "look and feel, so what pops up is drawn in Metal - a different font and different "
             + "insets from the window the operator sees. Add "
-            + "`org.traincontrol.gui.TrainControlUI.installLookAndFeel()` before the window is built "
+            + "`org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel()` before the window is built "
             + "(Adam, 2026-09-11): " + bare);
-    }
-
-    /** A source with its comments taken out: a comment mentioning `new JFrame(` is not a test building one. */
-    private static String withoutComments(String source)
-    {
-        return source.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)//[^\\n]*", "");
     }
 
     /** Whether this source builds a Swing window that belongs to no application class. */
@@ -250,25 +220,6 @@ public class testEveryWindowWearsTheApplicationsLook
             || code.contains("JOptionPane.show");
     }
 
-    /** Every test source under a folder. */
-    private static List<File> everyTestSource(File folder)
-    {
-        List<File> out = new ArrayList<>();
-
-        File[] here = folder.listFiles();
-
-        if (here == null) return out;
-
-        for (File f : here)
-        {
-            if (f.isDirectory()) out.addAll(everyTestSource(f));
-
-            else if (f.getName().endsWith(".java")) out.add(f);
-        }
-
-        return out;
-    }
-
     /** Whether this source declares a top-level window. */
     private static boolean isAWindow(String source)
     {
@@ -277,12 +228,106 @@ public class testEveryWindowWearsTheApplicationsLook
             || source.contains("extends PositionAwareJFrame");
     }
 
+    /**
+     * Windows' registry says of this display what Java does, without starting AWT.
+     *
+     * MUTATION: read the number as decimal in `ApplicationLook.windowsDpi`, and the answer is 0.
+     */
+    @Test(timeOut = 60000)
+    public void testTheRegistryKnowsTheDisplay() throws Exception
+    {
+        if (!SystemInfo.isWindows) return;
+
+        Display.needed("the display's own answer is what the registry's is compared with");
+
+        int dpi = (Integer) Reflect.method(ApplicationLook.class, "windowsDpi").invoke(null);
+
+        assertTrue(dpi >= 96, "the registry gave no scale: " + dpi);
+
+        if (!SystemInfo.isJava_9_orLater) assertEquals(dpi, Toolkit.getDefaultToolkit().getScreenResolution());
+    }
+
+    /**
+     * At 150% on Java 8 the program leaves the display to Windows in time: Java then sees 96 dpi whatever the display
+     * has.  A program that uses the API keeps its windows as they are.  Each in a JVM of its own, as this one has
+     * started AWT long ago (OB-793).
+     *
+     * MUTATION: remove the `letWindowsEnlarge` call from `TrainControl.main`, or move it into `Startup.installLook`, and
+     * this fails.
+     */
+    @Test(timeOut = 240000)
+    public void testWindowsIsLetEnlargeBeforeJavaLooksAtTheDisplay() throws Exception
+    {
+        if (!SystemInfo.isWindows || SystemInfo.isJava_9_orLater) return;
+
+        Display.needed("start-up asks the display");
+
+        String program = startedAt150("program"), api = startedAt150("api");
+
+        assertTrue(program.contains("dpiaware false, 96 dpi"), "Java looked at the display itself: " + program);
+        assertTrue(api.contains("dpiaware null, " + Toolkit.getDefaultToolkit().getScreenResolution() + " dpi"),
+            "a program that uses the API has its windows enlarged: " + api);
+    }
+
+    /** What {@link StartUp} says in a JVM of its own, on a display that says 150%. */
+    private static String startedAt150(String how) throws Exception
+    {
+        List<String> command = new ArrayList<>(java.util.Arrays.asList(System.getProperty("java.home") + "/bin/java",
+            "-Dtc.dpi=144", "-cp", System.getProperty("java.class.path")));
+
+        // The run's own data folder, preferences and port
+        for (String given : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments())
+        {
+            if (given.startsWith("-Dtraincontrol.")) command.add(1, given);
+        }
+
+        command.add(StartUp.class.getName());
+        command.add(how);
+
+        // The errors apart: the logger closes System.err, which would take a merged output with it
+        Process started = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+
+        started.getOutputStream().close();
+
+        return new java.util.Scanner(started.getInputStream(), "UTF-8").useDelimiter("\\A").next();
+    }
+
+    /** The other JVM's side of the claim above. */
+    public static final class StartUp
+    {
+        public static void main(String[] args) throws Exception
+        {
+            java.lang.reflect.Method program = Class.forName("TrainControl").getMethod("main", String[].class);
+
+            new Thread(() ->
+            {
+                try
+                {
+                    // What `init` does first, for an API program too
+                    if (args[0].equals("api")) new Startup().installLook();
+                    else program.invoke(null, (Object) new String[] {"0", "debug", "simulate"});
+                }
+                catch (Exception e)
+                {
+                    e.printStackTrace();
+                }
+            }).start();
+
+            // The look states its scale right after it asked the display; a first start then waits for an answer
+            Components.waitFor(() -> System.getProperty("flatlaf.uiScale") != null, 60000);
+
+            System.out.println("dpiaware " + System.getProperty("sun.java2d.dpiaware") + ", "
+                + Toolkit.getDefaultToolkit().getScreenResolution() + " dpi");
+            Runtime.getRuntime().halt(0);
+        }
+    }
+
     /** Whether this class extends another window under gui that asks for the look and feel. */
     private static boolean inheritsTheAsk(String source, Map<String, String> windows)
     {
         for (Map.Entry<String, String> other : windows.entrySet())
         {
-            String name = other.getKey().replace(".java", "");
+            String name = SourceOf.nameOf(other.getKey()).replace(".java", "");
 
             if (source.contains("extends " + name) && asksAtClassLoad(other.getValue()))
             {
@@ -299,8 +344,6 @@ public class testEveryWindowWearsTheApplicationsLook
      */
     private static boolean asksAtClassLoad(String source)
     {
-        return java.util.regex.Pattern
-            .compile("(?s)\\bstatic\\s*\\{[^}]*installLookAndFeel\\s*\\(")
-            .matcher(source).find();
+        return Pattern.compile("(?s)\\bstatic\\s*\\{[^}]*installLookAndFeel\\s*\\(").matcher(source).find();
     }
 }

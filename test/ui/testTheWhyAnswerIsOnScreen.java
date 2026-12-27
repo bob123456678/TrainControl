@@ -33,7 +33,7 @@ public class testTheWhyAnswerIsOnScreen
     {
         if (!java.awt.GraphicsEnvironment.isHeadless())
         {
-            org.traincontrol.gui.TrainControlUI.installLookAndFeel();
+            org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
         }
     }
     /** How wide the strip is (the diagram viewport's width): wide enough that the answer wraps to several lines. */

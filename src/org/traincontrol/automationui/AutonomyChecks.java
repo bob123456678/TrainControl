@@ -250,6 +250,7 @@ public class AutonomyChecks
     public static final String COPY_NO_WAY_IN = "autosetup.ui.checkCopyNoWayIn";
     public static final String COPY_REACHES_NOTHING = "autosetup.ui.checkCopyReachesNothing";
     public static final String FACING_IMPOSSIBLE = "autosetup.ui.checkFacingImpossible";
+    public static final String FACING_OFF_THE_CONTACT = "autosetup.ui.checkFacingOffTheContact";
     public static final String TRAIN_FACES_TRACK_TOWARDS_IT = "autosetup.ui.checkTrainFacesTrackTowardsIt";
     public static final String STATION_AT_THE_END_OF_A_LINE = "autosetup.ui.checkStationAtTheEndOfALine";
     public static final String TRAINS_CANNOT_TURN = "autosetup.ui.checkTrainsCannotTurn";
@@ -268,7 +269,7 @@ public class AutonomyChecks
 
     /**
      * An entry guard no route into its station commands.  A NOTICE, as all four guard notices: the setup is the
-     * operator's to get right (`AutonomySession.guardNotices` reads all four off the built railway).
+     * operator's to get right (`SetupGuards.guardNotices` reads all four off the built railway).
      */
     public static final String GUARD_OFF_THE_WAY_IN = "autosetup.ui.checkGuardOffTheWayIn";
 
@@ -325,7 +326,7 @@ public class AutonomyChecks
 
     /**
      * The same finding at a station autonomy may choose, where the train is not refused (MT-555):
-     * `Layout.whyTooLongForThisRoute` admits a longer train there as far as the measured route in holds (FR-087).
+     * `TrainFit.whyTooLongForThisRoute` admits a longer train there as far as the measured route in holds (FR-087).
      */
     public static final String RUN_IN_SHORTER_THAN_THE_PLATFORM = "autosetup.ui.checkRunInShorterThanThePlatform";
 
@@ -369,7 +370,7 @@ public class AutonomyChecks
     {
     }
 
-    // ONE ENTRY POINT, no convenience overloads: the only call site is `AutonomySession.check()`, and a default that
+    // ONE ENTRY POINT, no convenience overloads: the only call site is `SetupChecks.check()`, and a default that
     // silently drops an argument is how a defect happens twice (OB-120).
 
     /**
@@ -392,7 +393,7 @@ public class AutonomyChecks
         Set<TileKey> arrivalsClosable, Map<TileKey, TileKey> coveredCaptions, Map<TileKey, String> placedLocomotives,
         Map<TileKey, Boolean> shutStations, Set<TileKey> mayTurn, Set<TileKey> mustTurn,
         Set<TileKey> homes, Set<TileKey> signalsGone, Set<TileKey> stationsWithoutSignal,
-        Set<TileKey> facingsImpossible, Map<TileKey, Set<TileKey>> reach,
+        Map<TileKey, Boolean> facingsImpossible, Map<TileKey, Set<TileKey>> reach,
         Set<TileKey> closed,
         Map<TileKey, String> withoutTrainLength, Set<TileKey> withoutMaxLength,
         Map<TileKey, int[]> shortRunIns, Set<TileKey> berthsGivenNoRoom, Map<TileKey, Integer> halfMeasured,
@@ -670,7 +671,6 @@ public class AutonomyChecks
         for (ReducedPoint point : reducer.getPoints().values())
         {
             if (!point.isStation()) continue;
-
             if (notAutoDestinations.contains(point.getTile())) continue;
 
             // NOT ASKED AGAIN HERE (OB-195): `notAutoDestinations` comes from `stationsAutonomyWillNotChoose`, a
@@ -730,12 +730,14 @@ public class AutonomyChecks
      * A train recorded facing a way its square cannot hold.  The build puts it on the first copy trains may arrive at
      * (`startableCopy`), which may point the other way; only the operator can say which way it really points.
      */
-    private static List<Finding> checkFacings(GraphReducer reducer, Set<TileKey> facingsImpossible)
+    private static List<Finding> checkFacings(GraphReducer reducer, Map<TileKey, Boolean> facingsImpossible)
     {
-        if (facingsImpossible == null) return new ArrayList<>();
-
-        // AN ERROR: the train cannot be stood on a copy facing another way, so nothing is sent until it is put right
-        return onePerSquare(reducer, facingsImpossible, Severity.ERROR, FACING_IMPOSSIBLE);
+        List<Finding> findings = new ArrayList<>();
+        // AN ERROR: the train cannot be stood on a copy facing another way, so nothing is sent until it is put right; on a
+        // double curve's other road turning cannot put it right (OB-611)
+        if (facingsImpossible != null) facingsImpossible.forEach((tile, offTheContact) -> findings.add(new Finding(
+            Severity.ERROR, offTheContact ? FACING_OFF_THE_CONTACT : FACING_IMPOSSIBLE, nameOf(reducer, tile), tile)));
+        return findings;
     }
 
     /** One finding per station and signal: the station is `{0}` and the signal's name `{1}`. */
@@ -768,7 +770,7 @@ public class AutonomyChecks
     /**
      * A square trains reverse at, whose track has no recorded length.  A train reversing into a berth shorter than
      * itself stands across the switch behind it, and `isPathClear` refuses that only where the track has been measured.
-     * Decided by the session (`AutonomySession.reversalsWithoutLength`), only on a layout that measures track.  A
+     * Decided by the session (`SetupLengths.reversalsWithoutLength`), only on a layout that measures track.  A
      * WARNING: the guard cannot protect this square until it is measured.
      */
     private static List<Finding> checkReversalsWithoutLength(GraphReducer reducer,
@@ -814,7 +816,6 @@ public class AutonomyChecks
         for (TileKey tile : homes)
         {
             if (!mustTurn.contains(tile)) continue;
-
             if (notAutoDestinations == null || !notAutoDestinations.contains(tile)) continue;
 
             if (berthsBackedInto == null || berthsBackedInto.contains(tile)) continue;

@@ -8,7 +8,6 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.util.I18n;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -27,9 +26,9 @@ import support.SourceOf;
  * when unmeasured segments are walkable via the autonomy editor, and for a setup loaded from a file the setting is
  * enabled with a warning in the log.
  *
- * `Layout.tailHasProvablyPassed` hands an edge back when `pathIsUnmeasured` OR `behind >= trainLength`, and a train's
+ * `TrainFit.tailHasProvablyPassed` hands an edge back when `pathIsUnmeasured` OR `behind >= trainLength`, and a train's
  * length is 0 until set, so an unmeasured TRAIN releases the whole railway.  The track half is narrower than "any
- * unmeasured edge" (`Layout.unmeasuredTrackThatCouldBeReleased` walks back from active destinations).  Controls: each
+ * unmeasured edge" (`TrainFit.unmeasuredTrackThatCouldBeReleased` walks back from active destinations).  Controls: each
  * half is asked with the railway put right first, and the door must be OPEN.
  *
  * MUTATION: make `whyNonAtomicRoutesAreRefused` return a sentence unconditionally (the two controls) or null (the two
@@ -131,7 +130,7 @@ public class testNonAtomicRoutesNeedTheirLengths
 
         try
         {
-            List<String> named = layout.unmeasuredTrackThatCouldBeReleased();
+            List<String> named = layout.fit().unmeasuredTrackThatCouldBeReleased();
 
             assertEquals(named.size(), 1,
                 "taking the length off " + rail.getName() + " should leave exactly one rail that could"
@@ -181,9 +180,9 @@ public class testNonAtomicRoutesNeedTheirLengths
         {
             train.setTrainLength(0);
 
-            assertEquals(layout.trainsWithNoLength(), java.util.Arrays.asList(train.getName()),
+            assertEquals(layout.fit().trainsWithNoLength(), java.util.Arrays.asList(train.getName()),
                 "the railway does not report " + train.getName() + " as having no train length: "
-                + layout.trainsWithNoLength());
+                + layout.fit().trainsWithNoLength());
 
             String why = ui.whyNonAtomicRoutesAreRefused();
 
@@ -371,7 +370,7 @@ public class testNonAtomicRoutesNeedTheirLengths
 
     /**
      * Every door that dispatches a train asks the gate, and this is the list: the release lives in
-     * `Layout.executePathInternal`, which Execute Timetable, Return Home and the hand dispatch reach without Start.  A
+     * `Journeys.executePathInternal`, which Execute Timetable, Return Home and the hand dispatch reach without Start.  A
      * source-shape rule only knows the doors it names, so a new door must be added here.  Execute Timetable and Return
      * Home ask it through their shared start, before its claim.  That a failing gate stops each run door is held by
      * behavior: `regression.testTheRunDoorsShareOneStart` (Start, Return Home) and
@@ -391,7 +390,7 @@ public class testNonAtomicRoutesNeedTheirLengths
         {
             {"TrainControlUI", "private void startAutonomyActionPerformed(", "runLocomotives(", gate},
             {"TrainControlUI", "private void executeTimetableActionPerformed(", "executeTimetable(", shared},
-            {"ReturnHomeController", "    void requestReturnToHome()", "executeTimetable(", shared},
+            {"ReturnHomeController", "public void requestReturnToHome()", "executeTimetable(", shared},
             // THE TWO HAND DOORS ARE ONE: both send through `sendATrainByHand`, which dispatches through
             // `executePathByHand`
             {"TrainControlUI", "void sendATrainByHand(", "executePathByHand(", gate},
@@ -400,7 +399,7 @@ public class testNonAtomicRoutesNeedTheirLengths
 
         for (String[] door : doors)
         {
-            String source = SourceOf.declaration(door[1]);
+            String source = SourceOf.declarationIn(SourceOf.declaration("class " + door[0] + " "), door[1]);
 
             int dispatch = source.indexOf(door[2]);
 
@@ -464,7 +463,8 @@ public class testNonAtomicRoutesNeedTheirLengths
     {
         String gate = "keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack()";
 
-        String returnHome = SourceOf.declaration("    void requestReturnToHome()");
+        String returnHome = SourceOf.declarationIn(SourceOf.declaration("public final class ReturnHomeController"),
+            "public void requestReturnToHome()");
 
         int homeBusy = returnHome.indexOf("HomeStaging.Outcome.LOCOMOTIVES_RUNNING");
 

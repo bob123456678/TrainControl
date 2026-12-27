@@ -11,7 +11,6 @@ import org.traincontrol.base.NodeExpression;
 import org.traincontrol.base.NodeGroup;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinSimpleComponent;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;

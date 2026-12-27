@@ -16,7 +16,6 @@ import org.traincontrol.base.NodeExpression;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.SourceOf;
 
 /**
@@ -67,8 +66,8 @@ public class testLocomotiveIdentityPropagates
     // autonomy state
 
     /**
-     * Every collection in the running layout lets go of a deleted locomotive: six keyed by the locomotive itself, plus
-     * the timetable.  `takingPath` is a claim on a slot in the cap on running trains (left behind it lowers the cap);
+     * Every collection in the running layout lets go of a deleted locomotive: those keyed by the locomotive itself, plus
+     * the timetable.  a trip in `trips` may be a claim on a slot in the cap on running trains (left behind it lowers the cap);
      * `locomotivePendingS88` is a sensor a route condition would wait on for ever.
      */
     @Test
@@ -129,7 +128,7 @@ public class testLocomotiveIdentityPropagates
         org.traincontrol.automationui.AutonomyCompanionStore store =
             new org.traincontrol.automationui.AutonomyCompanionStore(null);
 
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.setActiveConfiguration("Only");
 
         store.getConfiguration("Only").put("points", new org.json.JSONObject()
@@ -138,7 +137,7 @@ public class testLocomotiveIdentityPropagates
                 .put("home", GOING)
                 .put("excludedLocs", new org.json.JSONArray().put(GOING))));
 
-        store.locomotiveRenamed(GOING, KEPT);
+        store.repairs().locomotiveRenamed(GOING, KEPT);
 
         org.json.JSONObject point =
             store.getConfiguration("Only").getJSONObject("points").getJSONObject("1:4,4");
@@ -293,6 +292,8 @@ public class testLocomotiveIdentityPropagates
      * Every collection of locomotives in the running layout is named in the deletion sweep.  Source-level, like the
      * store's collections guard: nothing connected "a new field holding locomotives" to "the sweep that has to let go
      * of them", and the fault is textual and invisible to a test that drives the model.
+     *
+     * MUTATION: take `this.trips.remove(l);` out of `Layout.locDeleted`.
      */
     @Test
     public void testEveryLocomotiveHolderIsNamedInTheSweep() throws Exception
@@ -311,7 +312,7 @@ public class testLocomotiveIdentityPropagates
         text = text.replace(SourceOf.withoutComments(SourceOf.fileDeclaring("public final class HomeStaging")), "");
 
         // And the standing rules' question (FR-325), whose trains are the caller's, made for one question and dropped
-        // with its answer (`Layout.standingRulesAt`); asked the same way.
+        // with its answer (`LayoutExplanations.standingRulesAt`); asked the same way.
         assertFalse(keepsInAField(text, "LayoutStandingRules"),
             "a field of the automation package now keeps a standing-rules question, so its trains outlive the answer"
             + " and are holders the deletion sweep has to name");
@@ -474,7 +475,7 @@ public class testLocomotiveIdentityPropagates
     private boolean isSuspectLine(String line)
     {
         // An accessor that answers a LOCOMOTIVE, used anywhere a NAME is expected: a Locomotive handed to
-        // setSelectedItem on a combo box of names (gui/ReturnHomeMenuItem.java) compiles, Swing ignores it, and the
+        // setSelectedItem on a combo box of names (gui/autonomy/ReturnHomeMenuItem.java) compiles, Swing ignores it, and the
         // dialog showed "(none)" for a station that had a home, so OK cleared the assignment.  No equals is involved.
         if (!line.contains("getHomeLoc()") && !line.contains("getCurrentLocomotive()")
             && !line.contains("getBlockLocomotive()")) return false;
@@ -499,21 +500,22 @@ public class testLocomotiveIdentityPropagates
         return (comparedWithAName || handedToNames) && !converted;
     }
 
-    /** Fields declared as a collection OF locomotives, or keyed by one. */
+    /** Fields declared as a collection OF locomotives, or keyed by one, private or shared with the package: `final` ones
+     * only, and none with the train as its value. */
     private List<String> holdersIn(String text)
     {
         List<String> out = new ArrayList<>();
 
         // Nested generics too: `[^>]*` for the value type made `Map<Locomotive, List<Edge>>` invisible.
         java.util.regex.Matcher m = java.util.regex.Pattern.compile(
-            "private final (?:Map<Locomotive,.*?>|Set<Locomotive>|List<Locomotive>) (\\w+)")
+            "(?:private )?final (?:Map<Locomotive,.*?>|Set<Locomotive>|List<Locomotive>) (\\w+)")
             .matcher(withoutComments(text));
 
         while (m.find()) out.add(m.group(1));
 
         // The timetable holds locomotives inside its entries rather than being keyed by one, so the shape above misses
         // it.
-        if (withoutComments(text).contains("private final List<TimetablePath> timetable"))
+        if (withoutComments(text).contains("final List<TimetablePath> timetable"))
         {
             out.add("timetable");
         }
@@ -618,7 +620,7 @@ public class testLocomotiveIdentityPropagates
     @Test
     public void testTheWindowRepairsTheSetupOnDiskWithNoSession() throws Exception
     {
-        String method = withoutComments(SourceOf.declaration("    void repairAutonomyLocomotive("));
+        String method = withoutComments(SourceOf.declaration("    public void repairAutonomyLocomotive("));
 
         assertTrue(method.contains("repairLocomotiveOnDisk"),
             "repairAutonomyLocomotive does not repair the setup on disk when no session is built, so "
@@ -685,7 +687,7 @@ public class testLocomotiveIdentityPropagates
 
         doors.add(withoutComments(SourceOf.declaration("    boolean writeNameAndAddress(Component source, Locomotive l,")));
         doors.add(withoutComments(SourceOf.declaration(
-            "static String renamed(TrainControlUI ui, Component c, RenameProposals.Row r)")));
+            "static String renamed(Main ui, Component c, RenameProposals.Row r)")));
 
         int counted = 0;
 
@@ -696,7 +698,7 @@ public class testLocomotiveIdentityPropagates
         // The CSV import renames in `apply`; its door, after `apply`, is where the follow-up the other doors do must be
         String csvApply = withoutComments(SourceOf.declaration(
             "    public Result apply(ViewListener model, Plan plan, Map<Row, Choice> choices)"));
-        String csvDoor = withoutComments(SourceOf.declaration("    static void open(TrainControlUI ui, Component source)"));
+        String csvDoor = withoutComments(SourceOf.declaration("    public static void open(Main ui, Component source)"));
 
         assertTrue(csvApply.contains("model.renameLoc("), "the CSV import's Merge and Replace are no longer the third renameLoc call");
 

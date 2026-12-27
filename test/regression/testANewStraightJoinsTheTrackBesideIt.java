@@ -1,26 +1,23 @@
 package regression;
 
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
-import org.testng.annotations.BeforeClass;
-import org.testng.annotations.Test;
+import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
+import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.LayoutGrid;
-import org.traincontrol.gui.LayoutLabel;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.automationui.TilePorts;
-import org.traincontrol.automationui.TilePorts.Side;
-import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.Components;
 import support.Diagrams;
-import support.Display;
-import support.Reflect;
+import support.EditorWindow;
+import support.FrozenEditor;
+import support.FrozenWindowTest;
 
 /**
  * A straight dropped between two pieces of track is turned to join them (OB-292), and so is every other
@@ -32,7 +29,7 @@ import support.Reflect;
  *
  * @author Adam
  */
-public class testANewStraightJoinsTheTrackBesideIt
+public class testANewStraightJoinsTheTrackBesideIt extends FrozenWindowTest
 {
     /** STRAIGHT's two ways round, as the diagrams in the tests draw them: 0 runs east-west, 1 north-south. */
     private static final int EAST_WEST = 0;
@@ -43,26 +40,10 @@ public class testANewStraightJoinsTheTrackBesideIt
     private static final int COPY = 1;
     private static final int MOVE = 2;
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("placing a tile needs the editor, which needs a display");
-
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
+        use(FrozenEditor.window("live-snapshot"));
     }
 
     /**
@@ -72,11 +53,11 @@ public class testANewStraightJoinsTheTrackBesideIt
     @Test
     public void testAStraightDroppedIntoAGapJoinsTheLine() throws Exception
     {
-        assertEquals(placeBetween(NORTH_SOUTH, 2, 2), EAST_WEST, "a straight dropped between two east-west straights"
+        assertEquals(straightLands(NORTH_SOUTH, 2, 2), EAST_WEST, "a straight dropped between two east-west straights"
             + " lies north-south, joining neither.  Adam, OB-292: \"when new straight tracks ... would connect two other"
             + " tracks, they are automatically oriented to connect\"");
 
-        assertEquals(placeBetween(EAST_WEST, 5, 2), NORTH_SOUTH, "a straight dropped between two north-south straights"
+        assertEquals(straightLands(EAST_WEST, 5, 2), NORTH_SOUTH, "a straight dropped between two north-south straights"
             + " lies east-west, joining neither");
     }
 
@@ -84,10 +65,10 @@ public class testANewStraightJoinsTheTrackBesideIt
     @Test
     public void testAStraightWithNothingToJoinLiesAsItWasHeld() throws Exception
     {
-        assertEquals(placeBetween(NORTH_SOUTH, 2, 5), NORTH_SOUTH, "a straight dropped where nothing is beside it was"
+        assertEquals(straightLands(NORTH_SOUTH, 2, 5), NORTH_SOUTH, "a straight dropped where nothing is beside it was"
             + " turned all the same");
 
-        assertEquals(placeBetween(EAST_WEST, 2, 5), EAST_WEST, "a straight dropped where nothing is beside it was"
+        assertEquals(straightLands(EAST_WEST, 2, 5), EAST_WEST, "a straight dropped where nothing is beside it was"
             + " turned all the same");
     }
 
@@ -437,23 +418,11 @@ public class testANewStraightJoinsTheTrackBesideIt
     /** An editor on the page, once the grid it draws on a later turn of the event queue has settled. */
     private static LayoutEditor aRenderedEditor(final LayoutDiagram page) throws Exception
     {
-        final LayoutEditor[] editor = new LayoutEditor[1];
+        LayoutEditor drawn = frozen.render(page, false);
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            editor[0] = new LayoutEditor(page, 30, ui, 0);
-            editor[0].render();
-        });
+        settleTheTiles();
 
-        final java.util.concurrent.CountDownLatch settled = new java.util.concurrent.CountDownLatch(1);
-
-        ui.whenTilesSettled(() -> settled.countDown());
-
-        settled.await(30, java.util.concurrent.TimeUnit.SECONDS);
-
-        for (int turn = 0; turn < 4; turn++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-        return editor[0];
+        return drawn;
     }
 
     /**
@@ -494,12 +463,10 @@ public class testANewStraightJoinsTheTrackBesideIt
         Diagrams.straight(page, 16, 5, NORTH_SOUTH);
         Diagrams.straight(page, 17, 9, EAST_WEST);
 
-        final LayoutEditor[] editor = {aRenderedEditor(page)};
+        final LayoutEditor drawn = aRenderedEditor(page);
 
         try
         {
-            java.lang.reflect.Field field = Reflect.field(LayoutEditor.class, "grid");
-
             int[] landed = new int[helds.length];
 
             for (int i = 0; i < helds.length; i++)
@@ -517,17 +484,17 @@ public class testANewStraightJoinsTheTrackBesideIt
                 if (how != PALETTE) page.addComponent(type, 0, 0, helds[i], 0, 0, 0, accessoryDecoderType.MM2, null);
 
                 // Every drop redraws the grid into a new one, so the square is asked of the editor's grid as it is now.
-                final LayoutLabel target = ((LayoutGrid) field.get(editor[0])).getValueAt(x, y);
-                final LayoutLabel source = ((LayoutGrid) field.get(editor[0])).getValueAt(0, 0);
+                final LayoutLabel target = EditorWindow.square(drawn, x, y);
+                final LayoutLabel source = EditorWindow.square(drawn, 0, 0);
 
                 assertNotNull(target, "precondition: the editor drew no square at " + x + "," + y);
 
-                javax.swing.SwingUtilities.invokeAndWait(() ->
+                Components.run(() ->
                 {
-                    if (how == PALETTE) editor[0].initCopy(null, held, false);
-                    else editor[0].initCopy(source, null, how == MOVE);
+                    if (how == PALETTE) drawn.initCopy(null, held, false);
+                    else drawn.initCopy(source, null, how == MOVE);
 
-                    editor[0].executeTool(target);
+                    drawn.executeTool(target);
                 });
 
                 LayoutDiagramComponent dropped = page.getComponent(x, y);
@@ -538,65 +505,20 @@ public class testANewStraightJoinsTheTrackBesideIt
 
                 landed[i] = dropped.getOrientation();
 
-                for (int turn = 0; turn < 4; turn++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
+                for (int turn = 0; turn < 4; turn++) Components.run(() -> { });
             }
 
             return landed;
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> editor[0].dispose());
+            Components.run(drawn::dispose);
         }
     }
 
-    /**
-     * A page with an east-west line broken at 2,2 and a north-south line broken at 5,2; picks a straight up off the
-     * palette the given way round, drops it on the square, and says which way round it landed.
-     */
-    private static int placeBetween(int heldAs, int x, int y) throws Exception
+    /** Which way round a straight picked up off the palette this way round lands on the square of that page. */
+    private static int straightLands(int heldAs, int x, int y) throws Exception
     {
-        LayoutDiagram page = new LayoutDiagram("OB-292", 8, 7, null, null);
-
-        Diagrams.straight(page, 1, 2, EAST_WEST);
-        Diagrams.straight(page, 3, 2, EAST_WEST);
-        Diagrams.straight(page, 5, 1, NORTH_SOUTH);
-        Diagrams.straight(page, 5, 3, NORTH_SOUTH);
-
-        // THE PALETTE'S TILE, the way round it is held: minted on a scratch page, as the palette's own are, and off it.
-        LayoutDiagram palette = new LayoutDiagram("palette", 2, 2, null, null);
-
-        Diagrams.straight(palette, 0, 0, heldAs);
-
-        final LayoutDiagramComponent held = palette.getComponent(0, 0);
-
-        assertNotNull(held, "precondition: the palette tile was not made");
-
-        final LayoutEditor[] editor = {aRenderedEditor(page)};
-
-        try
-        {
-            final LayoutGrid grid = (LayoutGrid) Reflect.get(LayoutEditor.class, editor[0], "grid");
-            final LayoutLabel target = grid.getValueAt(x, y);
-
-            assertNotNull(target, "precondition: the editor drew no square at " + x + "," + y);
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                editor[0].initCopy(null, held, false);
-                editor[0].executeTool(target);
-            });
-
-            LayoutDiagramComponent landed = page.getComponent(x, y);
-
-            assertNotNull(landed, "the straight was not placed at " + x + "," + y);
-
-            assertEquals(landed.getType(), componentType.STRAIGHT, "something other than a straight landed");
-
-            return landed.getOrientation();
-        }
-        finally
-        {
-            javax.swing.SwingUtilities.invokeAndWait(() -> editor[0].dispose());
-        }
+        return landings(componentType.STRAIGHT, new int[] { heldAs }, x, y)[0];
     }
 }

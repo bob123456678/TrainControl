@@ -13,20 +13,20 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.LayoutPopupWindow;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
-import org.traincontrol.gui.RouteEditorWindow;
+import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.locomotive.LocomotiveSelector;
 import org.traincontrol.gui.locomotive.UsageChart;
 import org.traincontrol.util.I18n;
-import support.AskingWindows;
 import support.Components;
 import support.FrozenEditor;
 import support.LanguageFit;
+import support.MainWindow;
+import support.PageWindow;
 import support.Reflect;
-import support.SettingsWindow;
 
 /**
  * `testEveryLanguageFits` for the editors and the other windows the menus open, on the frozen railway: the track editor
@@ -236,7 +236,7 @@ public class testEveryLanguageFitsTheEditors
                 built.setVisible(true);
 
                 return built;
-            }, 0, AskingWindows::closeThePage)));
+            }, 0, PageWindow::close)));
     }
 
     /** The locomotive selector and the usage chart fit in every language. */
@@ -270,16 +270,21 @@ public class testEveryLanguageFitsTheEditors
     @Test(timeOut = 240000)
     public void testTheMainWindowWithALocomotiveFits() throws Exception
     {
-        SettingsWindow.showOnKeyA(railway.ui, railway.model.getLocomotives().get(0));
+        MainWindow.showOnKeyA(railway.ui, railway.model.getLocomotives().get(0));
 
         String language = I18n.getLocale().getLanguage().isEmpty() ? "en" : I18n.getLocale().getLanguage();
 
         // The Autonomy tab's cards fill their paths from a search off the event thread, each queuing work on the other
-        for (int turn = 0; turn < 4; turn++)
-        {
-            Components.drain(1);
-            railway.ui.autonomyRenderer().submit(() -> { }).get();
-        }
+        support.Settle.theCards(railway.ui);
+
+        // The warnings line is built when the checks last ran, in the language then spoken: the claims before this one
+        // left the last of them in it.  Rebuilt here, so the window is measured and drawn with its own language's text.
+        Components.run(() -> railway.ui.autonomyLifecycle().refreshAutonomyFindings());
+        JLabel line = (JLabel) Reflect.get(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class,
+            railway.ui.autonomyOverlayToggle(), "findings");
+
+        assertTrue(line.getText().contains(I18n.f("autosetup.ui.countOnThisPage", 5)), "the warnings line reads \""
+            + line.getText() + "\", not in " + language);
 
         LanguageFit.assertNothingClipped("main-window", java.util.Collections.singletonMap(language,
             LanguageFit.measureNow(LEDGER, "main-window", language, railway.ui, 30)));
@@ -334,12 +339,10 @@ public class testEveryLanguageFitsTheEditors
         {
             layout.setLocomotivesToRun(was);
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 railway.ui.setBounds(bounds);
                 tabs.forEach(JTabbedPane::setSelectedIndex);
-
-                return null;
             });
 
             railway.ui.repaintAutoLocListFull();

@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import javax.swing.AbstractButton;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
@@ -44,10 +45,10 @@ public class testTheLengthBoxAndTheKeyboard
         AutonomySession session = frozen.session;
         station = Components.onTheEventThread(() -> session.getReducer().getPoints().keySet().stream()
             .filter(each -> "1 - Main".equals(each.getPage()) && session.getStore().isStation(each)
-                && !session.isTurnAround(each) && session.getStore().getPointName(each) != null)
+                && !session.stations().isTurnAround(each) && session.getStore().getPointName(each) != null)
             .findFirst().orElseThrow(() -> new AssertionError("precondition: no plain named station")));
 
-        window = StationDoors.open(Components.onTheEventThread(editor::getAutonomyPanel), station);
+        window = StationDoors.open(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor)), station);
     }
 
     @AfterClass(alwaysRun = true)
@@ -69,7 +70,7 @@ public class testTheLengthBoxAndTheKeyboard
      * The length box wears FlatLaf's focus ring while its field has the keyboard, and not while Name has it: FlatLaf
      * rings a spinner only for its own kind of editor.
      *
-     * MUTATION: drop the "JComponent.focusOwner" client property in `StationSettingsWindow.lengthArrows`, and this
+     * MUTATION: drop the "JComponent.focusOwner" client property in `StationSettingsForm.lengthArrows`, and this
      * fails.
      */
     @Test(timeOut = 120000)
@@ -101,7 +102,7 @@ public class testTheLengthBoxAndTheKeyboard
         JTextField name = giveTheKeyboard("station.name");
         String stored = Components.onTheEventThread(name::getText);
 
-        Components.onTheEventThread(() -> { name.setText(stored + " "); return null; });
+        Components.run(() -> name.setText(stored + " "));
 
         support.Mouse.press(Components.find(window.getContentPane(), javax.swing.JLabel.class,
             l -> I18n.t("autosetup.ui.stationMatrixHeading").equals(l.getText())), java.awt.event.MouseEvent.BUTTON1);
@@ -110,7 +111,7 @@ public class testTheLengthBoxAndTheKeyboard
         assertTrue(Components.onTheEventThread(name::isFocusOwner), "precondition: the press took the keyboard from Name");
         assertEquals(Components.onTheEventThread(name::getText), stored + " ", "a press away trimmed the name being typed");
 
-        Components.onTheEventThread(() -> { name.postActionEvent(); return null; });
+        Components.run(() -> name.postActionEvent());
         StationDoors.current(window);
 
         assertEquals(Components.onTheEventThread(name::getText), stored, "Enter did not show the name as stored");
@@ -127,11 +128,11 @@ public class testTheLengthBoxAndTheKeyboard
     {
         JTextField length = giveTheKeyboard("station.maxLength");
 
-        Components.onTheEventThread(() -> { length.setText("43"); return null; });
+        Components.run(() -> length.setText("43"));
 
         support.Keys.chord(length, java.awt.event.KeyEvent.VK_ENTER, java.awt.event.InputEvent.CTRL_DOWN_MASK);
 
-        assertEquals(Double.parseDouble(String.valueOf(frozen.session.getPointProperty(station, "maxTrainLength"))), 43.0,
+        assertEquals(Double.parseDouble(String.valueOf(frozen.session.stations().getPointProperty(station, "maxTrainLength"))), 43.0,
             "Control+Enter did not apply the length typed");
 
         assertFalse(Components.onTheEventThread(window::isShowing), "Control+Enter left the window open");
@@ -143,7 +144,7 @@ public class testTheLengthBoxAndTheKeyboard
      * The length box takes digits only, typed or pasted, at most 5 of them, and still shows Any (OB-575, MT-1178): "-5" typed
      * is 5.
      *
-     * MUTATION: build `StationSettingsWindow.maxLength` without `AutonomyEditorPanel.digitsOnlyDocument`, and this fails.
+     * MUTATION: build `StationSettingsWindow.maxLength` without `TypedText.digitsOnlyDocument`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheLengthBoxTakesDigitsOnly() throws Exception
@@ -151,7 +152,7 @@ public class testTheLengthBoxAndTheKeyboard
         JTextField length = StationDoors.part(window, "station.maxLength", JTextField.class);
         String was = Components.onTheEventThread(length::getText);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             length.selectAll();
             for (char c : "-5".toCharArray())
@@ -159,7 +160,6 @@ public class testTheLengthBoxAndTheKeyboard
                 length.dispatchEvent(new java.awt.event.KeyEvent(length, java.awt.event.KeyEvent.KEY_TYPED,
                     System.currentTimeMillis(), 0, java.awt.event.KeyEvent.VK_UNDEFINED, c));
             }
-            return null;
         });
 
         assertEquals(Components.onTheEventThread(length::getText), "5", "the length box took a typed minus");
@@ -174,22 +174,21 @@ public class testTheLengthBoxAndTheKeyboard
 
         for (String[] mixed : new String[][] { { "Any", "8" }, { "An", "1" }, { "12", "\u0664" } })
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 length.setText(mixed[0]);
                 length.replaceSelection(mixed[1]);
-                return null;
             });
 
             assertEquals(Components.onTheEventThread(length::getText), mixed[0], "the length box took the mixed text " + mixed[0] + mixed[1]);
         }
 
-        Components.onTheEventThread(() -> { length.setText(I18n.t("autosetup.ui.stationLengthAny")); return null; });
+        Components.run(() -> length.setText(I18n.t("autosetup.ui.stationLengthAny")));
 
         assertEquals(Components.onTheEventThread(length::getText), I18n.t("autosetup.ui.stationLengthAny"),
             "the length box no longer shows Any");
 
-        Components.onTheEventThread(() -> { length.setText(was); return null; });
+        Components.run(() -> length.setText(was));
     }
 
     /**
@@ -202,14 +201,14 @@ public class testTheLengthBoxAndTheKeyboard
     @Test(timeOut = 120000)
     public void testTheMaximumPromptTakesDigitsOnly() throws Exception
     {
-        org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
-        Object was = frozen.session.getPointProperty(station, "maxTrainLength");
+        org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
+        Object was = frozen.session.stations().getPointProperty(station, "maxTrainLength");
 
         for (String[] typed : new String[][] { { "-5", null }, { "abc", null }, { "37", "37" }, { "Any", "null" } })
         {
             try (Answering answering = Answering.start(message -> Answering.type(typed[0])))
             {
-                Components.onTheEventThread(() -> { panel.promptMaxTrainLengthFor(station); return null; });
+                Components.run(() -> panel.promptMaxTrainLengthFor(station));
 
                 assertEquals(answering.asked().size(), 1, "\"" + typed[0] + "\" was taken by the prompt, and refused after: "
                     + answering.asked());
@@ -217,12 +216,12 @@ public class testTheLengthBoxAndTheKeyboard
 
             if (typed[1] != null)
             {
-                assertEquals(String.valueOf(frozen.session.getPointProperty(station, "maxTrainLength")), typed[1],
+                assertEquals(String.valueOf(frozen.session.stations().getPointProperty(station, "maxTrainLength")), typed[1],
                     "\"" + typed[0] + "\" was not stored");
             }
         }
 
-        frozen.session.setPointProperty(station, "maxTrainLength", was);
+        frozen.session.stations().setPointProperty(station, "maxTrainLength", was);
     }
 
     /**
@@ -235,40 +234,40 @@ public class testTheLengthBoxAndTheKeyboard
     @Test(timeOut = 120000)
     public void testTheMaximumPromptStartsOnTheStoredLength() throws Exception
     {
-        org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
-        Object was = frozen.session.getPointProperty(station, "maxTrainLength");
+        org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
+        Object was = frozen.session.stations().getPointProperty(station, "maxTrainLength");
         String[] shown = new String[1];
 
         try
         {
-            frozen.session.setPointProperty(station, "maxTrainLength", 123456);
+            frozen.session.stations().setPointProperty(station, "maxTrainLength", 123456);
 
             try (Answering answering = Answering.start(message -> Answering.pressAt(0))
                 .looking(dialog -> shown[0] = Components.find(dialog, JTextField.class, f -> true).getText()))
             {
-                Components.onTheEventThread(() -> { panel.promptMaxTrainLengthFor(station); return null; });
+                Components.run(() -> panel.promptMaxTrainLengthFor(station));
 
                 assertEquals(answering.asked().size(), 1, "OK on the length shown was refused: " + answering.asked());
             }
 
             assertEquals(shown[0], "123456", "the question did not start on the stored length");
-            assertEquals(String.valueOf(frozen.session.getPointProperty(station, "maxTrainLength")), "123456",
+            assertEquals(String.valueOf(frozen.session.stations().getPointProperty(station, "maxTrainLength")), "123456",
                 "OK on the length shown did not keep it");
 
             try (Answering answering = Answering.start(message -> Answering.pressAt(1))
                 .looking(dialog -> Components.find(dialog, JTextField.class, f -> true).setText("80")))
             {
-                Components.onTheEventThread(() -> { panel.promptMaxTrainLengthFor(station); return null; });
+                Components.run(() -> panel.promptMaxTrainLengthFor(station));
 
                 assertEquals(answering.asked().size(), 1, "Cancel was followed by another question: " + answering.asked());
             }
 
-            assertEquals(String.valueOf(frozen.session.getPointProperty(station, "maxTrainLength")), "123456",
+            assertEquals(String.valueOf(frozen.session.stations().getPointProperty(station, "maxTrainLength")), "123456",
                 "Cancel stored what was typed");
         }
         finally
         {
-            frozen.session.setPointProperty(station, "maxTrainLength", was);
+            frozen.session.stations().setPointProperty(station, "maxTrainLength", was);
         }
     }
 
@@ -286,7 +285,7 @@ public class testTheLengthBoxAndTheKeyboard
     }
 
     /**
-     * The same for `Pick on the Diagram...` in the Unavailable while list.
+     * The same for `Pick on the Diagram...` in the Closed while occupied list.
      *
      * MUTATION: drop the `refusesAValue` stop from `AutonomyEditorPanel.handedToTheEditor`, and this fails.
      */
@@ -309,10 +308,9 @@ public class testTheLengthBoxAndTheKeyboard
         editor = null;
         // A bare dispose does not give Edit back as closing an editor does
         javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Components.withText(ui.buildAutonomyTileMenu(station), I18n.t("autosetup.ui.menuStationSettings")).doClick();
-            return null;
         });
         window = StationDoors.showing(StationSettingsWindow.class);
         StationDoors.current(window);
@@ -337,7 +335,7 @@ public class testTheLengthBoxAndTheKeyboard
         }
         finally
         {
-            support.AskingWindows.closeEveryDialog();
+            support.Questions.closeAll();
             support.FrozenEditor.dispose((LayoutEditor) support.Reflect.get(TrainControlUI.class, ui, "openEditor"));
             if (window != null) StationDoors.close(window);
             window = null;

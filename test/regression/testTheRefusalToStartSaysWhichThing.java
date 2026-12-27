@@ -75,7 +75,7 @@ public class testTheRefusalToStartSaysWhichThing
         // that are about the main window.
         String menu = SourceOf.withoutComments(SourceOf.fileDeclaring("final class DiagramAutonomyContextMenu extends"));
 
-        String page = SourceOf.withoutComments(SourceOf.fileDeclaring("public class AutonomyConfigurationsPanel extends"));
+        String page = SourceOf.withoutComments(SourceOf.fileDeclaring("public class AutonomyConfigurationsPanel"));
 
         assertTrue(ui.contains("whyAutonomyWillNotStart(int errors, int blocking, boolean broken)"),
             "the one rule has gone, so there is nothing for the three doors to agree through");

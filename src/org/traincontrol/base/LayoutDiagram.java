@@ -164,9 +164,9 @@ public class LayoutDiagram
             if (each.getValue() != null) sharing.computeIfAbsent(each.getValue(), k -> new ArrayList<>()).add(each.getKey());
         }
 
-        int next = floor + 1;
+        long next = floor + 1L;
 
-        for (Integer used : sharing.keySet()) if (used >= next) next = used + 1;
+        for (Integer used : sharing.keySet()) if (used >= next) next = used + 1L;
 
         Map<String, Integer> out = new LinkedHashMap<>(nameToId);
 
@@ -182,11 +182,23 @@ public class LayoutDiagram
 
             for (String name : names)
             {
-                if (!name.equals(keeper)) out.put(name, next++);
+                if (!name.equals(keeper)) out.put(name, freePageId(next++, out::containsValue));
             }
         }
 
         return out;
+    }
+
+    /** `next` as an id; past the int range, the lowest id from 0 that is not `used` (OB-605). */
+    private static int freePageId(long next, java.util.function.Predicate<Integer> used)
+    {
+        if (next <= Integer.MAX_VALUE) return (int) next;
+
+        int id = 0;
+
+        while (used.test(id)) id++;
+
+        return id;
     }
 
     /**
@@ -482,6 +494,18 @@ public class LayoutDiagram
 
         if (!kept.isEmpty()) unmodelledElements.add(kept);
     }
+
+    /** The elements this program could not model, where they are now, for an undo to put back (OB-681). */
+    public List<Map<String, String>> getUnmodelledElements()
+    {
+        return new ArrayList<>(unmodelledElements);
+    }
+
+    public void setUnmodelledElements(List<Map<String, String>> elements)
+    {
+        unmodelledElements.clear();
+        unmodelledElements.addAll(elements);
+    }
     
     /**
      * Gets the path to the layout file
@@ -505,6 +529,56 @@ public class LayoutDiagram
         Files.delete(this.getFilePath());
     }
     
+    /** One step of an edit to the layout's files: the page list written, or a file put back. */
+    @FunctionalInterface
+    public interface FileEdit
+    {
+        void run() throws IOException;
+    }
+
+    /** Deletes the page's file once `list` has taken it off the page list of the layout at `path` (OB-616). */
+    public void deleteLayoutFile(String path, FileEdit list) throws URISyntaxException, IOException
+    {
+        Path file = this.getFilePath(), folder = file.resolveSibling("");
+        // With its folder away the page is not deleted, and the list would be the start of a second layout
+        if (!Files.isDirectory(folder)) throw new java.nio.file.NoSuchFileException(folder.toString(), null,
+            I18n.t("autosetup.ui.folderNotFound"));
+        listThenDelete(path, list, file);
+    }
+
+    /** Writes the page list, then deletes `old`, which it no longer names; one that will not go puts the list back. */
+    private static void listThenDelete(String path, FileEdit list, Path old) throws IOException
+    {
+        FileEdit undo = putBack(Paths.get(path, "config", "gleisbild.cs2"));
+        list.run();
+        try
+        {
+            if (old != null) Files.deleteIfExists(old);
+        }
+        catch (IOException refused)
+        {
+            try
+            {
+                undo.run();
+            }
+            catch (IOException listStands)
+            {
+                // The edit stands: every page listed has its file, and `old` is only left over
+                return;
+            }
+            throw refused;
+        }
+    }
+
+    /** What puts a file back as it is now, or takes it away again where there is none. */
+    private static FileEdit putBack(Path file) throws IOException
+    {
+        // `notExists`: `exists` is false too for a file another program lets nobody read
+        if (Files.notExists(file)) return () -> Files.deleteIfExists(file);
+        byte[] was = Files.readAllBytes(file);
+        return () -> Util.writeAtomically(file.toFile(), out -> out.write(was));
+    }
+
     /**
      * Writes the page index and re-aims every arrow at the page it was aimed at, saving what changed.  The one place
      * the rule lives: a link holds a POSITION in the name-sorted page list, so adding, renaming, duplicating, deleting
@@ -519,12 +593,10 @@ public class LayoutDiagram
         Map<String, String> renamed, int floor, java.util.Collection<String> keepAbsent,
         java.util.Collection<LayoutDiagram> pages) throws IOException
     {
-        // Both ends are the sorted list a link's number indexes into; `before` comes from the PAGES, not `layoutList`.
-        List<LayoutDiagram> changed = repointLinksForNewOrder(pages, layoutList, renamed);
-
         writeLayoutIndex(path, layoutList, renamed, floor, keepAbsent);
 
-        return changed;
+        // Both ends are the sorted list a link's number indexes into; `before` comes from the PAGES, not `layoutList`.
+        return repointLinksForNewOrder(pages, layoutList, renamed);
     }
 
     /**
@@ -646,8 +718,19 @@ public class LayoutDiagram
      */
     public void saveChanges(String filename, boolean duplicate) throws Exception
     {
+        saveChanges(filename, duplicate, null, null);
+    }
+
+    /**
+     * The same under a new name, with the page list of the layout at `path` written by `list` between the new file and
+     * the old one's removal (OB-616).  A failure leaves both as they were, or its message names the file left over.
+     */
+    public void saveChanges(String filename, boolean duplicate, String path, FileEdit list) throws Exception
+    {
         // A placeholder is never written: its file is the one being recovered.
         if (this.unreadable) throw new Exception(I18n.f("layout.errorPageWasNotReadSoNotSaved", this.getName()));
+
+        Path originalFilePath = getFilePath();
 
         try
         {
@@ -658,10 +741,15 @@ public class LayoutDiagram
             String renaming = filename == null ? null
                 : org.traincontrol.util.Util.sanitizeFilename(filename.trim());
 
-            Path originalFilePath = getFilePath();
             Path newFilePath = (renaming != null && !"".equals(renaming))
                     ? originalFilePath.resolveSibling(renaming + ".cs2")
                     : originalFilePath;
+
+            boolean renames = filename != null && !duplicate;
+            // On Windows and macOS "Main" and "MAIN" name one file.
+            boolean sameFile = renames && !Files.notExists(newFilePath)
+                && Files.isSameFile(originalFilePath, newFilePath);
+            FileEdit undo = putBack(sameFile ? originalFilePath : newFilePath);
 
             // Staged and moved into place, never truncated where it stands; a copy is kept beside it the first time a
             // page is rewritten.
@@ -674,26 +762,30 @@ public class LayoutDiagram
                 out.write(contents.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             });
 
-            // Not when it IS the new file: on Windows and macOS "Main" and "MAIN" name one file.
-            if (filename != null && !duplicate)
+            try
             {
-                if (Files.isSameFile(originalFilePath, newFilePath))
+                // The write above gave the same file its new spelling
+                Path old = renames && !sameFile ? originalFilePath : null;
+                if (list != null) listThenDelete(path, list, old);
+                else if (old != null) Files.delete(old);
+            }
+            catch (IOException | RuntimeException failed)
+            {
+                String why = failed.getMessage();
+                try
                 {
-                    // Only the spelling is left, through a temporary name: a move onto an "identical" path is rejected.
-                    Path staged = originalFilePath.resolveSibling(renaming + ".cs2.renaming");
-
-                    Files.move(originalFilePath, staged);
-                    Files.move(staged, newFilePath);
+                    undo.run();
                 }
-                else
+                catch (IOException leftOver)
                 {
-                    Files.delete(originalFilePath);
+                    why += "\n" + leftOver.getMessage();
                 }
+                throw new Exception(why, failed);
             }
         } 
-        catch (IOException | URISyntaxException e)
+        catch (IOException e)
         {
-            throw new Exception(I18n.f("error.savingFileChanges", url), e);
+            throw new Exception(I18n.f("error.savingFileChanges", originalFilePath), e);
         }
     }
 
@@ -797,25 +889,21 @@ public class LayoutDiagram
      */
     synchronized public void trimEdges() throws IOException
     {
-        if (!edgesAreEmpty()) return;
+        if (edgesAreEmpty()) resize(sx - 1, sy - 1);
+    }
 
-        // The rightmost column
-        grid.remove(sx - 1);
-        sx -= 1;
+    /**
+     * Cuts or grows the page to this size.  Only at the right and the bottom, so nothing MOVES: every coordinate stored
+     * about this page (stations, signal pairings, arrival restrictions, captions) still means the same square.
+     */
+    synchronized public void resize(int columns, int rows) throws IOException
+    {
+        while (sx > columns) grid.remove(--sx);
 
-        // The bottom row
-        for (List<LayoutDiagramComponent> col : grid)
-        {
-            col.remove(col.size() - 1);
-        }
+        for (List<LayoutDiagramComponent> col : grid) while (col.size() > rows) col.remove(col.size() - 1);
 
-        sy -= 1;
-
-        // Nothing MOVES.  Removing only the far edges leaves every remaining square where it was,
-        // which is what keeps every coordinate anything else has stored about this page - stations,
-        // signal pairings, arrival restrictions, captions - pointing at the same square it did before.
-        maxx = sx - 1;
-        maxy = sy - 1;
+        sy = Math.min(sy, rows);
+        addRowsAndColumns(rows - sy, columns - sx);
 
         checkBounds();
     }
@@ -1638,16 +1726,19 @@ public class LayoutDiagram
         // Pages sharing an id are told apart by the rule, not by where the caller's list puts them.
         existing = dedupeIds(existing, readSetupPageNames(path), floor);
 
-        int next = floor + 1;
+        long next = floor + 1L;
 
         for (Integer taken : existing.values())
         {
-            if (taken != null && taken >= next) next = taken + 1;
+            if (taken != null && taken >= next) next = taken + 1L;
         }
 
         // Every id issued in THIS write, so two pages cannot leave holding one: the LATER page gets a number of its
         // own.
         Set<Integer> issued = new java.util.LinkedHashSet<>();
+
+        Map<String, Integer> pageIds = existing;
+        java.util.function.Predicate<Integer> used = taken -> pageIds.containsValue(taken) || issued.contains(taken);
 
         for (String layout : layoutList)
         {
@@ -1661,9 +1752,9 @@ public class LayoutDiagram
                 }
             }
 
-            if (id == null) id = next++;
+            if (id == null) id = freePageId(next++, used);
 
-            while (!issued.add(id)) id = next++;
+            while (!issued.add(id)) id = freePageId(next++, used);
 
             contents.append("seite\n");
 

@@ -12,8 +12,7 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.Locomotive.decoderType;
-import org.traincontrol.gui.LocomotiveSettingsWindow;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -122,12 +121,10 @@ public class testAddingALocomotiveInTheSettingsWindow extends support.SettingsCl
         {
             final int extra = i * 300;
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 window.setSize(window.getWidth() + extra, window.getHeight());
                 window.validate();
-
-                return null;
             });
 
             Components.settle();
@@ -154,11 +151,11 @@ public class testAddingALocomotiveInTheSettingsWindow extends support.SettingsCl
 
         openAdd();
 
-        String tooLong = "AD" + new String(new char[TrainControlUI.MAX_LOC_NAME_DATABASE]).replace('\0', 'x');
+        String tooLong = "AD" + new String(new char[LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE]).replace('\0', 'x');
 
         Object[][] cases = {
             { " ", "x", decoderType.DCC, I18n.t("loc.errorNameMissing") },
-            { tooLong, "12", decoderType.DCC, I18n.f("loc.errorNameTooLong", TrainControlUI.MAX_LOC_NAME_DATABASE) },
+            { tooLong, "12", decoderType.DCC, I18n.f("loc.errorNameTooLong", LocomotiveSettingsWindow.MAX_LOC_NAME_DATABASE) },
             { "AD a,b", "12", decoderType.DCC, I18n.t("loc.ui.errorLocomotiveNameUnusable") },
             { MADE, "x12", decoderType.DCC, I18n.t("loc.errorAddressNotNumeric") },
             { MADE, "0x10", decoderType.DCC, I18n.t("loc.errorAddressNotNumeric") },
@@ -296,7 +293,7 @@ public class testAddingALocomotiveInTheSettingsWindow extends support.SettingsCl
         assertEquals(Components.onTheEventThread(() -> decoder.getWidth()), Integer.valueOf(fieldWidth), "the fields resized");
 
         javax.swing.JLabel address = Components.find(pane, javax.swing.JLabel.class,
-            l -> org.traincontrol.gui.widgets.UiStyle.withoutColon(I18n.t("layout.ui.address")).equals(l.getText()));
+            l -> org.traincontrol.gui.util.UiStyle.withoutColon(I18n.t("layout.ui.address")).equals(l.getText()));
 
         assertTrue(Components.onTheEventThread(() -> triangle.getParent() == address.getParent()
             && triangle.getX() >= address.getX() + address.getWidth()), "the triangle is not right of the Address label");
@@ -304,7 +301,7 @@ public class testAddingALocomotiveInTheSettingsWindow extends support.SettingsCl
         for (String key : new String[] { "loc.ui.settingsNameAndAddress", "ui.name", "loc.ui.decoderType",
             "layout.ui.address" })
         {
-            String text = org.traincontrol.gui.widgets.UiStyle.withoutColon(I18n.t(key));
+            String text = org.traincontrol.gui.util.UiStyle.withoutColon(I18n.t(key));
             javax.swing.JLabel label = Components.find(pane, javax.swing.JLabel.class, l -> text.equals(l.getText()));
 
             assertNotNull(label, "no label " + text);
@@ -434,7 +431,7 @@ public class testAddingALocomotiveInTheSettingsWindow extends support.SettingsCl
         javax.swing.JLabel hint = SettingsWindow.part("settings.addressHint", javax.swing.JLabel.class);
 
         assertEquals(Components.onTheEventThread(hint::getToolTipText),
-            org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.wrapped(I18n.t("loc.ui.settingsAddressHint")),
+            org.traincontrol.gui.util.TooltipText.wrapped(I18n.t("loc.ui.settingsAddressHint")),
             "the address's (i) does not say how an address is typed");
     }
 

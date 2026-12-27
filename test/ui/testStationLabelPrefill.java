@@ -181,11 +181,11 @@ public class testStationLabelPrefill
             assertTrue(session.getReducer().getPoints().containsKey(excluded),
                 "the middle point was not reduced at all, so this proves nothing about filtering it");
 
-            session.setStation(nearStation, true);
-            session.setPointName(nearStation, "Near");
+            session.stations().setStation(nearStation, true);
+            session.stations().setPointName(nearStation, "Near");
 
-            session.setStation(farStation, true);
-            session.setPointName(farStation, "Far");
+            session.stations().setStation(farStation, true);
+            session.stations().setPointName(farStation, "Far");
 
             // "excluded" is deliberately left as it was built - an ordinary point of track.
 

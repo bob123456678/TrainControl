@@ -18,7 +18,6 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 
 /**
@@ -66,7 +65,7 @@ public class testAnOldSetupReadsAsItDid
     /**
      * Stored only when off: no station of an old setup reads stop-only, on the setup or on the railway it builds.
      *
-     * MUTATION: read an absent key as off in `AutonomySession.isStopOnly` or `Layout.parseAuto` and this fails.
+     * MUTATION: read an absent key as off in `SetupStations.isStopOnly` or `Layout.parseAuto` and this fails.
      */
     @Test
     public void testAnOldStationReadsBothOn() throws Exception
@@ -83,7 +82,7 @@ public class testAnOldSetupReadsAsItDid
 
             stations++;
 
-            assertFalse(session.isStopOnly(square), key + " reads stop-only in a setup written before there was such a thing");
+            assertFalse(session.stations().isStopOnly(square), key + " reads stop-only in a setup written before there was such a thing");
         }
 
         assertTrue(stations > 0, "the fixture has no station with settings, so this says nothing");
@@ -121,9 +120,9 @@ public class testAnOldSetupReadsAsItDid
 
         for (TileKey square : shut)
         {
-            assertFalse(session.isStopOnly(square), square + " is out of service and reads stop-only");
+            assertFalse(session.stations().isStopOnly(square), square + " is out of service and reads stop-only");
 
-            assertNull(session.getPointProperty(square, Point.RUN_THROUGH), "an old square gained a key on load");
+            assertNull(session.stations().getPointProperty(square, Point.RUN_THROUGH), "an old square gained a key on load");
         }
 
         // And it means what it did: `active: false` on a through station, as an old file has it, stops a route through it
@@ -139,7 +138,7 @@ public class testAnOldSetupReadsAsItDid
 
         TileKey station = keyOf(through.getSquare());
 
-        session.setPointProperty(station, "active", Boolean.FALSE);
+        session.stations().setPointProperty(station, "active", Boolean.FALSE);
 
         try
         {
@@ -157,15 +156,14 @@ public class testAnOldSetupReadsAsItDid
             assertFalse(shutOne.isPathClear(edges, model.getLocomotives().get(0), false),
                 "a route ran through a square out of service: " + edges);
 
-            assertTrue(Layout.getLastError().startsWith(
-                org.traincontrol.util.I18n.f("autolayout.errorInactiveIntermediatePoint", "").trim()),
+            assertTrue(support.LogTap.says(Layout.getLastError(), "autolayout.errorInactiveIntermediatePoint"),
                 "refused, but not for being out of service: " + Layout.getLastError());
 
-            assertFalse(session.isStopOnly(station), "a square out of service reads stop-only");
+            assertFalse(session.stations().isStopOnly(station), "a square out of service reads stop-only");
         }
         finally
         {
-            session.setPointProperty(station, "active", null);
+            session.stations().setPointProperty(station, "active", null);
         }
     }
 
@@ -181,7 +179,7 @@ public class testAnOldSetupReadsAsItDid
 
         model.parseAuto(session.buildConfiguration());
 
-        session.captureFromLayout(model.getAutoLayout().toJSON());
+        session.fold().captureFromLayout(model.getAutoLayout().toJSON());
 
         session.save();
 
@@ -210,7 +208,7 @@ public class testAnOldSetupReadsAsItDid
      * wherever a train could get to without passing it, it still can.  By pair, not by route: the search passes over a
      * route once another has left a square under the same settings, so which alternatives it gives shifts.
      *
-     * MUTATION: refuse a route leaving a stop-only station too in `Layout.bfsBySettings` and this fails.
+     * MUTATION: refuse a route leaving a stop-only station too in `RouteSearch.bfsBySettings` and this fails.
      */
     @Test
     public void testTheRuleTakesAwayOnlyTheRoutesThroughIt() throws Exception

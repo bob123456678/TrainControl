@@ -12,9 +12,11 @@ import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.PathIterator;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -947,37 +949,18 @@ public class TileAnnotation
     }
 
     /**
-     * Whether nudging an arrival arrow this way puts it over the tile's own track (OB-175): on a curve one corner is
-     * where the track is.
+     * Whether nudging an arrival arrow this way puts it over the tile's own track (OB-175): the road through that side
+     * turns toward it.  Known from the station's road in every view, arrows or none (D490 A); a side off a bent station
+     * road is on the double curve's other road.
      */
     private boolean offsetCollidesWithTrack(Side arriving, double px, double py)
     {
-        if (arriving == null || marks.isEmpty()) return false;
+        Side toward = Math.abs(px) > Math.abs(py) ? (px > 0 ? Side.E : Side.W) : (py > 0 ? Side.S : Side.N);
+        Set<Set<Side>> roads = knownRoads();
 
-        Side toward;
+        if (curved && trackBends()) roads.add(EnumSet.complementOf(EnumSet.copyOf(roads.iterator().next())));
 
-        if (Math.abs(px) > Math.abs(py))
-        {
-            toward = px > 0 ? Side.E : Side.W;
-        }
-        else
-        {
-            toward = py > 0 ? Side.S : Side.N;
-        }
-
-        if (toward == arriving) return false;
-
-        // The corner to keep clear of is the one the track through this side runs to (MT-714): on a curve its one
-        // road's corner, on straight track neither.  (On a double curve every road would match, so no chevron moved.)
-        for (Mark mark : marks)
-        {
-            if (mark.getA() == arriving && mark.getB() == toward || mark.getB() == arriving && mark.getA() == toward)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return arriving != null && toward != arriving && roads.contains(roadOf(arriving, toward));
     }
 
     /**
@@ -991,13 +974,13 @@ public class TileAnnotation
         if (arrivals.isEmpty() || outOfService()) return;
 
         int span = Math.min(width, height);
-
         double wing = Math.max(2.5, span / 7.0);
         double depth = Math.max(3.0, span / 5.0);
+        // About midway between a straight rail (2/15 of the square either side of its middle) and the square's edge.
+        double offset = span * 5 / 16.0;
 
-        double offset = span / 4.0;
-
-        // Nearer the middle where two share a corner (MT-714), so chevrons on a double curve do not touch.
+        // Nearer the middle where two share a corner (MT-714), so chevrons on a double curve do not touch, and not
+        // moved off the track there (D489 A).
         Map<Set<Side>, Integer> corners = new java.util.HashMap<>();
 
         for (Arrival arrival : arrivals)
@@ -1018,7 +1001,8 @@ public class TileAnnotation
 
             Set<Side> corner = cornerOf(arrival.getSide(), width, height);
 
-            double along = corner != null && corners.get(corner) > 1 ? span / 5.0 : offset;
+            boolean shared = corner != null && corners.get(corner) > 1;
+            double along = shared ? span / 5.0 : offset;
 
             double dx = width / 2.0 - at[0];
             double dy = height / 2.0 - at[1];
@@ -1042,8 +1026,16 @@ public class TileAnnotation
             double baseX = at[0] + dx * 1.5 + px * along;
             double baseY = at[1] + dy * 1.5 + py * along;
 
-            paintArrival(g, head(baseX, baseY, dx, dy, px, py, wing, depth), arrival.isAllowed(), span);
+            paintArrival(g, head(baseX, baseY, dx, dy, px, py, wing, depth), arrival.isAllowed(), span, !shared);
         }
+    }
+
+    /** The ways in alone, as `paint` draws them, for the diagram to draw again over a caption (OB-607). */
+    public void paintArrivalsOverCaption(Graphics2D g, int width, int height)
+    {
+        if (ignored) return;
+        ImageUtil.antialias(g);
+        paintArrivals(g, width, height);
     }
 
     private static Path2D head(double baseX, double baseY, double dx, double dy, double px, double py,
@@ -1060,37 +1052,61 @@ public class TileAnnotation
 
     /**
      * The arrival chevron's shape for a square of this size, its base at the given point, pointing along `heading` (a
-     * unit vector), for a picture that draws one off the diagram's place (FR-111).
+     * unit vector), its first corner toward `aside`, away from the track, for a picture that draws one off the
+     * diagram's place (FR-111).
      */
-    public static Path2D arrivalShape(double baseX, double baseY, double[] heading, int span)
+    public static Path2D arrivalShape(double baseX, double baseY, double[] heading, double[] aside, int span)
     {
-        return head(baseX, baseY, heading[0], heading[1], -heading[1], heading[0], Math.max(2.5, span / 7.0),
+        return head(baseX, baseY, heading[0], heading[1], aside[0], aside[1], Math.max(2.5, span / 7.0),
             Math.max(3.0, span / 5.0));
     }
 
     /** Draws an arrival chevron: filled where trains may stop coming that way, a gray open chevron where not. */
     public static void paintArrival(Graphics2D g, Path2D head, boolean allowed, int span)
     {
+        paintArrival(g, head, allowed, span, true);
+    }
+
+    private static void paintArrival(Graphics2D g, Path2D head, boolean allowed, int span, boolean offTrack)
+    {
         Stroke was = g.getStroke();
+        float barred = (float) Math.max(2.0, span / 14.0);
 
         if (allowed)
         {
+            float edge = Math.max(1.2f, span / 22f);
+            double[][] corner = new double[3][6];
+            PathIterator it = head.getPathIterator(null);
+            for (int i = 0; i < 3 && !it.isDone(); it.next()) it.currentSegment(corner[i++]);
+
+            double grow = offTrack ? (barred - edge) / 2 : 0;
+            double ax = corner[0][0] - corner[2][0], ay = corner[0][1] - corner[2][1];
+            double ix = corner[1][0] - (corner[0][0] + corner[2][0]) / 2;
+            double iy = corner[1][1] - (corner[0][1] + corner[2][1]) / 2;
+            double across = grow / Math.hypot(ax, ay), in = grow / Math.hypot(ix, iy);
+
             head.closePath();
 
-            g.setStroke(new BasicStroke(Math.max(1.2f, span / 22f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            // Barred size (OB-607), filled; moved by the growth inward and toward its first corner, off the track.
+            Shape at = AffineTransform.getTranslateInstance(ax * across + ix * in, ay * across + iy * in)
+                .createTransformedShape(head);
 
-            g.setColor(ARRIVAL);
-            g.fill(head);
+            Area outer = new Area(new BasicStroke(barred, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                .createStrokedShape(at));
+            outer.add(new Area(at));
+            Area inner = new Area(at);
+            inner.subtract(new Area(new BasicStroke(2 * edge - barred).createStrokedShape(at)));
 
             g.setColor(ARRIVAL_EDGE);
-            g.draw(head);
+            g.fill(outer);
+            g.setColor(ARRIVAL);
+            g.fill(inner);
         }
         else
         {
             // THE CHEVRON ALONE, ITS ARMS SCALED WITH THE SQUARE, IN GRAY (OB-326): strokes through a hollow one read as a triangle.
             g.setColor(ARRIVAL_BARRED);
-            g.setStroke(new BasicStroke((float) Math.max(2.0, span / 14.0), BasicStroke.CAP_ROUND,
-                BasicStroke.JOIN_ROUND));
+            g.setStroke(new BasicStroke(barred, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(head);
         }
 
@@ -1846,6 +1862,14 @@ public class TileAnnotation
     {
         if (sides == null || sides.isEmpty()) return trackCentre(width, height);
 
+        int[] centre = centreOf(knownRoads(), sides, width, height);
+
+        return centre != null ? centre : trackCentre(width, height);
+    }
+
+    /** The roads this square is known to have: the badge's own first, then the arrows'. */
+    private Set<Set<Side>> knownRoads()
+    {
         Set<Set<Side>> roads = new LinkedHashSet<>();
 
         if (badge != null && badge.getA() != null && badge.getB() != null) roads.add(roadOf(badge.getA(), badge.getB()));
@@ -1855,9 +1879,7 @@ public class TileAnnotation
             if (mark.getA() != null && mark.getB() != null) roads.add(roadOf(mark.getA(), mark.getB()));
         }
 
-        int[] centre = centreOf(roads, sides, width, height);
-
-        return centre != null ? centre : trackCentre(width, height);
+        return roads;
     }
 
     /** The same from a square's own ports, for a curve or double curve; null elsewhere. */

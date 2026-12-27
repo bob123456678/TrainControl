@@ -20,6 +20,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
 import support.StandInStation;
 
 /**
@@ -56,10 +57,6 @@ public class testALocalCopyLogsTheSquaresTheStationDisagreesWith
     private static final String MISMATCH = "Layout: the square at 8,1 on page Main Layout is address 10 DCC, but the"
         + " Central Station has address 10 only as MM2.  If the station is right, set the square’s protocol in the"
         + " editor.";
-
-    private static final String HINT = "Layout: hint: the square at 5,9 on page Main Layout is address 25 DCC, but the"
-        + " Central Station’s plan of that page puts W 15 (MM2) there.  If the page still matches the station’s,"
-        + " set the square’s protocol in the editor.";
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -199,7 +196,8 @@ public class testALocalCopyLogsTheSquaresTheStationDisagreesWith
     @Test(timeOut = 120000)
     public void testACS3LogsTheMismatchAndThePlansHint() throws Exception
     {
-        assertEquals(syncFromTheCopy(), Arrays.asList(MISMATCH, HINT), "the lines of a sync from the copy, on a CS3");
+        assertEquals(syncFromTheCopy(), Arrays.asList(MISMATCH, I18n.f("layout.squareProtocolNotOnStationsPlan",
+            "Main Layout", "5,9", 25, "DCC", "W 15", "MM2")), "the lines of a sync from the copy, on a CS3");
         assertNoSquareChanged();
     }
 

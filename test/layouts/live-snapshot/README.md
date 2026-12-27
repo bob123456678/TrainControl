@@ -187,3 +187,16 @@ not fix it. Name the square.
 - `core.testTheLoaderReadsEveryFileAsBefore`
 - `ui.testTheAutonomyEditorOpensOnItsPage`
 - `ui.testTheRouteSquaresMenu`
+- `ui.testChangeRouteIdTakesTheIdAlong`
+- `ui.testChangeRouteIdPaysWhatItCouldNotWrite`
+- `ui.testAClosedWindowAndItsStationLetGo`
+- `ui.testALaterSensorClickedOnTheDiagram`
+- `core.testItsOwnCarsCountNoTrain`
+- `ui.testCancelingASync`
+- `regression.testTheFeaturesHoldTheirWindow`
+- `regression.testTheLocomotiveFeaturesHoldTheirWindow`
+- `ui.testLeavingWithUnsavedWork`
+- `ui.testStartingWithThePowerOff`
+- `ui.testAWindowWithoutSegoeUIUsesTheLookAndFeelsFont`
+- `ui.testTheDiagramMenuOpensAtOnce`
+- `ui.testAHeldFileKeepsThePagesSettings`

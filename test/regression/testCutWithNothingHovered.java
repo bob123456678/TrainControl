@@ -10,21 +10,16 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Display;
 import support.Reflect;
 import support.Teardown;
 
 /**
- * Cut or Copy while the pointer is not over a square must not arm a paste with nothing in it: the right-click Paste
- * then reached `new LayoutDiagramComponent(null)`.
+ * Cut or Copy while the pointer is not over a square, or is over a blank one, must not arm a paste with nothing in it:
+ * the right-click Paste then reached `new LayoutDiagramComponent(null)`.  The palette hands over a component with a label
+ * whose coordinates are -1 on purpose, which is the control.  On the frozen railway, never `cs2_sample_layout` (OB-111).
  *
- * The guard is narrower than the obvious one, and the two controls forced it there: the palette hands over a component
- * with a label whose coordinates are -1 on purpose, and a column drag hands over a real grid label and NO component.
- * What no caller ever means is both at once.  On the frozen railway, never `cs2_sample_layout` (OB-111).
- *
- * MUTATION: remove `if (label == null && component == null) return;` from `initCopy` and both tests
- * fail; widen it back to the component alone and the blank-square claim does.
+ * MUTATION: remove `if (component == null) return;` from `initCopy` and both tests fail.
  *
  * @author Adam
  */
@@ -107,47 +102,39 @@ public class testCutWithNothingHovered
         // The arming flag is disarmed between the claims, because `initCopy` refusing does not CLEAR what is armed.
         final java.lang.reflect.Field toolField = Reflect.field(LayoutEditor.class, "toolFlag");
 
-        SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
-            {
-                editor.clearSelection();
+            editor.clearSelection();
 
-                org.traincontrol.gui.LayoutGrid grid =
-                    (org.traincontrol.gui.LayoutGrid) gridField.get(editor);
+            org.traincontrol.gui.layout.LayoutGrid grid =
+                (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
 
-                toolField.set(editor, null);
+            toolField.set(editor, null);
 
-                editor.initCopy(null, null, true);
+            editor.initCopy(null, null, true);
 
-                answer[0] = editor.hasToolFlag();
+            answer[0] = editor.hasToolFlag();
 
-                // THE CONTROL, the shape the palette uses: a component handed over directly, with no label and
-                // coordinates of -1.
-                toolField.set(editor, null);
+            // THE CONTROL, the shape the palette uses: a component handed over directly, with no label and
+            // coordinates of -1.
+            toolField.set(editor, null);
 
-                int[] square = squareWithAComponent();
+            int[] square = squareWithAComponent();
 
-                editor.initCopy(null, page.getComponent(square[0], square[1]), false);
+            editor.initCopy(null, page.getComponent(square[0], square[1]), false);
 
-                answer[1] = editor.hasToolFlag();
+            answer[1] = editor.hasToolFlag();
 
-                // AND THE OTHER CALLER THE NARROW GUARD IS FOR: a real grid label on a square with no track, which a
-                // column drag hands over for every blank square.
-                toolField.set(editor, null);
+            // A real grid label on a square with no track picks nothing up either (OB-667)
+            toolField.set(editor, null);
 
-                int[] blank = blankSquare(grid);
+            int[] blank = blankSquare(grid);
 
-                if (blank == null) throw new AssertionError("the fixture page has no blank square");
+            if (blank == null) throw new AssertionError("the fixture page has no blank square");
 
-                editor.initCopy(grid.getValueAt(blank[0], blank[1]), null, true);
+            editor.initCopy(grid.getValueAt(blank[0], blank[1]), null, true);
 
-                answer[2] = editor.hasToolFlag();
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new RuntimeException(e);
-            }
+            answer[2] = editor.hasToolFlag();
         });
 
         assertFalse(answer[0], "cutting with the pointer off the grid armed the paste tool with no "
@@ -158,13 +145,12 @@ public class testCutWithNothingHovered
             + "the assertion above is about a guard that refuses everything - including placing from "
             + "the palette, which passes coordinates of -1 on purpose");
 
-        assertTrue(answer[2], "control: picking up a real grid square that holds no track armed "
-            + "nothing.  A column being dragged carries its blank squares, and refusing them is how "
-            + "the first version of this fix broke the column drag (X8-B1)");
+        assertFalse(answer[2], "cutting a blank square armed the paste tool with no component behind it, so Paste was"
+            + " offered with nothing to paste (OB-667)");
     }
 
-    /** A square of the fixture page that holds no track, which is what a column drag carries. */
-    private static int[] blankSquare(org.traincontrol.gui.LayoutGrid grid)
+    /** A square of the fixture page that holds no track. */
+    private static int[] blankSquare(org.traincontrol.gui.layout.LayoutGrid grid)
     {
         for (int x = 0; x < page.getSx(); x++)
         {

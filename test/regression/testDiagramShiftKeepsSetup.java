@@ -286,20 +286,8 @@ public class testDiagramShiftKeepsSetup
 
             model = support.TestStation.simulatedInDebug();
 
-            final org.traincontrol.marklin.MarklinControlStation finalModel = model;
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    ui[0] = new org.traincontrol.gui.TrainControlUI();
-                    ui[0].setViewListener(finalModel, new java.util.concurrent.CountDownLatch(1));
-                }
-                catch (Exception e)
-                {
-                    throw new RuntimeException(e);
-                }
-            });
+            javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new org.traincontrol.gui.TrainControlUI());
+            support.SandboxedWindow.wire(ui[0], model);
 
             // Our own page in our own temp folder, not "1 - Main", so this does not depend on the sandboxed fixture.
             File autonomyFolder = Files.createTempDirectory("tc-shift-gesture").toFile();
@@ -324,7 +312,7 @@ public class testDiagramShiftKeepsSetup
 
             // getAutonomySession() only builds a session when the field is still null: pointed at ours, the editor's
             // real setupShift/moveTiles call writes to the session this test can see.
-            Reflect.set(org.traincontrol.gui.TrainControlUI.class, ui[0], "autonomySession", session);
+            Reflect.setRun(ui[0], "autonomySession", session);
 
             javax.swing.SwingUtilities.invokeAndWait(() ->
                 editor[0] = new org.traincontrol.gui.layouteditor.LayoutEditor(diagram, 30, ui[0], 0));
@@ -335,23 +323,16 @@ public class testDiagramShiftKeepsSetup
             java.lang.reflect.Field hoveredY =
                 Reflect.field(org.traincontrol.gui.layouteditor.LayoutEditor.class, "lastHoveredY");
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            support.Components.run(() ->
             {
-                try
-                {
-                    // Builds the grid the constructor leaves for the first paint to ask for.
-                    drawGrid.invoke(editor[0]);
+                // Builds the grid the constructor leaves for the first paint to ask for.
+                drawGrid.invoke(editor[0]);
 
-                    // What hovering row 5 before the drag would have set.
-                    hoveredY.setInt(editor[0], hoverRow);
+                // What hovering row 5 before the drag would have set.
+                hoveredY.setInt(editor[0], hoverRow);
 
-                    // The real gesture.
-                    editor[0].shiftDown();
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
+                // The real gesture.
+                editor[0].shiftDown();
             });
 
             assertTrue(session.getStore().isStation(at(diagram.getName(), farColumn, hoverRow + 1)),

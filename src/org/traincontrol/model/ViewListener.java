@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Feedback;
 import org.traincontrol.base.Locomotive;
@@ -154,6 +155,49 @@ public interface ViewListener
      */
     public Layout getAutoLayoutIfLoaded();
     public boolean hasAutoLayout();
+    default boolean autoLocomotiveConditionHolds(RouteCommand rc)
+    {
+        // ASKED ONCE, NOT BUILT: a route's conditions are asked on its own thread
+        Layout layout = getAutoLayoutIfLoaded();
+
+        if (layout == null)
+        {
+            return false;
+        }
+
+        // NEITHER FORM HOLDS WITHOUT A TRAIN AND A RECORD TO ASK (FR-141): no autonomy above, or no such locomotive here.
+        // A name with no locomotive behind it is a mistake, and "not at" must not make a mistake true
+        Locomotive loc = getLocByName(rc.getName());
+
+        if (loc == null)
+        {
+            return false;
+        }
+
+        // NOT AT is the same question with the answer turned around
+        return trainStandsAt(layout, loc, Integer.toString(rc.getAddress())) == rc.isAtSensor();
+    }
+
+    /**
+     * Whether autonomy has this train at this sensor: its last milestone, or where it stands.
+     */
+    static boolean trainStandsAt(Layout layout, Locomotive loc, String s88)
+    {
+        // Lets the run record a train standing on the sensor it waits for (the gap in which a route fired by that
+        // sensor asks); no wait for a sensor the train has not reached or one already recorded.
+        layout.journeys().waitForTheRunToRecord(loc, 3000);
+
+        // The last milestone reached, while the locomotive is running a path
+        if (s88.equals(layout.getLatestMilestoneS88(loc))) return true;
+
+        // Otherwise where the train is now (OB-250): the start of the road it was given until it reaches a sensor, and
+        // wherever it stands once a path has completed.  Not "which Point holds the train": every Point of a locked
+        // path holds it, and the first in hash order could be one the train had not reached.  A locomotive not on the
+        // autonomy graph is nowhere, and so stands at no sensor
+        Point location = layout.standingTrains().whereTheTrainIs(loc);
+
+        return location != null && s88.equals(location.getS88());
+    }
 
     /**
      * Forgets the automation graph, so that nothing is loaded.  Everything else here replaces a graph or creates one,
@@ -183,7 +227,7 @@ public interface ViewListener
     Accessory newSwitch(int address, Accessory.accessoryDecoderType decoderType, boolean state);
     public boolean getNetworkCommState();
 
-    /** Whether the lost TCP connection to the station is being replaced: autonomy starts no new route (FR-186). */
+    /** Whether a lost connection to the station is not back, or its sensors not asked yet: no new route starts (OB-625). */
     public boolean isReplacingConnection();
 
     /** How many replacements of that connection have begun: two reads tell whether one began and ended in between. */
@@ -192,7 +236,7 @@ public interface ViewListener
     /** The protocol frames go by, "TCP" or "UDP", or null with no station. */
     public String getProtocol();
 
-    /** Whether the station is not answering on TCP: a frame unanswered over a second, or the connection replaced. */
+    /** Whether the station is not answering: a TCP frame unanswered over a second, or a lost connection not back. */
     public boolean isConnectionNotAnswering();
 
     /**
@@ -314,4 +358,38 @@ public interface ViewListener
         logf(key, args);
     }
     public Feedback newFeedback(int id, CANMessage message);
+    /** Redraws every device's squares, dropping closed windows'. */
+    public void updateDiagramTiles();
+
+    /**
+     * Whether autonomy, a timetable, a Return Home run or its planning, or a route is running (FR-129): the one
+     * question an update and Return Home's place-at-home item both ask, so they cannot disagree.
+     */
+    public static boolean somethingIsRunning(ViewListener model, boolean returnHomePlanning)
+    {
+        return returnHomePlanning || (model != null && model.isAutonomyRunning()) || aRouteIsExecuting(model);
+    }
+
+    /** Whether any route is executing, autonomy and the rest aside (`model` may be null). */
+    public static boolean aRouteIsExecuting(ViewListener model)
+    {
+        return !executingRouteNames(model).isEmpty();
+    }
+
+    /** The names of the executing routes in the model's order (MT-760); empty when none or `model` is null. */
+    public static List<String> executingRouteNames(ViewListener model)
+    {
+        List<String> running = new java.util.ArrayList<>();
+
+        if (model == null) return running;
+
+        for (String name : model.getRouteList())
+        {
+            Route route = model.getRoute(name);
+
+            if (route != null && route.isExecuting()) running.add(name);
+        }
+
+        return running;
+    }
 }

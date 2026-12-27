@@ -5,6 +5,10 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.JDialog;
+import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
@@ -12,22 +16,25 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.TrainControlUI.UpdateChoice;
+import org.traincontrol.gui.app.UpdateFlow;
+import org.traincontrol.gui.app.UpdateFlow.UpdateChoice;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.SelfUpdate;
+import support.Components;
 import support.Display;
+import support.LayoutSandbox;
+import support.MainWindow;
 import support.Reflect;
-import support.Settle;
+import support.TestStation;
 
 /**
  * The update question offers Download & Update only where there is a jar to replace, and the update refuses to start
  * while trains are running (FR-125; Adam: *"If no jar in current folder, it shouldn't be offered as a menu option."*).
  *
  * No window and no dialog: the question's buttons go to a hook that answers in place of the user
- * (`TrainControlUI.updateQuestionForTests`), and the refusal is the predicate Download & Update asks before it
+ * (`UpdateFlow.updateQuestionForTests`), and the refusal is the predicate Download & Update asks before it
  * downloads and again before it closes TrainControl, asked of a real model on a sandboxed layout.
  *
  * MUTATIONS, each seen red: the answer read by position alone, Download & Update made the default, or the tooltip
@@ -40,7 +47,7 @@ public class testTheUpdateQuestion
     @AfterMethod(alwaysRun = true)
     public void tearDown()
     {
-        TrainControlUI.updateQuestionForTests(null);
+        UpdateFlow.updateQuestionForTests(null);
     }
 
     /**
@@ -58,7 +65,7 @@ public class testTheUpdateQuestion
         final List<Object> defaults = new ArrayList<>();
         final int[] press = {1};
 
-        TrainControlUI.updateQuestionForTests((choices, initial) ->
+        UpdateFlow.updateQuestionForTests((choices, initial) ->
         {
             shown.add(Arrays.asList(choices));
             defaults.add(initial);
@@ -66,13 +73,13 @@ public class testTheUpdateQuestion
             return press[0];
         });
 
-        assertEquals(TrainControlUI.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.DOWNLOAD_AND_UPDATE,
+        assertEquals(UpdateFlow.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.DOWNLOAD_AND_UPDATE,
             "the second button, with a jar, is Download & Update");
 
         assertEquals(shown.get(0), Arrays.<Object>asList(download, install, cancel), "with a jar to replace, the"
             + " question offers Download, Download & Update and Cancel");
 
-        assertEquals(TrainControlUI.askAboutTheUpdate(null, "3.0.2", "3.0.1", false), UpdateChoice.CANCEL,
+        assertEquals(UpdateFlow.askAboutTheUpdate(null, "3.0.2", "3.0.1", false), UpdateChoice.CANCEL,
             "without a jar the second button is Cancel, and pressing it started an update with nothing to replace");
 
         assertEquals(shown.get(1), Arrays.<Object>asList(download, cancel), "without a jar to replace, Download & Update"
@@ -82,24 +89,24 @@ public class testTheUpdateQuestion
             + " jar or without: Download & Update closes TrainControl, and a reflex Enter must not do that");
 
         // And the item's tooltip says what the question will offer (FR-125)
-        assertEquals(TrainControlUI.updateItemTooltip(false), I18n.t("ui.main.tooltip.downloadUpdate"), "without a jar"
+        assertEquals(MainWindow.updateItemTooltip(false), I18n.t("ui.main.tooltip.downloadUpdate"), "without a jar"
             + " the tooltip promises an update the question does not offer");
-        assertEquals(TrainControlUI.updateItemTooltip(true), I18n.t("ui.main.tooltip.downloadAndUpdate"));
-        assertNotEquals(TrainControlUI.updateItemTooltip(true), TrainControlUI.updateItemTooltip(false));
+        assertEquals(MainWindow.updateItemTooltip(true), I18n.t("ui.main.tooltip.downloadAndUpdate"));
+        assertNotEquals(MainWindow.updateItemTooltip(true), MainWindow.updateItemTooltip(false));
 
         press[0] = 0;
 
-        assertEquals(TrainControlUI.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.DOWNLOAD);
-        assertEquals(TrainControlUI.askAboutTheUpdate(null, "3.0.2", "3.0.1", false), UpdateChoice.DOWNLOAD);
+        assertEquals(UpdateFlow.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.DOWNLOAD);
+        assertEquals(UpdateFlow.askAboutTheUpdate(null, "3.0.2", "3.0.1", false), UpdateChoice.DOWNLOAD);
 
         press[0] = -1;
 
-        assertEquals(TrainControlUI.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.CANCEL,
+        assertEquals(UpdateFlow.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.CANCEL,
             "closing the question is Cancel");
 
         press[0] = 2;
 
-        assertEquals(TrainControlUI.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.CANCEL);
+        assertEquals(UpdateFlow.askAboutTheUpdate(null, "3.0.2", "3.0.1", true), UpdateChoice.CANCEL);
     }
 
     /**
@@ -109,14 +116,11 @@ public class testTheUpdateQuestion
     @Test
     public void testTheUpdateWaitsForAnOpenDialog() throws Exception
     {
-        final java.util.concurrent.atomic.AtomicBoolean showing = new java.util.concurrent.atomic.AtomicBoolean(true);
-        final java.util.concurrent.atomic.AtomicInteger ran = new java.util.concurrent.atomic.AtomicInteger();
-        final boolean[] atOnce = new boolean[1];
+        final AtomicBoolean showing = new AtomicBoolean(true);
+        final AtomicInteger ran = new AtomicInteger();
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-            atOnce[0] = TrainControlUI.whenNoModalDialog(ran::incrementAndGet, showing::get, 50));
-
-        assertFalse(atOnce[0], "the update's exit ran with a modal dialog open");
+        assertFalse(Components.onTheEventThread(() -> UpdateFlow.whenNoModalDialog(ran::incrementAndGet, showing::get, 50)),
+            "the update's exit ran with a modal dialog open");
 
         Thread.sleep(500);
 
@@ -124,16 +128,14 @@ public class testTheUpdateQuestion
 
         showing.set(false);
 
-        Settle.until(() -> !(ran.get() == 0), 10000);
+        Components.waitFor(() -> ran.get() > 0, 10000);
 
         Thread.sleep(300);
 
         assertEquals(ran.get(), 1, "the update's exit did not run, once, after the dialog closed");
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-            atOnce[0] = TrainControlUI.whenNoModalDialog(ran::incrementAndGet, () -> false, 50));
-
-        assertTrue(atOnce[0], "with no dialog open the update's exit did not run at once");
+        assertTrue(Components.onTheEventThread(() -> UpdateFlow.whenNoModalDialog(ran::incrementAndGet, () -> false, 50)),
+            "with no dialog open the update's exit did not run at once");
         assertEquals(ran.get(), 2);
     }
 
@@ -145,40 +147,34 @@ public class testTheUpdateQuestion
     {
         Display.needed("a modal dialog needs a display");
 
-        assertFalse(TrainControlUI.aModalDialogIsShowing(), "precondition: a modal dialog is already open");
+        assertFalse(UpdateFlow.aModalDialogIsShowing(), "precondition: a modal dialog is already open");
 
-        final javax.swing.JDialog[] dialog = new javax.swing.JDialog[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        final JDialog dialog = Components.onTheEventThread(() ->
         {
-            dialog[0] = new javax.swing.JDialog((java.awt.Frame) null, "FR-125", true);
+            JDialog made = new JDialog((java.awt.Frame) null, "FR-125", true);
 
             // On top, as a dialog with no owner must be to be answerable
-            dialog[0].setAlwaysOnTop(true);
-            dialog[0].setSize(120, 60);
+            made.setAlwaysOnTop(true);
+            made.setSize(120, 60);
+
+            return made;
         });
 
         try
         {
             // Shown later: a modal setVisible holds the task that calls it until the dialog closes
-            javax.swing.SwingUtilities.invokeLater(() -> dialog[0].setVisible(true));
+            SwingUtilities.invokeLater(() -> dialog.setVisible(true));
 
-            long until = System.currentTimeMillis() + 10000;
-
-            while (!TrainControlUI.aModalDialogIsShowing() && System.currentTimeMillis() < until) Thread.sleep(20);
-
-            assertTrue(TrainControlUI.aModalDialogIsShowing(), "an open modal dialog was not seen, so the update's exit"
-                + " would run inside it");
+            assertTrue(Components.waitFor(UpdateFlow::aModalDialogIsShowing, 10000), "an open modal dialog was not seen, so"
+                + " the update's exit would run inside it");
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() -> dialog[0].dispose());
+            Components.run(dialog::dispose);
         }
 
-        Settle.until(() -> !TrainControlUI.aModalDialogIsShowing(), 10000);
-
-        assertFalse(TrainControlUI.aModalDialogIsShowing(), "a closed dialog still reads as open, so the update would"
-            + " wait for ever");
+        assertTrue(Components.waitFor(() -> !UpdateFlow.aModalDialogIsShowing(), 10000), "a closed dialog still reads as"
+            + " open, so the update would wait for ever");
     }
 
     /**
@@ -228,7 +224,7 @@ public class testTheUpdateQuestion
     @Test
     public void testTheUpdateIsRefusedWhileTrainsRun() throws Exception
     {
-        support.LayoutSandbox sandbox = null;
+        LayoutSandbox sandbox = null;
 
         MarklinControlStation model = null;
 
@@ -237,14 +233,14 @@ public class testTheUpdateQuestion
         try
         {
             // The sandbox first, before the model: init reads the layout preference.
-            sandbox = support.LayoutSandbox.open();
+            sandbox = LayoutSandbox.open();
 
-            model = support.TestStation.simulatedInDebug();
+            model = TestStation.simulatedInDebug();
 
-            assertNull(TrainControlUI.whyAnUpdateMustWait(model, false), "precondition: an update was refused with"
+            assertNull(MainWindow.whyAnUpdateMustWait(model, false), "precondition: an update was refused with"
                 + " nothing running");
 
-            assertEquals(TrainControlUI.whyAnUpdateMustWait(model, true), I18n.t("ui.update.refusedWhileRunning"),
+            assertEquals(MainWindow.whyAnUpdateMustWait(model, true), I18n.t("ui.update.refusedWhileRunning"),
                 "an update was allowed while Return Home works out its plan");
 
             final Layout layout = model.getAutoLayout();
@@ -254,7 +250,7 @@ public class testTheUpdateQuestion
 
             try
             {
-                assertNotNull(TrainControlUI.whyAnUpdateMustWait(model, false),
+                assertNotNull(MainWindow.whyAnUpdateMustWait(model, false),
                     "an update was allowed while Return Home is running");
             }
             finally
@@ -263,20 +259,19 @@ public class testTheUpdateQuestion
             }
 
             // Autonomy or a timetable running, which is the railway's own running flag
-            java.lang.reflect.Field running = Reflect.field(Layout.class, "running");
-            running.setBoolean(layout, true);
+            Reflect.set(Layout.class, layout, "running", true);
 
             try
             {
-                assertNotNull(TrainControlUI.whyAnUpdateMustWait(model, false),
+                assertNotNull(MainWindow.whyAnUpdateMustWait(model, false),
                     "an update was allowed while autonomy is running");
             }
             finally
             {
-                running.setBoolean(layout, false);
+                Reflect.set(Layout.class, layout, "running", false);
             }
 
-            assertNull(TrainControlUI.whyAnUpdateMustWait(model, false), "precondition: the railway is at rest again");
+            assertNull(MainWindow.whyAnUpdateMustWait(model, false), "precondition: the railway is at rest again");
 
             // A route, run by hand with autonomy idle
             List<RouteCommand> commands = new ArrayList<>();
@@ -290,7 +285,7 @@ public class testTheUpdateQuestion
 
             try
             {
-                assertNotNull(TrainControlUI.whyAnUpdateMustWait(model, false),
+                assertNotNull(MainWindow.whyAnUpdateMustWait(model, false),
                     "an update was allowed while a route is running");
             }
             finally
@@ -298,7 +293,7 @@ public class testTheUpdateQuestion
                 model.getRoute(probe).stopExecuting();
             }
 
-            assertNull(TrainControlUI.whyAnUpdateMustWait(model, false), "a route that has finished still refuses");
+            assertNull(MainWindow.whyAnUpdateMustWait(model, false), "a route that has finished still refuses");
         }
         finally
         {

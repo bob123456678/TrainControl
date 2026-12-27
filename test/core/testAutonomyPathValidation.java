@@ -1,10 +1,21 @@
 package core;
 
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
-import static org.testng.Assert.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
@@ -12,10 +23,19 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Accessory.accessorySetting;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinFeedback;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.model.ViewListener;
+import org.traincontrol.util.I18n;
+import support.Components;
+import support.LayoutSandbox;
+import support.LogTap;
+import support.Packets;
 import support.Reflect;
+import support.Settle;
+import support.TestStation;
+import support.TrackPlan;
+import support.Trips;
+import static org.testng.Assert.*;
 
 /**
  * Verifies the configureAndLockPath guard in Layout: autonomy trains must not be released until the
@@ -39,7 +59,7 @@ public class testAutonomyPathValidation
 
     private static int locCounter = 0;
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -47,10 +67,13 @@ public class testAutonomyPathValidation
         // Before init(), not after: init() reads TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF as soon as showUI constructs
         // the real window, so a sandbox opened afterwards protects nothing: the window could write to Adam's own
         // railway (OB-111) or raise a modal prompt no test here clicks, stalling the battery.
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
         // A window, so the failure popup renders and the operator can see the error.
-        model = support.TestStation.simulatedWithWindowInDebug();
+        model = TestStation.simulatedWithWindowInDebug();
+
+        // The window loads its own setup in a posted turn, which would retire the first claim's railway (OB-744)
+        Components.settle();
 
         // Not connected => exec() takes the simulated-echo branch; debug is on so that branch is active.
         model.setNetworkCommState(false);
@@ -72,6 +95,38 @@ public class testAutonomyPathValidation
         Layout.PATH_INTEGRITY_VALIDATION = true;
 
         if (sandbox != null) sandbox.close();
+    }
+
+    /** Every claim starts with the power on, the station answering and the short deadline. */
+    @BeforeMethod
+    public void powerOn()
+    {
+        model.go();
+
+        // The station's echo turns it on
+        Settle.until(model::getPowerState, 1000);
+    }
+
+    @AfterMethod(alwaysRun = true)
+    public void answerAgain()
+    {
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+        Layout.PATH_VALIDATION_MS = 100;
+    }
+
+    /** From here the station answers nothing by itself, until {@link #answerAgain} or the end of the claim. */
+    private static void silence()
+    {
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+    }
+
+    /** What the station says about these switches, and waits until it is taken as their confirmation. */
+    private static void stationConfirms(boolean turned, String what, MarklinAccessory... switches)
+    {
+        for (MarklinAccessory one : switches) echo(one, turned);
+
+        assertTrue(Settle.until(() -> Arrays.stream(switches).allMatch(one -> one.isConfirmedAt(turned)), 2000),
+            "precondition: " + what + " must land");
     }
 
     /**
@@ -99,33 +154,32 @@ public class testAutonomyPathValidation
      * testUiAlertFiresAtMostOncePerLayout, which needs to count calls to showAutonomyAlert rather than
      * just read the latch afterwards.
      */
-    private TestPath buildPath(int addressBase, String suffix, org.traincontrol.model.ViewListener control)
+    private TestPath buildPath(int addressBase, String suffix, ViewListener control)
         throws Exception
     {
         TestPath tp = new TestPath();
 
-        tp.layout = new Layout(control);
+        // The destination's sensor clear, so the path reads as available
+        tp.layout = TrackPlan.on(new Layout(control), model, addressBase).unsensed("A" + suffix).stations("B" + suffix)
+            .rail("A" + suffix, "B" + suffix).layout();
+
         // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
         tp.layout.setSimulate(false);
-        tp.layout.createPoint("A" + suffix, false, null);
 
-        // Destination points require an s88 feedback; register one (named Integer.toString(id)) and keep
-        // it clear so the path reads as available in isPathClear.
-        MarklinFeedback fb = model.newFeedback(addressBase, null);
-        model.setFeedbackState(fb.getName(), false);
-        tp.layout.createPoint("B" + suffix, true, fb.getName());
-
-        Edge edge = tp.layout.createEdge("A" + suffix, "B" + suffix);
-
-        tp.acc1 = model.newSwitch(addressBase, MM2, false);
-        tp.acc2 = model.newSwitch(addressBase + 1, MM2, false);
-
-        edge.addConfigCommand(tp.acc1.getName(), accessorySetting.TURN);
-        edge.addConfigCommand(tp.acc2.getName(), accessorySetting.TURN);
-
-        tp.path = Arrays.asList(edge);
+        tp.path = TrackPlan.path(tp.layout, "A" + suffix, "B" + suffix);
+        tp.acc1 = turnedBy(tp.path.get(0), addressBase);
+        tp.acc2 = turnedBy(tp.path.get(0), addressBase + 1);
 
         return tp;
+    }
+
+    /** A switch at this address, which the edge commands to TURN. */
+    private static MarklinAccessory turnedBy(Edge edge, int address)
+    {
+        MarklinAccessory turned = model.newSwitch(address, MM2, false);
+        edge.addConfigCommand(turned.getName(), accessorySetting.TURN);
+
+        return turned;
     }
 
     /**
@@ -135,30 +189,15 @@ public class testAutonomyPathValidation
      */
     private TestPath buildThreePointPath(int addressBase, String suffix) throws Exception
     {
+        String a = "A" + suffix, b = "B" + suffix, c = "C" + suffix;
+
         TestPath tp = new TestPath();
-
-        tp.layout = new Layout(model);
+        tp.layout = TrackPlan.on(model, addressBase).unsensed(a).stations(b, c).line(a, b, c).layout();
         tp.layout.setSimulate(false);
-        tp.layout.createPoint("A" + suffix, false, null);
 
-        MarklinFeedback fbB = model.newFeedback(addressBase, null);
-        model.setFeedbackState(fbB.getName(), false);
-        tp.layout.createPoint("B" + suffix, true, fbB.getName());
-
-        MarklinFeedback fbC = model.newFeedback(addressBase + 1, null);
-        model.setFeedbackState(fbC.getName(), false);
-        tp.layout.createPoint("C" + suffix, true, fbC.getName());
-
-        Edge ab = tp.layout.createEdge("A" + suffix, "B" + suffix);
-        Edge bc = tp.layout.createEdge("B" + suffix, "C" + suffix);
-
-        tp.acc1 = model.newSwitch(addressBase + 2, MM2, false);
-        tp.acc2 = model.newSwitch(addressBase + 3, MM2, false);
-
-        ab.addConfigCommand(tp.acc1.getName(), accessorySetting.TURN);
-        bc.addConfigCommand(tp.acc2.getName(), accessorySetting.TURN);
-
-        tp.path = Arrays.asList(ab, bc);
+        tp.path = TrackPlan.path(tp.layout, a, b, c);
+        tp.acc1 = turnedBy(tp.path.get(0), addressBase + 2);
+        tp.acc2 = turnedBy(tp.path.get(1), addressBase + 3);
 
         return tp;
     }
@@ -173,64 +212,30 @@ public class testAutonomyPathValidation
     @Test
     public void testNonAtomicGivesBackTheLocksOfTrackThePassedTrainHasCleared() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
-        Layout layout = new Layout(model);
-
-        layout.setAtomicRoutes(false);
-        layout.setSimulate(true);
-        layout.setMinDelay(0);
-        layout.setMaxDelay(0);
-
-        MarklinFeedback first = model.newFeedback(91, null);
-        MarklinFeedback second = model.newFeedback(92, null);
-        MarklinFeedback third = model.newFeedback(94, null);
-        MarklinFeedback fourth = model.newFeedback(95, null);
-        MarklinFeedback beyond = model.newFeedback(93, null);
-
-        for (MarklinFeedback fb : new MarklinFeedback[]{first, second, third, fourth, beyond})
-        {
-            model.setFeedbackState(fb.getName(), false);
-        }
-
         // The ORIGIN needs no sensor, so it is the one point here that is not a station.  FOUR edges, not two: a
         // two-edge run is over in a second and unlockPath releases everything at the end, so it could not tell "given
         // back early" from "given back at the end", which is the whole question.
-        layout.createPoint("NA_A", false, null);
-        layout.createPoint("NA_B", true, first.getName());
-        layout.createPoint("NA_C", true, second.getName());
-        layout.createPoint("NA_D", true, third.getName());
-        layout.createPoint("NA_E", true, fourth.getName());
+        Layout layout = TrackPlan.on(model, 91).unsensed("NA_A", "NA_X").stations("NA_B", "NA_C", "NA_D", "NA_E", "NA_Y")
+            .line("NA_A", "NA_B", "NA_C", "NA_D", "NA_E").rail("NA_X", "NA_Y").layout();
+
+        layout.setAtomicRoutes(false);
+        layout.setSimulate(true);
+        Settle.simulate(layout);
 
         // The crossing this run's FIRST edge needs, and nothing else about the run touches.
-        layout.createPoint("NA_X", false, null);
-        layout.createPoint("NA_Y", true, beyond.getName());
-
-        Edge crossing = layout.createEdge("NA_X", "NA_Y");
-
-        Edge ab = layout.createEdge("NA_A", "NA_B");
-        Edge bc = layout.createEdge("NA_B", "NA_C");
-        Edge cd = layout.createEdge("NA_C", "NA_D");
-        Edge de = layout.createEdge("NA_D", "NA_E");
-
-        ab.addLockEdge(crossing);
+        Edge crossing = layout.getEdge("NA_X", "NA_Y");
+        List<Edge> path = TrackPlan.path(layout, "NA_A", "NA_B", "NA_C", "NA_D", "NA_E");
+        path.get(0).addLockEdge(crossing);
 
         MarklinLocomotive loc = dummyLoc();
-
         loc.setPreferredSpeed(35);
         loc.setTrainLength(0);
 
         layout.getPoint("NA_A").setLocomotive(loc);
 
-        List<Edge> path = Arrays.asList(ab, bc, cd, de);
-
         assertFalse(crossing.isLockHeld(null), "precondition: the crossing is free before the run");
 
-        final Layout running = layout;
-        final MarklinLocomotive driver = loc;
-
-        final Thread run = new Thread(() -> running.executePath(path, driver, 35, null));
+        final Thread run = new Thread(() -> layout.executePath(path, loc, 35, null));
 
         run.setDaemon(true);
         run.start();
@@ -238,7 +243,7 @@ public class testAutonomyPathValidation
         try
         {
             // The crossing has to be TAKEN first, or "it came free" says nothing.
-            assertTrue(waitFor(() -> crossing.isLockHeld(null), 10000),
+            assertTrue(Settle.until(() -> crossing.isLockHeld(null), 10000),
                 "precondition: the run never locked the crossing, so there is nothing to release");
 
             // ...and given back once the train is past the edge that needed it, WHILE THE RUN IS
@@ -246,7 +251,7 @@ public class testAutonomyPathValidation
             // it from atomic: everything comes free at the end either way.
             final boolean[] stillRunning = {false};
 
-            assertTrue(waitFor(() ->
+            assertTrue(Settle.until(() ->
             {
                 if (crossing.isLockHeld(null)) return false;
 
@@ -265,32 +270,10 @@ public class testAutonomyPathValidation
         }
         finally
         {
-            running.stopLocomotives();
+            layout.stopLocomotives();
 
             run.join(10000);
         }
-    }
-
-    /**
-     * Polls a condition until it holds or the deadline passes.
-     *
-     * @param what the question
-     * @param timeoutMs how long to give it
-     * @return whether it ever held
-     */
-    private static boolean waitFor(java.util.concurrent.Callable<Boolean> what, long timeoutMs)
-        throws Exception
-    {
-        long deadline = System.currentTimeMillis() + timeoutMs;
-
-        while (System.currentTimeMillis() < deadline)
-        {
-            if (Boolean.TRUE.equals(what.call())) return true;
-
-            Thread.sleep(25);
-        }
-
-        return false;
     }
 
     private MarklinLocomotive dummyLoc()
@@ -299,30 +282,26 @@ public class testAutonomyPathValidation
     }
 
     /**
-     * Polls the power state until it matches expected or the timeout elapses (power is set via async echoes).
-     */
-    private void waitForPower(boolean expected, long timeoutMs) throws InterruptedException
-    {
-        long deadline = System.currentTimeMillis() + timeoutMs;
-
-        while (model.getPowerState() != expected && System.currentTimeMillis() < deadline)
-        {
-            Thread.sleep(10);
-        }
-    }
-
-    /**
-     * Continuously drives both accessories to STRAIGHT (the opposite of the commanded TURN) so the path
+     * Continuously drives both accessories to STRAIGHT (the opposite of the commanded TURN) until closed, so the path
      * never validates, no matter how many times it is re-configured.  The CONFIGURE_SLEEP gap between the
-     * two config commands guarantees the pair is never both-confirmed at once.  Returns the stop flag.
+     * two config commands guarantees the pair is never both-confirmed at once.
      */
-    private boolean[] startCorrupting(TestPath tp)
+    private static final class Corrupter extends Thread implements AutoCloseable
     {
-        final boolean[] corrupting = { true };
+        private final TestPath tp;
+        private volatile boolean closed;
 
-        Thread corrupter = new Thread(() ->
+        Corrupter(TestPath tp)
         {
-            while (corrupting[0])
+            this.tp = tp;
+            setDaemon(true);
+            start();
+        }
+
+        @Override
+        public void run()
+        {
+            while (!closed)
             {
                 tp.acc1.setSwitched(false);
                 tp.acc2.setSwitched(false);
@@ -336,29 +315,13 @@ public class testAutonomyPathValidation
                     return;
                 }
             }
-        });
+        }
 
-        corrupter.setDaemon(true);
-        corrupter.start();
-
-        return corrupting;
-    }
-
-    /**
-     * A clean configuration validates successfully and does not cut power.
-     */
-    @Test
-    public void testCleanConfigurationPasses() throws Exception
-    {
-        model.go();
-        waitForPower(true, 1000);
-
-        TestPath tp = buildPath(11, "_clean");
-
-        boolean result = tp.layout.configureAndLockPath(tp.path, dummyLoc());
-
-        assertTrue(result, "configureAndLockPath should return true");
-        assertTrue(model.getPowerState(), "A clean configuration must not cut power");
+        @Override
+        public void close()
+        {
+            closed = true;
+        }
     }
 
     /**
@@ -367,9 +330,6 @@ public class testAutonomyPathValidation
     @Test
     public void testManyCleanConfigurationsPass() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
         for (int i = 0; i < 15; i++)
         {
             TestPath tp = buildPath(100 + i * 2, "_many" + i);
@@ -388,12 +348,7 @@ public class testAutonomyPathValidation
     @Test
     public void testMisconfiguredAccessoryTriggersErrorPath() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
         TestPath tp = buildPath(21, "_fault");
-
-        boolean[] corrupting = startCorrupting(tp);
 
         MarklinLocomotive loc = dummyLoc();
 
@@ -406,20 +361,16 @@ public class testAutonomyPathValidation
         boolean result;
         long start = System.currentTimeMillis();
 
-        try
+        try (Corrupter backToStraight = new Corrupter(tp))
         {
             result = tp.layout.configureAndLockPath(tp.path, loc);
-        }
-        finally
-        {
-            corrupting[0] = false;
         }
 
         // Validation failed, so the path is not executed
         assertFalse(result, "configureAndLockPath must return false when the path cannot be confirmed");
 
         // On time: the path's own switches answering in the wrong state do not count as a busy station (OB-425).
-        // MUTATION: in `Layout.validatePathActuation`, extend the deadline for every echo; this waits out the cap.
+        // MUTATION: in `PathLocks.validatePathActuation`, extend the deadline for every echo; this waits out the cap.
         assertTrue(System.currentTimeMillis() - start < 3000,
             "a path switched back by someone else must fail at its first deadline, not after the busy-station cap");
 
@@ -438,15 +389,14 @@ public class testAutonomyPathValidation
      * A station still answering is waited for (OB-425): a CS3 switches one accessory at a time, about a second each,
      * so a path's three switches come back one by one after another train's backlog, long after
      * PATH_VALIDATION_MS * (switches + 1).
-     * MUTATION: in `Layout.validatePathActuation`, extend the deadline only for echoes of accessories not on the path;
+     * MUTATION: in `PathLocks.validatePathActuation`, extend the deadline only for echoes of accessories not on the path;
      * the third switch lands after it.
      */
     @Test
     public void testABusyStationIsWaitedFor() throws Exception
     {
         TestPath tp = buildPath(140, "_busy");
-        MarklinAccessory third = model.newSwitch(142, MM2, false);
-        tp.path.get(0).addConfigCommand(third.getName(), accessorySetting.TURN);
+        MarklinAccessory third = turnedBy(tp.path.get(0), 142);
 
         long[] outcome = behindABusyStation(tp, 145, 30, () -> {}, tp.acc1, tp.acc2, third);
 
@@ -454,66 +404,34 @@ public class testAutonomyPathValidation
     }
 
     /**
-     * The wait has an end: a station busy for good with other accessories fails the path at PATH_VALIDATION_BUSY_MAX.
-     * MUTATION: drop the `Math.min` with the cap in `Layout.validatePathActuation`; it waits as long as the station
-     * is busy.
-     */
-    @Test
-    public void testABusyStationIsWaitedForOnlySoLong() throws Exception
-    {
-        long[] outcome = behindABusyStation(buildPath(150, "_capped"), 155, 200, () -> {});
-
-        assertEquals(outcome[0], 0L, "Switches never answered must fail the path");
-        assertTrue(outcome[1] < (Layout.PATH_VALIDATION_BUSY_MAX + 15) * (long) Layout.PATH_VALIDATION_MS,
-            "The wait must end at the cap, not when the station falls quiet: it took " + outcome[1] + " ms");
-    }
-
-    /**
      * A path that gave up behind a busy station (OB-425) leaves its switch command queued there, and the station still
      * carries it out later.  A path needing that switch the other way must not start on the switch's old echo, nor on
      * the late one, but only on the echo of its own command (OB-567).
-     * MUTATION: drop `acc.forgetConfirmation()` in `Layout.handleMisconfiguredPath`; path B starts at once.
+     * MUTATION: in `PathLocks`, drop `forgetConfirmations(path)` from `handleMisconfiguredPath` and the `unanswered` tests
+     * from `validatePathActuation`, together, as either holds path B back; path B starts at once.
      */
     @Test
     public void testALateSwitchCommandCannotThrowATurnoutUnderALaterTrain() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
         // Path A throws `shared`; path B, on another track, needs it straight.
         TestPath tp = buildPath(190, "_late");
         MarklinAccessory shared = tp.acc1;
-        MarklinFeedback fb = model.newFeedback(192, null);
-        model.setFeedbackState(fb.getName(), false);
-        tp.layout.createPoint("C_late", false, null);
-        tp.layout.createPoint("D_late", true, fb.getName());
-        Edge other = tp.layout.createEdge("C_late", "D_late");
+        TrackPlan.on(tp.layout, model, 192).unsensed("C_late").stations("D_late").rail("C_late", "D_late");
+
+        Edge other = tp.layout.getEdge("C_late", "D_late");
         other.addConfigCommand(shared.getName(), accessorySetting.STRAIGHT);
 
         // An earlier run's echo: the station last reported `shared` straight.
-        model.receiveMessage(support.Packets.accessoryEcho(shared, false));
-        assertTrue(waitFor(() -> shared.isConfirmedAt(false), 2000), "precondition: the old straight echo must land");
+        stationConfirms(false, "the old straight echo", shared);
 
         // Busy with another accessory past A's cap and on through B's wait, and A's own commands queued behind it
-        MarklinAccessory busyOne = model.newSwitch(195, MM2, false);
-        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
-        java.util.concurrent.ScheduledExecutorService station =
-            java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
-
-        for (int i = 0; i < 2 * Layout.PATH_VALIDATION_BUSY_MAX + 50; i++)
-        {
-            boolean switched = i % 2 == 0;
-            station.schedule(() -> model.receiveMessage(support.Packets.accessoryEcho(busyOne, switched)), i * 50L,
-                java.util.concurrent.TimeUnit.MILLISECONDS);
-        }
-
-        try
+        try (BusyStation station = new BusyStation(195, 2 * Layout.PATH_VALIDATION_BUSY_MAX + 50))
         {
             assertFalse(tp.layout.configureAndLockPath(tp.path, dummyLoc()),
                 "precondition: path A must give up while the station is still busy");
 
             boolean[] straightAtRelease = {false};
-            java.util.concurrent.CompletableFuture<Boolean> b = java.util.concurrent.CompletableFuture.supplyAsync(() ->
+            CompletableFuture<Boolean> b = CompletableFuture.supplyAsync(() ->
             {
                 boolean started = tp.layout.configureAndLockPath(Arrays.asList(other), dummyLoc());
                 straightAtRelease[0] = !shared.isSwitched();
@@ -521,38 +439,32 @@ public class testAutonomyPathValidation
             });
 
             // B's own setting takes 2 x CONFIGURE_SLEEP (300 ms); then it must still be waiting.
-            assertFalse(waitFor(b::isDone, 600),
+            assertFalse(Settle.until(b::isDone, 600),
                 "Path B started on the switch's old straight echo, before the station had answered "
                 + "B's own command; A's queued command then threw the turnout under B's train");
 
             // D63: the station executes every command it received, so A's throw arrives first, then B's own.
-            model.receiveMessage(support.Packets.accessoryEcho(shared, true));
-            assertTrue(waitFor(() -> shared.isConfirmedAt(true), 2000), "precondition: A's late echo must land");
+            stationConfirms(true, "A's late echo", shared);
             assertFalse(b.isDone(), "Path B must not start on A's late echo, which is not the position it asked for");
 
-            model.receiveMessage(support.Packets.accessoryEcho(shared, false));
-            assertTrue(b.get(5, java.util.concurrent.TimeUnit.SECONDS), "Path B must start on its own command's echo");
+            echo(shared, false);
+
+            assertTrue(b.get(5, TimeUnit.SECONDS), "Path B must start on its own command's echo");
             assertTrue(straightAtRelease[0], "The turnout must be straight when B's train is released");
-        }
-        finally
-        {
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
-            station.shutdownNow();
-            station.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS);
         }
     }
 
     /**
      * A path whose own echo never comes still gives up at the cap, and its switches lose their confirmation too, even
      * one an older echo had confirmed at the position it asked for (OB-567).
-     * MUTATION: drop `acc.forgetConfirmation()` in `Layout.handleMisconfiguredPath`; the old echo still counts.
+     * MUTATION: drop `acc.forgetConfirmation()` in `PathLocks.handleMisconfiguredPath`; the old echo still counts.  Or
+     * drop the `Math.min` with the cap in `PathLocks.validatePathActuation`; it waits as long as the station is busy.
      */
     @Test
     public void testAPathThatGivesUpLeavesItsSwitchesUnconfirmed() throws Exception
     {
         TestPath tp = buildPath(200, "_forgot");
-        model.receiveMessage(support.Packets.accessoryEcho(tp.acc1, true));
-        assertTrue(waitFor(() -> tp.acc1.isConfirmedAt(true), 2000), "precondition: the old echo must land");
+        stationConfirms(true, "the old echo", tp.acc1);
 
         long[] outcome = behindABusyStation(tp, 205, 200, () -> {});
 
@@ -571,28 +483,15 @@ public class testAutonomyPathValidation
     @Test
     public void testASwitchNoGivenUpPathTouchedStillPassesOnItsLastEcho() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
         TestPath given = buildPath(210, "_givenUp");
         TestPath kept = buildPath(212, "_untouched");
-        model.receiveMessage(support.Packets.accessoryEcho(kept.acc1, true));
-        model.receiveMessage(support.Packets.accessoryEcho(kept.acc2, true));
-        assertTrue(waitFor(() -> kept.acc1.isConfirmedAt(true) && kept.acc2.isConfirmedAt(true), 2000),
-            "precondition: the old echoes must land");
-        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+        stationConfirms(true, "the old echoes", kept.acc1, kept.acc2);
+        silence();
 
-        try
-        {
-            assertFalse(given.layout.configureAndLockPath(given.path, dummyLoc()),
-                "precondition: a path the station never answers must give up");
-            assertTrue(kept.layout.configureAndLockPath(kept.path, dummyLoc()),
-                "A path over switches no given-up path touched must still pass on their last echo");
-        }
-        finally
-        {
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
-        }
+        assertFalse(given.layout.configureAndLockPath(given.path, dummyLoc()),
+            "precondition: a path the station never answers must give up");
+        assertTrue(kept.layout.configureAndLockPath(kept.path, dummyLoc()),
+            "A path over switches no given-up path touched must still pass on their last echo");
     }
 
     /**
@@ -603,77 +502,55 @@ public class testAutonomyPathValidation
     @Test
     public void testARetryDoesNotStartOnTheLateEchoesOfTheCommandsItGaveUpOn() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
         TestPath tp = buildPath(220, "_retried");
-        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+        silence();
 
-        try
-        {
-            assertFalse(tp.layout.configureAndLockPath(tp.path, dummyLoc()),
-                "precondition: a path the station never answers must give up");
+        assertFalse(tp.layout.configureAndLockPath(tp.path, dummyLoc()),
+            "precondition: a path the station never answers must give up");
 
-            // The station carries out the given-up commands after all, before the retry sends its own.
-            model.receiveMessage(support.Packets.accessoryEcho(tp.acc1, true));
-            model.receiveMessage(support.Packets.accessoryEcho(tp.acc2, true));
-            assertTrue(waitFor(() -> tp.acc1.isConfirmedAt(true) && tp.acc2.isConfirmedAt(true), 2000),
-                "precondition: the late echoes must land");
+        // The station carries out the given-up commands after all, before the retry sends its own.
+        stationConfirms(true, "the late echoes", tp.acc1, tp.acc2);
 
-            // A long first deadline, so the retry is still waiting when its own echoes come.
-            Layout.PATH_VALIDATION_MS = 1000;
-            java.util.concurrent.CompletableFuture<Boolean> retry = java.util.concurrent.CompletableFuture.supplyAsync(
-                () -> tp.layout.configureAndLockPath(tp.path, dummyLoc()));
+        // A long first deadline, so the retry is still waiting when its own echoes come.
+        Layout.PATH_VALIDATION_MS = 1000;
+        Future<Boolean> retry = setting(tp);
 
-            // Its own setting takes 3 x CONFIGURE_SLEEP (450 ms); then it must still be waiting.
-            assertFalse(waitFor(retry::isDone, 750),
-                "The retry must not start on the late echoes of the commands it gave up on");
+        // Its own setting takes 3 x CONFIGURE_SLEEP (450 ms); then it must still be waiting.
+        assertFalse(Settle.until(retry::isDone, 750),
+            "The retry must not start on the late echoes of the commands it gave up on");
 
-            model.receiveMessage(support.Packets.accessoryEcho(tp.acc1, true));
-            model.receiveMessage(support.Packets.accessoryEcho(tp.acc2, true));
-            assertTrue(retry.get(5, java.util.concurrent.TimeUnit.SECONDS), "The retry must start on its own echoes");
-        }
-        finally
-        {
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
-            Layout.PATH_VALIDATION_MS = 100;
-        }
+        echo(tp.acc1, true);
+        echo(tp.acc2, true);
+        assertTrue(retry.get(5, TimeUnit.SECONDS), "The retry must start on its own echoes");
     }
 
     /**
      * A path given back by a stop during its wait may leave its commands queued as well: the next path needing its
      * switch in the position an older echo confirmed does not start on that echo, only on its own command's (OB-567).
-     * MUTATION: drop `forgetConfirmations` from `Layout.giveBackUnrun`; the next path starts on the old echo.
+     * MUTATION: drop `forgetConfirmations` from `RunControl.giveBackUnrun`; the next path starts on the old echo.
      */
     @Test
     public void testAPathGivenBackByAStopLeavesItsSwitchesUnconfirmed() throws Exception
     {
         TestPath tp = buildPath(230, "_givenBack");
-        model.receiveMessage(support.Packets.accessoryEcho(tp.acc1, true));
-        assertTrue(waitFor(() -> tp.acc1.isConfirmedAt(true), 2000), "precondition: the old echo must land");
+        stationConfirms(true, "the old echo", tp.acc1);
 
         assertEndedUncounted(tp, behindABusyStation(tp, 235, 200, tp.layout::stopEveryTrainWhereItIs));
 
         // The next path: the same switch alone, the station answering nothing, then answering
         tp.path.get(0).clearConfigCommand(tp.acc2.getName());
-        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+        silence();
+        assertFalse(tp.layout.configureAndLockPath(tp.path, dummyLoc()),
+            "The next path started on the switch's old echo while the given-back command could still be queued");
 
-        try
-        {
-            assertFalse(tp.layout.configureAndLockPath(tp.path, dummyLoc()),
-                "The next path started on the switch's old echo while the given-back command could still be queued");
-        }
-        finally
-        {
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
-        }
+        answerAgain();
 
         assertTrue(tp.layout.configureAndLockPath(tp.path, dummyLoc()), "The next path must start on its own echo");
     }
 
     /**
      * A failed path names only its switches really unconfirmed, not a confirmed one it commands on two edges (OB-567).
-     * MUTATION: in `Layout.handleMisconfiguredPath`, forget each switch inside the naming loop; the repeated switch is
+     * MUTATION: in `PathLocks.handleMisconfiguredPath`, forget each switch inside the naming loop; the repeated switch is
      * named for having been forgotten at its first edge.
      */
     @Test
@@ -681,33 +558,167 @@ public class testAutonomyPathValidation
     {
         TestPath tp = buildThreePointPath(240, "_named");
         tp.path.get(1).addConfigCommand(tp.acc1.getName(), accessorySetting.TURN);
-        model.receiveMessage(support.Packets.accessoryEcho(tp.acc1, true));
-        assertTrue(waitFor(() -> tp.acc1.isConfirmedAt(true), 2000), "precondition: the echo must land");
+        stationConfirms(true, "the echo", tp.acc1);
 
         MarklinLocomotive loc = dummyLoc();
-        List<String> said = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
-        java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
-        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+        silence();
+        List<String> said = saidWhile(() -> assertFalse(tp.layout.configureAndLockPath(tp.path, loc),
+            "precondition: the path fails on its silent switch"));
+
+        assertTrue(said.contains(I18n.f("autolayout.errorPathMisconfigured", loc.getName(),
+            tp.acc2.getName() + " (turn)")), "The failure must name only the switch never confirmed: " + said);
+    }
+
+    /**
+     * A switch thrown the other way, or there and back, just before a path takes it is confirmed only once the station
+     * has carried out every one of those throws: not by the echo from before, by a doubled one, by one other throw of
+     * someone else's, nor by the echo of an earlier throw (OB-679).
+     * MUTATION: in `PathLocks.validatePathActuation`, drop `|| unanswered(accessories) > 0`; the wait ends at once.
+     * And: in `MarklinAccessory.parseMessage`, count down on every echo; the doubled one lets it start.
+     */
+    @Test
+    public void testASwitchJustThrownIsConfirmedOnlyByItsLastThrow() throws Exception
+    {
+        MarklinAccessory other = model.newSwitch(259, MM2, false);
+        int address = 250;
+
+        for (boolean[] thrown : new boolean[][] {{false}, {false, true}, {false, true, false}})
+        {
+            TestPath tp = oneSwitchTurned(address, thrown);
+            Layout.PATH_VALIDATION_MS = 1000;
+            Future<Boolean> path = setting(tp);
+
+            // Someone else's throw, to where the switch already was; then what was commanded, each answered twice
+            echo(tp.acc1, true);
+
+            for (int i = 0; i < (thrown.length + 1) / 2; i++)
+            {
+                for (boolean position : new boolean[] {false, true})
+                {
+                    assertFalse(Settle.until(path::isDone, 400), "The path started with throw " + (2 * i + 1) + " of "
+                        + thrown.length + " still queued at the station");
+                    echo(tp.acc1, position);
+                    // Another switch's in between, or the double is dropped as the CS3's second packet
+                    echo(other, position);
+                    echo(tp.acc1, position);
+                }
+            }
+
+            assertTrue(path.get(1, TimeUnit.SECONDS), "The path must start on its own echo");
+            address += 2;
+        }
+    }
+
+    /**
+     * An echo that never comes for a throw just before does not hold a path for good: once the station has been quiet
+     * for the path's wait it starts on what the station last said, and the next path over the switch does not wait
+     * again; a station still busy at the longest wait refuses it, naming the switch, and a Stop gives it back (OB-679).
+     * MUTATION: in `PathLocks.validatePathActuation`, `quiet = false`; the first path fails.  Or drop
+     * `forgetUnanswered`; it fails too.  Or `quiet = remaining <= 0`; the busy station's path starts.
+     * And: in `MarklinAccessory.setSwitched`, set `unansweredSince` at every throw; the lost echo keeps counting.
+     */
+    @Test
+    public void testALostEchoOfAThrowJustBeforeHoldsThePathOnlySoLong() throws Exception
+    {
+        TestPath tp = oneSwitchTurned(260, false);
+        long start = System.currentTimeMillis();
+        assertTrue(tp.layout.configureAndLockPath(tp.path, dummyLoc()), "A lost echo must not fail the path");
+        assertTrue(System.currentTimeMillis() - start < 1500, "The path waited too long for a lost echo");
+        assertEquals(tp.acc1.getUnanswered(), 0, "The next path must not wait for the lost echo again");
+
+        tp.acc1.setSwitched(false);
+        assertEquals(tp.acc1.getUnanswered(), 1, "precondition: a throw the station has not answered");
+        Reflect.set(Accessory.class, tp.acc1, "unansweredSince",
+            System.nanoTime() - 61L * 1000000000L);
+        assertEquals(tp.acc1.getUnanswered(), 0, "A throw unanswered for a minute must hold no path");
+        tp.acc1.setSwitched(true);
+        assertEquals(tp.acc1.getUnanswered(), 0, "The throw given up on must not count again with the next command");
+
+        // Behind a busy station, paths wanting the switch each way in turn: their throws must not renew the minute
+        tp.acc1.setSwitched(false);
+        Reflect.set(Accessory.class, tp.acc1, "unansweredSince",
+            System.nanoTime() - 59500L * 1000000L);
+        tp.acc1.setSwitched(true);
+        assertEquals(tp.acc1.getUnanswered(), 2, "precondition: a lost echo, then a throw the other way");
+        assertTrue(Settle.until(() -> tp.acc1.getUnanswered() == 0, 1500), "A later throw kept a lost echo counting");
+
+        TestPath busy = oneSwitchTurned(262, false);
+        List<String> said = saidWhile(() -> assertEquals(behindABusyStation(busy, 265, 200, () -> {})[0], 0L,
+            "The path started though the station was still busy and may yet throw its switch the other way"));
+        assertTrue(said.toString().contains(busy.acc1.getName() + " (turn)"), "The failure must name the switch: " + said);
+
+        TestPath stopped = oneSwitchTurned(267, false);
+        assertEndedUncounted(stopped, behindABusyStation(stopped, 269, 200, stopped.layout::stopEveryTrainWhereItIs));
+    }
+
+    /**
+     * The echo of an earlier throw shows the station is still at work, so a path whose own answer comes after its first
+     * deadline is not refused (OB-679).
+     * MUTATION: in `PathLocks.validatePathActuation`, drop `|| left < fewest`; the path is refused.
+     */
+    @Test
+    public void testAnEarlierThrowsEchoExtendsTheWait() throws Exception
+    {
+        TestPath tp = oneSwitchTurned(272, false);
+        Layout.PATH_VALIDATION_MS = 500;
+        Future<Boolean> path = setting(tp);
+
+        // Two waits past the first deadline, 1 s after the switches are set, and within 1 s of the echo
+        assertFalse(Settle.until(path::isDone, 800), "The path started on the echo from before");
+        echo(tp.acc1, false);
+        assertFalse(Settle.until(path::isDone, 700), "The path was refused while its own command was next");
+        echo(tp.acc1, true);
+        assertTrue(path.get(1, TimeUnit.SECONDS), "The path must start on its own echo");
+    }
+
+    private Future<Boolean> setting(TestPath tp)
+    {
+        return CompletableFuture.supplyAsync(() -> tp.layout.configureAndLockPath(tp.path, dummyLoc()));
+    }
+
+    /** What the log said while `step` ran. */
+    private static List<String> saidWhile(Components.Action step) throws Exception
+    {
+        List<String> said = Collections.synchronizedList(new ArrayList<>());
+        Handler tap = LogTap.messagesInto(said);
+        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
 
         try
         {
-            assertFalse(tp.layout.configureAndLockPath(tp.path, loc), "precondition: the path fails on its silent switch");
+            step.run();
         }
         finally
         {
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
-            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
+            Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
         }
 
-        assertTrue(said.contains(org.traincontrol.util.I18n.f("autolayout.errorPathMisconfigured", loc.getName(),
-            tp.acc2.getName() + " (turn)")), "The failure must name only the switch never confirmed: " + said);
+        return said;
+    }
+
+    /** A path over one switch, confirmed turned as the path wants it and then `thrown`, the station answering nothing. */
+    private TestPath oneSwitchTurned(int address, boolean... thrown) throws Exception
+    {
+        answerAgain();
+
+        TestPath tp = buildPath(address, "_thrown" + address);
+        tp.path.get(0).clearConfigCommand(tp.acc2.getName());
+        stationConfirms(true, "the old echo", tp.acc1);
+        silence();
+
+        for (boolean position : thrown) tp.acc1.setSwitched(position);
+
+        return tp;
+    }
+
+    private static void echo(MarklinAccessory accessory, boolean switched)
+    {
+        model.receiveMessage(Packets.accessoryEcho(accessory, switched));
     }
 
     /**
      * A Stop at the station ends the wait at once, rather than after the station's backlog, and the train goes back
      * unrun without counting against the accessories.
-     * MUTATION: in `Layout.validatePathActuation`, take `this.control.getPowerEpoch() != power` out of the loop's test;
+     * MUTATION: in `PathLocks.validatePathActuation`, take `owner.control.getPowerEpoch() != power` out of the loop's test;
      * the wait runs on.  Or call `handleMisconfiguredPath` whatever ended the wait; the failure is counted.
      */
     @Test
@@ -715,20 +726,12 @@ public class testAutonomyPathValidation
     {
         TestPath tp = buildPath(160, "_stopped");
 
-        try
-        {
-            assertEndedUncounted(tp, behindABusyStation(tp, 165, 200, () -> model.receiveMessage(support.Packets.powerStop())));
-        }
-        finally
-        {
-            model.go();
-            waitForPower(true, 1000);
-        }
+        assertEndedUncounted(tp, behindABusyStation(tp, 165, 200, () -> model.receiveMessage(Packets.powerStop())));
     }
 
     /**
      * And so does stopping every train where it is, as a reload or an Unload does.
-     * MUTATION: in `Layout.validatePathActuation`, take `this.stopsOrdered.get() != stops` out of the loop's test.
+     * MUTATION: in `PathLocks.validatePathActuation`, take `owner.stopsOrdered.get() != stops` out of the loop's test.
      */
     @Test
     public void testStoppingEveryTrainEndsTheWait() throws Exception
@@ -747,32 +750,14 @@ public class testAutonomyPathValidation
     @Test
     public void testAPowerCutWhileTheSwitchesAreSetEndsTheWait() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
         TestPath tp = buildThreePointPath(180, "_cutWhileSet");
-        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
 
-        // Within the first edge's CONFIGURE_SLEEP, as the path has two
-        java.util.concurrent.ScheduledExecutorService station =
-            java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
-        station.schedule(() -> model.receiveMessage(support.Packets.powerStop()), 50,
-            java.util.concurrent.TimeUnit.MILLISECONDS);
-
-        try
+        try (BusyStation station = new BusyStation(185, 0))
         {
-            long start = System.currentTimeMillis();
-            boolean passed = tp.layout.configureAndLockPath(tp.path, dummyLoc());
+            // Within the first edge's CONFIGURE_SLEEP, as the path has two
+            station.at(50, () -> model.receiveMessage(Packets.powerStop()));
 
-            assertEndedUncounted(tp, new long[] {passed ? 1 : 0, System.currentTimeMillis() - start});
-        }
-        finally
-        {
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
-            station.shutdownNow();
-            station.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS);
-            model.go();
-            waitForPower(true, 1000);
+            assertEndedUncounted(tp, configured(tp));
         }
     }
 
@@ -794,44 +779,58 @@ public class testAutonomyPathValidation
     private long[] behindABusyStation(TestPath tp, int other, int busy, Runnable halfway, MarklinAccessory... answered)
         throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
-        MarklinAccessory busyOne = model.newSwitch(other, MM2, false);
-        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
-
-        // Each answer at its own time, as the station paces them
-        java.util.concurrent.ScheduledExecutorService station =
-            java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
-
-        for (int i = 0; i < busy; i++)
+        try (BusyStation station = new BusyStation(other, busy))
         {
-            boolean switched = i % 2 == 0;
-            station.schedule(() -> model.receiveMessage(support.Packets.accessoryEcho(busyOne, switched)), i * 50L,
-                java.util.concurrent.TimeUnit.MILLISECONDS);
+            station.at(10 * 50L + 25, halfway);
+
+            for (int i = 0; i < answered.length; i++)
+            {
+                MarklinAccessory a = answered[i];
+                station.at(busy * 50L + i * 95L, () -> echo(a, true));
+            }
+
+            return configured(tp);
+        }
+    }
+
+    /** {1 if the path passed, else 0; how long configureAndLockPath took in ms}. */
+    private long[] configured(TestPath tp)
+    {
+        long start = System.currentTimeMillis();
+        boolean passed = tp.layout.configureAndLockPath(tp.path, dummyLoc());
+
+        return new long[] {passed ? 1 : 0, System.currentTimeMillis() - start};
+    }
+
+    /** A station that answers only what it is told to and when, on a thread of its own, until closed. */
+    private static final class BusyStation implements AutoCloseable
+    {
+        private final ScheduledExecutorService answers = Executors.newSingleThreadScheduledExecutor();
+
+        /** Answers the switch at address `other`, there and back, every 50 ms and this many times. */
+        BusyStation(int other, int times)
+        {
+            MarklinAccessory busyOne = model.newSwitch(other, MM2, false);
+            silence();
+
+            for (int i = 0; i < times; i++)
+            {
+                boolean switched = i % 2 == 0;
+                at(i * 50L, () -> echo(busyOne, switched));
+            }
         }
 
-        station.schedule(halfway, 10 * 50L + 25, java.util.concurrent.TimeUnit.MILLISECONDS);
-
-        for (int i = 0; i < answered.length; i++)
+        void at(long ms, Runnable said)
         {
-            MarklinAccessory a = answered[i];
-            station.schedule(() -> model.receiveMessage(support.Packets.accessoryEcho(a, true)), busy * 50L + i * 95L,
-                java.util.concurrent.TimeUnit.MILLISECONDS);
+            answers.schedule(said, ms, TimeUnit.MILLISECONDS);
         }
 
-        try
-        {
-            long start = System.currentTimeMillis();
-            boolean passed = tp.layout.configureAndLockPath(tp.path, dummyLoc());
-
-            return new long[] {passed ? 1 : 0, System.currentTimeMillis() - start};
-        }
-        finally
+        @Override
+        public void close() throws InterruptedException
         {
             MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
-            station.shutdownNow();
-            station.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS);
+            answers.shutdownNow();
+            answers.awaitTermination(5, TimeUnit.SECONDS);
         }
     }
 
@@ -842,23 +841,13 @@ public class testAutonomyPathValidation
     @Test
     public void testSimulateModeBypassesValidation() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
         TestPath tp = buildPath(31, "_sim");
         tp.layout.setSimulate(true);
 
-        boolean[] corrupting = startCorrupting(tp);
-
         boolean result;
-
-        try
+        try (Corrupter backToStraight = new Corrupter(tp))
         {
             result = tp.layout.configureAndLockPath(tp.path, dummyLoc());
-        }
-        finally
-        {
-            corrupting[0] = false;
         }
 
         assertTrue(result);
@@ -881,18 +870,15 @@ public class testAutonomyPathValidation
     @Test
     public void testUiAlertFiresAtMostOncePerLayout() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
         int originalThreshold = Layout.PATH_VALIDATION_ALERT_THRESHOLD;
         Layout.PATH_VALIDATION_ALERT_THRESHOLD = 3;
 
         final int[] alertCalls = { 0 };
 
-        org.traincontrol.model.ViewListener counting =
-            (org.traincontrol.model.ViewListener) java.lang.reflect.Proxy.newProxyInstance(
-                org.traincontrol.model.ViewListener.class.getClassLoader(),
-                new Class<?>[] { org.traincontrol.model.ViewListener.class },
+        ViewListener counting =
+            (ViewListener) Proxy.newProxyInstance(
+                ViewListener.class.getClassLoader(),
+                new Class<?>[] { ViewListener.class },
                 (proxy, method, args) ->
                 {
                     if (method.getName().equals("showAutonomyAlert")) alertCalls[0]++;
@@ -902,9 +888,8 @@ public class testAutonomyPathValidation
         try
         {
             TestPath tp = buildPath(41, "_thresh", counting);
-            boolean[] corrupting = startCorrupting(tp);
 
-            try
+            try (Corrupter backToStraight = new Corrupter(tp))
             {
                 // The path is released after each failure, so it can be re-attempted on the same layout.
                 // Below the threshold the count climbs but the alert must not have fired yet.
@@ -942,10 +927,6 @@ public class testAutonomyPathValidation
                     "showAutonomyAlert must still have been called only once - three more failures must "
                         + "not have raised three more popups");
             }
-            finally
-            {
-                corrupting[0] = false;
-            }
 
             // Keep the UI up briefly so the operator can actually read the single popup before the suite
             // tears it down (the alert is shown asynchronously on the EDT).
@@ -955,6 +936,15 @@ public class testAutonomyPathValidation
         {
             Layout.PATH_VALIDATION_ALERT_THRESHOLD = originalThreshold;
         }
+    }
+
+    private static void commandASwitchWeDoNotHave(TestPath tp)
+    {
+        // No accessory can be called this - the maximum logical address is 320 (MM2) and 2048 (DCC)
+        String missing = "Switch 99999";
+        assertNull(model.getAccessoryByName(missing), "precondition: the accessory must not exist");
+
+        tp.path.get(0).addConfigCommand(missing, accessorySetting.TURN);
     }
 
     /**
@@ -968,16 +958,9 @@ public class testAutonomyPathValidation
     @Test
     public void testMissingAccessoryPreventsPathFromBeingUsed() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
         TestPath tp = buildPath(51, "_missing");
 
-        // No accessory can be called this - the maximum logical address is 320 (MM2) and 2048 (DCC)
-        String missing = "Switch 99999";
-        assertNull(model.getAccessoryByName(missing), "precondition: the accessory must not exist");
-
-        tp.path.get(0).addConfigCommand(missing, accessorySetting.TURN);
+        commandASwitchWeDoNotHave(tp);
 
         MarklinLocomotive loc = dummyLoc();
 
@@ -1006,15 +989,9 @@ public class testAutonomyPathValidation
     @Test
     public void testMissingAccessoryPreventsLocomotiveFromDeparting() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
         TestPath tp = buildPath(61, "_missingrun");
 
-        String missing = "Switch 99999";
-        assertNull(model.getAccessoryByName(missing), "precondition: the accessory must not exist");
-
-        tp.path.get(0).addConfigCommand(missing, accessorySetting.TURN);
+        commandASwitchWeDoNotHave(tp);
 
         MarklinLocomotive loc = dummyLoc();
         tp.layout.getPoint("A_missingrun").setLocomotive(loc);
@@ -1037,23 +1014,13 @@ public class testAutonomyPathValidation
     @Test
     public void testTwoPathsHoldingOneCrossingBothHaveToLetGo() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
-        Layout layout = new Layout(model);
-
-        layout.createPoint("CT_A", false, null);
-        layout.createPoint("CT_B", false, null);
-        layout.createPoint("CT_C", false, null);
-        layout.createPoint("CT_D", false, null);
-        layout.createPoint("CT_X", false, null);
-        layout.createPoint("CT_Y", false, null);
+        Layout layout = TrackPlan.on(model, 80).unsensed("CT_A", "CT_B", "CT_C", "CT_D", "CT_X", "CT_Y")
+            .rail("CT_A", "CT_B").rail("CT_C", "CT_D").rail("CT_X", "CT_Y").layout();
 
         // The crossing, which is on neither path and protected by both
-        Edge crossing = layout.createEdge("CT_X", "CT_Y");
-
-        Edge first = layout.createEdge("CT_A", "CT_B");
-        Edge second = layout.createEdge("CT_C", "CT_D");
+        Edge crossing = layout.getEdge("CT_X", "CT_Y");
+        Edge first = layout.getEdge("CT_A", "CT_B");
+        Edge second = layout.getEdge("CT_C", "CT_D");
 
         first.addLockEdge(crossing);
         second.addLockEdge(crossing);
@@ -1089,26 +1056,14 @@ public class testAutonomyPathValidation
     @Test
     public void testAPathDoesNotReleaseAnEdgeItHasAlreadyReleased() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
-        Layout layout = new Layout(model);
+        Layout layout = TrackPlan.on(model, 83).unsensed("DR_A", "DR_M1", "DR_M2").stations("DR_B")
+            .rail("DR_A", "DR_B").rail("DR_M1", "DR_M2").layout();
         layout.setAtomicRoutes(false);
 
-        layout.createPoint("DR_A", false, null);
-
-        MarklinFeedback fb = model.newFeedback(83, null);
-        model.setFeedbackState(fb.getName(), false);
-        layout.createPoint("DR_B", true, fb.getName());
-
-        layout.createPoint("DR_M1", false, null);
-        layout.createPoint("DR_M2", false, null);
-
         // A's path.  It names nothing, which is what lets a second train reach it at all.
-        Edge shared = layout.createEdge("DR_A", "DR_B");
-
+        Edge shared = layout.getEdge("DR_A", "DR_B");
         // B's path, which protects A's edge while B is crossing
-        Edge protector = layout.createEdge("DR_M1", "DR_M2");
+        Edge protector = layout.getEdge("DR_M1", "DR_M2");
         protector.addLockEdge(shared);
 
         MarklinLocomotive first = dummyLoc();
@@ -1123,22 +1078,12 @@ public class testAutonomyPathValidation
 
         // What executePath does once the tail has provably passed: release the edge, and record that
         // it has been released.  Both halves, because unlockPath reads the record.
-        java.util.Map<org.traincontrol.base.Locomotive, java.util.Set<Edge>> cleared =
-            (java.util.Map<org.traincontrol.base.Locomotive, java.util.Set<Edge>>)
-                Reflect.get(Layout.class, layout, "clearedEdges");
-
-        cleared.put(first, java.util.concurrent.ConcurrentHashMap.<Edge>newKeySet());
-        cleared.get(first).add(shared);
+        Trips.cleared(layout, first).add(shared);
 
         // AND THE RECORD OF WHAT WAS GIVEN BACK, which is the one `unlockPath` reads: the cleared set is
         // kept in atomic mode too, where nothing in it has been released, so it cannot say what a run still holds.
         // `executePath` writes both on an early release; this writes both.
-        java.util.Map<org.traincontrol.base.Locomotive, java.util.Set<Edge>> released =
-            (java.util.Map<org.traincontrol.base.Locomotive, java.util.Set<Edge>>)
-                Reflect.get(Layout.class, layout, "releasedEarly");
-
-        released.put(first, java.util.concurrent.ConcurrentHashMap.<Edge>newKeySet());
-        released.get(first).add(shared);
+        Trips.releasedEarly(layout, first).add(shared);
 
         shared.setLockedEdgeUnoccupied();
 
@@ -1167,6 +1112,21 @@ public class testAutonomyPathValidation
     }
 
     /**
+     * A path over points A, B and C of this prefix, and a crossing off it from X to Y that is locked whenever the
+     * first edge is; atomic routes are off.
+     */
+    private static Layout pastACrossing(String prefix) throws Exception
+    {
+        String a = prefix + "_A", b = prefix + "_B", c = prefix + "_C", x = prefix + "_X", y = prefix + "_Y";
+
+        Layout layout = TrackPlan.on(model, 81).unsensed(a, b, x).stations(c, y).line(a, b, c).rail(x, y).layout();
+        layout.setAtomicRoutes(false);
+        layout.getEdge(a, b).addLockEdge(layout.getEdge(x, y));
+
+        return layout;
+    }
+
+    /**
      * With atomic routes disabled, unlockPath must release a skipped edge's LOCK edges.
      *
      * executePath's early unlock frees each edge as the train clears it, using
@@ -1179,41 +1139,21 @@ public class testAutonomyPathValidation
     @Test
     public void testUnlockPathReleasesLockEdgesOfASkippedEdge() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
-        Layout layout = new Layout(model);
-        layout.setAtomicRoutes(false);
-
-        layout.createPoint("LE_A", false, null);
-        layout.createPoint("LE_B", false, null);
-
-        MarklinFeedback fb = model.newFeedback(81, null);
-        model.setFeedbackState(fb.getName(), false);
-        layout.createPoint("LE_C", true, fb.getName());
-
-        // A crossing that is not on the path, but is locked whenever the first edge is
-        layout.createPoint("LE_X", false, null);
-        layout.createPoint("LE_Y", false, null);
-        Edge crossing = layout.createEdge("LE_X", "LE_Y");
-
-        Edge ab = layout.createEdge("LE_A", "LE_B");
-        Edge bc = layout.createEdge("LE_B", "LE_C");
-        ab.addLockEdge(crossing);
+        Layout layout = pastACrossing("LE");
+        Edge crossing = layout.getEdge("LE_X", "LE_Y");
+        List<Edge> path = TrackPlan.path(layout, "LE_A", "LE_B", "LE_C");
 
         MarklinLocomotive loc = dummyLoc();
         MarklinLocomotive intruder = dummyLoc();
 
         layout.getPoint("LE_A").setLocomotive(loc);
 
-        List<Edge> path = Arrays.asList(ab, bc);
-
         assertTrue(layout.configureAndLockPath(path, loc), "precondition: the path locks cleanly");
         assertTrue(crossing.isOccupied(dummyLoc()), "precondition: the crossing is locked with the path");
 
         // What executePath's early unlock does once the train has cleared the first edge: release the
         // edge but deliberately not its lock edges
-        ab.setLockedEdgeUnoccupied();
+        path.get(0).setLockedEdgeUnoccupied();
 
         // ...and by then another locomotive has taken the point the train has just left
         layout.getPoint("LE_B").setLocomotive(intruder);
@@ -1233,20 +1173,8 @@ public class testAutonomyPathValidation
     @Test
     public void testHandPlacingOnAnOccupiedSquareDisplacesWhoeverIsThere() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
-        Layout layout = new Layout(model);
-
-        MarklinFeedback fb = model.newFeedback(85, null);
-        model.setFeedbackState(fb.getName(), false);
-
         // One platform, emitted as two copies - which is what an arrival-side split produces
-        layout.createPoint("BLK_east", true, fb.getName());
-        layout.createPoint("BLK_west", true, fb.getName());
-
-        layout.getPoint("BLK_east").setBlock("main:4,4");
-        layout.getPoint("BLK_west").setBlock("main:4,4");
+        Layout layout = TrackPlan.on(model, 85).square("main:4,4", "BLK_east", "BLK_west").layout();
 
         // Through moveLocomotive, because that is the hand-placement door and the rule lives there.
         // Real locomotives, since it resolves them by name against the control station.
@@ -1279,38 +1207,14 @@ public class testAutonomyPathValidation
     @Test
     public void testALockEdgeRefusesAHeldRouteButNotAParkedTrain() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
-        Layout layout = new Layout(model);
-        layout.setAtomicRoutes(false);
-
-        layout.createPoint("LK_A", false, null);
-        layout.createPoint("LK_B", false, null);
-
-        MarklinFeedback fb = model.newFeedback(83, null);
-        model.setFeedbackState(fb.getName(), false);
-        layout.createPoint("LK_C", true, fb.getName());
-
-        // A crossing off the path, locked whenever the first edge is, with somewhere for a train to
-        // stand at the end of it
-        MarklinFeedback beyond = model.newFeedback(84, null);
-        model.setFeedbackState(beyond.getName(), false);
-
-        layout.createPoint("LK_X", false, null);
-        layout.createPoint("LK_Y", true, beyond.getName());
-        Edge crossing = layout.createEdge("LK_X", "LK_Y");
-
-        Edge ab = layout.createEdge("LK_A", "LK_B");
-        Edge bc = layout.createEdge("LK_B", "LK_C");
-        ab.addLockEdge(crossing);
+        Layout layout = pastACrossing("LK");
+        Edge crossing = layout.getEdge("LK_X", "LK_Y");
+        List<Edge> path = TrackPlan.path(layout, "LK_A", "LK_B", "LK_C");
 
         MarklinLocomotive loc = dummyLoc();
         MarklinLocomotive parked = dummyLoc();
 
         layout.getPoint("LK_A").setLocomotive(loc);
-
-        List<Edge> path = Arrays.asList(ab, bc);
 
         assertTrue(layout.isPathClear(path, loc), "precondition: the path is clear with nothing about");
 
@@ -1338,13 +1242,9 @@ public class testAutonomyPathValidation
     @Test
     public void testPathRunsOnceTheAccessoryExists() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
         TestPath tp = buildPath(71, "_present");
 
-        MarklinAccessory extra = model.newSwitch(75, MM2, false);
-        tp.path.get(0).addConfigCommand(extra.getName(), accessorySetting.TURN);
+        turnedBy(tp.path.get(0), 75);
 
         MarklinLocomotive loc = dummyLoc();
 
@@ -1363,26 +1263,16 @@ public class testAutonomyPathValidation
     @Test
     public void testAFailedConfigurationLeavesTheTrainAtItsStart() throws Exception
     {
-        model.go();
-        waitForPower(true, 1000);
-
         TestPath tp = buildThreePointPath(60, "_strand");
 
         MarklinLocomotive loc = dummyLoc();
 
         tp.layout.getPoint("A_strand").setLocomotive(loc);
 
-        boolean[] corrupting = startCorrupting(tp);
-
-        try
+        try (Corrupter backToStraight = new Corrupter(tp))
         {
             boolean result = tp.layout.configureAndLockPath(tp.path, loc);
-
             assertFalse(result, "a path whose accessories never confirm must not lock");
-        }
-        finally
-        {
-            corrupting[0] = false;
         }
 
         assertEquals(tp.layout.getPoint("A_strand").getCurrentLocomotive(), loc,

@@ -54,9 +54,13 @@ public class testTheLatencyLimitCutsThePower
     {
         Display.needed("the check belongs to the main window, and a window needs a display");
 
+        // On the plain test layout, which is no scenario, so not through support.Railway
         sandbox = support.LayoutSandbox.open();
 
-        model = support.WindowRailway.open();
+        model = support.TestStation.simulatedWithWindowInDebug();
+        model.setNetworkCommState(false);
+
+        support.Components.drain(2);
 
         ui = (TrainControlUI) model.getGUI();
 
@@ -87,7 +91,7 @@ public class testTheLatencyLimitCutsThePower
 
         assertEquals(out.asked.size(), 1, "the user was not told once that the power was cut: " + out.asked);
 
-        assertTrue(out.asked.get(0).contains(LIMIT + "ms"), "the dialog does not name the limit: " + out.asked);
+        assertTrue(out.asked.get(0).contains(LIMIT + " ms"), "the dialog does not name the limit: " + out.asked);
     }
 
     /** Over the limit, power already off: it is still cut, but nothing is logged and nobody is bothered. */
@@ -154,7 +158,7 @@ public class testTheLatencyLimitCutsThePower
 
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.ok"))))
         {
-            // Power and run are set directly: WindowRailway's simulation does not echo power, and a real run is out of scope
+            // Power and run are set directly: the simulation does not echo power, and a real run is out of scope
             power.setBoolean(model, powerOn);
             run.setBoolean(layout, running);
 

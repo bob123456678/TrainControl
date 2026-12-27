@@ -11,8 +11,8 @@ import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Display;
+import support.MainWindow;
 import support.Reflect;
 import support.SourceOf;
 
@@ -112,7 +112,7 @@ public class testTheDebugMenuSwitchesTheEcho
         assertTrue(body.contains("isDebug()") && body.contains("isSimulation()"), "the Debug submenu is not held to"
             + " debug and simulation - \"visible only in this mode\": " + body);
 
-        assertTrue(body.contains("ECHO_COMMANDS_PREF"), "the stored choice is not read when the menu is mounted, so it"
+        assertTrue(body.contains("Preference.ECHO_COMMANDS.flag()"), "the stored choice is not read when the menu is mounted, so it"
             + " has to be made again on every launch - \"so we don't need to recompile every time\"");
     }
 
@@ -126,8 +126,8 @@ public class testTheDebugMenuSwitchesTheEcho
     @Test
     public void testAPowerCutAtTheStationShowsInTheWindow() throws Exception
     {
-        final javax.swing.AbstractButton off = (javax.swing.AbstractButton) windowField("PowerOff");
-        final javax.swing.AbstractButton on = (javax.swing.AbstractButton) windowField("OnButton");
+        final javax.swing.AbstractButton off = (javax.swing.AbstractButton) MainWindow.part(ui, "PowerOff");
+        final javax.swing.AbstractButton on = (javax.swing.AbstractButton) MainWindow.part(ui, "OnButton");
 
         try
         {
@@ -170,7 +170,7 @@ public class testTheDebugMenuSwitchesTheEcho
 
         assertNotNull(turnout, "precondition: the scenario's turnout, accessory 1, is not in the model");
 
-        final org.traincontrol.gui.AccessoryKeyboard key = (org.traincontrol.gui.AccessoryKeyboard) windowField("keyboardKeys");
+        final org.traincontrol.gui.accessory.AccessoryKeyboard key = (org.traincontrol.gui.accessory.AccessoryKeyboard) MainWindow.part(ui, "keyboardKeys");
 
         assertEquals(support.Components.onTheEventThread(() -> key.numberOf(1)), "1", "precondition: the keyboard does not show"
             + " accessory 1 on its first key");
@@ -202,15 +202,22 @@ public class testTheDebugMenuSwitchesTheEcho
      * Sync Full Function State, answered Yes, only reads: it asks the station for each locomotive's state without
      * switching any function off first, and says how far it has got, "12 of 40" (FR-220).  The read is held at this
      * train's speed query, a slow station, while the window is asked: it still answers, with the busy sign and its count
-     * on screen, as the read waits off the event thread (OB-475); released, the read ends and the sign goes.
+     * on screen, as the read waits off the event thread (OB-475); released, the read ends and the sign goes.  The log is
+     * full, as after a long session, when each of the thousands of messages the read logs costs the most to draw.
      *
      * MUTATION: in `TrainControlUI.syncFullLocStateMenuItemActionPerformed`, call `this.model.allFunctionsOff()` before
-     * the read, leave out the `busy.say(...)` of each locomotive, or `run()` the read's thread instead of `start()`.
+     * the read, leave out the `busy.say(...)` of each locomotive, or `run()` the read's thread instead of `start()`; or
+     * in `LogPanel.drawWaiting`, `int count = this.waiting.size()` to `Math.min(1, this.waiting.size())`.
      */
     @Test(timeOut = 120000)
     public void testSyncFullFunctionStateAnsweredYesAsksTheStation() throws Exception
     {
         final org.traincontrol.marklin.MarklinLocomotive train = aTrainWithItsLightsOn("SYNC asked", 68);
+
+        // Many times the short lines the log keeps: each line cut leaves the next edit slower
+        for (int i = 0; i < 6000; i++) model.log(i + new String(new char[13]).replace("\0", "\na line of a command, or so"));
+
+        support.Components.settle();
 
         final java.util.List<org.traincontrol.marklin.udp.CS2Message> sent =
             java.util.Collections.synchronizedList(new java.util.ArrayList<>());
@@ -358,18 +365,13 @@ public class testTheDebugMenuSwitchesTheEcho
         return false;
     }
 
-    private static Object windowField(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
-    }
-
     private static boolean enabled(javax.swing.AbstractButton button)
     {
         return support.Components.onTheEventThread(button::isEnabled);
     }
 
     /** Whether the keyboard's first key shows its accessory thrown: the red half is the lit one. */
-    private static boolean thrown(org.traincontrol.gui.AccessoryKeyboard keys)
+    private static boolean thrown(org.traincontrol.gui.accessory.AccessoryKeyboard keys)
     {
         return support.Components.onTheEventThread(() -> keys.isLit(1, true));
     }

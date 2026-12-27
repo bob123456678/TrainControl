@@ -25,8 +25,9 @@ import javax.swing.JPanel;
 import javax.swing.Icon;
 import javax.swing.SwingConstants;
 import javax.swing.UIManager;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.ApplicationLook;
+import org.traincontrol.gui.widgets.SegmentedControl;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.ImageUtil;
@@ -37,12 +38,21 @@ import org.traincontrol.util.ImageUtil;
  */
 public class UsageChart extends JFrame
 {
+    /** What the chart and the locomotive stats ask of the main window. */
+    public interface Main
+    {
+        ViewListener getModel();
+        java.awt.Frame frame();
+        boolean isAlwaysOnTop();
+        void resetFocus();
+    }
+
     // The application's look and feel, before this class can be instantiated.  A static block, not the constructor's
     // first line: `JFrame`'s constructor creates the root pane with whatever look and feel is installed then.
     // Headless-guarded because a static initializer that throws leaves the class unusable for the process.
     static
     {
-        if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
+        if (!java.awt.GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
     }
 
     /** What one period is, and what one bar is in it. */
@@ -104,14 +114,14 @@ public class UsageChart extends JFrame
     private long page = 0;
 
     /** Builds the chart on the 30 days ending today; the caller shows it. */
-    public UsageChart(TrainControlUI tcui)
+    public UsageChart(Main tcui)
     {
         super(I18n.t("stats.chart.title"));
 
         this.model = tcui.getModel();
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        TrainControlUI.applyWindowIcon(this);
+        ApplicationLook.applyWindowIcon(this);
 
         chart.setName("usageChart.panel");
         summary.setName("usageChart.summary");
@@ -184,7 +194,7 @@ public class UsageChart extends JFrame
 
         setMinimumSize(new java.awt.Dimension(Math.max(MIN_WIDTH, controlsWidth), MIN_HEIGHT));
         setAlwaysOnTop(tcui.isAlwaysOnTop());
-        setLocationRelativeTo(tcui);
+        setLocationRelativeTo(tcui.frame());
     }
 
     private static JButton pagingButton(String textKey, String name)
@@ -272,8 +282,8 @@ public class UsageChart extends JFrame
 
         List<LocalDate[]> spans = spans(range, page, today, earliest);
 
-        DateTimeFormatter labels = DateTimeFormatter.ofPattern(byMonth(range, today, earliest) ? "MMM yyyy" : "MMM d",
-            I18n.getLocale());
+        DateTimeFormatter labels = DateTimeFormatter.ofPattern(byMonth(range, today, earliest) ? "MMM yyyy"
+            : I18n.t("stats.ui.chartDayPattern"), I18n.getLocale());
 
         List<UsageChartPanel.Bar> bars = new ArrayList<>();
 

@@ -2,7 +2,6 @@ package regression;
 
 import java.io.File;
 import java.util.Arrays;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import static org.testng.Assert.*;
@@ -14,10 +13,8 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Route;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * Which way a train can be pointing is a fact about the TRACK it is standing on (MT-125): the rule is "the other end
@@ -130,13 +127,13 @@ public class testFacingFollowsTheTrack
 
             // The premise the hand-written answer was derived from.  Asserted so that a layout or
             // reduction change says which square's track moved, rather than reading as a facing bug
-            assertEquals(describe(session.getRoutes(tile)), line[1],
+            assertEquals(describe(session.directions().getRoutes(tile)), line[1],
                 name + " no longer carries the track the expected facing was worked out from");
 
             // Every line, not the first one that disagrees: one wrong square is a square, five wrong squares is a rule.
-            if (!session.facingChoices(tile).equals(line[2]))
+            if (!session.trains().facingChoices(tile).equals(line[2]))
             {
-                disagreed.add(name + " offers " + session.facingChoices(tile)
+                disagreed.add(name + " offers " + session.trains().facingChoices(tile)
                     + " and the table says " + line[2]);
             }
         }
@@ -184,11 +181,11 @@ public class testFacingFollowsTheTrack
 
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
-            List<Side> offered = session.facingChoices(tile);
+            List<Side> offered = session.trains().facingChoices(tile);
 
             if (offered.isEmpty()) continue;
 
-            Map<RouteId, Route> routes = session.getRoutes(tile);
+            Map<RouteId, Route> routes = session.directions().getRoutes(tile);
 
             if (routes.isEmpty()) continue;
 

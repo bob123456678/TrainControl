@@ -1,21 +1,27 @@
 package core;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.logging.Handler;
 import java.util.logging.Logger;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinLocomotive;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import org.traincontrol.util.I18n;
+import support.LayoutSandbox;
+import support.LogTap;
+import support.TestStation;
+import support.TrackPlan;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertTrue;
 
 /**
  * A Return Home plan that fails says, in the log, why each train cannot get home (FR-078, MT-346).
@@ -28,7 +34,7 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
  */
 public class testReturnHomeSaysWhy
 {
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     private static MarklinControlStation model;
 
@@ -40,23 +46,25 @@ public class testReturnHomeSaysWhy
     /** A second train, for the claims that need two homes. */
     private static final String OTHER = "RHW bravo";
 
-    private static final List<String> logged = java.util.Collections.synchronizedList(new ArrayList<String>());
+    private static Locomotive loc;
+    private static Locomotive other;
 
-    private static final Handler listening = support.LogTap.messagesInto(logged);
+    private static final List<String> logged = Collections.synchronizedList(new ArrayList<String>());
+
+    private static final Handler listening = LogTap.messagesInto(logged);
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
         // BEFORE the model: `init` reads the machine-global layout preference and would otherwise open Adam's real
         // railway (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
         model.stop();
 
-        model.newMM2Locomotive(LOC, 91);
-
-        model.newMM2Locomotive(OTHER, 92);
+        loc = model.newMM2Locomotive(LOC, 91);
+        other = model.newMM2Locomotive(OTHER, 92);
 
         Logger.getLogger(MarklinControlStation.class.getName()).addHandler(listening);
     }
@@ -73,74 +81,55 @@ public class testReturnHomeSaysWhy
         if (sandbox != null) sandbox.close();
     }
 
+    @BeforeMethod
+    public void noLengthIsKnown()
+    {
+        loc.setTrainLength(0);
+    }
+
     /** A home too short for the train says so, with both lengths. */
     @Test
-    public void testAHomeTooShortForTheTrainSaysSoWithBothLengths()
+    public void testAHomeTooShortForTheTrainSaysSoWithBothLengths() throws Exception
     {
-        Layout layout = load(json("{'points': ["
-            + station("RHW A", 0, LOC) + ","
-            + station("RHW B", 1, null) + ","
-            + "{'name': 'RHW D', 'station': true, 's88': " + (S88_BASE + 3)
-            + ", 'maxTrainLength': 4, 'home': '" + LOC + "'}"
-            + "],'edges': ["
-            + "{'start': 'RHW A', 'end': 'RHW D', 'length': 20},"
-            + "{'start': 'RHW D', 'end': 'RHW A', 'length': 20},"
-            + "{'start': 'RHW A', 'end': 'RHW B', 'length': 20},"
-            + "{'start': 'RHW B', 'end': 'RHW A', 'length': 20}"
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+        Layout layout = TrackPlan.on(model, S88_BASE).stations("RHW A", "RHW B", "RHW D").rail("RHW A", "RHW D", 20)
+            .rail("RHW D", "RHW A", 20).rail("RHW A", "RHW B", 20).rail("RHW B", "RHW A", 20).layout();
 
-        MarklinLocomotive loc = model.getLocByName(LOC);
+        stand(layout, loc, "RHW A", "RHW D");
+        layout.getPoint("RHW D").setMaxTrainLength(4);
+        loc.setTrainLength(6);
 
-        Integer lengthWas = loc.getTrainLength();
+        logged.clear();
 
-        try
-        {
-            loc.setTrainLength(6);
+        HomeStaging.Plan plan = layout.planReturnToHome();
 
-            logged.clear();
+        assertEquals(plan.getOutcome(), HomeStaging.Outcome.IMPOSSIBLE,
+            "precondition: a six-unit train homed on a platform limited to four is not refused, so"
+            + " there is no failure here to explain");
 
-            HomeStaging.Plan plan = layout.planReturnToHome();
+        List<String> why = plan.getReasons().get(loc);
 
-            assertEquals(plan.getOutcome(), HomeStaging.Outcome.IMPOSSIBLE,
-                "precondition: a six-unit train homed on a platform limited to four is not refused, so"
-                + " there is no failure here to explain");
+        assertNotNull(why, "the plan refused " + LOC + " and kept no reason for it: "
+            + plan.getReasons() + ". Adam, FR-078: \"state the reason why the layout doesn't allow a"
+            + " locomotive to go to its home in the log (length, blocked, etc.)\"");
 
-            List<String> why = plan.getReasons().get(loc);
+        assertTrue(anyMentions(why, "RHW D", "6", "4"),
+            "the reason given for a six-unit train refused a four-unit home does not name the home and"
+            + " both lengths, so it does not say what to change: " + why);
 
-            assertNotNull(why, "the plan refused " + LOC + " and kept no reason for it: "
-                + plan.getReasons() + ". Adam, FR-078: \"state the reason why the layout doesn't allow a"
-                + " locomotive to go to its home in the log (length, blocked, etc.)\"");
-
-            assertTrue(anyMentions(why, "RHW D", "6", "4"),
-                "the reason given for a six-unit train refused a four-unit home does not name the home and"
-                + " both lengths, so it does not say what to change: " + why);
-
-            assertTrue(anyLoggedMentions(LOC, "RHW D", "6", "4"),
-                "the length reason was kept in the plan and never written to the log, which is where Adam"
-                + " asked for it. Logged: " + logged);
-        }
-        finally
-        {
-            loc.setTrainLength(lengthWas);
-        }
+        assertTrue(anyLoggedMentions(LOC, "RHW D", "6", "4"),
+            "the length reason was kept in the plan and never written to the log, which is where Adam"
+            + " asked for it. Logged: " + logged);
     }
 
     /** A home with no way in says there is no route, and names both ends. */
     @Test
-    public void testAHomeWithNoWayInSaysThereIsNoRoute()
+    public void testAHomeWithNoWayInSaysThereIsNoRoute() throws Exception
     {
-        Layout layout = load(json("{'points': ["
-            + station("RHW A", 0, LOC) + ","
-            + station("RHW B", 1, null) + ","
-            + "{'name': 'RHW E', 'station': true, 's88': " + (S88_BASE + 4)
-            + ", 'home': '" + LOC + "'}"
-            + "],'edges': ["
-            + edge("RHW A", "RHW B") + "," + edge("RHW B", "RHW A") + ","
-            // Out of the home, and nothing back in: the station exists and the train can never reach it.
-            + edge("RHW E", "RHW B")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+        // Out of the home, and nothing back in: the station exists and the train can never reach it.
+        Layout layout = TrackPlan.on(model, S88_BASE).stations("RHW A", "RHW B", "RHW E").line("RHW A", "RHW B", "RHW A")
+            .rail("RHW E", "RHW B").layout();
 
-        Locomotive loc = model.getLocByName(LOC);
+        stand(layout, loc, "RHW A", "RHW E");
 
         HomeStaging.Plan plan = layout.planReturnToHome();
 
@@ -163,17 +152,12 @@ public class testReturnHomeSaysWhy
 
     /** The control: a plan that succeeds carries no reasons, so a reason is never noise. */
     @Test
-    public void testAPlanThatSucceedsGivesNoReasons()
+    public void testAPlanThatSucceedsGivesNoReasons() throws Exception
     {
-        Layout layout = load(json("{'points': ["
-            + station("RHW A", 0, LOC) + ","
-            + station("RHW B", 1, null) + ","
-            + "{'name': 'RHW F', 'station': true, 's88': " + (S88_BASE + 5)
-            + ", 'home': '" + LOC + "'}"
-            + "],'edges': ["
-            + edge("RHW A", "RHW F") + "," + edge("RHW F", "RHW A") + ","
-            + edge("RHW A", "RHW B") + "," + edge("RHW B", "RHW A")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+        Layout layout = TrackPlan.on(model, S88_BASE).stations("RHW A", "RHW B", "RHW F")
+            .line("RHW B", "RHW A", "RHW F", "RHW A", "RHW B").layout();
+
+        stand(layout, loc, "RHW A", "RHW F");
 
         HomeStaging.Plan plan = layout.planReturnToHome();
 
@@ -191,99 +175,74 @@ public class testReturnHomeSaysWhy
      * enough" suppressed the length sentence.
      */
     @Test
-    public void testAHomeWithABarredCopyStillSaysItIsTooShort()
+    public void testAHomeWithABarredCopyStillSaysItIsTooShort() throws Exception
     {
-        Layout layout = load(json("{'points': ["
-            + station("RHW A", 0, LOC) + ","
-            + "{'name': 'RHW D', 'station': true, 's88': " + (S88_BASE + 3)
-            + ", 'block': 'RHW-D', 'maxTrainLength': 4, 'home': '" + LOC + "'},"
-            + "{'name': 'RHW D (barred)', 'station': false, 's88': " + (S88_BASE + 3)
-            + ", 'block': 'RHW-D'}"
-            + "],'edges': ["
-            + "{'start': 'RHW A', 'end': 'RHW D', 'length': 20},"
-            + "{'start': 'RHW D', 'end': 'RHW A', 'length': 20},"
-            + "{'start': 'RHW D (barred)', 'end': 'RHW A', 'length': 20}"
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+        Layout layout = TrackPlan.on(model, S88_BASE).stations("RHW A", "RHW D").onTheSensorOf("RHW D", false, "RHW D (barred)")
+            .block("RHW-D", "RHW D", "RHW D (barred)").rail("RHW A", "RHW D", 20).rail("RHW D", "RHW A", 20)
+            .rail("RHW D (barred)", "RHW A", 20).layout();
+
+        stand(layout, loc, "RHW A", "RHW D");
+        layout.getPoint("RHW D").setMaxTrainLength(4);
 
         assertTrue(layout.getPoint("RHW D").isSamePlaceAs(layout.getPoint("RHW D (barred)")),
             "precondition: the two copies are not one square, so this is the single-copy case again");
 
-        MarklinLocomotive loc = model.getLocByName(LOC);
+        loc.setTrainLength(6);
 
-        Integer lengthWas = loc.getTrainLength();
+        HomeStaging.Plan plan = layout.planReturnToHome();
 
-        try
-        {
-            loc.setTrainLength(6);
+        assertEquals(plan.getOutcome(), HomeStaging.Outcome.IMPOSSIBLE,
+            "precondition: a six-unit train homed on a four-unit platform is not refused");
 
-            HomeStaging.Plan plan = layout.planReturnToHome();
+        List<String> why = plan.getReasons().get(loc);
 
-            assertEquals(plan.getOutcome(), HomeStaging.Outcome.IMPOSSIBLE,
-                "precondition: a six-unit train homed on a four-unit platform is not refused");
+        assertNotNull(why, "no reason was kept: " + plan.getReasons());
 
-            List<String> why = plan.getReasons().get(loc);
-
-            assertNotNull(why, "no reason was kept: " + plan.getReasons());
-
-            assertTrue(anyMentions(why, "RHW D", "6", "4"),
-                "a six-unit train refused a four-unit home whose square also has a copy trains cannot stop"
-                + " at was told something other than that the home is too short: " + why
-                + ". The copy that is not a destination answered the length question (TDR-B3)");
-        }
-        finally
-        {
-            loc.setTrainLength(lengthWas);
-        }
+        assertTrue(anyMentions(why, "RHW D", "6", "4"),
+            "a six-unit train refused a four-unit home whose square also has a copy trains cannot stop"
+            + " at was told something other than that the home is too short: " + why
+            + ". The copy that is not a destination answered the length question (TDR-B3)");
     }
 
     /** A home switched out of service says so. */
     @Test
-    public void testAHomeOutOfServiceSaysSo()
+    public void testAHomeOutOfServiceSaysSo() throws Exception
     {
-        HomeStaging.Plan plan = load(aHomeWith(", 'active': false")).planReturnToHome();
+        Layout layout = awayFromHome("RHW A", "RHW H");
 
-        assertSays(plan, model.getLocByName(LOC), "autolayout.whyHomeOutOfService", "RHW H");
+        layout.getPoint("RHW H").setActive(false);
+
+        assertSays(layout.planReturnToHome(), "autolayout.whyHomeOutOfService", "RHW H");
     }
 
     /** A home that excludes the train says so. */
     @Test
-    public void testAHomeThatExcludesTheTrainSaysSo()
+    public void testAHomeThatExcludesTheTrainSaysSo() throws Exception
     {
-        HomeStaging.Plan plan = load(aHomeWith(", 'excludedLocs': ['" + LOC + "']")).planReturnToHome();
+        Layout layout = awayFromHome("RHW A", "RHW H");
 
-        assertSays(plan, model.getLocByName(LOC), "autolayout.whyHomeExcludesIt", "RHW H");
+        layout.getPoint("RHW H").setExcludedLocs(Collections.singleton(loc));
+
+        assertSays(layout.planReturnToHome(), "autolayout.whyHomeExcludesIt", "RHW H");
     }
 
     /** A train standing on a square switched out of service says it cannot start from there. */
     @Test
-    public void testAStartOutOfServiceSaysSo()
+    public void testAStartOutOfServiceSaysSo() throws Exception
     {
-        HomeStaging.Plan plan = load(json("{'points': ["
-            + "{'name': 'RHW A', 'station': true, 's88': " + S88_BASE + ", 'active': false,"
-            + " 'loc': {'name': '" + LOC + "'}},"
-            + "{'name': 'RHW H', 'station': true, 's88': " + (S88_BASE + 7) + ", 'home': '" + LOC + "'}"
-            + "],'edges': [" + edge("RHW A", "RHW H") + "," + edge("RHW H", "RHW A")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}")).planReturnToHome();
+        Layout layout = awayFromHome("RHW A", "RHW H");
 
-        assertSays(plan, model.getLocByName(LOC), "autolayout.whyHomeStartOutOfService", "RHW A");
+        layout.getPoint("RHW A").setActive(false);
+
+        assertSays(layout.planReturnToHome(), "autolayout.whyHomeStartOutOfService", "RHW A");
     }
 
     /** Two homes on one detection section say which two. */
     @Test
-    public void testTwoHomesOnOneSectionSayWhichTwo()
+    public void testTwoHomesOnOneSectionSayWhichTwo() throws Exception
     {
-        HomeStaging.Plan plan = load(json("{'points': ["
-            + station("RHW A", 0, LOC) + ","
-            + station("RHW B", 1, OTHER) + ","
-            + "{'name': 'RHW G', 'station': true, 's88': " + (S88_BASE + 6) + ", 'home': '" + LOC + "'},"
-            + "{'name': 'RHW J', 'station': true, 's88': " + (S88_BASE + 6) + ", 'home': '" + OTHER + "'}"
-            + "],'edges': ["
-            + edge("RHW A", "RHW G") + "," + edge("RHW G", "RHW A") + ","
-            + edge("RHW B", "RHW J") + "," + edge("RHW J", "RHW B") + ","
-            + edge("RHW A", "RHW B") + "," + edge("RHW B", "RHW A")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}")).planReturnToHome();
-
-        assertSays(plan, model.getLocByName(LOC), "autolayout.whyHomeSharesASection", "RHW G", OTHER, "RHW J");
+        assertSays(twoHomesOnOneSection("RHW A", "RHW B", "RHW G", "RHW J").planReturnToHome(),
+            "autolayout.whyHomeSharesASection", "RHW G", OTHER, "RHW J");
     }
 
     /**
@@ -291,40 +250,30 @@ public class testReturnHomeSaysWhy
      * impossible.
      */
     @Test
-    public void testAnOccupiedHomeIsNamedWhenNoArrangementIsFound()
+    public void testAnOccupiedHomeIsNamedWhenNoArrangementIsFound() throws Exception
     {
-        // Two trains on a line with no way past each other, each standing on the other's home.
-        HomeStaging.Plan plan = load(json("{'points': ["
-            + "{'name': 'RHW A', 'station': true, 's88': " + S88_BASE + ", 'loc': {'name': '" + OTHER + "'},"
-            + " 'home': '" + LOC + "'},"
-            + "{'name': 'RHW B', 'station': true, 's88': " + (S88_BASE + 1) + ", 'loc': {'name': '" + LOC + "'},"
-            + " 'home': '" + OTHER + "'}"
-            + "],'edges': [" + edge("RHW A", "RHW B") + "," + edge("RHW B", "RHW A")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}")).planReturnToHome();
+        HomeStaging.Plan plan = eachOnTheOthersHome("RHW A", "RHW B").planReturnToHome();
 
         assertEquals(plan.getOutcome(), HomeStaging.Outcome.NO_PLAN_FOUND,
             "precondition: two trains swapping places on a line with no passing loop was not a search that"
             + " ran out, so the sentence under test is not the one that would be said");
 
-        assertSays(plan, model.getLocByName(LOC), "autolayout.whyHomeOccupied", "RHW A", OTHER);
+        assertSays(plan, "autolayout.whyHomeOccupied", "RHW A", OTHER);
     }
 
     /**
      * The reasons name squares, not the direction copies the builder made of them.
      */
     @Test
-    public void testTheReasonsNameSquaresNotCopies()
+    public void testTheReasonsNameSquaresNotCopies() throws Exception
     {
-        HomeStaging.Plan plan = load(json("{'points': ["
-            + "{'name': 'RHW A (westbound)', 'station': true, 's88': " + S88_BASE
-            + ", 'loc': {'name': '" + LOC + "'}},"
-            + "{'name': 'RHW K (eastbound, reverse)', 'station': true, 's88': " + (S88_BASE + 8)
-            + ", 'active': false, 'home': '" + LOC + "'}"
-            + "],'edges': [" + edge("RHW A (westbound)", "RHW K (eastbound, reverse)") + ","
-            + edge("RHW K (eastbound, reverse)", "RHW A (westbound)")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}")).planReturnToHome();
+        Layout layout = awayFromHome("RHW A (westbound)", "RHW K (eastbound, reverse)");
 
-        List<String> why = plan.getReasons().get(model.getLocByName(LOC));
+        layout.getPoint("RHW K (eastbound, reverse)").setActive(false);
+
+        HomeStaging.Plan plan = layout.planReturnToHome();
+
+        List<String> why = plan.getReasons().get(loc);
 
         assertNotNull(why, "precondition: the plan (" + plan.getOutcome() + ") kept no reason: " + plan.getReasons());
 
@@ -344,16 +293,9 @@ public class testReturnHomeSaysWhy
      * the reasons.
      */
     @Test
-    public void testAPlannedMoveNamesTheSquare()
+    public void testAPlannedMoveNamesTheSquare() throws Exception
     {
-        HomeStaging.Plan plan = load(json("{'points': ["
-            + "{'name': 'RHW A (westbound)', 'station': true, 's88': " + S88_BASE
-            + ", 'loc': {'name': '" + LOC + "'}},"
-            + "{'name': 'RHW P (eastbound, reverse)', 'station': true, 's88': " + (S88_BASE + 9)
-            + ", 'home': '" + LOC + "'}"
-            + "],'edges': [" + edge("RHW A (westbound)", "RHW P (eastbound, reverse)") + ","
-            + edge("RHW P (eastbound, reverse)", "RHW A (westbound)")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}")).planReturnToHome();
+        HomeStaging.Plan plan = awayFromHome("RHW A (westbound)", "RHW P (eastbound, reverse)").planReturnToHome();
 
         assertEquals(plan.getOutcome(), HomeStaging.Outcome.READY,
             "precondition: a clear run to an empty home was not planned: " + plan.getReasons());
@@ -378,92 +320,99 @@ public class testReturnHomeSaysWhy
      * arrangement found" (the loader or the search decides those first) and the fallback at the end of `whyNotHome`.
      */
     @Test
-    public void testEveryReachableReasonNamesSquaresNotCopies()
+    public void testEveryReachableReasonNamesSquaresNotCopies() throws Exception
     {
-        Locomotive loc = model.getLocByName(LOC);
+        String start = "RHW A (westbound)";
+        String home = "RHW H (eastbound, reverse)";
 
-        // A start switched out of service.
-        assertSaysWithoutHeadings(load(json("{'points': ["
-            + "{'name': 'RHW A (westbound)', 'station': true, 's88': " + S88_BASE + ", 'active': false,"
-            + " 'loc': {'name': '" + LOC + "'}},"
-            + "{'name': 'RHW H (eastbound)', 'station': true, 's88': " + (S88_BASE + 7) + ", 'home': '" + LOC + "'}"
-            + "],'edges': [" + edge("RHW A (westbound)", "RHW H (eastbound)") + "," + edge("RHW H (eastbound)", "RHW A (westbound)")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}")).planReturnToHome(),
-            loc, "autolayout.whyHomeStartOutOfService", "RHW A");
+        Layout startShut = awayFromHome(start, home);
 
-        // A home that excludes the train.
-        assertSaysWithoutHeadings(load(copyNamedHome(", 'excludedLocs': ['" + LOC + "']")).planReturnToHome(),
-            loc, "autolayout.whyHomeExcludesIt", "RHW H");
+        startShut.getPoint(start).setActive(false);
 
-        // A home out of service.
-        assertSaysWithoutHeadings(load(copyNamedHome(", 'active': false")).planReturnToHome(),
-            loc, "autolayout.whyHomeOutOfService", "RHW H");
+        assertSaysWithoutHeadings(startShut, "autolayout.whyHomeStartOutOfService", "RHW A");
 
-        // A home too short for the train.
-        Integer lengthWas = loc.getTrainLength();
+        Layout excluding = awayFromHome(start, home);
 
-        try
-        {
-            loc.setTrainLength(6);
+        excluding.getPoint(home).setExcludedLocs(Collections.singleton(loc));
 
-            assertSaysWithoutHeadings(load(copyNamedHome(", 'maxTrainLength': 2")).planReturnToHome(),
-                loc, "autolayout.whyHomeTooShort", "RHW H");
-        }
-        finally
-        {
-            loc.setTrainLength(lengthWas);
-        }
+        assertSaysWithoutHeadings(excluding, "autolayout.whyHomeExcludesIt", "RHW H");
 
-        // A home with no way in.
-        assertSaysWithoutHeadings(load(json("{'points': ["
-            + "{'name': 'RHW A (westbound)', 'station': true, 's88': " + S88_BASE + ", 'loc': {'name': '" + LOC + "'}},"
-            + "{'name': 'RHW B (northbound)', 'station': true, 's88': " + (S88_BASE + 1) + "},"
-            + "{'name': 'RHW E (southbound)', 'station': true, 's88': " + (S88_BASE + 4) + ", 'home': '" + LOC + "'}"
-            + "],'edges': [" + edge("RHW A (westbound)", "RHW B (northbound)") + "," + edge("RHW B (northbound)", "RHW A (westbound)") + ","
-            + edge("RHW E (southbound)", "RHW B (northbound)")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}")).planReturnToHome(),
-            loc, "autolayout.whyHomeNoRoute", "RHW A", "RHW E");
+        Layout homeShut = awayFromHome(start, home);
 
-        // Two homes on one detection section.
-        assertSaysWithoutHeadings(load(json("{'points': ["
-            + "{'name': 'RHW A (westbound)', 'station': true, 's88': " + S88_BASE + ", 'loc': {'name': '" + LOC + "'}},"
-            + "{'name': 'RHW B (northbound)', 'station': true, 's88': " + (S88_BASE + 1) + ", 'loc': {'name': '" + OTHER + "'}},"
-            + "{'name': 'RHW G (eastbound)', 'station': true, 's88': " + (S88_BASE + 6) + ", 'home': '" + LOC + "'},"
-            + "{'name': 'RHW J (southbound)', 'station': true, 's88': " + (S88_BASE + 6) + ", 'home': '" + OTHER + "'}"
-            + "],'edges': ["
-            + edge("RHW A (westbound)", "RHW G (eastbound)") + "," + edge("RHW G (eastbound)", "RHW A (westbound)") + ","
-            + edge("RHW B (northbound)", "RHW J (southbound)") + "," + edge("RHW J (southbound)", "RHW B (northbound)") + ","
-            + edge("RHW A (westbound)", "RHW B (northbound)") + "," + edge("RHW B (northbound)", "RHW A (westbound)")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}")).planReturnToHome(),
-            loc, "autolayout.whyHomeSharesASection", "RHW G", "RHW J");
+        homeShut.getPoint(home).setActive(false);
 
-        // A home another train stands on, where the search runs out.
-        assertSaysWithoutHeadings(load(json("{'points': ["
-            + "{'name': 'RHW A (westbound)', 'station': true, 's88': " + S88_BASE + ", 'loc': {'name': '" + OTHER + "'},"
-            + " 'home': '" + LOC + "'},"
-            + "{'name': 'RHW B (eastbound)', 'station': true, 's88': " + (S88_BASE + 1) + ", 'loc': {'name': '" + LOC + "'},"
-            + " 'home': '" + OTHER + "'}"
-            + "],'edges': [" + edge("RHW A (westbound)", "RHW B (eastbound)") + "," + edge("RHW B (eastbound)", "RHW A (westbound)")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}")).planReturnToHome(),
-            loc, "autolayout.whyHomeOccupied", "RHW A");
+        assertSaysWithoutHeadings(homeShut, "autolayout.whyHomeOutOfService", "RHW H");
+
+        Layout tooShort = awayFromHome(start, home);
+
+        tooShort.getPoint(home).setMaxTrainLength(2);
+        loc.setTrainLength(6);
+
+        assertSaysWithoutHeadings(tooShort, "autolayout.whyHomeTooShort", "RHW H");
+
+        loc.setTrainLength(0);
+
+        Layout noWayIn = TrackPlan.on(model, S88_BASE).stations(start, "RHW B (northbound)", "RHW E (southbound)")
+            .line(start, "RHW B (northbound)", start).rail("RHW E (southbound)", "RHW B (northbound)").layout();
+
+        stand(noWayIn, loc, start, "RHW E (southbound)");
+
+        assertSaysWithoutHeadings(noWayIn, "autolayout.whyHomeNoRoute", "RHW A", "RHW E");
+
+        assertSaysWithoutHeadings(twoHomesOnOneSection(start, "RHW B (northbound)", "RHW G (eastbound)", "RHW J (southbound)"),
+            "autolayout.whyHomeSharesASection", "RHW G", "RHW J");
+
+        assertSaysWithoutHeadings(eachOnTheOthersHome(start, "RHW B (eastbound)"), "autolayout.whyHomeOccupied", "RHW A");
     }
 
-    /** A copy-named start with a train on it, and a copy-named home carrying the given extra JSON. */
-    private static String copyNamedHome(String extra)
+    /** Stands the train on a station of this railway, and makes another its home. */
+    private static void stand(Layout layout, Locomotive train, String at, String home) throws Exception
     {
-        return json("{'points': ["
-            + "{'name': 'RHW A (westbound)', 'station': true, 's88': " + S88_BASE + ", 'loc': {'name': '" + LOC + "'}},"
-            + "{'name': 'RHW H (eastbound, reverse)', 'station': true, 's88': " + (S88_BASE + 7)
-            + ", 'home': '" + LOC + "'" + extra + "}"
-            + "],'edges': [" + edge("RHW A (westbound)", "RHW H (eastbound, reverse)") + ","
-            + edge("RHW H (eastbound, reverse)", "RHW A (westbound)")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        assertTrue(layout.moveLocomotive(train.getName(), at, false), "precondition: " + train.getName()
+            + " could not be stood at " + at);
+
+        layout.setHomeLocomotive(home, train.getName());
+    }
+
+    /** Two stations with a rail each way, the train standing at the first and homed on the second. */
+    private static Layout awayFromHome(String start, String home) throws Exception
+    {
+        Layout layout = TrackPlan.on(model, S88_BASE).stations(start, home).line(start, home, start).layout();
+
+        stand(layout, loc, start, home);
+
+        return layout;
+    }
+
+    /** The two trains at `a` and `b`, homed on `homeA` and `homeB`, which are one detection section. */
+    private static Layout twoHomesOnOneSection(String a, String b, String homeA, String homeB) throws Exception
+    {
+        Layout layout = TrackPlan.on(model, S88_BASE).stations(a, b, homeA).onTheSensorOf(homeA, true, homeB)
+            .line(homeA, a, b, homeB, b, a, homeA).layout();
+
+        stand(layout, loc, a, homeA);
+        stand(layout, other, b, homeB);
+
+        return layout;
+    }
+
+    /** Two trains on a line with no way past each other, each standing on the other's home; LOC's is `a`. */
+    private static Layout eachOnTheOthersHome(String a, String b) throws Exception
+    {
+        Layout layout = TrackPlan.on(model, S88_BASE).stations(a, b).line(a, b, a).layout();
+
+        stand(layout, other, a, b);
+        stand(layout, loc, b, a);
+
+        return layout;
     }
 
     /** The sentence for this key was said, naming these squares, and no sentence carries a heading. */
-    private static void assertSaysWithoutHeadings(HomeStaging.Plan plan, Locomotive loc, String key, String... parts)
+    private static void assertSaysWithoutHeadings(Layout layout, String key, String... parts)
     {
-        assertSays(plan, loc, key, parts);
+        HomeStaging.Plan plan = layout.planReturnToHome();
+
+        assertSays(plan, key, parts);
 
         for (String sentence : plan.getReasons().get(loc))
         {
@@ -476,17 +425,8 @@ public class testReturnHomeSaysWhy
         }
     }
 
-    private static String aHomeWith(String extra)
-    {
-        return json("{'points': ["
-            + station("RHW A", 0, LOC) + ","
-            + "{'name': 'RHW H', 'station': true, 's88': " + (S88_BASE + 7) + ", 'home': '" + LOC + "'" + extra + "}"
-            + "],'edges': [" + edge("RHW A", "RHW H") + "," + edge("RHW H", "RHW A")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
-    }
-
     /** The plan kept, for this train, a sentence that is the given key's own wording and names every part. */
-    private static void assertSays(HomeStaging.Plan plan, Locomotive loc, String key, String... parts)
+    private static void assertSays(HomeStaging.Plan plan, String key, String... parts)
     {
         List<String> why = plan.getReasons().get(loc);
 
@@ -494,7 +434,7 @@ public class testReturnHomeSaysWhy
             + ": " + plan.getReasons());
 
         // The key's own fixed words, so the sentence is shown to be THIS rule and not another naming the same squares.
-        String fixed = org.traincontrol.util.I18n.t(key).replaceAll("\\{\\d\\}", "\u0000");
+        String fixed = I18n.t(key).replaceAll("\\{\\d\\}", "\u0000");
 
         String longest = "";
 
@@ -515,10 +455,8 @@ public class testReturnHomeSaysWhy
         }
 
         assertTrue(found, "no sentence for " + loc.getName() + " says \"" + longest + "\" and names "
-            + java.util.Arrays.toString(parts) + ": " + why);
+            + Arrays.toString(parts) + ": " + why);
     }
-
-    // Fixtures
 
     private static boolean anyMentions(List<String> sentences, String... all)
     {
@@ -542,30 +480,4 @@ public class testReturnHomeSaysWhy
         }
     }
 
-    private static Layout load(String config)
-    {
-        model.parseAuto(config);
-
-        Layout layout = model.getAutoLayout();
-
-        assertTrue(layout.isValid(), "precondition: the test graph must parse - " + Layout.getLastError());
-
-        return layout;
-    }
-
-    private static String json(String s)
-    {
-        return s.replace('\'', '"');
-    }
-
-    private static String station(String name, int s88Offset, String loc)
-    {
-        return "{'name': '" + name + "', 'station': true, 's88': " + (S88_BASE + s88Offset)
-            + (loc == null ? "" : ", 'loc': {'name': '" + loc + "'}") + "}";
-    }
-
-    private static String edge(String from, String to)
-    {
-        return "{'start': '" + from + "', 'end': '" + to + "'}";
-    }
 }

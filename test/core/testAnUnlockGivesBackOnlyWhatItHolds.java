@@ -1,11 +1,7 @@
 package core;
 
-import java.util.Arrays;
+import java.lang.reflect.Proxy;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertSame;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -14,9 +10,15 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import org.traincontrol.model.ViewListener;
+import support.LayoutSandbox;
 import support.Reflect;
 import support.Teardown;
+import support.TestStation;
+import support.TrackPlan;
+import support.Trips;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertSame;
 
 /**
  * The end of a run gives back only the track that run still holds, whatever Atomic Routes says by then.
@@ -36,18 +38,19 @@ import support.Teardown;
  */
 public class testAnUnlockGivesBackOnlyWhatItHolds
 {
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
 
-    private static int addresses = 48700;
+    /** Clear of the other suites' sensors. */
+    private static final int S88_BASE = 48700;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
         // BEFORE the model: `init` reads the machine-global layout preference (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
         model.stop();
     }
 
@@ -61,39 +64,26 @@ public class testAnUnlockGivesBackOnlyWhatItHolds
     @Test
     public void testAnEdgeGivenBackEarlyIsNotGivenBackAgain() throws Exception
     {
-        Layout layout = new Layout(model);
+        Layout layout = aLine(false, "U1", "U2", "U3", "U4");
 
-        layout.setAtomicRoutes(false);
+        List<Edge> path = TrackPlan.path(layout, "U1", "U2", "U3", "U4");
 
-        Point s1 = point(layout, "U1");
-        Point s2 = point(layout, "U2");
-        Point s3 = point(layout, "U3");
-        Point s4 = point(layout, "U4");
+        Edge first = path.get(0);
+        Point s1 = first.getStart();
+        Point s2 = first.getEnd();
 
-        Edge first = layout.createEdge(s1.getName(), s2.getName());
-        Edge second = layout.createEdge(s2.getName(), s3.getName());
-        Edge third = layout.createEdge(s3.getName(), s4.getName());
+        Locomotive a = train(0);
+        Locomotive b = train(1);
 
-        List<Edge> path = Arrays.asList(first, second, third);
-
-        Locomotive a = model.getLocByName(model.getLocList().get(0));
-        Locomotive b = model.getLocByName(model.getLocList().get(1));
-
-        // A'S RUN, LOCKED: every edge claimed once, the Points ahead held for it.
-        for (Edge e : path) e.setOccupied();
-
-        s1.setLocomotive(a);
-        s2.setLocomotive(a);
-        s3.setLocomotive(a);
-        s4.setLocomotive(a);
+        lockFor(path, a);
 
         // ITS TAIL CLEARED THE FIRST EDGE, which it gave back - as a non-atomic run does.
         first.setUnoccupied();
         s1.setLocomotive(null);
         s2.setLocomotive(null);
 
-        clearedEdges(layout).put(a, new java.util.HashSet<>(Arrays.asList(first)));
-        runMap(layout, "releasedEarly").put(a, new java.util.HashSet<>(Arrays.asList(first)));
+        Trips.cleared(layout, a).add(first);
+        Trips.releasedEarly(layout, a).add(first);
 
         // AND B TOOK IT, with the Point at its end.
         first.setOccupied();
@@ -113,8 +103,8 @@ public class testAnUnlockGivesBackOnlyWhatItHolds
         assertSame(s2.getCurrentLocomotive(), b, "A's unlock emptied U2, which B holds");
 
         // AND WHAT A STILL HELD IS GIVEN BACK, which is what an unlock is for.
-        assertEquals(occupancy(second), 0, "A's unlock did not give back an edge it still held");
-        assertEquals(occupancy(third), 0, "A's unlock did not give back an edge it still held");
+        assertEquals(occupancy(path.get(1)), 0, "A's unlock did not give back an edge it still held");
+        assertEquals(occupancy(path.get(2)), 0, "A's unlock did not give back an edge it still held");
     }
 
     /**
@@ -130,64 +120,90 @@ public class testAnUnlockGivesBackOnlyWhatItHolds
     @Test
     public void testAnAtomicRunGivesBackEverythingItHeld() throws Exception
     {
-        Layout layout = new Layout(model);
+        Layout layout = aLine(true, "V1", "V2", "V3");
 
-        layout.setAtomicRoutes(true);
+        List<Edge> path = TrackPlan.path(layout, "V1", "V2", "V3");
 
-        Point s1 = point(layout, "V1");
-        Point s2 = point(layout, "V2");
-        Point s3 = point(layout, "V3");
+        Locomotive a = train(0);
 
-        Edge first = layout.createEdge(s1.getName(), s2.getName());
-        Edge second = layout.createEdge(s2.getName(), s3.getName());
-
-        List<Edge> path = Arrays.asList(first, second);
-
-        Locomotive a = model.getLocByName(model.getLocList().get(0));
-
-        for (Edge e : path) e.setOccupied();
-
-        s1.setLocomotive(a);
-        s2.setLocomotive(a);
-        s3.setLocomotive(a);
+        lockFor(path, a);
 
         // ITS TAIL PASSED THE FIRST EDGE, recorded and - atomic - not released.
-        clearedEdges(layout).put(a, new java.util.HashSet<>(Arrays.asList(first)));
+        Trips.cleared(layout, a).add(path.get(0));
 
         layout.unlockPath(path, a);
 
-        assertEquals(occupancy(first), 0, "an atomic run's unlock kept an edge its tail had passed - held for good, with"
+        assertEquals(occupancy(path.get(0)), 0, "an atomic run's unlock kept an edge its tail had passed - held for good, with"
             + " its locks, and the next route over it refused on a claim nobody holds");
-        assertEquals(occupancy(second), 0, "an atomic run's unlock kept an edge it held");
+        assertEquals(occupancy(path.get(1)), 0, "an atomic run's unlock kept an edge it held");
     }
 
-    private static Point point(Layout layout, String name) throws Exception
+    /**
+     * A log that fails while an unlock passes over a square another train has taken leaves none of the route held.
+     *
+     * MUTATION: in `Layout.unlockPath`, take the guard off the debug log, or catch either kind alone, and this fails.
+     */
+    @Test
+    public void testALogThatFailsDoesNotCutTheUnlockShort() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback sensor = model.newFeedback(addresses++, null);
+        for (Throwable failure : new Throwable[] {new IllegalStateException("deliberate"), new LinkageError("deliberate")})
+        {
+            Layout layout = aLine(false, "W1", "W2", "W3");
 
-        model.setFeedbackState(sensor.getName(), false);
+            List<Edge> path = TrackPlan.path(layout, "W1", "W2", "W3");
 
-        layout.createPoint(name + addresses, true, sensor.getName());
+            for (Edge e : path) e.setOccupied();
 
-        return layout.getPoint(name + addresses);
+            layout.getPoint("W2").setLocomotive(train(1));
+
+            boolean[] failed = {false};
+
+            Reflect.set(Layout.class, layout, "control", Proxy.newProxyInstance(
+                Layout.class.getClassLoader(), new Class<?>[] {ViewListener.class},
+                (proxy, method, args) ->
+                {
+                    if (!"logf".equals(method.getName())) return method.invoke(model, args);
+
+                    failed[0] = true;
+                    throw failure;
+                }));
+
+            assertEquals(layout.unlockPath(path, train(0)), path.subList(0, 1),
+                "the edges passed over because another train has taken their end");
+            assertEquals(failed[0], true, "precondition: the log of the edge passed over did not fail");
+            assertEquals(occupancy(path.get(1)), 0, "the edge after it is still held");
+        }
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<Locomotive, Set<Edge>> runMap(Layout layout, String name) throws Exception
+    /** Stations in a line, each on a sensor of its own that reads clear. */
+    private static Layout aLine(boolean atomic, String... names) throws Exception
     {
-        return (Map<Locomotive, Set<Edge>>) Reflect.get(Layout.class, layout, name);
+        Layout layout = TrackPlan.on(model, S88_BASE).stations(names).line(names).layout();
+
+        layout.setAtomicRoutes(atomic);
+
+        return layout;
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<Locomotive, Set<Edge>> clearedEdges(Layout layout) throws Exception
+    /** The path as a run locks it: every edge claimed once, every Point on it held for the train. */
+    private static void lockFor(List<Edge> path, Locomotive train)
     {
-        return (Map<Locomotive, Set<Edge>>) Reflect.get(Layout.class, layout, "clearedEdges");
+        path.get(0).getStart().setLocomotive(train);
+
+        for (Edge e : path)
+        {
+            e.setOccupied();
+            e.getEnd().setLocomotive(train);
+        }
+    }
+
+    private static Locomotive train(int index)
+    {
+        return model.getLocByName(model.getLocList().get(index));
     }
 
     private static int occupancy(Edge edge) throws Exception
     {
-        java.lang.reflect.Field field = Reflect.field(Edge.class, "occupancy");
-
-        return field.getInt(edge);
+        return (Integer) Reflect.get(Edge.class, edge, "occupancy");
     }
 }

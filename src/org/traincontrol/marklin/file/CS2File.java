@@ -77,6 +77,7 @@ public final class CS2File
         return "http://" + this.IP;
     }
     
+    /** The station or folder to read layouts from, as a URL: a folder's is `File.toURI()`, as its name may hold a % or #. */
     public void setLayoutDataLoc(String path)
     {
         this.layoutDataLoc = path;
@@ -229,7 +230,7 @@ public final class CS2File
 
         CS2File reader = new CS2File(null, null);
 
-        reader.setLayoutDataLoc("file:///" + folder.getPath() + "/");
+        reader.setLayoutDataLoc(folder.toURI().toString());
 
         try
         {
@@ -280,7 +281,7 @@ public final class CS2File
     public String getLayoutURL(String dataPath, String layoutName)
     {
         return dataPath + "/config/gleisbilder/"
-                + (dataPath.contains("http://") ? sanitizeURL(layoutName) : sanitizeFilename(layoutName))
+                + sanitizeURL(dataPath.contains("http://") ? layoutName : sanitizeFilename(layoutName))
                 + ".cs2";
     }
 
@@ -1473,9 +1474,11 @@ public final class CS2File
         return output;
     }
     
+    /** The accessory of that id; end tracks and texts are listed under id 0 as well, without a protocol. */
     private JSONObject getCS3MagById(int searchId, JSONArray mags)
     {
-        return findCS3(this.magList, searchId, mags, o -> o.optInt("id", Integer.MIN_VALUE) == searchId);
+        return findCS3(this.magList, searchId, mags, o -> o.optInt("id", Integer.MIN_VALUE) == searchId
+            && (searchId != 0 || !o.optString("prot").isEmpty()));
     }
     
     private JSONObject getCS3LocById(String searchId, JSONArray locs)
@@ -1570,6 +1573,9 @@ public final class CS2File
         return null;
     }
 
+    /** What a CS3 route's switch item holds besides its article. */
+    private static final List<String> MAG_ITEM_KEYS = Arrays.asList("typ", "key", "stellung", "sekunde");
+
     public List<MarklinRoute> parseRoutesCS3(JSONArray routeList, JSONArray mags, JSONArray locs)
     {
         this.cs3Mags = mags;
@@ -1593,6 +1599,10 @@ public final class CS2File
         
         if (routeList != null && routeList instanceof JSONArray)
         {
+            // A switch item without `magnetartikel` means id 0, which the station leaves out (OB-810); where no item of
+            // the answer has the key, one that carries a key unknown here has it renamed, and is left out
+            boolean namesArticles = routeList.toString().contains("\"magnetartikel\":");
+
             for (int i = 0 ; i < routeList.length(); i++)
             {
                 try
@@ -1635,10 +1645,12 @@ public final class CS2File
                                 r.addItem(rc);
                             }
                         }
-                        else if (item.has("typ") && "mag".equals(item.getString("typ")) && item.has("magnetartikel"))
+                        else if (item.has("typ") && "mag".equals(item.getString("typ"))
+                            && (namesArticles || MAG_ITEM_KEYS.containsAll(item.keySet())))
                         {
                             // To get the address, we need to look up this accessory in the accessory DB
-                            JSONObject accessory = getCS3MagById(item.getInt("magnetartikel"), mags);
+                            JSONObject accessory = getCS3MagById(
+                                item.has("magnetartikel") ? item.getInt("magnetartikel") : 0, mags);
 
                             if (accessory == null && magHeldBack != null) throw magHeldBack;
 
@@ -1767,7 +1779,7 @@ public final class CS2File
                                         r.setTriggerType(MarklinRoute.s88Triggers.OCCUPIED_THEN_CLEAR);
                                     }
 
-                                    if (2 == item.getInt("mode"))
+                                    if (2 == item.optInt("mode"))
                                     {
                                         // This value indicates that the route will automatically fire
                                         // As this would duplicate functionality with the CS3, we leave it disabled
@@ -2532,13 +2544,9 @@ public final class CS2File
      */
     private LayoutDiagramComponent.componentType getComponentType(String name, int address) throws Exception
     {
-        for (LayoutDiagramComponent.componentType type : LayoutDiagramComponent.componentType.values())
-        {
-            for (String word : type.getFileWords())
-            {
-                if (name.equals(word)) return address > 0 ? type : unaddressed(type);
-            }
-        }
+        LayoutDiagramComponent.componentType type = LayoutDiagramComponent.componentType.ofFileWord(name);
+
+        if (type != null) return address > 0 ? type : unaddressed(type);
 
         logMessage(I18n.f("layout.warningComponentNotSupported", name));
 
@@ -2589,24 +2597,18 @@ public final class CS2File
 
     public List<LayoutDiagram> parseLayout(List<MarklinAccessory> accDB) throws Exception
     {
+        return parseLayout(accDB, false);
+    }
+
+    /**
+     * As parseLayout(accDB).  `overPagesInUse`: the station read again over pages in use, which one failed page keeps
+     * (D478): an index naming no page or a page without its header fails, and the read stops at the first page that fails.
+     */
+    public List<LayoutDiagram> parseLayout(List<MarklinAccessory> accDB, boolean overPagesInUse) throws Exception
+    {
         this.pagesThatCouldNotBeRead = 0;
 
         this.pagesTheIndexNamed = 0;
-
-        // How a file word maps to a type, handed to the component class so its export can tell "still what was read"
-        // from "redrawn by the user".  The address is irrelevant to that: the entries that depend on it differ only in
-        // a permanent crossing, which is a different type either way.
-        LayoutDiagramComponent.setFileWordMapping(word ->
-        {
-            try
-            {
-                return getComponentType(word, 1);
-            }
-            catch (Exception e)
-            {
-                return null;
-            }
-        });
 
         List<Map<String, String>> index = this.parseLayoutIndex();
 
@@ -2615,7 +2617,8 @@ public final class CS2File
         for (Map<String, String> page : index) names.add(page.get("name"));
 
         this.pagesTheIndexNamed = names.size();
-        
+        if (overPagesInUse && names.isEmpty()) throw new UnreadableAnswerException("the layout index names no page");
+
         List<LayoutDiagram> out = new ArrayList<>();
         
         // by position, not by looking the name up: two pages may share a name, and a lookup would give
@@ -2647,16 +2650,17 @@ public final class CS2File
                     );            
                 }
             
-                out.add(parsePage(name, url, index.get(pageIndex).get("id"), parseFile(fetchURL(url)), accDB,
-                    twoProtocols));
+                BufferedReader page = fetchURL(url);
+                if (overPagesInUse) requireTheHeader(page, "[gleisbildseite]");
+                out.add(parsePage(name, url, index.get(pageIndex).get("id"), parseFile(page), accDB, twoProtocols));
             }
             catch (Exception | Error bad)
             {
                 // Counted and logged, so a caller that prunes or reverts knows it is not looking at the whole railway.
                 this.pagesThatCouldNotBeRead++;
 
-                logMessage(I18n.f("layout.warningPageCouldNotBeRead", name, String.valueOf(bad)),
-                    null, false);
+                logMessage(I18n.f(overPagesInUse ? "layout.warningPageNotReadPagesKept"
+                    : "layout.warningPageCouldNotBeRead", name, String.valueOf(bad)), null, false);
 
                 // The page keeps its place in the name-sorted list (a link tile holds a position in it) as a blank page with a
                 // label saying it could not be loaded, carrying the page's id so its autonomy setup stays attached.
@@ -2678,15 +2682,28 @@ public final class CS2File
                 catch (Exception | Error worse)
                 {
                     // The placeholder is a courtesy: failing to build one must not cost the rest of the layout.
-                    logMessage(I18n.f("layout.warningPageCouldNotBeRead", name, String.valueOf(worse)),
-                        null, true);
+                    logMessage(I18n.f(overPagesInUse ? "layout.warningPageNotReadPagesKept"
+                        : "layout.warningPageCouldNotBeRead", name, String.valueOf(worse)), null, true);
                 }
+                if (overPagesInUse) break;
             }
         }
 
         if (this.trackPlanFailure != null) throw this.trackPlanFailure;
 
         return out;
+    }
+
+    /** Fails an answer whose first line is not `header`: rubbish or an empty body, where an emptied page keeps it. */
+    private static void requireTheHeader(BufferedReader in, String header) throws java.io.IOException
+    {
+        // Room for a header after a few blank lines; an answer that reads past it before one has none
+        in.mark(8192);
+        String first = in.readLine();
+        while (first != null && first.trim().isEmpty()) first = in.readLine();
+        in.reset();
+        if (first == null || !first.replace("\uFEFF", "").trim().equalsIgnoreCase(header))
+            throw new UnreadableAnswerException("the answer does not begin with " + header);
     }
 
     /**

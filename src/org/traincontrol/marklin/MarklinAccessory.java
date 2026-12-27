@@ -5,8 +5,8 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.RemoteDevice;
-import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.Conversion;
 
@@ -33,7 +33,7 @@ public class MarklinAccessory extends Accessory
     // ConcurrentHashMap-backed set: addTile is called from the EDT as track diagram windows open,
     // while updateTiles iterates and prunes from a Central Station message thread.  A plain HashSet
     // threw ConcurrentModificationException there, silently killing the thread mid-refresh.
-    private final Set<LayoutLabel> tiles;
+    private final Set<DeviceTile> tiles;
 
     // System.nanoTime() of the last echo, so a position the station reported before it does not undo it
     private long lastEchoAt;
@@ -104,12 +104,10 @@ public class MarklinAccessory extends Accessory
      * Adds a UI tile to be updated whenever a CS2 event fires
      */
     @Override
-    public void addTile(LayoutLabel l)//, boolean dynamic)
+    public void addTile(DeviceTile l)//, boolean dynamic)
     {   
-        // The labels this one replaces go now; nothing else can drop them on the main window
-        // (LayoutLabel.forgetReplaced).
-        LayoutLabel.forgetReplaced(this.tiles, l);
-
+        // The tiles this one replaces go now; nothing else can drop them on the main window.
+        DeviceTile.forgetReplaced(this.tiles, l);
         this.tiles.add(l);
     }
             
@@ -120,10 +118,10 @@ public class MarklinAccessory extends Accessory
     @Override
     public void updateTiles(boolean forceHighlight)
     {        
-        Iterator<LayoutLabel> i = this.tiles.iterator();
+        Iterator<DeviceTile> i = this.tiles.iterator();
         while (i.hasNext())
         {
-            LayoutLabel nxtTile = i.next();
+            DeviceTile nxtTile = i.next();
             nxtTile.updateImage(forceHighlight);
 
             if (!nxtTile.isParentVisible())
@@ -164,6 +162,7 @@ public class MarklinAccessory extends Accessory
                 int setting = CS2Message.mergeBytes(
                     new byte[] {m.getData()[4]}
                 );
+                final boolean before = this.switched;
                                         
                 if (setting == 0)
                 {
@@ -187,6 +186,11 @@ public class MarklinAccessory extends Accessory
                 this.lastEchoAt = System.nanoTime();
                 this.actuationConfirmed = true;
 
+                // Answers the oldest change commanded if it shows that one's position: `commanded` when the count is odd
+                int left = this.unanswered.get();
+                boolean oldest = left % 2 != 0 ? this.commanded : !this.commanded;
+                if (left > 0 && this.switched == oldest) this.unanswered.compareAndSet(left, left - 1);
+
                 // Wakes path validation; its own monitor, so Locomotive.accessoryMonitor's waiters are undisturbed.
                 synchronized (Accessory.actuationConfirmedMonitor)
                 {
@@ -197,7 +201,8 @@ public class MarklinAccessory extends Accessory
 
                 this.updateTiles(false);
                                                 
-                this.network.logf(
+                this.network.logEcho(
+                    this.switched != before, runs -> runs.isOnATrip(this),
                     "acc.setting",
                     this.getName(),
                     switchedToAccessorySetting(this.isSwitched(), this.getType()).toString().toLowerCase(Locale.ROOT)
@@ -223,6 +228,16 @@ public class MarklinAccessory extends Accessory
 
         // A forgotten accessory counts only echoes after this command, which this monitor orders (OB-567)
         if (this.confirmAfterNextCommand) this.confirmAfterNextCommand = this.actuationConfirmed = false;
+
+        // Before it goes out, as its echo may come at once
+        if (this.getUnanswered() == 0) this.unanswered.set(0);
+        if (this.unanswered.get() > 0 ? state != this.commanded : !this.isConfirmedAt(state))
+        {
+            if (this.unanswered.get() == 0) this.unansweredSince = System.nanoTime();
+            this.unanswered.incrementAndGet();
+        }
+        this.commanded = state;
+
         this.network.exec(CS2Message.forUid(CS2Message.CMD_ACC_SWITCH, UID, this.switched ? 0 : 1, 1)); // position, then 1 for power on
                 
         return this;

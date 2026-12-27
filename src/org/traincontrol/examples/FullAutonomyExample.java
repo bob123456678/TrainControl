@@ -53,8 +53,8 @@ public class FullAutonomyExample
             layout.getEdge("Station 1", "Main Track").addLockEdge(
                 layout.getEdge("Station 2", "Main Track")
             );
-            layout.getEdge("Station 1", "Main Track").addLockEdge(
-                layout.getEdge("Station 2", "Main Track")
+            layout.getEdge("Station 2", "Main Track").addLockEdge(
+                layout.getEdge("Station 1", "Main Track")
             );
             */
             

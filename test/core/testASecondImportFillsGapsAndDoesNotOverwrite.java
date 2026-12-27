@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.testng.Assert.assertEquals;
@@ -60,7 +61,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
 
         // A configuration of its own: the import gap-fills, so importing over the setup the snapshot already carries
         // would prove nothing about gaps.
-        session.getStore().createConfiguration("MT298", null);
+        session.getStore().configurationFiles().createConfiguration("MT298", null);
         session.getStore().setActiveConfiguration("MT298");
         session.rebuild();
     }
@@ -91,13 +92,13 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
             AutonomySession bare = new AutonomySession(empty);
 
             bare.open(support.LayoutSandbox.wiredPages(model));
-            bare.getStore().createConfiguration("Shared", null);
+            bare.getStore().configurationFiles().createConfiguration("Shared", null);
             bare.getStore().setActiveConfiguration("Shared");
             bare.rebuild();
 
             assertTrue(bare.getStore().getNamedTiles().isEmpty(), "precondition: a square has a name before the import");
 
-            AutonomySession.LegacyImport result = bare.importLegacy(legacy);
+            SessionImport.LegacyImport result = bare.imports().importLegacy(legacy);
 
             assertTrue(result.matched > 0, "precondition: the import named nothing");
 
@@ -139,16 +140,16 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
             AutonomySession bare = new AutonomySession(empty);
 
             bare.open(support.LayoutSandbox.wiredPages(model));
-            bare.getStore().createConfiguration("Twice", null);
+            bare.getStore().configurationFiles().createConfiguration("Twice", null);
             bare.getStore().setActiveConfiguration("Twice");
             bare.rebuild();
 
-            AutonomySession.LegacyImport first = bare.importLegacy(legacy);
+            SessionImport.LegacyImport first = bare.imports().importLegacy(legacy);
 
             org.testng.Assert.assertFalse(first.namesNotKept.isEmpty(), "precondition: no two old points share a square,"
                 + " so squares and points count alike");
 
-            AutonomySession.LegacyImport second = bare.importLegacy(legacy);
+            SessionImport.LegacyImport second = bare.imports().importLegacy(legacy);
 
             assertEquals(second.matched, 0, "precondition: the second import named a square the first left without a name");
 
@@ -177,7 +178,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
         for (String sentence : new String[] {"sharedSquaresSentence", "leftBehindSentence"})
         {
             java.lang.reflect.Method say =
-                Reflect.method(org.traincontrol.gui.AutonomyConfigurationsPanel.class, sentence, int.class);
+                Reflect.method(org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel.class, sentence, int.class);
 
             String one = (String) say.invoke(null, 1);
             String two = (String) say.invoke(null, 2);
@@ -190,12 +191,13 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
         }
 
         // AND IN EACH LANGUAGE'S OWN FORM: French says 0 in the singular, and Polish has a form for 2 to 4 but not 12
-        // to 14 - asked of the bundle's own One, Few and plain keys
+        // to 14, and for 22, where Czech has it for 2 to 4 alone (22 and 0 take the plain one) - asked of the bundle's own One, Few and plain keys
         String[][] keys = {{"sharedSquaresSentence", "autosetup.ui.importSharedSquares"},
             {"leftBehindSentence", "autosetup.ui.leftBehind"}};
 
         Object[][] forms = {{"fr", 0, "One"}, {"fr", 2, ""}, {"pl", 1, "One"}, {"pl", 2, "Few"}, {"pl", 5, ""},
-            {"pl", 12, ""}, {"pl", 22, "Few"}};
+            {"pl", 12, ""}, {"pl", 22, "Few"}, {"cs", 0, ""}, {"cs", 1, "One"}, {"cs", 2, "Few"}, {"cs", 4, "Few"},
+            {"cs", 5, ""}, {"cs", 22, ""}};
 
         java.util.Locale was = org.traincontrol.util.I18n.getLocale();
 
@@ -210,7 +212,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
                 for (String[] key : keys)
                 {
                     java.lang.reflect.Method say =
-                        Reflect.method(org.traincontrol.gui.AutonomyConfigurationsPanel.class, key[0], int.class);
+                        Reflect.method(org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel.class, key[0], int.class);
 
                     assertEquals((String) say.invoke(null, n), org.traincontrol.util.I18n.f(key[1] + form[2], n), key[0]
                         + " in " + form[0] + " for " + n + " is not the bundle's " + (((String) form[2]).isEmpty() ? "plain"
@@ -254,7 +256,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
 
         String before = fresh.getStore().getConfiguration(inUse).toString();
 
-        java.lang.reflect.Method choose = org.traincontrol.gui.AutonomyConfigurationsPanel.class.getDeclaredMethod(
+        java.lang.reflect.Method choose = org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel.class.getDeclaredMethod(
             "activateTheConfigurationNamed", org.traincontrol.automationui.AutonomyCompanionStore.class, String.class,
             String.class);
 
@@ -266,19 +268,19 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
         assertEquals(fresh.getStore().getActiveConfiguration(), "Imported from 2.7", "the configuration named at the prompt"
             + " is not the one the import writes into");
 
-        fresh.importLegacy(legacy);
+        fresh.imports().importLegacy(legacy);
 
         assertEquals(fresh.getStore().getConfiguration(inUse).toString(), before, "the import wrote into " + inUse + ", the"
             + " configuration in use, where the name typed was another");
 
-        assertTrue(!fresh.placementsAutonomyWillWrite().isEmpty(), "the configuration named at the prompt got none of"
+        assertTrue(!fresh.trains().placementsAutonomyWillWrite().isEmpty(), "the configuration named at the prompt got none of"
             + " the file's placements");
 
         // AND THE DOOR CHOOSES BEFORE THE IMPORT WRITES: the rule above is only as good as the one call that asks it.
         String door = SourceOf.declaration("private void importLegacyGraph(");
 
         int chosen = door.indexOf("activateTheConfigurationNamed(session().getStore(), name");
-        int writes = door.indexOf("session().importLegacy(");
+        int writes = door.indexOf("session().imports().importLegacy(");
 
         assertTrue(writes > 0, "precondition: the old-file import door no longer writes the old file");
 
@@ -290,7 +292,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
     @Test
     public void testAHandMadeChangeSurvivesASecondImport() throws Exception
     {
-        AutonomySession.LegacyImport first = session.importLegacy(legacy);
+        SessionImport.LegacyImport first = session.imports().importLegacy(legacy);
 
         assertNotNull(first, "the first import returned nothing at all");
 
@@ -328,7 +330,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
         // `assignMaxTrainLength` (the bulk walk's door, which fills only a square with NO maximum).
         int corrected = maxOf(named) + 3;
 
-        session.setPointProperty(named, "maxTrainLength", corrected);
+        session.stations().setPointProperty(named, "maxTrainLength", corrected);
         session.rebuild();
 
         assertEquals(maxOf(named), corrected,
@@ -336,13 +338,13 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
 
         Map<TileKey, Integer> lengthsBefore = new LinkedHashMap<>();
 
-        for (TileKey measured : session.tilesWithALength())
+        for (TileKey measured : session.lengths().tilesWithALength())
         {
             lengthsBefore.put(measured, session.getStore().getTileLength(measured));
         }
 
         // AND THE SAME FILE AGAIN, which is what somebody does when they are not sure the first took.
-        AutonomySession.LegacyImport second = session.importLegacy(legacy);
+        SessionImport.LegacyImport second = session.imports().importLegacy(legacy);
 
         assertNotNull(second, "the second import returned nothing at all");
 
@@ -370,7 +372,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
      */
     private static int maxOf(TileKey square)
     {
-        Object value = session.getPointProperty(square, "maxTrainLength");
+        Object value = session.stations().getPointProperty(square, "maxTrainLength");
 
         return value instanceof Number ? ((Number) value).intValue() : 0;
     }

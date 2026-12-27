@@ -187,7 +187,7 @@ public class testThreeWaySwitch
     @Test
     public void testTheWordsStayEnglishUnderATurkishSetting() throws Exception
     {
-        java.lang.reflect.Method label = support.Reflect.method(org.traincontrol.gui.RouteEditorWindow.class, "settingLabel", String.class);
+        java.lang.reflect.Method label = support.Reflect.method(org.traincontrol.gui.route.RouteEditorWindow.class, "settingLabel", String.class);
 
         support.Fixtures.underTurkish(() ->
         {

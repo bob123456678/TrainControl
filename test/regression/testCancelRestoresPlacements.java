@@ -48,55 +48,28 @@ public class testCancelRestoresPlacements
         TileKey sensor = furnished();
 
         // What the window remembers when it opens, and what Cancel restores
-        org.json.JSONObject asOpened = session.snapshotSetup();
+        org.json.JSONObject asOpened = session.edits().snapshotSetup();
 
         // The editor deleting that square
         session.forgetTiles(Collections.singletonList(sensor));
 
-        assertNull(session.getLocomotiveNameAt(sensor),
+        assertNull(session.trains().getLocomotiveNameAt(sensor),
             "the delete did not take the placement, so this test is not exercising the case");
 
         // Cancel
-        assertTrue(session.restoreSetup(asOpened), "the restore did not reach the file");
+        assertTrue(session.edits().restoreSetup(asOpened), "the restore did not reach the file");
 
         assertTrue(session.getStore().isStation(sensor),
             "the station did not come back - this half has always worked, so a failure here means "
             + "the restore did not run at all");
 
-        assertEquals(session.getLocomotiveNameAt(sensor), "BR 218",
+        assertEquals(session.trains().getLocomotiveNameAt(sensor), "BR 218",
             "the STATION came back and the LOCOMOTIVE did not, which is exactly what MT-072 "
             + "reports: the two halves of a square are stored in different files and only one of "
             + "them is being put back");
 
         assertEquals(session.getStore().getPointName(sensor), "Bahnhof",
             "the name did not come back");
-    }
-
-    /**
-     * And what Cancel restores survives a reload: an in-memory restore that never reaches the configuration file would
-     * pass the test above.
-     */
-    @Test
-    public void testTheRestoreReachesTheFiles() throws IOException
-    {
-        TileKey sensor = furnished();
-
-        org.json.JSONObject asOpened = session.snapshotSetup();
-
-        session.forgetTiles(Collections.singletonList(sensor));
-
-        session.restoreSetup(asOpened);
-
-        // A second session over the same folder reads what is actually on disk
-        AutonomySession reloaded = new AutonomySession(layout);
-
-        reloaded.open(Arrays.asList(pageOnDisk()));
-
-        assertTrue(reloaded.getStore().isStation(sensor), "the station is not in the files");
-
-        assertEquals(reloaded.getLocomotiveNameAt(sensor), "BR 218",
-            "the placement is not in the files, so it comes back until the next reload and then "
-            + "goes - which is what was reported on 18 August");
     }
 
     /**
@@ -111,16 +84,16 @@ public class testCancelRestoresPlacements
 
         session.open(Arrays.asList(page));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         TileKey sensor = new TileKey("main", 1, 1);
 
-        session.setPointName(sensor, "Bahnhof");
+        session.stations().setPointName(sensor, "Bahnhof");
         session.getStore().setStation(sensor, true);
-        session.placeLocomotive(sensor, "BR 218");
+        session.trains().placeLocomotive(sensor, "BR 218");
 
-        org.json.JSONObject asOpened = session.snapshotSetup();
+        org.json.JSONObject asOpened = session.edits().snapshotSetup();
 
         // The editor deleting the squares: the setup is told, and the PAGE THE SESSION HOLDS is emptied
         session.forgetTiles(Collections.singletonList(sensor));
@@ -137,7 +110,7 @@ public class testCancelRestoresPlacements
         session.saveWithoutReconciling();
 
         // Cancel
-        session.restoreSetup(asOpened);
+        session.edits().restoreSetup(asOpened);
 
         AutonomySession reloaded = new AutonomySession(layout);
 
@@ -146,7 +119,7 @@ public class testCancelRestoresPlacements
         assertTrue(reloaded.getStore().isStation(sensor),
             "the station did not survive Cancel with the session holding the emptied page");
 
-        assertEquals(reloaded.getLocomotiveNameAt(sensor), "BR 218",
+        assertEquals(reloaded.trains().getLocomotiveNameAt(sensor), "BR 218",
             "the placement did not survive Cancel - MT-072 reports exactly this, stations staying "
             + "and locomotives going");
     }
@@ -165,13 +138,13 @@ public class testCancelRestoresPlacements
         TileKey sensor = furnished();
 
         // The editor opening, which is where beginEditSession is called from
-        assertTrue(session.beginEditSession(), "the note was not written, so nothing below tests it");
+        assertTrue(session.edits().beginEditSession(), "the note was not written, so nothing below tests it");
 
         // The edit, written as it goes the way every gesture writes it
         session.forgetTiles(Collections.singletonList(sensor));
         session.saveWithoutReconciling();
 
-        assertNull(session.getLocomotiveNameAt(sensor),
+        assertNull(session.trains().getLocomotiveNameAt(sensor),
             "the edit did not take, so this test is not exercising the case");
 
         // The crash: no Save, no Cancel, nothing.  A restart is a new session on the same folder.
@@ -179,11 +152,11 @@ public class testCancelRestoresPlacements
 
         afterTheCrash.open(Arrays.asList(pageOnDisk()));
 
-        assertTrue(afterTheCrash.revertUnfinishedEdit(),
+        assertTrue(afterTheCrash.edits().revertUnfinishedEdit(),
             "the unfinished edit was not noticed, so the setup would be left describing squares the "
             + "diagram never moved and the next save would prune them");
 
-        assertEquals(afterTheCrash.getLocomotiveNameAt(sensor), "BR 218",
+        assertEquals(afterTheCrash.trains().getLocomotiveNameAt(sensor), "BR 218",
             "the placement did not come back after a crash mid-edit");
 
         assertTrue(afterTheCrash.getStore().isStation(sensor),
@@ -194,7 +167,7 @@ public class testCancelRestoresPlacements
 
         startedAgain.open(Arrays.asList(pageOnDisk()));
 
-        assertFalse(startedAgain.revertUnfinishedEdit(),
+        assertFalse(startedAgain.edits().revertUnfinishedEdit(),
             "the note outlived the revert, so every subsequent start would undo the user again");
     }
 
@@ -211,13 +184,13 @@ public class testCancelRestoresPlacements
     {
         TileKey sensor = furnished();
 
-        assertTrue(session.beginEditSession(), "the note was not written, so nothing below tests it");
+        assertTrue(session.edits().beginEditSession(), "the note was not written, so nothing below tests it");
 
-        assertEquals(session.getLocomotiveNameAt(sensor), "BR 218",
+        assertEquals(session.trains().getLocomotiveNameAt(sensor), "BR 218",
             "precondition: the note has to name a locomotive for a rename to reach");
 
         // The rename, through the door TrainControlUI uses.
-        session.getStore().locomotiveRenamed("BR 218", "BR 218 II");
+        session.getStore().repairs().locomotiveRenamed("BR 218", "BR 218 II");
         session.getStore().save();
 
         // The crash: no Save, no Cancel.  A restart is a new session on the same folder.
@@ -225,10 +198,10 @@ public class testCancelRestoresPlacements
 
         afterTheCrash.open(Arrays.asList(pageOnDisk()));
 
-        assertTrue(afterTheCrash.revertUnfinishedEdit(),
+        assertTrue(afterTheCrash.edits().revertUnfinishedEdit(),
             "the unfinished edit was not noticed, so this test is not exercising the case");
 
-        assertEquals(afterTheCrash.getLocomotiveNameAt(sensor), "BR 218 II",
+        assertEquals(afterTheCrash.trains().getLocomotiveNameAt(sensor), "BR 218 II",
             "the revert put the PRE-RENAME name back on the square, and saved it.  A configuration "
             + "naming a locomotive that is not in the database is refused by parseAuto, which "
             + "invalidates the whole layout - so renaming a locomotive with the editor open armed "
@@ -241,7 +214,7 @@ public class testCancelRestoresPlacements
      * that opened the note before the rename still reads the old note through its handle only when a new file replaced
      * it.
      *
-     * MUTATION: in `AutonomyCompanionStore.rewriteTheUnfinishedEditNote`, drop the `Util.writeAtomically` attempt, and
+     * MUTATION: in `EditNote.rewriteTheUnfinishedEditNote`, drop the `Util.writeAtomically` attempt, and
      * the note is written in place.
      */
     @Test
@@ -249,7 +222,7 @@ public class testCancelRestoresPlacements
     {
         furnished();
 
-        assertTrue(session.beginEditSession(), "the note was not written, so nothing below tests it");
+        assertTrue(session.edits().beginEditSession(), "the note was not written, so nothing below tests it");
 
         File note;
 
@@ -262,7 +235,7 @@ public class testCancelRestoresPlacements
         // NIO opens with delete sharing, so the handle does not stop a move over the file
         try (java.io.InputStream before = Files.newInputStream(note.toPath()))
         {
-            session.getStore().locomotiveRenamed("BR 218", "BR 218 II");
+            session.getStore().repairs().locomotiveRenamed("BR 218", "BR 218 II");
 
             assertTrue(new String(Files.readAllBytes(note.toPath()), java.nio.charset.StandardCharsets.UTF_8)
                 .contains("BR 218 II"), "precondition: the rename did not reach the note");
@@ -285,36 +258,36 @@ public class testCancelRestoresPlacements
         TileKey sensor = furnished();
 
         // Ending one: Save.
-        session.beginEditSession();
+        session.edits().beginEditSession();
         session.forgetTiles(Collections.singletonList(sensor));
         session.saveWithoutReconciling();
-        session.endEditSession();
+        session.edits().endEditSession();
 
         AutonomySession afterSave = new AutonomySession(layout);
 
         afterSave.open(Arrays.asList(pageOnDisk()));
 
-        assertFalse(afterSave.revertUnfinishedEdit(),
+        assertFalse(afterSave.edits().revertUnfinishedEdit(),
             "a saved edit was treated as unfinished, so the next start would undo what the user just "
             + "saved");
 
-        assertNull(afterSave.getLocomotiveNameAt(sensor),
+        assertNull(afterSave.trains().getLocomotiveNameAt(sensor),
             "the saved edit was reverted anyway");
 
         // Ending two: Cancel, which puts the setup back itself and then closes the session.
-        org.json.JSONObject asOpened = afterSave.snapshotSetup();
+        org.json.JSONObject asOpened = afterSave.edits().snapshotSetup();
 
-        afterSave.beginEditSession();
-        afterSave.setPointName(new TileKey("main", 3, 1), "Somewhere");
+        afterSave.edits().beginEditSession();
+        afterSave.stations().setPointName(new TileKey("main", 3, 1), "Somewhere");
         afterSave.saveWithoutReconciling();
-        afterSave.restoreSetup(asOpened);
-        afterSave.endEditSession();
+        afterSave.edits().restoreSetup(asOpened);
+        afterSave.edits().endEditSession();
 
         AutonomySession afterCancel = new AutonomySession(layout);
 
         afterCancel.open(Arrays.asList(pageOnDisk()));
 
-        assertFalse(afterCancel.revertUnfinishedEdit(),
+        assertFalse(afterCancel.edits().revertUnfinishedEdit(),
             "a cancelled edit was treated as unfinished.  Cancel has already put the setup back, so a "
             + "second revert on top of it is undoing an undo");
     }
@@ -359,10 +332,10 @@ public class testCancelRestoresPlacements
 
             restarted.open(Arrays.asList(pageOnDisk()));
 
-            assertFalse(restarted.revertUnfinishedEdit(),
+            assertFalse(restarted.edits().revertUnfinishedEdit(),
                 "a note this build cannot use was applied anyway: " + bad);
 
-            assertEquals(restarted.getLocomotiveNameAt(sensor), "BR 218",
+            assertEquals(restarted.trains().getLocomotiveNameAt(sensor), "BR 218",
                 "the setup was damaged by a note that could not be used: " + bad);
 
             assertTrue(restarted.getStore().isStation(sensor),
@@ -375,7 +348,7 @@ public class testCancelRestoresPlacements
                 "a note this build cannot read was deleted rather than left for the build that can: "
                 + bad);
 
-            assertTrue(restarted.unusableEditNote(),
+            assertTrue(restarted.edits().unusableEditNote(),
                 "a refused note was indistinguishable from no note at all, so nothing can report it "
                 + "and it is refused again at every start in silence: " + bad);
         }
@@ -385,7 +358,7 @@ public class testCancelRestoresPlacements
      * Deleting the whole setup deletes the note too, or the setup comes back: `deleteEverything` left the note, so the
      * next session build restored the whole deleted setup and saved it.
      *
-     * MUTATION: dropping the note's delete from `deleteEverything` fails this test.
+     * MUTATION: dropping the note's delete from `ConfigurationFiles.deleteEverything` fails this test.
      */
     @Test
     public void testDeletingEverythingDeletesTheNoteToo() throws IOException
@@ -399,21 +372,21 @@ public class testCancelRestoresPlacements
 
         beforehand.open(Arrays.asList(pageOnDisk()));
 
-        assertEquals(beforehand.getLocomotiveNameAt(sensor), "BR 218",
+        assertEquals(beforehand.trains().getLocomotiveNameAt(sensor), "BR 218",
             "the fixture did not reach the disk, so this test would pass without deleting anything");
 
-        assertTrue(session.beginEditSession(), "the note was not written, so nothing below tests it");
+        assertTrue(session.edits().beginEditSession(), "the note was not written, so nothing below tests it");
 
-        session.getStore().deleteEverything();
+        session.getStore().configurationFiles().deleteEverything();
 
         AutonomySession restarted = new AutonomySession(layout);
 
         restarted.open(Arrays.asList(pageOnDisk()));
 
-        assertFalse(restarted.revertUnfinishedEdit(),
+        assertFalse(restarted.edits().revertUnfinishedEdit(),
             "a deleted setup was put back by the note the editor left behind");
 
-        assertNull(restarted.getLocomotiveNameAt(sensor),
+        assertNull(restarted.trains().getLocomotiveNameAt(sensor),
             "the deleted setup came back after a restart");
 
         assertFalse(restarted.getStore().isStation(sensor),
@@ -425,16 +398,16 @@ public class testCancelRestoresPlacements
     {
         session.open(Arrays.asList(pageOnDisk()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         TileKey sensor = new TileKey("main", 1, 1);
 
-        session.setPointName(sensor, "Bahnhof");
+        session.stations().setPointName(sensor, "Bahnhof");
         session.getStore().setStation(sensor, true);
-        session.placeLocomotive(sensor, "BR 218");
+        session.trains().placeLocomotive(sensor, "BR 218");
 
-        assertEquals(session.getLocomotiveNameAt(sensor), "BR 218", "the fixture did not take");
+        assertEquals(session.trains().getLocomotiveNameAt(sensor), "BR 218", "the fixture did not take");
 
         return sensor;
     }

@@ -3265,7 +3265,7 @@ said: Locomotive FJ none is excluded from a station but is not in the database. 
 said: Set max train length of 50 for FJ A
 said: Set train length of 40 for FJ one
 said: Flagged as reversible: FJ one
-said: Lock ignored: track FJ A -> FJ B is locked against FJ A -> FJ none, which is not in this configuration.  If that name is misspelled, two trains may now be allowed onto shared track - check it in the file.
+said: Lock ignored: track FJ A -> FJ B is locked against FJ A -> FJ none, which is not in this configuration. Check that name in the file: if it is misspelled, two trains may be let onto the same track.
 said: A timetable entry could not be loaded and was skipped: JSONObject["loc"] not found.
 said: The restriction on FJ A names FJ none, which is not a point on this layout.  It has been dropped.
 json=f7faf7844e795114
@@ -3280,7 +3280,7 @@ said: Locomotive FJ none is excluded from a station but is not in the database. 
 said: Set max train length of 50 for FJ A
 said: Set train length of 40 for FJ one
 said: Flagged as reversible: FJ one
-said: Lock ignored: track FJ A -> FJ B is locked against FJ A -> FJ none, which is not in this configuration.  If that name is misspelled, two trains may now be allowed onto shared track - check it in the file.
+said: Lock ignored: track FJ A -> FJ B is locked against FJ A -> FJ none, which is not in this configuration. Check that name in the file: if it is misspelled, two trains may be let onto the same track.
 said: A timetable entry could not be loaded and was skipped: JSONObject["loc"] not found.
 said: The restriction on FJ A names FJ none, which is not a point on this layout.  It has been dropped.
 json=f7faf7844e795114

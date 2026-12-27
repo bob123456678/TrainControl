@@ -31,48 +31,44 @@ import support.CopyScan;
 public class testNoNewCopies
 {
     /** The groups as they stand.  Never raise it. */
-    private static final int GROUPS_ALLOWED = 33;
+    private static final int GROUPS_ALLOWED = 29;
 
     /**
      * The tokens standing in a second or later copy in `test/`, summed over its groups: an upper bound, so a commit that
      * removes copies need not touch it.  Never raise it; `docs/tools/codesize.py` prints the figure now, to lower it to.
      */
-    private static final long TEST_COPIED_TOKENS_ALLOWED = 137335;
+    private static final long TEST_COPIED_TOKENS_ALLOWED = 66060;
 
     /** Each group: the classes holding its copies with how many each, and the tokens of its longest copy. */
     private static final String[] GROUPS = {
+        "ApplicationLook:2 (209)",
         "AutonomyBuilder:1,AutonomyChecks:1 (75)",
         "AutonomyCompanionStore:2 (65)",
-        "AutonomyCompanionStore:2 (64)",
         "AutonomyEditorPanel:2 (66)",
-        "AutonomyEditorPanel:3 (98)",
-        "AutonomySession:2 (76)",
-        "AutonomySession:2 (70)",
-        "AutonomySession:2 (67)",
-        "AutonomySession:2 (64)",
-        "AutonomySession:2 (64)",
-        "AutonomySession:2 (63)",
-        "AutonomySession:3 (67)",
+        "SessionImport:1,SetupChecks:1 (76)",
         "CS2Message:1,LayoutDiagramComponent:2 (101)",
         "CS2Message:2 (242)",
         "CurrentKeyRow:1,TileAnnotation:1 (89)",
+        "EditorBulkTools:2 (117)",
         "FeedbackEvents:1,FullAutonomyExample:1 (60)",
-        "Layout:1,TrainControlUI:1 (94)",
         "LocomotiveIconCropDialog:1,TileAnnotation:1 (95)",
         "LocomotiveIconCropDialog:2 (66)",
         "LocomotiveButtonSlot:1,MarklinAccessory:1,TimetablePath:1 (105)",
         "MarklinSimpleComponent:2 (88)",
-        "NodeAnd:1,NodeOr:1 (82)",
-        "RouteCommand:1,TrainControlUI:1 (130)",
+        "NodeAnd:1,NodeOr:1 (80)",
         "RouteCommand:2 (105)",
         "RowIcons:2 (64)",
+        "SessionEdits:2 (70)",
+        "SessionEdits:2 (67)",
+        "SetupChecks:2,SetupGuards:1 (67)",
+        "SetupLengths:2 (64)",
+        "SetupLengths:2 (63)",
+        "StoreCollections:2 (64)", // moved from the companion store (FR-343 C2)
         "TileAnnotation:1,TileOverlay:1 (101)",
         "TileAnnotation:3,TileOverlay:1 (86)",
         "TileGraph:1,TilePorts:1 (80)",
         "TileGraph:1,TileSelection:1 (72)",
-        "TrainControlUI:2 (209)",
-        "TrainControlUI:4 (179)", // the form-accessor runs the gui collaborators read through, lately AutonomyLifecycle
-        "TrainControlUI:2 (81)",
+        "TrainControlUI:2 (81)", // the form-accessor runs the gui collaborators read through
         "TrainControlUI:3 (107)",
     };
 
@@ -139,7 +135,8 @@ public class testNoNewCopies
 
         changedNames = new HashSet<>();
 
-        String[][] asks = {{"diff", "--name-only", "dev"}, {"diff", "--name-only", "HEAD"},
+        // The remote's dev first, as a folder's own can be far behind; HEAD where git knows neither
+        String[][] asks = {{"diff", "--name-only", "origin/dev"}, {"diff", "--name-only", "dev"}, {"diff", "--name-only", "HEAD"},
             {"ls-files", "--others", "--exclude-standard"}};
 
         for (int i = 0; i < asks.length; i++)
@@ -169,7 +166,7 @@ public class testNoNewCopies
                             changedNames.add(line.substring(line.lastIndexOf('/') + 1));
                         }
 
-                        if (i == 0) i++;  // dev named the whole branch; HEAD would add nothing
+                        if (i < 2) i = 2;  // dev named the whole branch; the asks before the untracked would add nothing
                     }
                 }
                 finally
@@ -340,6 +337,78 @@ public class testNoNewCopies
         shorter.put("org/x/two/B.java", source("two", "B", "omega", 2, 8, ""));
 
         assertEquals(CopyScan.scan(shorter).size(), 0, "a run under 60 tokens is not a copy");
+    }
+
+    /**
+     * A type's implements names are a list, not code: 40 of them beside an array of 40 names are no copy, while the
+     * method both files hold still is.
+     *
+     * MUTATION: counting the names after `implements` in `CopyScan` fails this.
+     */
+    @Test
+    public void testTheScanSkipsWhatATypeImplements()
+    {
+        StringBuilder names = new StringBuilder("N0");
+
+        for (int i = 1; i < 40; i++) names.append(", N").append(i);
+
+        Map<String, String> sources = new LinkedHashMap<>();
+
+        sources.put("A.java", source("one", "A", "alpha", 1, 12, "").replace("class A", "class A implements " + names));
+        sources.put("B.java", source("two", "B", "omega", 2, 12, "").replace("class B {",
+            "class B {\n    Object[] all = {" + names + "};"));
+
+        List<CopyScan.Group> groups = CopyScan.scan(sources);
+
+        assertEquals(groups.size(), 1, "only the method is a copy: " + groups.size() + " groups");
+        assertEquals(groups.get(0).key(), "A:1,B:1");
+        assertTrue(groups.get(0).tokens >= CopyScan.MIN, "the method is " + groups.get(0).tokens + " tokens");
+    }
+
+    /**
+     * Two holders of handed-over controls (final fields and one constructor that only assigns them, D445) are no copy,
+     * while the method both files hold still is; a holder whose constructor also does something is code again.
+     *
+     * MUTATION: have `CopyScan.holderEnd` answer -1 always; or accept any constructor body in it.
+     */
+    @Test
+    public void testTheScanSkipsTheControlHolders()
+    {
+        Map<String, String> sources = new LinkedHashMap<>();
+
+        String method = "{\n    void";
+
+        sources.put("A.java", source("one", "A", "alpha", 1, 12, "").replace(method, "{\n" + holder("a", "") + "void"));
+        sources.put("B.java", source("two", "B", "omega", 2, 12, "").replace(method, "{\n" + holder("b", "") + "void"));
+
+        List<CopyScan.Group> groups = CopyScan.scan(sources);
+
+        assertEquals(groups.size(), 1, "only the method is a copy: " + groups.size() + " groups");
+        assertEquals(groups.get(0).key(), "A:1,B:1");
+
+        Map<String, String> working = new LinkedHashMap<>();
+
+        working.put("C.java", "package org.x.one;\npublic class C {\n" + holder("c", "go();") + "}\n");
+        working.put("D.java", "package org.x.two;\npublic class D {\n" + holder("d", "go();") + "}\n");
+
+        assertEquals(CopyScan.scan(working).size(), 1, "a constructor that does more than assign is code");
+    }
+
+    /** A nested holder of six controls named from `prefix`, its constructor ending with `extra`. */
+    private static String holder(String prefix, String extra)
+    {
+        StringBuilder fields = new StringBuilder(), parameters = new StringBuilder(), body = new StringBuilder();
+
+        for (int i = 0; i < 6; i++)
+        {
+            fields.append("        final javax.swing.JLabel ").append(prefix).append(i).append(";\n");
+            parameters.append(i == 0 ? "" : ", ").append("javax.swing.JLabel ").append(prefix).append(i);
+            body.append("            this.").append(prefix).append(i).append(" = ").append(prefix).append(i)
+                .append(";\n");
+        }
+
+        return "    public static final class Controls {\n" + fields + "        public Controls(" + parameters + ") {\n"
+            + body + "            " + extra + "\n        }\n    }\n";
     }
 
     /**

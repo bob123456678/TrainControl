@@ -4,9 +4,7 @@ import java.io.File;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -17,7 +15,6 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.file.CS2File;
 
 /**
@@ -93,7 +90,7 @@ public class testWhatCountsAsAParkingSquare
                 name + " is choosable by autonomy on this railway, so it is not the square this claim"
                 + " is about and the fixture has moved");
 
-            assertTrue(layout.isParkingSquare(square),
+            assertTrue(layout.standingTrains().isParkingSquare(square),
                 name + " has one way in and out and autonomy will not choose it, and TrainControl does"
                 + " not call it a parking berth. Adam, 2026-09-13: \"anything with autodestination"
                 + "=false and only one way in/out\" is one - that is the whole definition, and it is"
@@ -116,7 +113,7 @@ public class testWhatCountsAsAParkingSquare
                 name + " is choosable by autonomy now, so it no longer shows the case this claim is"
                 + " about: a square he keeps for himself that trains can still run past");
 
-            assertFalse(layout.isParkingSquare(square),
+            assertFalse(layout.standingTrains().isParkingSquare(square),
                 name + " has more than one way in and out and TrainControl calls it a parking berth"
                 + " anyway. A berth is a dead end; somewhere with another road through it is a place"
                 + " he is keeping for himself, which is a different thing and is what the"
@@ -146,7 +143,7 @@ public class testWhatCountsAsAParkingSquare
 
             if (!square.isAutoDestination()) notChosen++;
 
-            if (layout.isParkingSquare(square)) parking++;
+            if (layout.standingTrains().isParkingSquare(square)) parking++;
         }
 
         assertTrue(notChosen > parking,
@@ -163,7 +160,7 @@ public class testWhatCountsAsAParkingSquare
         // berth.
         Point berth = named("ParkingTrack4");
 
-        assertTrue(layout.isParkingSquare(berth),
+        assertTrue(layout.standingTrains().isParkingSquare(berth),
             "the square this half uses is not a parking berth to begin with, so turning its flag"
             + " cannot show the flag deciding anything");
 
@@ -171,7 +168,7 @@ public class testWhatCountsAsAParkingSquare
         {
             berth.setAutoDestination(true);
 
-            assertFalse(layout.isParkingSquare(berth),
+            assertFalse(layout.standingTrains().isParkingSquare(berth),
                 "a dead-end siding that autonomy is allowed to choose is still called a parking"
                 + " berth, so \"autodestination=false\" is doing nothing in the definition and every"
                 + " dead end on the railway - headshunts included - is one");
@@ -181,7 +178,7 @@ public class testWhatCountsAsAParkingSquare
             berth.setAutoDestination(false);
         }
 
-        assertTrue(layout.isParkingSquare(berth),
+        assertTrue(layout.standingTrains().isParkingSquare(berth),
             "the flag was not put back, so every claim after this one is running against a railway"
             + " this class edited");
     }
@@ -196,7 +193,7 @@ public class testWhatCountsAsAParkingSquare
     {
         Point wider = named("TunnelLongPark");
 
-        assertFalse(layout.isParkingSquare(wider),
+        assertFalse(layout.standingTrains().isParkingSquare(wider),
             "TunnelLongPark is now a parking square, so this claim is about a railway that has moved");
 
         assertFalse(wider.isAutoDestination(),

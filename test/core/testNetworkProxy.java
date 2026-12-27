@@ -4,13 +4,14 @@ import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
+import java.net.InetAddress;
 import java.net.PortUnreachableException;
 import java.net.SocketAddress;
 import java.net.SocketException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -19,11 +20,13 @@ import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.marklin.udp.NetworkProxy;
 import org.traincontrol.util.I18n;
+import support.Components;
+import support.LogTap;
 import support.Reflect;
+import support.TestStation;
 
 /**
  * Tests for NetworkProxy: the CAN listener's fault handling, and the address it reports.
@@ -61,9 +64,9 @@ public class testNetworkProxy
      * What this machine grants a socket that asks for 1 MB, in KB: all of it on Windows, while Linux caps it (rmem_max)
      * without an error.  Asked of a fresh socket that nothing is receiving on, so it answers at once.
      */
-    private static int grantableKb() throws java.net.SocketException
+    private static int grantableKb() throws SocketException
     {
-        try (java.net.DatagramSocket probe = new java.net.DatagramSocket())
+        try (DatagramSocket probe = new DatagramSocket())
         {
             probe.setReceiveBufferSize(ONE_MB_IN_KB * 1024);
 
@@ -81,9 +84,9 @@ public class testNetworkProxy
     public static void setUpClass() throws Exception
     {
         // Kept for the class: the JVM is this class's alone
-        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(support.LogTap.messagesInto(LOGGED));
+        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(LogTap.messagesInto(LOGGED));
 
-        model = init(null, true, false, false, true);
+        model = TestStation.simulatedInDebug();
 
         proxy = (NetworkProxy) Reflect.get(MarklinControlStation.class, model, "NetworkInterface");
 
@@ -133,26 +136,18 @@ public class testNetworkProxy
         }
     }
 
-    /**
-     * Counts live threads sitting in NetworkProxy's reader loop.
-     */
-    private static int countReaderThreads()
+    /** Live threads sitting in NetworkProxy's reader loop. */
+    private static long countReaderThreads()
     {
-        int count = 0;
+        return Thread.getAllStackTraces().values().stream().filter(stack -> Arrays.stream(stack).anyMatch(frame ->
+            frame.getClassName().startsWith("org.traincontrol.marklin.udp.NetworkProxy$ReadMessages"))).count();
+    }
 
-        for (Map.Entry<Thread, StackTraceElement[]> entry : Thread.getAllStackTraces().entrySet())
-        {
-            for (StackTraceElement frame : entry.getValue())
-            {
-                if (frame.getClassName().startsWith("org.traincontrol.marklin.udp.NetworkProxy$ReadMessages"))
-                {
-                    count++;
-                    break;
-                }
-            }
-        }
-
-        return count;
+    /** Given 5 s to get there, this many listeners run. */
+    private static void assertListeners(int running, String failure)
+    {
+        Components.waitFor(() -> countReaderThreads() == running, 5000);
+        assertEquals(countReaderThreads(), running, failure);
     }
 
     private static DatagramSocket socketOf(NetworkProxy p) throws Exception
@@ -179,7 +174,7 @@ public class testNetworkProxy
 
         assertFalse(ip.contains("/"), "getIP must not contain a slash: " + ip);
 
-        assertEquals(ip, java.net.InetAddress.getByName(null).getHostAddress(),
+        assertEquals(ip, InetAddress.getByName(null).getHostAddress(),
             "getIP should be the literal address, with no hostname glued on");
     }
 
@@ -192,7 +187,7 @@ public class testNetworkProxy
     @Test(priority = 0)
     public void testTheReceiveSocketHasRoomForAStall() throws Exception
     {
-        assertTrue(support.Components.waitFor(() -> grantedKb(LOGGED) >= 0, 5000),
+        assertTrue(Components.waitFor(() -> grantedKb(LOGGED) >= 0, 5000),
             "the listener's start line does not give the receive buffer it was granted: " + LOGGED);
 
         assertTrue(grantedKb(LOGGED) >= grantableKb(), "the receive socket holds " + grantedKb(LOGGED)
@@ -232,15 +227,7 @@ public class testNetworkProxy
     @Test(priority = 1)
     public void testTransientReceiveErrorDoesNotStopTheCanListener() throws Exception
     {
-        long deadline = System.currentTimeMillis() + 5000;
-
-        while (countReaderThreads() == 0 && System.currentTimeMillis() < deadline)
-        {
-            Thread.sleep(50);
-        }
-
-        assertEquals(countReaderThreads(), 1,
-            "precondition: exactly one CAN listener thread should be running");
+        assertListeners(1, "precondition: exactly one CAN listener thread should be running");
 
         faulty = new FaultyDatagramSocket(3);
 
@@ -270,15 +257,7 @@ public class testNetworkProxy
     {
         faulty.close();
 
-        long deadline = System.currentTimeMillis() + 5000;
-
-        while (countReaderThreads() > 0 && System.currentTimeMillis() < deadline)
-        {
-            Thread.sleep(50);
-        }
-
-        assertEquals(countReaderThreads(), 0,
-            "a closed socket must end the listener rather than spinning on it");
+        assertListeners(0, "a closed socket must end the listener rather than spinning on it");
     }
 
     /**
@@ -302,22 +281,13 @@ public class testNetworkProxy
         // The same MUTATION as testTheReceiveSocketHasRoomForAStall: the reopen goes through the same door
         final int grantable = grantableKb();
 
-        assertTrue(support.Components.waitFor(() -> grantedKb(LOGGED) >= grantable, 5000), "the reopened receive"
+        assertTrue(Components.waitFor(() -> grantedKb(LOGGED) >= grantable, 5000), "the reopened receive"
             + " socket's listener gives no receive buffer of 1 MB or more: " + LOGGED);
 
         // AND SOMETHING IS LISTENING ON IT AGAIN.  Asserting only that transmission came back reached the state the
         // class exists to prevent, "able to transmit but deaf", and measured it as a pass: no listener is started, so
-        // no feedback, accessory echo or power change is ever seen again.  Given time to start, as the priority-2 test
-        // waits.
-        long deadline = System.currentTimeMillis() + 5000;
-
-        while (countReaderThreads() == 0 && System.currentTimeMillis() < deadline)
-        {
-            Thread.sleep(50);
-        }
-
-        assertEquals(countReaderThreads(), 1,
-            "transmission came back and reception did not: the socket is open again and nothing is "
+        // no feedback, accessory echo or power change is ever seen again.
+        assertListeners(1, "transmission came back and reception did not: the socket is open again and nothing is "
             + "listening on it, which is the deaf-but-transmitting state this class was hardened "
             + "against (W21-B2)");
     }

@@ -6,15 +6,12 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
 import support.FrozenEditor;
 import support.Reflect;
-import support.Teardown;
 
 /**
  * A wheel turned with Shift held on the Log tab moves its horizontal scroll bar and not its vertical one; a plain turn
@@ -24,26 +21,19 @@ import support.Teardown;
  * included, fail.  The Shift
  * claims pin what Java 8's own scroll pane already does; they are green without a change.
  */
-public class testTheLogTabScrollsSideways
+public class testTheLogTabScrollsSideways extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
     private static JScrollPane pane;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        FrozenEditor frozen = FrozenEditor.window("single-switch");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
+        use(support.FrozenEditor.window("single-switch"));
         Object view = Reflect.get(TrainControlUI.class, ui, "logView");
         pane = (JScrollPane) Reflect.get(view.getClass(), view, "scroll");
 
         // Lines wider and more numerous than the pane, laid out as a shown pane would be
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             JTextArea log = (JTextArea) Reflect.get(view.getClass(), view, "area");
             StringBuilder text = new StringBuilder();
@@ -53,15 +43,7 @@ public class testTheLogTabScrollsSideways
             log.setText(text.toString());
             pane.setSize(300, 200);
             pane.validate();
-
-            return null;
         });
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        Teardown.close(sandbox, model, ui);
     }
 
     private static void turn(int modifiers, int notches) throws Exception
@@ -102,12 +84,7 @@ public class testTheLogTabScrollsSideways
     {
         JScrollBar across = pane.getHorizontalScrollBar();
 
-        Components.onTheEventThread(() ->
-        {
-            across.setValue(across.getMaximum() / 2);
-
-            return null;
-        });
+        Components.run(() -> across.setValue(across.getMaximum() / 2));
 
         int before = across.getValue();
 
@@ -126,12 +103,7 @@ public class testTheLogTabScrollsSideways
     {
         JScrollBar across = pane.getHorizontalScrollBar();
 
-        Components.onTheEventThread(() ->
-        {
-            across.setValue(across.getMaximum() / 3);
-
-            return null;
-        });
+        Components.run(() -> across.setValue(across.getMaximum() / 3));
 
         int before = across.getValue();
 

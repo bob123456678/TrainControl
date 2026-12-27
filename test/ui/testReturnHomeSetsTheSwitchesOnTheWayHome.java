@@ -5,17 +5,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import javax.swing.AbstractButton;
-import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
@@ -24,8 +23,11 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
-import support.Reflect;
+import support.Display;
+import support.MainWindow;
 import support.Restart;
+import support.RouteListDoors;
+import support.Settle;
 
 /**
  * Return Home, pressed in the window, runs a train home through the turnout, and the turnout is left as the way home
@@ -57,17 +59,18 @@ public class testReturnHomeSetsTheSwitchesOnTheWayHome
 
     private static Restart restart;
     private static MarklinControlStation model;
+    private static TrainControlUI ui;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+        Display.needed("the window needs a display");
 
         restart = Restart.open(support.Scenario.folderFor("single-switch"));
 
         model = restart.getModel();
 
-        final TrainControlUI ui = (TrainControlUI) model.getGUI();
+        ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui.getActiveDiagramConfiguration(), "precondition: the scenario's setup did not load");
 
@@ -77,19 +80,19 @@ public class testReturnHomeSetsTheSwitchesOnTheWayHome
 
         for (int[] square : BETWEEN)
         {
-            ui.getAutonomySession().setTileLength(new TileKey(page, square[0], square[1]), 1);
+            ui.getAutonomySession().lengths().setTileLength(new TileKey(page, square[0], square[1]), 1);
         }
 
         for (int[] square : STATIONS)
         {
             TileKey station = new TileKey(page, square[0], square[1]);
 
-            ui.getAutonomySession().setCaption(station, station);
+            ui.getAutonomySession().captions().setCaption(station, station);
         }
 
         final String active = ui.getActiveDiagramConfiguration();
 
-        SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(active, false));
+        Components.run(() -> ui.getAutonomyViewerPanel().load(active, false));
 
         Components.settle();
 
@@ -121,11 +124,7 @@ public class testReturnHomeSetsTheSwitchesOnTheWayHome
     {
         final List<Edge> way = runHome();
 
-        final Map<String, Accessory.accessorySetting> settings = new LinkedHashMap<>();
-
-        for (Edge e : way) settings.putAll(e.getConfigCommands());
-
-        for (Map.Entry<String, Accessory.accessorySetting> c : settings.entrySet())
+        for (Map.Entry<String, Accessory.accessorySetting> c : turnoutsSetOn(way).entrySet())
         {
             assertEquals(model.getAccessoryByName(c.getKey()).isSwitched(), Accessory.isThrow(c.getValue()), c.getKey()
                 + " was not set " + c.getValue() + " by the run home along " + model.getAutoLayout().pathToString(way));
@@ -136,13 +135,12 @@ public class testReturnHomeSetsTheSwitchesOnTheWayHome
      * MT-1001 step 4: with Toggle specified routes ticked and only R1 listed, R1 switched off and R2 on by hand, Return
      * Home switches R1 on again and R2 off, as their right-click menus read once the train is home.
      *
-     * MUTATION: leave the `applyAutonomyRouteActivations()` call out of `Layout.takeTheClaim` and this fails.
+     * MUTATION: leave the `applyAutonomyRouteActivations()` call out of `RunControl.takeTheClaim` and this fails.
      */
     @Test
     public void testReturnHomeHoldsToTheRouteListOverTheHandSwitches() throws Exception
     {
-        support.RouteListDoors.HandSwitched.runAndRead((TrainControlUI) model.getGUI(), true, "Return Home",
-            () -> runHome());
+        RouteListDoors.HandSwitched.runAndRead(ui, true, "Return Home", () -> runHome());
     }
 
     /**
@@ -154,8 +152,7 @@ public class testReturnHomeSetsTheSwitchesOnTheWayHome
         final Layout railway = model.getAutoLayout();
 
         railway.setSimulate(true);
-        railway.setMinDelay(0);
-        railway.setMaxDelay(0);
+        Settle.simulate(railway);
 
         final Locomotive train = model.getLocByName(TRAIN);
 
@@ -172,9 +169,7 @@ public class testReturnHomeSetsTheSwitchesOnTheWayHome
         assertTrue(way != null && !way.isEmpty(), "precondition: there is no way from " + away.getName() + " home to "
             + home.getName());
 
-        final Map<String, Accessory.accessorySetting> settings = new LinkedHashMap<>();
-
-        for (Edge e : way) settings.putAll(e.getConfigCommands());
+        final Map<String, Accessory.accessorySetting> settings = turnoutsSetOn(way);
 
         assertTrue(!settings.isEmpty(), "precondition: the way home sets no turnout");
 
@@ -183,18 +178,16 @@ public class testReturnHomeSetsTheSwitchesOnTheWayHome
             model.getAccessoryByName(c.getKey()).setSwitched(!Accessory.isThrow(c.getValue()));
         }
 
-        final org.traincontrol.automationui.AutonomySession session = ((TrainControlUI) model.getGUI()).getAutonomySession();
+        final AutonomySession session = ui.getAutonomySession();
 
-        assertTrue(!session.hasErrors(), "precondition: the setup cannot be run: " + session.check());
+        assertTrue(!session.checks().hasErrors(), "precondition: the setup cannot be run: " + session.checks().check());
 
         if (!model.getPowerState()) model.go();
 
         assertTrue(model.waitForPowerState(true, 10000), "precondition: the power is not on");
 
-        // The Auto tab's Return Home button, by its field, saying what the operator reads on it
-        final java.lang.reflect.Field field = Reflect.field(TrainControlUI.class, "returnHomeButton");
-
-        final AbstractButton returnHome = (AbstractButton) field.get(model.getGUI());
+        // The Auto tab's Return Home button, saying what the operator reads on it
+        final AbstractButton returnHome = MainWindow.part(ui, "returnHomeButton");
 
         assertEquals(Components.onTheEventThread(returnHome::getText), I18n.t("ui.main.returnHome"),
             "the window's Return Home does not say so");
@@ -214,9 +207,21 @@ public class testReturnHomeSetsTheSwitchesOnTheWayHome
                 + answering.asked());
         }
 
-        assertTrue(support.Settle.gracefully(railway, support.Settle.PATIENCE_MS), "the run home did not come to rest");
+        // Return Home looks who is home after the run: a train moved before that is reported as not home (OB-743)
+        assertTrue(Settle.gracefully(railway, Settle.PATIENCE_MS)
+            && Settle.until(() -> !railway.isStagingInProgress(), Settle.PATIENCE_MS), "the run home did not come to rest");
 
         return way;
+    }
+
+    /** What each turnout on a way is set to by a run along it. */
+    private static Map<String, Accessory.accessorySetting> turnoutsSetOn(List<Edge> way)
+    {
+        final Map<String, Accessory.accessorySetting> settings = new LinkedHashMap<>();
+
+        for (Edge e : way) settings.putAll(e.getConfigCommands());
+
+        return settings;
     }
 
     /**

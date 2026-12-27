@@ -15,7 +15,6 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * Return Home finds a plan on a crowded railway where one exists - the shortest where the budget allows, and some plan

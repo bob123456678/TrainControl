@@ -28,14 +28,14 @@ public class testASlowStationCannotHangTheWindow
 
     /** Window methods that reach a station read, so a call to one is a call onto the read; kept by hand. */
     private static final String[] REACHES_A_READ = {"getLocImage", "getLocImageMaxHeight", "getLocIcon",
-        "keepTheCentralStationPicture", "readBehindTheSpinner"};
+        "keepTheCentralStationPicture", "readBehindTheSpinner", "getLatestReleaseInfo"};
 
     /** The station and network reads a window can call, and the window's own methods that reach one. */
     private static final Pattern STATION_READ = Pattern.compile(
-        "\\b(?:Util\\s*\\.\\s*(?:downloadFile|getLatestReleaseInfo)|CS2File\\s*\\.\\s*(?:fetchURL|fetchText|readPicture"
+        "\\b(?:Util\\s*\\.\\s*downloadFile|CS2File\\s*\\.\\s*(?:fetchURL|fetchText|readPicture"
         + "|ping)|CSDetect\\s*\\.\\s*\\w+)\\s*\\("
         + "|\\b(?:model|getModel\\(\\))\\s*\\.\\s*(?:syncWithCS2|getRenameProposals|getLocomotivesToRenameFromImport"
-        + "|syncLayouts)\\s*\\(|(?<![\\w])(" + String.join("|", REACHES_A_READ) + ")\\s*\\(");
+        + "|syncLayouts|refreshLayouts)\\s*\\(|(?<![\\w])(" + String.join("|", REACHES_A_READ) + ")\\s*\\(");
 
     /** Every call onto a station read, keyed `File.java#member`; the value begins `OFF THE EVENT THREAD: ` or `ON ...`. */
     private static final Map<String, String> ALLOWED = entries(
@@ -43,9 +43,11 @@ public class testASlowStationCannotHangTheWindow
         "TrainControlUI.java#syncHolding = OFF THE EVENT THREAD: BusyDialog.run's worker, or the caller's thread when"
             + " that is not the event thread",
         "TrainControlUI.java#repaintIcon = OFF THE EVENT THREAD: the ImageLoader executor",
+        "TrainControlUI.java#layoutEditingComplete = OFF THE EVENT THREAD: its own refresh thread",
+        "LayoutFileActions.java#combineOnAWorker = OFF THE EVENT THREAD: its worker",
         "TrainControlUI.java#renderActiveLoc = OFF THE EVENT THREAD: the ImageLoaderLoc executor",
         "UpdateFlow.java#downloadTheUpdate = OFF THE EVENT THREAD: its own thread",
-        "LocomotiveIconActions.java#cropTheCentralStationPicture = OFF THE EVENT THREAD: its own fetching thread",
+        "LocomotiveIconActions.java#cropTheCentralStationPicture = OFF THE EVENT THREAD: BusyDialog.run's worker",
         "ManualSync.java#askAndApply = OFF THE EVENT THREAD: the pressed Sync's thread, since it answers through"
             + " invokeAndWait",
         "LocomotiveSelectorItem.java#LocomotiveSelectorItem = OFF THE EVENT THREAD: the image loader",
@@ -176,8 +178,8 @@ public class testASlowStationCannotHangTheWindow
 
             while (call.find())
             {
-                String line = testNothingOnTheEventThreadTakesTheRailwaysMonitor.lineAround(text, call.start());
-                String member = testNothingOnTheEventThreadTakesTheRailwaysMonitor.memberAround(text, call.start());
+                String line = SourceOf.lineAround(text, call.start());
+                String member = SourceOf.memberAround(text, call.start());
                 String before = text.substring(text.lastIndexOf('\n', call.start()) + 1, call.start());
 
                 // A declaration of a reaching method is not a call, and its own body is checked at its callers
@@ -212,7 +214,7 @@ public class testASlowStationCannotHangTheWindow
             {
                 String body = memberText(text, read.start());
                 String key = fileName(file.getKey()) + "#"
-                    + testNothingOnTheEventThreadTakesTheRailwaysMonitor.memberAround(text, read.start());
+                    + SourceOf.memberAround(text, read.start());
                 String what = read.group();
                 boolean timed;
 
@@ -220,7 +222,7 @@ public class testASlowStationCannotHangTheWindow
                 else if (what.contains("Socket")) timed = body.matches("(?s).*\\.connect\\s*\\([^;]*,.*")
                     && sets(body, "setSoTimeout");
                 else if (what.contains("receive")) timed = sets(body, "setSoTimeout");
-                else if (what.contains("openStream")) timed = testNothingOnTheEventThreadTakesTheRailwaysMonitor
+                else if (what.contains("openStream")) timed = SourceOf
                     .lineAround(text, read.start()).contains("getResource(");
                 else timed = body.contains("openWithTimeouts(");
 
@@ -255,7 +257,7 @@ public class testASlowStationCannotHangTheWindow
     {
         int from = code.lastIndexOf('\n', at) + 1;
 
-        while (from > 0 && testNothingOnTheEventThreadTakesTheRailwaysMonitor.declaredName(lineFrom(code, from)) == null)
+        while (from > 0 && SourceOf.declaredName(lineFrom(code, from)) == null)
         {
             from = code.lastIndexOf('\n', from - 2) + 1;
         }
@@ -263,7 +265,7 @@ public class testASlowStationCannotHangTheWindow
         int to = code.indexOf('\n', at) + 1;
 
         while (to > 0 && to < code.length()
-            && testNothingOnTheEventThreadTakesTheRailwaysMonitor.declaredName(lineFrom(code, to)) == null)
+            && SourceOf.declaredName(lineFrom(code, to)) == null)
         {
             to = code.indexOf('\n', to) + 1;
         }

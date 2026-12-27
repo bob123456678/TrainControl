@@ -1,34 +1,44 @@
 package ui;
 
+import java.awt.Window;
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-import java.util.function.Function;
+import java.util.Set;
 import javax.swing.AbstractButton;
+import javax.swing.event.MenuListener;
 import javax.swing.JComboBox;
 import javax.swing.JMenu;
 import javax.swing.JOptionPane;
+import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
-import static org.testng.Assert.*;
-import org.testng.SkipException;
 import org.testng.annotations.Test;
+import static org.testng.Assert.*;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.AutonomyPanel;
 import support.Components;
-import support.Reflect;
+import support.EditorWindow;
+import support.FrozenEditor;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.Questions;
+import static support.StationDoors.pressAndAnswer;
 
 /**
  * Three doors of the autonomy setup, pressed as the user presses them and answered both ways: Bulk Tools' Allow Every
@@ -42,9 +52,7 @@ public class testTheAutonomyEditorsBulkDoors
 {
     private static final String PAGE = "1 - Main";
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
+    private static FrozenEditor frozen;
     private static AutonomySession session;
     private static LayoutEditor editor;
 
@@ -61,42 +69,30 @@ public class testTheAutonomyEditorsBulkDoors
     @Test
     public void testAllowEveryPathAnsweredYesOpensEverySquare() throws Exception
     {
-        needsADisplay();
-
-        try
+        onARailway("live-snapshot", true, () ->
         {
-            open("live-snapshot", true);
-
             Map<TileKey, List<RouteId>> shut = someSquaresAreShut();
 
             int count = shut.size();
 
-            Object panel = editor.getAutonomyPanel();
-            Class<?> type = org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class;
-
-            @SuppressWarnings("unchecked")
-            java.util.Set<TileKey> selection =
-                (java.util.Set<TileKey>) Reflect.get(type, panel, "selection");
+            Set<TileKey> selection = AutonomyPanel.selection(panel());
 
             TileKey picked = shut.keySet().iterator().next();
 
             Components.onTheEventThread(() -> selection.add(picked));
 
-            List<String> asked = press(editorBulkItem(count), message -> yes());
+            List<String> asked = pressAndAnswer(editorBulkItem(count), message -> Answering.press(Questions.YES));
 
             assertEquals(asked, Collections.singletonList(I18n.f("autolayout.ui.confirmAllowEveryPath" + I18n.countForm(count),
                 count)), "the editor's question is not the one that says how many squares and that Cancel undoes it");
 
-            assertEquals(session.routesNotOpenBothWays().size(), 0, "squares are still one-way or closed after Yes: "
-                + session.routesNotOpenBothWays().keySet());
+            assertEquals(session.directions().routesNotOpenBothWays().size(), 0, "squares are still one-way or closed after Yes: "
+                + session.directions().routesNotOpenBothWays().keySet());
 
             assertTrue(Components.onTheEventThread(() -> selection.isEmpty()),
                 "the selection outlived Allow Every Path");
 
-            Object banner = Reflect.get(type, panel, "messageBanner");
-
-            assertEquals(String.valueOf(Reflect.get(banner.getClass(), banner, "saying")),
-                I18n.f("autosetup.ui.infoEveryPathAllowed", count),
+            assertEquals(AutonomyPanel.strip(panel()), I18n.f("autosetup.ui.infoEveryPathAllowed", count),
                 "the strip does not say how many squares were opened");
 
             for (Map.Entry<TileKey, List<RouteId>> square : shut.entrySet())
@@ -108,19 +104,13 @@ public class testTheAutonomyEditorsBulkDoors
                 }
             }
 
-            AbstractButton again = editorBulkItem(Components.onTheEventThread(() -> session.routesNotOpenBothWays().size()),
-                false);
+            AbstractButton again = AutonomyPanel.bulkItem(panel(), I18n.f("autolayout.ui.menuAllowEveryPath",
+                Components.onTheEventThread(() -> session.directions().routesNotOpenBothWays().size())));
 
             assertFalse(again.isEnabled(), "Allow Every Path is still offered with nothing left to open");
 
-            save();
-
-            assertEquals(readBack().routesNotOpenBothWays().size(), 0, "Save did not keep the opened squares");
-        }
-        finally
-        {
-            close();
-        }
+            assertEquals(frozen.saveAndReadBack(editor).directions().routesNotOpenBothWays().size(), 0, "Save did not keep the opened squares");
+        });
     }
 
     /**
@@ -132,26 +122,16 @@ public class testTheAutonomyEditorsBulkDoors
     @Test
     public void testAllowEveryPathAnsweredNoOpensNothing() throws Exception
     {
-        needsADisplay();
-
-        try
+        onARailway("live-snapshot", true, () ->
         {
-            open("live-snapshot", true);
-
             Map<TileKey, List<RouteId>> shut = someSquaresAreShut();
 
-            press(editorBulkItem(shut.size()), message -> no());
+            pressAndAnswer(editorBulkItem(shut.size()), message -> Answering.press(Questions.NO));
 
-            assertEquals(session.routesNotOpenBothWays(), shut, "No changed what is shut");
+            assertEquals(session.directions().routesNotOpenBothWays(), shut, "No changed what is shut");
 
-            save();
-
-            assertEquals(readBack().routesNotOpenBothWays(), shut, "after No and Save, the files differ");
-        }
-        finally
-        {
-            close();
-        }
+            assertEquals(frozen.saveAndReadBack(editor).directions().routesNotOpenBothWays(), shut, "after No and Save, the files differ");
+        });
     }
 
     /**
@@ -163,17 +143,13 @@ public class testTheAutonomyEditorsBulkDoors
     @Test
     public void testCancelingTheEditorShutsThemAgain() throws Exception
     {
-        needsADisplay();
-
-        try
+        onARailway("live-snapshot", true, () ->
         {
-            open("live-snapshot", true);
-
             Map<TileKey, List<RouteId>> shut = someSquaresAreShut();
 
-            press(editorBulkItem(shut.size()), message -> yes());
+            pressAndAnswer(editorBulkItem(shut.size()), message -> Answering.press(Questions.YES));
 
-            assertEquals(session.routesNotOpenBothWays().size(), 0, "precondition: Yes opened nothing");
+            assertEquals(session.directions().routesNotOpenBothWays().size(), 0, "precondition: Yes opened nothing");
 
             try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
             {
@@ -182,12 +158,8 @@ public class testTheAutonomyEditorsBulkDoors
                 assertTrue(Components.waitFor(() -> !editor.isDisplayable(), 15000), "Cancel did not close the editor");
             }
 
-            assertEquals(session.routesNotOpenBothWays(), shut, "Cancel did not put the squares back as they were");
-        }
-        finally
-        {
-            close();
-        }
+            assertEquals(session.directions().routesNotOpenBothWays(), shut, "Cancel did not put the squares back as they were");
+        });
     }
 
     /**
@@ -201,51 +173,35 @@ public class testTheAutonomyEditorsBulkDoors
     @Test
     public void testTheDiagramsMenuSavesAtOnceAfterYes() throws Exception
     {
-        needsADisplay();
-
-        try
+        onARailway("live-snapshot", false, () ->
         {
-            open("live-snapshot", false);
-
             Map<TileKey, List<RouteId>> shut = someSquaresAreShut();
 
             int count = shut.size();
 
-            List<String> asked = press(diagramBulkItem(count), message -> yes());
+            List<String> asked = pressAndAnswer(diagramBulkItem(count), message -> Answering.press(Questions.YES));
 
             assertEquals(asked, Collections.singletonList(I18n.f(
                 "autolayout.ui.confirmAllowEveryPathAtOnce" + I18n.countForm(count), count)),
                 "the diagram's question does not say the opening is saved at once");
 
-            assertEquals(readBack().routesNotOpenBothWays().size(), 0, "the files still have shut squares, so Yes was not"
+            assertEquals(readBack().directions().routesNotOpenBothWays().size(), 0, "the files still have shut squares, so Yes was not"
                 + " saved");
-        }
-        finally
-        {
-            close();
-        }
+        });
     }
 
     /** And a No on the diagram's menu leaves the files as they were. */
     @Test
     public void testTheDiagramsMenuLeavesTheFilesAfterNo() throws Exception
     {
-        needsADisplay();
-
-        try
+        onARailway("live-snapshot", false, () ->
         {
-            open("live-snapshot", false);
-
             Map<TileKey, List<RouteId>> shut = someSquaresAreShut();
 
-            press(diagramBulkItem(shut.size()), message -> no());
+            pressAndAnswer(diagramBulkItem(shut.size()), message -> Answering.press(Questions.NO));
 
-            assertEquals(readBack().routesNotOpenBothWays(), shut, "No on the diagram's menu changed the files");
-        }
-        finally
-        {
-            close();
-        }
+            assertEquals(readBack().directions().routesNotOpenBothWays(), shut, "No on the diagram's menu changed the files");
+        });
     }
 
     // ---------------------------------------------------------------- Pair with a Link
@@ -254,17 +210,14 @@ public class testTheAutonomyEditorsBulkDoors
      * Pair with a Link... lists every other link of the kind, and pairing with the one chosen makes the two partners of
      * each other, whatever either was paired with.
      *
-     * MUTATION: in `pairFromList`, pair with `candidates.get(0)` whichever is chosen, and the first listed is paired.
+     * MUTATION: in `pairFromList`, pair with `candidates.get(0)` whichever is chosen, and the first listed is paired.  Leave out
+     * `UiStyle.plain` there, and a name that looks like HTML is drawn as HTML (OB-765).
      */
     @Test
     public void testPairingWithTheLinkChosenFromTheList() throws Exception
     {
-        needsADisplay();
-
-        try
+        onARailway("live-snapshot", true, () ->
         {
-            open("live-snapshot", true);
-
             List<TileKey> links = linksOnTheRailway();
 
             TileKey from = links.get(0);
@@ -275,7 +228,7 @@ public class testTheAutonomyEditorsBulkDoors
 
             List<String> listed = new ArrayList<>();
 
-            press(tileItem(from, I18n.t("autosetup.ui.menuPairLink")), pickingFromTheList(chosen, listed));
+            pressAndAnswer(tileItem(from, I18n.t("autosetup.ui.menuPairLink")), pickingFromTheList(chosen, listed));
 
             assertEquals(listed.size(), others.size(), "the list does not offer each other link once: " + listed);
 
@@ -289,14 +242,8 @@ public class testTheAutonomyEditorsBulkDoors
             assertEquals(session.getStore().getPortalPartner(from), chosen, "the link is not paired with the one chosen");
             assertEquals(session.getStore().getPortalPartner(chosen), from, "a pairing is not mutual");
 
-            save();
-
-            assertEquals(readBack().getStore().getPortalPartner(from), chosen, "Save did not keep the pairing");
-        }
-        finally
-        {
-            close();
-        }
+            assertEquals(frozen.saveAndReadBack(editor).getStore().getPortalPartner(from), chosen, "Save did not keep the pairing");
+        });
     }
 
     /**
@@ -308,25 +255,17 @@ public class testTheAutonomyEditorsBulkDoors
     @Test
     public void testCancelingTheListPairsNothing() throws Exception
     {
-        needsADisplay();
-
-        try
+        onARailway("live-snapshot", true, () ->
         {
-            open("live-snapshot", true);
-
             List<TileKey> links = linksOnTheRailway();
 
             Map<TileKey, TileKey> before = partnersOf(links);
 
-            press(tileItem(links.get(0), I18n.t("autosetup.ui.menuPairLink")),
+            pressAndAnswer(tileItem(links.get(0), I18n.t("autosetup.ui.menuPairLink")),
                 message -> Answering.press(I18n.t("ui.cancel")));
 
             assertEquals(partnersOf(links), before, "Cancel changed who is paired with whom");
-        }
-        finally
-        {
-            close();
-        }
+        });
     }
 
     /**
@@ -337,12 +276,8 @@ public class testTheAutonomyEditorsBulkDoors
     @Test
     public void testATunnelIsOfferedOnlyTheOtherTunnelsOfItsPage() throws Exception
     {
-        needsADisplay();
-
-        try
+        onARailway("live-snapshot", true, () ->
         {
-            open("live-snapshot", true);
-
             List<TileKey> tunnels = new ArrayList<>();
 
             for (Map.Entry<TileKey, LayoutDiagramComponent> tile : session.getGraph().getTiles().entrySet())
@@ -359,7 +294,7 @@ public class testTheAutonomyEditorsBulkDoors
 
             List<String> listed = new ArrayList<>();
 
-            press(tileItem(from, I18n.t("autosetup.ui.menuPairLink")), pickingFromTheList(null, listed));
+            pressAndAnswer(tileItem(from, I18n.t("autosetup.ui.menuPairLink")), pickingFromTheList(null, listed));
 
             int onItsPage = 0;
 
@@ -370,11 +305,7 @@ public class testTheAutonomyEditorsBulkDoors
 
             assertEquals(listed.size(), onItsPage, "the tunnel is offered something other than the tunnels of its page: "
                 + listed);
-        }
-        finally
-        {
-            close();
-        }
+        });
     }
 
     // ---------------------------------------------------------------- Delete This Layout's Whole Autonomy Setup
@@ -389,183 +320,263 @@ public class testTheAutonomyEditorsBulkDoors
     @Test
     public void testDeleteEverythingAnsweredNoChangesNothing() throws Exception
     {
-        needsADisplay();
-
-        try
+        onARailway("single-switch", false, () ->
         {
-            open("single-switch", false);
-
             List<String> names = new ArrayList<>(session.getStore().getConfigurationNames());
 
             assertFalse(names.isEmpty(), "precondition: the railway has no configuration to delete");
 
-            model.parseAuto(session.buildConfiguration());
+            frozen.model.parseAuto(session.buildConfiguration());
 
             Object[] defaultWas = new Object[1];
 
-            List<String> asked = press(deleteItem(), message ->
+            List<String> asked = pressAndAnswer(deleteItem(), message ->
             {
                 defaultWas[0] = defaultOptionOfTheQuestionOnScreen();
 
-                return no();
+                return Answering.press(Questions.NO);
             });
 
             assertEquals(asked, Collections.singletonList(I18n.f("autosetup.ui.confirmDeleteSetup", names.size())),
                 "the delete did not ask, or asked something else");
 
-            assertEquals(String.valueOf(defaultWas[0]), String.valueOf(TrainControlUI.YES_NO_OPTS[1]),
+            assertEquals(String.valueOf(defaultWas[0]), String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]),
                 "the question's default answer is not No");
 
             assertSetupStands(names);
 
-            press(deleteItem(), message -> Answering.press("no such button, so the question is closed as its box does"));
+            pressAndAnswer(deleteItem(), message -> Answering.press("no such button, so the question is closed as its box does"));
 
             assertSetupStands(names);
-        }
-        finally
-        {
-            close();
-        }
+        });
     }
 
     /**
      * Yes removes the whole setup: no configuration is left in the store, the setup files and their folder are gone,
      * the running railway is dropped, and the track diagram's own files are untouched.
      *
-     * MUTATION: drop `session.getStore().deleteEverything()` from `deleteEverything`, and the files remain.
+     * MUTATION: drop `session.getStore().configurationFiles().deleteEverything()` from `deleteEverything`, and the files remain.
      */
     @Test
     public void testDeleteEverythingAnsweredYesLeavesAnEmptyStore() throws Exception
     {
-        needsADisplay();
-
-        try
+        onARailway("single-switch", false, () ->
         {
-            open("single-switch", false);
-
             List<String> names = new ArrayList<>(session.getStore().getConfigurationNames());
 
-            File autonomy = new File(sandbox.getFolder(), "config/autonomy");
+            File autonomy = new File(frozen.sandbox.getFolder(), "config/autonomy");
 
-            File page = new File(sandbox.getFolder(), "config/gleisbilder/1 - Junction.cs2");
+            File page = new File(frozen.sandbox.getFolder(), "config/gleisbilder/1 - Junction.cs2");
 
             long pageBytes = page.length();
 
             assertTrue(autonomy.isDirectory() && autonomy.list().length > 0, "precondition: the sandbox has no setup files");
 
-            model.parseAuto(session.buildConfiguration());
+            frozen.model.parseAuto(session.buildConfiguration());
 
-            assertTrue(model.hasAutoLayout(), "precondition: no railway is built from the setup");
+            assertTrue(frozen.model.hasAutoLayout(), "precondition: no railway is built from the setup");
 
-            press(deleteItem(), message -> yes());
+            pressAndAnswer(deleteItem(), message -> Answering.press(Questions.YES));
 
             Components.settle();
 
-            AutonomySession now = ui.getAutonomySession();
+            AutonomySession now = frozen.ui.getAutonomySession();
 
             assertTrue(now == null || now.getStore().getConfigurationNames().isEmpty(), "configurations remain in the store:"
                 + " " + (now == null ? "" : now.getStore().getConfigurationNames()));
 
             assertFalse(autonomy.isDirectory(), "the setup files are still in " + autonomy + ": "
-                + java.util.Arrays.toString(autonomy.list()));
+                + Arrays.toString(autonomy.list()));
 
-            assertFalse(model.hasAutoLayout(), "the railway built from the deleted setup is still there");
+            assertFalse(frozen.model.hasAutoLayout(), "the railway built from the deleted setup is still there");
 
             assertTrue(page.isFile() && page.length() == pageBytes, "the track diagram's page was touched");
 
             assertFalse(names.isEmpty(), "precondition: there was no configuration to delete");
-        }
-        finally
+        });
+    }
+
+    // ---------------------------------------------------------------- between two pages
+
+    /**
+     * While a page action is under way (OB-612) the panel's own controls write nothing and ask nothing, as a click on
+     * the diagram does not: a bulk item, an ordinary item and the Exclude Page box.  They work again once the action
+     * has failed, and where the user stayed for unsaved work.
+     *
+     * The action is the editor's own (`stepOutFor`), its work held by a latch: it ends where the claim calls `arriveOn`.
+     *
+     * MUTATION: drop `changingPage` from `refusedWhileRunning`, and the bulk item asks; drop it from `heldByARun`, and
+     * the box asks; drop the check from `saveButtonActionPerformed` or `reopenInAutonomyEditor`, and the window closes;
+     * drop `changingPage` from `hasUnsavedAutonomyWork`, and the action's change is asked about.
+     */
+    @Test
+    public void testNoControlWritesUntilAPageActionFails() throws Exception
+    {
+        onARailway("live-snapshot", true, () ->
         {
-            close();
-        }
+            int shut = someSquaresAreShut().size();
+
+            Map.Entry<TileKey, String> first = aTrain();
+
+            assertNothingWritesWhileAPageActionRuns(shut, first);
+
+            // It failed: the arrival a refused or failed action makes
+            arriveOn(null);
+
+            pressAndAnswer(removeItem(first), message -> null);
+
+            assertFalse(placed().containsKey(first.getKey()), "Remove does nothing after a page action that failed");
+
+            // The user stays for the unsaved removal, and the page action never starts
+            final CountDownLatch never = new CountDownLatch(1);
+
+            List<String> asked = asking(() -> editor.stepOutFor(never::countDown), message -> Answering.press(I18n.t("layout.ui.switchCancel")));
+
+            assertEquals(asked.size(), 1, "precondition: the unsaved removal was not asked about: " + asked);
+
+            assertEquals(pressAndAnswer(panel().getExcludePage(), message -> Answering.press(Questions.NO)),
+                Collections.singletonList(I18n.f("autosetup.ui.confirmExcludePage", PAGE)),
+                "Exclude Page is dead after a page action the user stayed out of");
+
+            assertEquals(never.getCount(), 1, "precondition: the page action ran though the user stayed");
+        });
+    }
+
+    /**
+     * The same until a page action brings another page: its Allow Every Path asks, and a Yes opens every square.
+     *
+     * MUTATION: never lower the latch `arriveAt` clears, and the question is not asked on the page arrived at.
+     */
+    @Test
+    public void testNoControlWritesUntilThePageArrives() throws Exception
+    {
+        onARailway("live-snapshot", true, () ->
+        {
+            int shut = someSquaresAreShut().size();
+
+            assertNothingWritesWhileAPageActionRuns(shut, aTrain());
+
+            arriveOn(frozen.model.getLayoutList().stream().filter(page -> !PAGE.equals(page)).findFirst().get());
+
+            assertEquals(pressAndAnswer(editorBulkItem(shut), message -> Answering.press(Questions.YES)).size(), 1, "Allow Every Path asks nothing on the"
+                + " page arrived at");
+
+            assertEquals(session.directions().routesNotOpenBothWays().size(), 0, "a Yes on the page arrived at opened"
+                + " nothing");
+        });
+    }
+
+    /** Starts a page action that does not end, and presses three controls made before it. */
+    private static void assertNothingWritesWhileAPageActionRuns(int shut, Map.Entry<TileKey, String> train) throws Exception
+    {
+        AbstractButton bulk = editorBulkItem(shut);
+        AbstractButton remove = removeItem(train);
+        AbstractButton exclude = panel().getExcludePage();
+
+        final CountDownLatch underWay = new CountDownLatch(1);
+
+        // The action writes the setup, as Combine Linked Pages does
+        SwingUtilities.invokeLater(() -> editor.stepOutFor(() ->
+        {
+            session.lengths().setTileLength(train.getKey(), session.getStore().getTileLength(train.getKey()) + 3);
+            underWay.countDown();
+        }));
+
+        assertTrue(underWay.await(15, TimeUnit.SECONDS), "precondition: the page action never ran");
+
+        assertEquals(pressAndAnswer(bulk, message -> Answering.press(Questions.YES)), Collections.emptyList(), "a bulk question was asked between pages");
+
+        assertEquals(session.directions().routesNotOpenBothWays().size(), shut, "Allow Every Path wrote between pages");
+
+        pressAndAnswer(remove, message -> null);
+
+        assertEquals(placed().get(train.getKey()), train.getValue(), "Remove wrote between pages");
+
+        assertEquals(pressAndAnswer(exclude, message -> Answering.press(Questions.YES)), Collections.emptyList(), "Exclude Page asked between pages");
+
+        assertFalse(exclude.isSelected() || session.getStore().getExcludedPages().contains(PAGE),
+            "Exclude Page was taken between pages");
+
+        // And the two ways to close the window that a page action must not be left by: Save, and a finding elsewhere
+        pressAndAnswer(EditorWindow.part(editor, "saveButton"), message -> null);
+
+        assertTrue(editor.isDisplayable(), "Save closed the editor between pages");
+
+        assertEquals(asking(() -> editor.jumpToSquare(train.getKey()), message -> null), Collections.emptyList(),
+            "the page action's own change was offered to be discarded");
+
+        assertTrue(editor.isDisplayable(), "a jump to a square closed the editor between pages");
+    }
+
+    /** Ends the page action under way as its work does, and waits for the editor to show the page in its setup. */
+    private static void arriveOn(String page) throws Exception
+    {
+        final Object leaving = panel();
+
+        editor.arriveOn(page);
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> editor.isAutonomyMode()
+            && panel() != leaving), 15000), "the editor never arrived");
+
+        Components.settle();
+    }
+
+    private static Map<TileKey, String> placed()
+    {
+        return Components.onTheEventThread(() -> new LinkedHashMap<>(session.trains().placementsAutonomyWillWrite()));
+    }
+
+    private static Map.Entry<TileKey, String> aTrain()
+    {
+        assertFalse(placed().isEmpty(), "precondition: no train stands on the railway");
+
+        return placed().entrySet().iterator().next();
+    }
+
+    private static AbstractButton removeItem(Map.Entry<TileKey, String> train) throws Exception
+    {
+        return tileItem(train.getKey(), I18n.f("layout.ui.menuRemoveLocomotive", train.getValue()));
     }
 
     // ---------------------------------------------------------------- the railway
 
-    private static void needsADisplay()
+    /**
+     * A claim on a railway of its own: a sandboxed copy of the scenario with the window's setup open, and the editor on
+     * the main page where asked; all of it closed whatever the claim does.
+     */
+    private static void onARailway(String scenario, boolean withEditor, Components.Action claim) throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the autonomy editor needs a display");
-    }
+        frozen = FrozenEditor.window(scenario);
 
-    /** A sandboxed copy of a scenario with the window's setup open, and the editor on the main page where asked. */
-    private static void open(String scenario, boolean withEditor) throws Exception
-    {
-        // Inside a try, so a failure part way through puts the layout preference back (OB-111).
         try
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor(scenario));
-
-            model = support.TestStation.simulatedInDebug();
-
-            SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
-
-            ui.setViewListener(model, new CountDownLatch(1));
-
-            session = ui.getAutonomySession();
-
-            assertTrue(session != null && session.getStore().getActiveConfiguration() != null,
-                "precondition: " + scenario + " opened with no autonomy configuration");
+            session = frozen.sessionOrFail("precondition: " + scenario + " opened with no autonomy configuration");
 
             if ("live-snapshot".equals(scenario)) shutTwoStraights();
 
-            if (!withEditor) return;
+            if (withEditor) editor = frozen.editorOn(PAGE);
 
-            final LayoutDiagram page = model.getLayout(PAGE);
-
-            assertNotNull(page, "precondition: no page " + PAGE);
-
-            editor = Components.onTheEventThread(() ->
-            {
-                LayoutEditor built = new LayoutEditor(page, 30, ui, 0);
-
-                built.render();
-                built.setAutonomyMode(session);
-
-                return built;
-            });
-
-            Components.settle();
-        }
-        catch (Throwable failed)
-        {
-            close();
-
-            throw failed;
-        }
-    }
-
-    private static void close() throws Exception
-    {
-        try
-        {
-            if (editor != null)
-            {
-                final LayoutEditor closing = editor;
-
-                SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
-
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
-
-            if (model != null) model.stop();
+            claim.run();
         }
         finally
         {
-            editor = null;
-            ui = null;
-            model = null;
-            session = null;
+            try
+            {
+                if (editor != null) Components.run(editor::dispose);
+            }
+            finally
+            {
+                editor = null;
+                session = null;
 
-            if (sandbox != null) sandbox.close();
-
-            sandbox = null;
+                frozen.close();
+            }
         }
+    }
+
+    private static AutonomyEditorPanel panel()
+    {
+        return AutonomyEditorPanel.of(editor);
     }
 
     /**
@@ -584,8 +595,8 @@ public class testTheAutonomyEditorsBulkDoors
 
         assertTrue(straights.size() >= 2, "precondition: the main page has no two straights to shut");
 
-        session.setDirection(Collections.singleton(straights.get(0)), Direction.NONE);
-        session.setDirection(Collections.singleton(straights.get(1)), Direction.TOWARD_B);
+        session.directions().setDirection(Collections.singleton(straights.get(0)), Direction.NONE);
+        session.directions().setDirection(Collections.singleton(straights.get(1)), Direction.TOWARD_B);
 
         session.save();
     }
@@ -593,7 +604,7 @@ public class testTheAutonomyEditorsBulkDoors
     /** The squares that are one-way or closed now, which are at least the two made so. */
     private static Map<TileKey, List<RouteId>> someSquaresAreShut()
     {
-        Map<TileKey, List<RouteId>> shut = Components.onTheEventThread(() -> session.routesNotOpenBothWays());
+        Map<TileKey, List<RouteId>> shut = Components.onTheEventThread(() -> session.directions().routesNotOpenBothWays());
 
         assertTrue(shut.size() >= 2, "precondition: nothing is shut, so Allow Every Path has nothing to open");
 
@@ -603,36 +614,21 @@ public class testTheAutonomyEditorsBulkDoors
     /** The setup read back from the files, as a restart reads it. */
     private static AutonomySession readBack() throws Exception
     {
-        AutonomySession reread = new AutonomySession(sandbox.getFolder());
+        AutonomySession reread = new AutonomySession(frozen.sandbox.getFolder());
 
-        reread.open(support.LayoutSandbox.wiredPages(model));
+        reread.open(LayoutSandbox.wiredPages(frozen.model));
 
         return reread;
-    }
-
-    /** The editor's Save, pressed. */
-    private static void save() throws Exception
-    {
-        press(Components.withText(editor, I18n.t("layout.ui.saveChanges")), message -> null);
     }
 
     // ---------------------------------------------------------------- the menus
 
     /** Bulk Tools' Allow Every Path as the editor builds it, for this many shut squares. */
-    private static AbstractButton editorBulkItem(int count) throws Exception
+    private static AbstractButton editorBulkItem(int count)
     {
-        return editorBulkItem(count, true);
-    }
+        AbstractButton item = AutonomyPanel.bulkItem(panel(), I18n.f("autolayout.ui.menuAllowEveryPath", count));
 
-    private static AbstractButton editorBulkItem(int count, boolean mustBeOn) throws Exception
-    {
-        JMenu bulk = Components.onTheEventThread(() -> editor.getAutonomyPanel().buildBulkMenuForTest());
-
-        AbstractButton item = Components.withText(bulk, I18n.f("autolayout.ui.menuAllowEveryPath", count));
-
-        assertNotNull(item, "Bulk Tools has no \"" + I18n.f("autolayout.ui.menuAllowEveryPath", count) + "\"");
-
-        if (mustBeOn) assertTrue(item.isEnabled(), "Allow Every Path is greyed: " + item.getToolTipText());
+        assertTrue(item.isEnabled(), "Allow Every Path is greyed: " + item.getToolTipText());
 
         return item;
     }
@@ -642,7 +638,7 @@ public class testTheAutonomyEditorsBulkDoors
     {
         TileKey square = session.getGraph().getTiles().keySet().iterator().next();
 
-        javax.swing.JPopupMenu menu = Components.onTheEventThread(() -> ui.buildAutonomyTileMenu(square));
+        JPopupMenu menu = Components.onTheEventThread(() -> frozen.ui.buildAutonomyTileMenu(square));
 
         assertNotNull(menu, "precondition: the diagram offers no menu on " + square);
 
@@ -656,7 +652,7 @@ public class testTheAutonomyEditorsBulkDoors
     /** An item of a square's right-click menu in the editor. */
     private static AbstractButton tileItem(final TileKey square, String text) throws Exception
     {
-        javax.swing.JPopupMenu menu = Components.onTheEventThread(() -> editor.getAutonomyPanel().buildTileMenu(square, null));
+        JPopupMenu menu = AutonomyPanel.menuOn(panel(), square);
 
         assertNotNull(menu, "precondition: " + square + " has no menu");
 
@@ -670,15 +666,13 @@ public class testTheAutonomyEditorsBulkDoors
     /** The Autonomy menu's delete item, in the menu opened as the user opens it. */
     private static AbstractButton deleteItem() throws Exception
     {
-        final JMenu menu = (JMenu) Reflect.get(TrainControlUI.class, ui, "autonomyMenu");
+        final JMenu menu = MainWindow.part(frozen.ui, "autonomyMenu");
 
         assertNotNull(menu, "precondition: the window has no Autonomy menu");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
-            for (javax.swing.event.MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
-
-            return null;
+            for (MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
         });
 
         AbstractButton item = Components.withText(menu, I18n.t("autosetup.ui.menuDeleteSetup"));
@@ -690,18 +684,8 @@ public class testTheAutonomyEditorsBulkDoors
 
     // ---------------------------------------------------------------- the questions
 
-    private static Answering.Answer yes()
-    {
-        return Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[0]));
-    }
-
-    private static Answering.Answer no()
-    {
-        return Answering.press(String.valueOf(TrainControlUI.YES_NO_OPTS[1]));
-    }
-
-    /** Presses the item, answers each question by the rule, and returns what was asked once the click has finished. */
-    private static List<String> press(AbstractButton item, Function<String, Answering.Answer> rule) throws Exception
+    /** Something done on the event thread, its questions answered by the rule; what they were, once it is done. */
+    private static List<String> asking(Runnable gesture, Function<String, Answering.Answer> rule) throws Exception
     {
         final CountDownLatch done = new CountDownLatch(1);
 
@@ -711,7 +695,7 @@ public class testTheAutonomyEditorsBulkDoors
             {
                 try
                 {
-                    item.doClick();
+                    gesture.run();
                 }
                 finally
                 {
@@ -719,8 +703,8 @@ public class testTheAutonomyEditorsBulkDoors
                 }
             });
 
-            assertTrue(done.await(30, java.util.concurrent.TimeUnit.SECONDS), "\"" + item.getText() + "\" did not finish;"
-                + " it asked " + answering.asked());
+            assertTrue(done.await(30, TimeUnit.SECONDS), "the gesture did not finish; it asked "
+                + answering.asked());
 
             Components.settle();
 
@@ -733,7 +717,7 @@ public class testTheAutonomyEditorsBulkDoors
     {
         return Components.onTheEventThread(() ->
         {
-            for (java.awt.Window window : java.awt.Window.getWindows())
+            for (Window window : Window.getWindows())
             {
                 if (!window.isShowing()) continue;
 
@@ -754,9 +738,9 @@ public class testTheAutonomyEditorsBulkDoors
     {
         return message ->
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
-                for (java.awt.Window window : java.awt.Window.getWindows())
+                for (Window window : Window.getWindows())
                 {
                     if (!window.isShowing()) continue;
 
@@ -769,6 +753,7 @@ public class testTheAutonomyEditorsBulkDoors
 
                     if (box == null) continue;
 
+                    if (((javax.swing.JComponent) box.getRenderer()).getClientProperty("html.disable") == null) listed.add("drawn as HTML");
                     for (int at = 0; at < box.getItemCount(); at++)
                     {
                         listed.add(box.getItemAt(at));
@@ -776,8 +761,6 @@ public class testTheAutonomyEditorsBulkDoors
                         if (wanted != null && box.getItemAt(at).contains(wanted.toString())) box.setSelectedIndex(at);
                     }
                 }
-
-                return null;
             });
 
             return Answering.pressAt(0);
@@ -845,10 +828,10 @@ public class testTheAutonomyEditorsBulkDoors
     {
         assertEquals(session.getStore().getConfigurationNames(), names, "the configurations changed");
 
-        assertSame(ui.getAutonomySession(), session, "the window dropped its setup");
+        assertSame(frozen.ui.getAutonomySession(), session, "the window dropped its setup");
 
-        assertTrue(new File(sandbox.getFolder(), "config/autonomy/setup.json").isFile(), "the setup file is gone");
+        assertTrue(new File(frozen.sandbox.getFolder(), "config/autonomy/setup.json").isFile(), "the setup file is gone");
 
-        assertTrue(model.hasAutoLayout(), "the railway built from the setup is gone");
+        assertTrue(frozen.model.hasAutoLayout(), "the railway built from the setup is gone");
     }
 }

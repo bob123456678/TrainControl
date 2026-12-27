@@ -1,24 +1,17 @@
 package regression;
 
-import java.io.File;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.util.ArrayList;
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.LayoutLabel;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import support.Display;
-import support.Teardown;
+import org.traincontrol.gui.layout.LayoutLabel;
 
 /**
  * MT-334 - changing one pathing arrow repaints the arrows, not every tile on the page (OB-185).  The panel's light
@@ -41,14 +34,8 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testTheDiagramIsNotRebuiltForAnArrow
+public class testTheDiagramIsNotRebuiltForAnArrow extends support.FrozenWindowTest
 {
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static support.LayoutSandbox sandbox;
-    private static AutonomySession session;
-    private static LayoutEditor editor;
-
     private static final String PAGE = "1 - Main";
 
     /** A piece of plain track with exactly one route through it - what `cycle` acts on. */
@@ -67,17 +54,10 @@ public class testTheDiagramIsNotRebuiltForAnArrow
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the editor's grid needs a display");
-
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111, `test/layouts/live-snapshot`): the SHAPE is what
         // this class is about; where his trains stand, how long they are and which side they came in by are not.
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = frozen.sessionOrFail("no autonomy configuration, so there are no arrows to change");
+        use(support.FrozenEditor.window("live-snapshot"),
+            "no autonomy configuration, so there are no arrows to change");
 
         final LayoutDiagram page = frozen.pageOrFail(PAGE);
 
@@ -85,11 +65,11 @@ public class testTheDiagramIsNotRebuiltForAnArrow
 
         if (track == null) throw new AssertionError("no single-route track square on " + PAGE);
 
-        route = session.getRoutes(track).keySet().iterator().next();
+        route = session.directions().getRoutes(track).keySet().iterator().next();
 
         editor = frozen.render(page, true);
 
-        settle();
+        settleTheTiles();
 
         tilesBefore = tilesOf(editor);
 
@@ -98,20 +78,14 @@ public class testTheDiagramIsNotRebuiltForAnArrow
         // THE PRODUCTION DOOR: what LayoutEditor.receiveClickEvent calls when a square is left-clicked in autonomy
         // mode, with no tool selected.
         javax.swing.SwingUtilities.invokeAndWait(() ->
-            editor.getAutonomyPanel().tileClicked(track, page.getComponent(track.getX(),
+            AutonomyEditorPanel.of(editor).tileClicked(track, page.getComponent(track.getX(),
                 track.getY()), false));
 
-        settle();
+        settleTheTiles();
 
         after = session.getGraph().getDirection(track, route);
 
         tilesAfter = tilesOf(editor);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        Teardown.close(sandbox, model, editor, ui);
     }
 
     /**
@@ -163,11 +137,11 @@ public class testTheDiagramIsNotRebuiltForAnArrow
         TileKey from = null;
         TileKey to = null;
 
-        for (java.util.Map.Entry<TileKey, TileKey> caption : session.getCaptions().entrySet())
+        for (java.util.Map.Entry<TileKey, TileKey> caption : session.captions().getCaptions().entrySet())
         {
             if (!PAGE.equals(caption.getKey().getPage())) continue;
 
-            TileKey free = freeNeighbour(page, caption.getKey());
+            TileKey free = freeNeighbor(page, caption.getKey());
 
             if (free == null) continue;
 
@@ -187,12 +161,12 @@ public class testTheDiagramIsNotRebuiltForAnArrow
         final boolean[] moved = new boolean[1];
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
-            moved[0] = editor.getAutonomyPanel().moveCaption(moveFrom, moveTo,
+            moved[0] = AutonomyEditorPanel.of(editor).moveCaption(moveFrom, moveTo,
                 page.getComponent(moveTo.getX(), moveTo.getY())));
 
         assertTrue(moved[0], "the caption would not move, so this control tested nothing");
 
-        settle();
+        settleTheTiles();
 
         List<LayoutLabel> now = tilesOf(editor);
 
@@ -229,36 +203,9 @@ public class testTheDiagramIsNotRebuiltForAnArrow
 
             if (org.traincontrol.automationui.TilePorts.hasPortal(here.getType())) continue;
 
-            if (session.getRoutes(tile).size() != 1) continue;
+            if (session.directions().getRoutes(tile).size() != 1) continue;
 
             return tile;
-        }
-
-        return null;
-    }
-
-    /**
-     * A square beside this one that is inside the page, empty, and carries no caption.
-     */
-    private static TileKey freeNeighbour(LayoutDiagram page, TileKey tile)
-    {
-        int[][] around = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-
-        for (int[] step : around)
-        {
-            int x = tile.getX() + step[0];
-            int y = tile.getY() + step[1];
-
-            if (x < page.getMinx() || x > page.getMaxx()) continue;
-            if (y < page.getMiny() || y > page.getMaxy()) continue;
-
-            if (page.getComponent(x, y) != null) continue;
-
-            TileKey at = new TileKey(tile.getPage(), x, y);
-
-            if (session.getCaptionTarget(at) != null) continue;
-
-            return at;
         }
 
         return null;
@@ -269,40 +216,8 @@ public class testTheDiagramIsNotRebuiltForAnArrow
      * puts an empty label along its last row and column, on no square, and a rebuild replaces them like everything
      * else.
      */
-    private static List<LayoutLabel> tilesOf(final LayoutEditor window) throws Exception
+    private static List<LayoutLabel> tilesOf(final LayoutEditor window)
     {
-        final List<LayoutLabel> out = new ArrayList<>();
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> collect(window.getContentPane(), out));
-
-        return out;
-    }
-
-    private static void collect(java.awt.Container container, List<LayoutLabel> into)
-    {
-        for (java.awt.Component child : container.getComponents())
-        {
-            if (child instanceof LayoutLabel && !((LayoutLabel) child).isSpacer())
-            {
-                into.add((LayoutLabel) child);
-            }
-
-            if (child instanceof java.awt.Container) collect((java.awt.Container) child, into);
-        }
-    }
-
-    private static void settle() throws Exception
-    {
-        final java.util.concurrent.CountDownLatch settled =
-            new java.util.concurrent.CountDownLatch(1);
-
-        ui.whenTilesSettled(() -> settled.countDown());
-
-        settled.await(30, java.util.concurrent.TimeUnit.SECONDS);
-
-        // Twice: the light door posts its running-layout rebuild one event later, and the heavy one
-        // posts the annotation refresh behind the grid it has just built.
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        return support.Components.all(window.getContentPane(), LayoutLabel.class, label -> !label.isSpacer());
     }
 }

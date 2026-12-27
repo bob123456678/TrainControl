@@ -20,8 +20,8 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySetup;
+import org.traincontrol.automationui.SetupGuards;
 import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Accessory;
@@ -106,7 +106,7 @@ public class testAutonomySetupThroughTheStation
     /**
      * A locomotive the database lacks is refused by name, and an unknown station likewise.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.isLocomotive`, answer true and the unknown train is taken.
+     * MUTATION: in `MarklinControlStation.StationHost.isLocomotive`, answer true and the unknown train is taken.
      */
     @Test
     public void testAnUnknownLocomotiveOrStationIsRefused() throws Exception
@@ -165,7 +165,7 @@ public class testAutonomySetupThroughTheStation
     /**
      * Guards added by address survive a save and a reload, the bare address as MM2 and the DCC one as DCC.
      *
-     * MUTATION: in `AutonomySession.addGuard`, skip `setGuards` and the reload has neither guard.
+     * MUTATION: in `SetupGuards.addGuard`, skip `setGuards` and the reload has neither guard.
      */
     @Test
     public void testAGuardSurvivesASaveAndAReload() throws Exception
@@ -185,7 +185,7 @@ public class testAutonomySetupThroughTheStation
     /**
      * A guard comes off by its address, once; Clear empties the other list.
      *
-     * MUTATION: in `AutonomySession.removeGuard`, match the very guard (`g -> g == guard`) and the address finds none.
+     * MUTATION: in `SetupGuards.removeGuard`, match the very guard (`g -> g == guard`) and the address finds none.
      */
     @Test
     public void testAGuardComesOffByItsAddress() throws Exception
@@ -314,7 +314,7 @@ public class testAutonomySetupThroughTheStation
         {
             for (LayoutDiagramComponent each : station.getLayout(page).getAll())
             {
-                if (AutonomySession.isPairableSignal(each) && each.getAddress() > 0)
+                if (SetupGuards.isPairableSignal(each) && each.getAddress() > 0)
                 {
                     int was = each.getAddress();
                     Accessory.accessoryDecoderType protocol = each.getProtocol();
@@ -389,7 +389,7 @@ public class testAutonomySetupThroughTheStation
     /**
      * A switch that is only in the accessory list, drawn on no page, is a guard with no warning (MT-1158).
      *
-     * MUTATION: in `AutonomySession.isSwitchAddress`, answer true for a listed switch, and a warning is logged.
+     * MUTATION: in `SetupGuards.isSwitchAddress`, answer true for a listed switch, and a warning is logged.
      */
     @Test
     public void testAListedSwitchDrawnNowhereIsNoWarning() throws Exception
@@ -413,7 +413,7 @@ public class testAutonomySetupThroughTheStation
      * A renamed station is found by its new name after a save and a reload, the old name is gone, and its caption
      * follows it, as captions point at the square.
      *
-     * MUTATION: in `AutonomySession.setPointName`, skip `store.setPointName` and the new name is unknown.
+     * MUTATION: in `SetupStations.setPointName`, skip `store.setPointName` and the new name is unknown.
      */
     @Test
     public void testARenameSurvivesASaveAndAReload() throws Exception
@@ -616,7 +616,7 @@ public class testAutonomySetupThroughTheStation
     }
 
     /**
-     * Export first saves the program's unsaved changes, as `save` does: a setting, and then an Unavailable while
+     * Export first saves the program's unsaved changes, as `save` does: a setting, and then a Closed while occupied
      * occupied list, each written alone and not saved, are on disk after an Export.
      *
      * MUTATION: in `AutonomySetup.putGlobal`, skip `s.touched()` and a setup read again has the old speed.
@@ -644,7 +644,7 @@ public class testAutonomySetupThroughTheStation
             c.setUnavailableWhileOccupied(wanted);
             setup.exportConfiguration(inUse, file);
             assertTrue(station.getAutonomySetup().station("BottomMainC").getUnavailableWhileOccupied()
-                .contains("BottomCrossover"), "Export did not save the Unavailable while occupied list");
+                .contains("BottomCrossover"), "Export did not save the Closed while occupied list");
         }
         finally
         {
@@ -866,7 +866,7 @@ public class testAutonomySetupThroughTheStation
      * Without a window, pausing a train pauses it and records it in the setup, saved at once; setting it going undoes
      * both.
      *
-     * MUTATION: in `MarklinControlStation.SetupHost.setActive`, record the setup alone without a window and the train
+     * MUTATION: in `MarklinControlStation.StationHost.setActive`, record the setup alone without a window and the train
      * itself is not paused.
      */
     @Test
@@ -949,7 +949,7 @@ public class testAutonomySetupThroughTheStation
     @Test
     public void testEverySettingTheEditorShowsHasAGetterAndASetter() throws Exception
     {
-        String window = source("src/org/traincontrol/gui/autonomyeditor/StationSettingsWindow.java");
+        String window = source("src/org/traincontrol/gui/autonomyeditor/StationSettingsForm.java");
         Set<String> rows = new LinkedHashSet<>();
         Matcher labels = Pattern.compile("\\b(?:rowOf|typedRow|numberRow)\\(\"([\\w.]+)\"").matcher(window);
         while (labels.find()) rows.add(labels.group(1));
@@ -971,7 +971,7 @@ public class testAutonomySetupThroughTheStation
             if (pair == null || !station.containsAll(Arrays.asList(pair).subList(1, pair.length))) missing.add(row);
         }
 
-        String tab = source("src/org/traincontrol/gui/AutonomySettingsTab.java");
+        String tab = source("src/org/traincontrol/gui/autonomy/AutonomySettingsTab.java");
         Set<String> facade = named(AutonomySetup.class);
         Matcher setters = Pattern.compile("(?:getAutoLayout\\(\\)\\s*\\.|-> auto\\.|Layout::)set(\\w+)\\b").matcher(tab);
         int seen = 0;

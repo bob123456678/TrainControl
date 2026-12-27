@@ -31,7 +31,7 @@ public class testTheDestinationDoorsAgree
         // Each door is the method that gathers the destinations it offers, found wherever it is.
         final String[][] doors =
         {
-            {"private static PathOptions gatherPathOptions(TrainControlUI ui, Point current)", "the track diagram menu"},
+            {"private static PathOptions gatherPathOptions(Main ui, Point current)", "the track diagram menu"},
             {"private List<List<Edge>> whatTheOperatorMayChoose(List<List<Edge>> paths)", "the Locomotive commands tab"},
         };
 
@@ -63,7 +63,7 @@ public class testTheDestinationDoorsAgree
     @Test
     public void testTheEllipsisMeansTheListWasCutShort() throws Exception
     {
-        Class<?> menu = Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu");
+        Class<?> menu = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
 
         Method rule = Reflect.method(menu, "theListWasCutShort", int.class, int.class, int.class);
 
@@ -97,7 +97,7 @@ public class testTheDestinationDoorsAgree
             + " destinations at all kept showing it after the rule was corrected");
 
         // AND THE NUMBER THAT CAUSED IT IS GONE.
-        Class<?> options = Class.forName("org.traincontrol.gui.DiagramAutonomyContextMenu$PathOptions");
+        Class<?> options = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu$PathOptions");
 
         for (java.lang.reflect.Field field : options.getDeclaredFields())
         {
@@ -112,7 +112,7 @@ public class testTheDestinationDoorsAgree
     }
 
     /**
-     * Every why-window names the tier it asks (OB-225), and the two doors, the locomotive list and Why not Moving?, ask
+     * Every why-window names the tier it asks (OB-225), and the two doors, the locomotive list and Why Not Moving?, ask
      * both through `DestinationTable` (FR-221).  A source census over every file of the program, so a door added later is
      * counted without being listed; each tier's answers are tested where they live (`core.testWhyStuck`).
      *

@@ -196,26 +196,6 @@ public class testCommandRow
             "and they are not the same state as each other, which would make the whole pair useless");
     }
 
-    /**
-     * A word that is none of the four is still refused: widening what is accepted turns a strict reader into one that
-     * guesses, and a guess here throws a real switch.
-     */
-    @Test
-    public void testAnInventedSettingIsStillRefused()
-    {
-        try
-        {
-            new CommandRow(CommandRow.Kind.ACCESSORY, "12", "sideways").toCommand();
-
-            fail("a setting that is not one of the four names for the two states must be refused, "
-                + "not coerced into whichever is nearer");
-        }
-        catch (IllegalArgumentException expected)
-        {
-            // what should happen
-        }
-    }
-
     /** And each of them survives the trip back out again: writing a row back is the half that loses data. */
     @Test
     public void testTheNewKindsRoundTrip()

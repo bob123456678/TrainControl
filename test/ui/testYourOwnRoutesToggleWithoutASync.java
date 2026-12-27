@@ -1,7 +1,6 @@
 package ui;
 
 import java.util.ArrayList;
-import java.util.function.BooleanSupplier;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
@@ -50,8 +49,7 @@ public class testYourOwnRoutesToggleWithoutASync
         model = init(null, true, false, false, true);
 
         SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
-
-        ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+        support.SandboxedWindow.wire(ui, model);
     }
 
     @AfterClass(alwaysRun = true)

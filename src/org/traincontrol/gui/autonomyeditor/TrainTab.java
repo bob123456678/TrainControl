@@ -22,13 +22,12 @@ import javax.swing.JToggleButton;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.InfoMark;
-import org.traincontrol.gui.LocomotiveSettingsWindow;
-import org.traincontrol.gui.TailCrossedPrompt;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
+import org.traincontrol.gui.autonomy.TailCrossedPrompt;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.widgets.RowIcons;
-import org.traincontrol.gui.widgets.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**
@@ -177,7 +176,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
         if (standing != null && !names.contains(standing)) names.add(1, standing);
 
         leftOut = standing == null || station ? editor.trainsLeftOut(tile) : java.util.Collections.<String>emptyList();
-        if (!leftOut.isEmpty()) names.add(I18n.t("autosetup.ui.trainsForAnother"));
+        StationWindowBase.endWithAnother(names, leftOut);
 
         train.setModel(new DefaultComboBoxModel<>(names.toArray(new String[0])));
         train.setSelectedItem(standing == null ? names.get(0) : standing);
@@ -188,7 +187,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
 
         Locomotive model = train(standing);
 
-        boolean going = standing != null && !editor.isPaused(standing, editor.session.getPausedLocomotives());
+        boolean going = standing != null && !editor.bulk.isPaused(standing, editor.session.fold().getPausedLocomotives());
 
         active.setSelected(going);
 
@@ -221,14 +220,14 @@ final class TrainTab extends StationWindowBase.RoomyPanel
     /** Whether Active pauses the train alone: in the track diagram's window, when the main window's rule says so. */
     private boolean pausesAlone()
     {
-        TrainControlUI main = editor.parentWindow();
+        AutonomyEditorPanel.Main main = editor.parentWindow();
 
         return editor.menuOnly && main != null && main.isActivePausesAlone();
     }
 
     private Locomotive train(String name)
     {
-        TrainControlUI main = editor.parentWindow();
+        AutonomyEditorPanel.Main main = editor.parentWindow();
 
         return name == null || main == null || main.getModel() == null ? null : main.getModel().getLocByName(name);
     }
@@ -259,7 +258,8 @@ final class TrainTab extends StationWindowBase.RoomyPanel
             {
                 facing.add(choice("train.facing." + side.name(), I18n.t("autosetup.ui.facing" + side.name()), group,
                     facts.isTicked(side), !readOnly && facts.facings.size() > 1,
-                    () -> editor.tileMenus.chooseFacing(window.tile, side)));
+                    // Said whatever was written, as `AutonomyEditorPanel.radio` does
+                    () -> { editor.tileMenus.chooseFacing(window.tile, side); editor.placementChanged(null); }));
             }
         }
         else
@@ -301,7 +301,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
             ArrivalSidePrompt.labelFor(facts.recordedButGone)), new ButtonGroup(), true,
             false, null);
 
-        gone.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.hintArrivedFromNotOnTrack")));
+        gone.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintArrivedFromNotOnTrack")));
 
         arrived.add(gone);
     }
@@ -387,7 +387,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
             return;
         }
 
-        if (at == train.getItemCount() - 1 && !leftOut.isEmpty())
+        if (StationWindowBase.anotherShown(train, leftOut))
         {
             // Asked after the refusals; Cancel places nothing, and the reload puts the list back
             window.actAlone(this::placeAnother);
@@ -402,22 +402,19 @@ final class TrainTab extends StationWindowBase.RoomyPanel
     /** Another Locomotive...: the picker, with Find, over the window; the choice is placed as the list's would be. */
     private void placeAnother()
     {
-        List<String> picked = new LocomotivePicker("train.another", true).group(null, leftOut).sortedAsRead()
-            .caretInFind().askOver(window, I18n.t("autosetup.ui.trainsForAnotherTitle"));
-        // A run may have begun while the modal picker was open
-        if (picked == null || picked.isEmpty() || window.refused()) return;
-        editor.placeLocomotive(window.tile, picked.get(0));
+        String picked = window.pickAnother("train.another", leftOut, picker -> picker);
+        if (picked != null) editor.placeLocomotive(window.tile, picked);
     }
 
     private void pressSettings()
     {
-        TrainControlUI main = editor.parentWindow();
+        AutonomyEditorPanel.Main main = editor.parentWindow();
 
         Locomotive model = train(editor.tileMenus.trainStanding(window.tile));
 
         if (main == null || model == null) return;
 
-        main.pressFromWindow(window, () -> main.openLocomotiveSettings(model, LocomotiveSettingsWindow.Tab.AUTONOMY, null));
+        main.pressFromWindow(window, () -> main.openLocomotiveAutonomySettings(model));
     }
 
     private void pressActive()
@@ -437,7 +434,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
         }
         else
         {
-            window.act(() -> { editor.setActive(standing, on); return true; });
+            window.act(() -> { editor.setActive(standing, on); editor.refresh(); return true; });
         }
 
         window.reload();

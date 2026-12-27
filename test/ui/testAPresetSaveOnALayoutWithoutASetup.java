@@ -17,9 +17,9 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Components;
 import support.Keys;
+import support.MainWindow;
 import support.Mouse;
 import support.SettingsWindow;
-import support.WindowField;
 
 /**
  * Save Current Speed as Preset writes the setup's copy of the train too (MT-912); on a layout with no autonomy setup
@@ -50,7 +50,7 @@ public class testAPresetSaveOnALayoutWithoutASetup
         fixture.forget(NAME);
 
         loc = model.newMFXLocomotive(NAME, 3601);
-        key = SettingsWindow.showOnKeyA(ui, loc);
+        key = MainWindow.showOnKeyA(ui, loc);
     }
 
     @AfterClass(alwaysRun = true)
@@ -60,7 +60,7 @@ public class testAPresetSaveOnALayoutWithoutASetup
         {
             if (fixture != null)
             {
-                SettingsWindow.power(ui, model, false);
+                MainWindow.power(ui, model, false);
                 fixture.forget(NAME);
                 fixture.shutDown();
             }
@@ -89,7 +89,7 @@ public class testAPresetSaveOnALayoutWithoutASetup
 
         for (boolean moving : new boolean[] { true, false })
         {
-            SettingsWindow.power(ui, model, moving);
+            MainWindow.power(ui, model, moving);
 
             try
             {
@@ -106,7 +106,7 @@ public class testAPresetSaveOnALayoutWithoutASetup
 
                 final int altU = speed;
 
-                Keys.press(WindowField.<Component>of(ui, "KeyboardTab"), KeyEvent.VK_U, InputEvent.ALT_DOWN_MASK);
+                Keys.press(MainWindow.<Component>part(ui, "KeyboardTab"), KeyEvent.VK_U, InputEvent.ALT_DOWN_MASK);
 
                 assertTrue(Components.waitFor(() -> loc.getPreferredSpeed() == altU, WAIT), "Alt+U did not save the speed");
 
@@ -118,7 +118,7 @@ public class testAPresetSaveOnALayoutWithoutASetup
             {
                 loc.setSpeed(0);
 
-                SettingsWindow.power(ui, model, false);
+                MainWindow.power(ui, model, false);
             }
         }
     }

@@ -5,7 +5,7 @@ import java.awt.Point;
 import java.awt.image.BufferedImage;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.widgets.HandPointer;
+import org.traincontrol.gui.util.HandPointer;
 
 /**
  * The hand pointer TrainControl draws for itself on Java 8 (FR-224): a picture of the pointer box Windows asks for,

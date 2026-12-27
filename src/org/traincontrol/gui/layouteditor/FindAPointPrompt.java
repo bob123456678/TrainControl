@@ -19,9 +19,9 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.event.DocumentEvent;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.OnMouse;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.util.OnMouse;
+import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 
@@ -35,7 +35,7 @@ final class FindAPointPrompt extends JDialog
     // The look is installed before the first window of this class is built, as every window's is
     static
     {
-        if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
+        if (!java.awt.GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
     }
 
     /** One named point: where it is and what it is called. */
@@ -78,7 +78,7 @@ final class FindAPointPrompt extends JDialog
         this.chosen = chosen;
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        TrainControlUI.applyWindowIcon(this);
+        ApplicationLook.applyWindowIcon(this);
 
         JPanel content = new JPanel(new BorderLayout(6, 6));
 
@@ -172,9 +172,9 @@ final class FindAPointPrompt extends JDialog
 
         all.sort((a, b) ->
         {
-            int byName = Util.byLetters(a.name, b.name);
+            int byName = Util.compareAsRead(a.name, b.name);
 
-            return byName != 0 ? byName : Util.byLetters(a.tile.getPage(), b.tile.getPage());
+            return byName != 0 ? byName : Util.compareAsRead(a.tile.getPage(), b.tile.getPage());
         });
 
         shown.clear();

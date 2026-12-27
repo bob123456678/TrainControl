@@ -68,7 +68,7 @@ public class testDataSafetyRoundTrips
         byte[] setupBefore = Files.readAllBytes(setup);
         byte[] configurationBefore = Files.readAllBytes(configuration);
 
-        org.json.JSONObject bundle = session.getStore().exportBundle("Only");
+        org.json.JSONObject bundle = session.getStore().bundles().exportBundle("Only");
 
         assertNotNull(bundle, "nothing was exported");
 
@@ -97,7 +97,7 @@ public class testDataSafetyRoundTrips
 
             arriving.open(Arrays.asList(page()));
 
-            arriving.getStore().importBundle("Only", bundle);
+            arriving.getStore().bundles().importBundle("Only", bundle);
             arriving.getStore().setActiveConfiguration("Only");
 
             TileKey sensor = new TileKey("main", 1, 1);
@@ -108,7 +108,7 @@ public class testDataSafetyRoundTrips
             assertTrue(arriving.getStore().isStation(sensor),
                 "the station designation did not survive the round trip");
 
-            assertEquals(arriving.getLocomotiveNameAt(sensor), "BR 218",
+            assertEquals(arriving.trains().getLocomotiveNameAt(sensor), "BR 218",
                 "the placement did not survive the round trip");
         }
         finally
@@ -204,14 +204,14 @@ public class testDataSafetyRoundTrips
 
         session.open(Arrays.asList(page()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         TileKey sensor = new TileKey("main", 1, 1);
 
-        session.setPointName(sensor, "Bahnhof");
+        session.stations().setPointName(sensor, "Bahnhof");
         session.getStore().setStation(sensor, true);
-        session.placeLocomotive(sensor, "BR 218");
+        session.trains().placeLocomotive(sensor, "BR 218");
 
         session.saveWithoutReconciling();
 

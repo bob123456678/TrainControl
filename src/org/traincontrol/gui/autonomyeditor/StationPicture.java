@@ -38,17 +38,17 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.InfoMark;
-import org.traincontrol.gui.LayoutLabel;
-import org.traincontrol.gui.OnMouse;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.HandPointer;
-import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.widgets.InfoMark;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.util.OnMouse;
+import org.traincontrol.gui.util.HandPointer;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**
  * The station and the track squares its track meets, as the track diagram draws them at 60 pixels (FR-111): the station
- * with every arrow, whatever the diagram's options, and its ways in to stop, from `Layout.standingRulesAt`; the next
+ * with every arrow, whatever the diagram's options, and its ways in to stop, from `LayoutExplanations.standingRulesAt`; the next
  * squares with the arrows in effect on them.  A click on a mark goes to the window, which presses the control that owns it.  Holds no rule.
  */
 final class StationPicture extends JPanel
@@ -201,7 +201,7 @@ final class StationPicture extends JPanel
     }
 
     /** Puts the squares up when the station changes, and what the setup says on them every time. */
-    void show(AutonomySession session, TileKey tile, TrainControlUI main, Doors doors)
+    void show(AutonomySession session, TileKey tile, AutonomyEditorPanel.Main main, Doors doors)
     {
         this.session = session;
         this.doors = doors;
@@ -261,14 +261,14 @@ final class StationPicture extends JPanel
             boolean shut = session.getGraph().runsPointingOppositeWays().values().stream()
                 .anyMatch(run -> run.getTiles().contains(beside));
 
-            for (TileAnnotation.Mark road : session.directionMarks(beside))
+            for (TileAnnotation.Mark road : session.directions().directionMarks(beside))
             {
                 kept.add(shut ? new TileAnnotation.Mark(road.getA(), road.getB(), Direction.NONE) : road);
             }
 
-            if (!kept.isEmpty() && !session.isDisabledLink(beside))
+            if (!kept.isEmpty() && !session.directions().isDisabledLink(beside))
             {
-                nextMarks.put(side, new TileAnnotation(kept, -1, false, null, false, session.isCurveSquare(beside), false, null,
+                nextMarks.put(side, new TileAnnotation(kept, -1, false, null, false, session.directions().isCurveSquare(beside), false, null,
                     true).withAllowedDirections());
             }
         }
@@ -279,7 +279,7 @@ final class StationPicture extends JPanel
     /** The station's square with every arrow, whatever the diagram's settings (MT-1106); the ways in are ours. */
     private void drawStation()
     {
-        TileAnnotation diagram = session.staticAnnotations(Collections.singleton(showing), true, true).get(showing);
+        TileAnnotation diagram = session.directions().staticAnnotations(Collections.singleton(showing), true, true).get(showing);
         drawn = diagram == null ? null : diagram.withoutArrivals().withSmallerIcon(diagram.isCurved() ? 1f : ICON);
         square.setAutonomyAnnotation(drawn);
     }
@@ -299,11 +299,11 @@ final class StationPicture extends JPanel
 
         if (session.getGraph() == null || !session.getGraph().getTiles().containsKey(beside)) return false;
 
-        for (TilePorts.Route road : session.getRoutes(tile).values())
+        for (TilePorts.Route road : session.directions().getRoutes(tile).values())
         {
             if (road.getA() != side && road.getB() != side) continue;
 
-            for (TilePorts.Route theirs : session.getRoutes(beside).values())
+            for (TilePorts.Route theirs : session.directions().getRoutes(beside).values())
             {
                 if (theirs.getA() == side.opposite() || theirs.getB() == side.opposite()) return true;
             }
@@ -313,13 +313,13 @@ final class StationPicture extends JPanel
     }
 
     /** A square of the diagram, as a picture, a sensor as free (OB-485): the pointer over it is the picture's. */
-    private LayoutLabel label(TileKey at, TrainControlUI main)
+    private LayoutLabel label(TileKey at, AutonomyEditorPanel.Main main)
     {
         LayoutDiagramComponent art = session.getGraph() == null ? null : session.getGraph().getTiles().get(at);
 
         if (art == null || main == null) return null;
 
-        LayoutLabel out = LayoutLabel.sensorsAsFree(art, block, SQUARE, main);
+        LayoutLabel out = main.squareAtRest(art, block, SQUARE);
 
         this.art.add(out);
 
@@ -390,7 +390,7 @@ final class StationPicture extends JPanel
         // None on a square that is no station (OB-441)
         boolean wayIn = false;
 
-        for (TileAnnotation.Arrival arrival : session.arrivalMarks(showing, false)) wayIn |= arrival.getSide() == side;
+        for (TileAnnotation.Arrival arrival : session.directions().arrivalMarks(showing)) wayIn |= arrival.getSide() == side;
 
         if (!wayIn) return;
 
@@ -403,7 +403,7 @@ final class StationPicture extends JPanel
     {
         Side other = null;
 
-        for (TilePorts.Route road : session.getRoutes(showing).values())
+        for (TilePorts.Route road : session.directions().getRoutes(showing).values())
         {
             if (road.getA() == side) other = road.getB();
             else if (road.getB() == side) other = road.getA();
@@ -425,18 +425,12 @@ final class StationPicture extends JPanel
         double inX = Math.signum(at.getCenterX() - edge[0]);
         double inY = Math.signum(at.getCenterY() - edge[1]);
 
-        if (!bent)
-        {
-            return TileAnnotation.arrivalShape(edge[0] + inX * EDGE + (inX != 0 ? 0 : ALONGSIDE),
-                edge[1] + inY * EDGE + (inX != 0 ? ALONGSIDE : 0), new double[] {inX, inY}, CHEVRON);
-        }
+        double[] aside = !bent ? new double[] {inX != 0 ? 0 : 1, inX != 0 ? 1 : 0} : new double[]
+            {inY != 0 ? -Math.signum(toward[0] - edge[0]) : 0, inX != 0 ? -Math.signum(toward[1] - edge[1]) : 0};
+        double apart = bent ? BESIDE : ALONGSIDE;
 
-        // Along the edge, away from where the curve goes
-        double lateral = inY != 0 ? -Math.signum(toward[0] - edge[0]) : 0;
-        double longways = inX != 0 ? -Math.signum(toward[1] - edge[1]) : 0;
-
-        return TileAnnotation.arrivalShape(edge[0] + inX * EDGE + lateral * BESIDE, edge[1] + inY * EDGE + longways * BESIDE,
-            new double[] {inX, inY}, CHEVRON);
+        return TileAnnotation.arrivalShape(edge[0] + inX * EDGE + aside[0] * apart, edge[1] + inY * EDGE + aside[1] * apart,
+            new double[] {inX, inY}, aside, CHEVRON);
     }
 
     /** A next square's arrows at each side of its track that meets the station, where the diagram draws them. */
@@ -609,7 +603,7 @@ final class StationPicture extends JPanel
         {
             Mark mark = doors == null ? null : at(e.getPoint());
 
-            return mark == null ? null : AutonomyEditorPanel.wrapped(doors.tip(mark));
+            return mark == null ? null : TooltipText.wrapped(doors.tip(mark));
         }
 
         @Override

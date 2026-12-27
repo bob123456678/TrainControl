@@ -9,47 +9,48 @@ import java.util.Map;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.AbstractListModel;
+import javax.swing.ComboBoxModel;
+import javax.swing.ImageIcon;
 import javax.swing.JComboBox;
-import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.RepaintManager;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.Feedback;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.LayoutGrid;
-import org.traincontrol.gui.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.marklin.MarklinFeedback;
 import support.Components;
 import support.FrozenEditor;
+import support.FrozenWindowTest;
+import support.MainWindow;
+import support.ProgramConstants;
 import support.Reflect;
+import support.Rendered;
 import support.Settle;
 
 /**
  * A diagram's squares and their pictures: a page drawn at a size nobody has drawn yet appears whole on its first paint,
  * each picture is decoded once however many squares show it, and a picture that cannot be read never holds a diagram.
  */
-public class testTilePicturesArriveTogether
+public class testTilePicturesArriveTogether extends FrozenWindowTest
 {
-    private static FrozenEditor frozen;
-
     @BeforeClass
-    public static void open() throws Exception
+    public static void setUpClass() throws Exception
     {
-        frozen = FrozenEditor.open();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void close() throws Exception
-    {
-        if (frozen != null) frozen.close();
+        use(FrozenEditor.open());
     }
 
     /** A square that counts how often its picture is decoded, and can be made unreadable. */
@@ -157,21 +158,27 @@ public class testTilePicturesArriveTogether
         }
 
         @Override
-        public void addTile(LayoutLabel l)
+        public void addTile(DeviceTile l)
         {
         }
     }
 
-    /** A combo box's model as it was, noting each read of its selection made on another thread than the two allowed. */
-    private static final class Watched extends javax.swing.AbstractListModel<Object>
-        implements javax.swing.ComboBoxModel<Object>
+    /** Has the window decode the tiles' pictures with this loader. */
+    private static void decodeWith(ExecutorService loader)
     {
-        private final javax.swing.ComboBoxModel<Object> under;
+        MainWindow.set(ui, "TileImageLoader", loader);
+    }
+
+    /** A combo box's model as it was, noting each read of its selection made on another thread than the two allowed. */
+    private static final class Watched extends AbstractListModel<Object>
+        implements ComboBoxModel<Object>
+    {
+        private final ComboBoxModel<Object> under;
         private final String which;
         private final Thread caller;
         private final List<String> offTheEventThread;
 
-        Watched(javax.swing.ComboBoxModel<Object> under, String which, Thread caller, List<String> offTheEventThread)
+        Watched(ComboBoxModel<Object> under, String which, Thread caller, List<String> offTheEventThread)
         {
             this.under = under;
             this.which = which;
@@ -219,18 +226,16 @@ public class testTilePicturesArriveTogether
      * fails.
      */
     @Test(timeOut = 120000)
-    @SuppressWarnings("unchecked")
     public void testARebuildReadsThePageAndSizeOnTheEventThread() throws Exception
     {
-        final TrainControlUI ui = frozen.ui;
-        final JComboBox<Object> pages = (JComboBox<Object>) Reflect.get(TrainControlUI.class, ui, "LayoutList");
-        final JComboBox<Object> sizes = (JComboBox<Object>) Reflect.get(TrainControlUI.class, ui, "SizeList");
-        final javax.swing.ComboBoxModel<Object> pagesWere = pages.getModel();
-        final javax.swing.ComboBoxModel<Object> sizesWere = sizes.getModel();
+        final JComboBox<Object> pages = MainWindow.part(ui, "LayoutList");
+        final JComboBox<Object> sizes = MainWindow.part(ui, "SizeList");
+        final ComboBoxModel<Object> pagesWere = pages.getModel();
+        final ComboBoxModel<Object> sizesWere = sizes.getModel();
         final List<String> off = Collections.synchronizedList(new java.util.ArrayList<>());
         final Thread caller = Thread.currentThread();
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             pages.setModel(new Watched(pagesWere, "the page", caller, off));
             sizes.setModel(new Watched(sizesWere, "the size", caller, off));
@@ -249,7 +254,7 @@ public class testTilePicturesArriveTogether
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 if (pages.getModel() instanceof Watched) pages.setModel(pagesWere);
                 if (sizes.getModel() instanceof Watched) sizes.setModel(sizesWere);
@@ -260,21 +265,32 @@ public class testTilePicturesArriveTogether
     /** Builds `page` at `size` on a panel of its own and waits for its pictures; the grid built. */
     private static LayoutGrid buildAndSettle(LayoutDiagram page, int size) throws Exception
     {
-        final LayoutGrid[] grid = new LayoutGrid[1];
+        final LayoutGrid grid = Rendered.grid(page, size, new JPanel(), null, ui);
 
-        SwingUtilities.invokeAndWait(() -> grid[0] = new LayoutGrid(page, size, new JPanel(), null, true, frozen.ui));
-
-        final CountDownLatch settled = new CountDownLatch(1);
-
-        SwingUtilities.invokeLater(() -> frozen.ui.whenTilesSettled(settled::countDown));
-
-        assertTrue(settled.await(20, TimeUnit.SECONDS),
+        assertTrue(Rendered.tilesSettled(ui, 20000),
             "the diagram was still waiting for its pictures 20 seconds after it was built: the count of pictures being "
             + "decoded never came back to zero, and a diagram waiting on it is held behind the spinner");
 
         Components.settle();
 
-        return grid[0];
+        return grid;
+    }
+
+    /** A sensor's square at the page's first place, following this sensor. */
+    private static LayoutDiagramComponent squareOf(Feedback sensor) throws IOException
+    {
+        LayoutDiagramComponent square = new LayoutDiagramComponent(LayoutDiagramComponent.componentType.FEEDBACK,
+            0, 0, 0, 0, 0, 0, Accessory.accessoryDecoderType.MM2);
+
+        square.setFeedback(sensor);
+
+        return square;
+    }
+
+    /** The picture a square shows. */
+    private static Image pictureOn(LayoutLabel square)
+    {
+        return ((ImageIcon) square.getIcon()).getImage();
     }
 
     /**
@@ -330,24 +346,15 @@ public class testTilePicturesArriveTogether
 
         final LayoutGrid grid = buildAndSettle(page, 43);
 
-        assertTrue(frozen.ui.tilesAreSettled(), "a picture is still counted as being decoded after the build settled");
+        assertTrue(ui.tilesAreSettled(), "a picture is still counted as being decoded after the build settled");
 
-        final int[] width = {-1};
+        final LayoutLabel unread = Components.find(grid.getContainer(), LayoutLabel.class,
+            each -> each.getComponent() instanceof Counted && each.getComponent().getY() == 1);
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            for (Component k : grid.getContainer().getComponents())
-            {
-                if (k instanceof LayoutLabel && ((LayoutLabel) k).getComponent() instanceof Counted
-                    && ((LayoutLabel) k).getComponent().getY() == 1)
-                {
-                    width[0] = k.getPreferredSize().width;
-                }
-            }
-        });
+        final int width = Components.onTheEventThread(() -> unread.getPreferredSize().width);
 
-        assertTrue(width[0] >= 43,
-            "a square whose picture could not be read asks for " + width[0] + " pixels of width, not 43.  The squares "
+        assertTrue(width >= 43,
+            "a square whose picture could not be read asks for " + width + " pixels of width, not 43.  The squares "
             + "after it close up and the row no longer lines up with the rows around it");
     }
 
@@ -362,12 +369,8 @@ public class testTilePicturesArriveTogether
     @Test(timeOut = 60000)
     public void testAPictureIsOfTheStateItWasAskedIn() throws Exception
     {
-        final TrainControlUI ui = frozen.ui;
         final HeldSensor sensor = new HeldSensor();
-        final LayoutDiagramComponent square = new LayoutDiagramComponent(LayoutDiagramComponent.componentType.FEEDBACK,
-            0, 0, 0, 0, 0, 0, Accessory.accessoryDecoderType.MM2);
-
-        square.setFeedback(sensor);
+        final LayoutDiagramComponent square = squareOf(sensor);
         sensor.setState(true);
 
         // The icon set's own size, unturned: the picture is the file as read, the same object every time
@@ -377,18 +380,17 @@ public class testTilePicturesArriveTogether
 
         assertSame(square.getImage(size, false), occupied, "precondition: the occupied picture is drawn anew each time");
 
-        final ExecutorService decoding = (ExecutorService) Reflect.get(TrainControlUI.class, ui, "TileImageLoader");
+        final ExecutorService decoding = MainWindow.part(ui, "TileImageLoader");
         final Held held = new Held(decoding);
         final Image cached;
 
-        TrainControlUI.getImageCache().remove(key);
-        Reflect.set(TrainControlUI.class, ui, "TileImageLoader", held);
+        LayoutLabel.imageCache().remove(key);
+
+        decodeWith(held);
 
         try
         {
-            java.util.concurrent.Future<?> done = (java.util.concurrent.Future<?>) Reflect.method(LayoutLabel.class,
-                "decodeOnce", LayoutDiagramComponent.class, int.class, boolean.class, TrainControlUI.class)
-                .invoke(null, square, size, false, ui);
+            Future<?> done = Reflect.call(LayoutLabel.class, null, "decodeOnce", square, size, false, ui);
 
             sensor.setState(false);
             held.release.countDown();
@@ -399,12 +401,12 @@ public class testTilePicturesArriveTogether
         {
             held.release.countDown();
 
-            Reflect.set(TrainControlUI.class, ui, "TileImageLoader", decoding);
+            decodeWith(decoding);
 
-            cached = TrainControlUI.getImageCache().get(key);
+            cached = LayoutLabel.imageCache().get(key);
 
             // Not left for the claims after this one
-            if (cached != occupied) TrainControlUI.getImageCache().remove(key);
+            if (cached != occupied) LayoutLabel.imageCache().remove(key);
         }
 
         assertSame(cached, occupied, "the occupied sensor's picture, asked for while it was occupied and decoded once it"
@@ -441,7 +443,7 @@ public class testTilePicturesArriveTogether
             }
         };
         final LayoutDiagram page = new LayoutDiagram("changed while built", 2, 2, null, null);
-        final Map<String, Image> cache = TrainControlUI.getImageCache();
+        final Map<String, Image> cache = LayoutLabel.imageCache();
 
         // A size no other claim draws; both pictures cached, so the square puts its picture up as it is made
         final int size = 37;
@@ -463,10 +465,10 @@ public class testTilePicturesArriveTogether
 
         try
         {
-            LayoutLabel shown = ((LayoutLabel[][]) Reflect.get(LayoutGrid.class, buildAndSettle(page, size), "grid"))[0][0];
+            LayoutLabel shown = buildAndSettle(page, size).getValueAt(0, 0);
 
             assertTrue(sensor.isSet(), "precondition: the sensor was not set during the build");
-            assertSame(((javax.swing.ImageIcon) shown.getIcon()).getImage(), occupied, "a sensor set while its square"
+            assertSame(pictureOn(shown), occupied, "a sensor set while its square"
                 + " was built, after its picture went up and before it was registered for the sensor's changes, is"
                 + " shown clear: the square shows the wrong state until the sensor changes again");
         }
@@ -475,6 +477,84 @@ public class testTilePicturesArriveTogether
             cache.remove(occupiedKey);
             cache.remove(clearKey);
         }
+    }
+
+    /**
+     * A sensor reported occupied and free again while its square is drawn occupied, as a contact track under a wheel is,
+     * is shown free once both reports are drawn (OB-699): when the drawing has only read which picture it draws, and
+     * when it has put the picture up.
+     *
+     * MUTATION: in `LayoutLabel.setImageOnEDT`, leave out `this.imageName = null` and the first moment fails; write the
+     * name at the end of the drawing as well and both do.
+     */
+    @Test(timeOut = 60000)
+    public void testASensorFreeAgainWhileItsSquareIsDrawnIsShownFree() throws Exception
+    {
+        final List<String> stillOccupied = new java.util.ArrayList<>();
+
+        for (String moment : new String[] {"the picture's name was read", "the picture was put up"})
+        {
+            final MarklinFeedback sensor = new MarklinFeedback(model, 8904, null);
+            final AtomicBoolean report = new AtomicBoolean();
+            final LayoutDiagramComponent square = new LayoutDiagramComponent(LayoutDiagramComponent.componentType.FEEDBACK,
+                0, 0, 0, 0, 0, 0, Accessory.accessoryDecoderType.MM2)
+            {
+                @Override
+                public String getImageName(int size, boolean ignoreState)
+                {
+                    return held(super.getImageName(size, ignoreState), "the picture's name was read");
+                }
+
+                // The tooltip, which the drawing sets after the picture
+                @Override
+                public String toSimpleString()
+                {
+                    return held(super.toSimpleString(), "the picture was put up");
+                }
+
+                // Holds the drawing at this moment until the sensor's next report has been taken in on its own thread
+                private String held(String read, String at)
+                {
+                    if (at.equals(moment) && SwingUtilities.isEventDispatchThread() && report.getAndSet(false))
+                    {
+                        Thread station = new Thread(() -> sensor.setState(false), "the station");
+
+                        station.start();
+
+                        try
+                        {
+                            station.join();
+                        }
+                        catch (InterruptedException e)
+                        {
+                            throw new IllegalStateException(e);
+                        }
+                    }
+
+                    return read;
+                }
+            };
+
+            square.setFeedback(sensor);
+
+            final LayoutLabel shown = Components.onTheEventThread(() ->
+                new LayoutLabel(square, new JPanel(), 30, ui, false));
+
+            Components.settle();
+            sensor.addTile(shown);
+
+            report.set(true);
+            sensor.setState(true);
+
+            assertTrue(Components.waitFor(() -> !report.get(), 20000), "precondition: the square was not drawn occupied");
+            Components.settle();
+
+            assertFalse(sensor.isSet(), "precondition: the sensor was not reported free during the drawing");
+            if (pictureOn(shown) != LayoutLabel.imageCache().get(square.getImageKey(30, false))) stillOccupied.add(moment);
+        }
+
+        assertTrue(stillOccupied.isEmpty(), "a sensor free again during its square's drawing, once " + stillOccupied
+            + ", is still shown occupied: the square stays red until the sensor's next change");
     }
 
     /**
@@ -487,12 +567,8 @@ public class testTilePicturesArriveTogether
     @Test(timeOut = 120000)
     public void testANewSizeIsWholeOnItsFirstPaint() throws Exception
     {
-        final TrainControlUI ui = frozen.ui;
-        final JPanel inner = (JPanel) Reflect.get(TrainControlUI.class, ui, "InnerLayoutPanel");
-        final JComboBox<?> sizes = (JComboBox<?>) Reflect.get(TrainControlUI.class, ui, "SizeList");
-
-        @SuppressWarnings("unchecked")
-        final Map<String, Integer> pixels = (Map<String, Integer>) Reflect.get(TrainControlUI.class, ui, "layoutSizes");
+        final JComboBox<?> sizes = MainWindow.part(ui, "SizeList");
+        final Map<String, Integer> pixels = MainWindow.part(ui, "layoutSizes");
 
         final int[] chosen = {-1, -1};
         final String[] firstPaint = {null};
@@ -505,7 +581,7 @@ public class testTilePicturesArriveTogether
             @Override
             public void paintDirtyRegions()
             {
-                Component now = inner.getComponentCount() == 0 ? null : inner.getComponent(0);
+                Component now = Rendered.shownPage(ui);
 
                 if (switched[0] && firstPaint[0] == null && now != before[0] && now instanceof JPanel)
                 {
@@ -529,16 +605,16 @@ public class testTilePicturesArriveTogether
             }
         };
 
-        final RepaintManager was = Components.onTheEventThread(() -> RepaintManager.currentManager((JComponent) inner));
+        final RepaintManager was = Components.onTheEventThread(() -> RepaintManager.currentManager(ui));
 
-        final ExecutorService decoding = (ExecutorService) Reflect.get(TrainControlUI.class, ui, "TileImageLoader");
+        final ExecutorService decoding = MainWindow.part(ui, "TileImageLoader");
 
         // The new size's pictures are held, so a first paint cannot beat them by luck
         final Held held = new Held(decoding);
 
         try
         {
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 RepaintManager.setCurrentManager(watching);
 
@@ -550,9 +626,9 @@ public class testTilePicturesArriveTogether
             Settle.theDiagram(ui);
             Components.settle();
 
-            Reflect.set(TrainControlUI.class, ui, "TileImageLoader", held);
+            decodeWith(held);
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 chosen[0] = sizes.getSelectedIndex();
 
@@ -563,10 +639,11 @@ public class testTilePicturesArriveTogether
                 {
                     int each = pixels.get(String.valueOf(sizes.getItemAt(i)));
 
-                    if (each != shown && (chosen[1] < 0 || each == TrainControlUI.MEDIUM_TILE_SIZE)) chosen[1] = i;
+                    if (each != shown && (chosen[1] < 0
+                        || each == ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE"))) chosen[1] = i;
                 }
 
-                before[0] = inner.getComponentCount() == 0 ? null : inner.getComponent(0);
+                before[0] = Rendered.shownPage(ui);
                 switched[0] = true;
 
                 sizes.setSelectedIndex(chosen[1]);
@@ -590,9 +667,9 @@ public class testTilePicturesArriveTogether
         {
             held.release.countDown();
 
-            Reflect.set(TrainControlUI.class, ui, "TileImageLoader", decoding);
+            decodeWith(decoding);
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 RepaintManager.setCurrentManager(was);
 

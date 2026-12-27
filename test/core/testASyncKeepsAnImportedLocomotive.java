@@ -73,7 +73,7 @@ public class testASyncKeepsAnImportedLocomotive
             TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
             model = support.TestStation.simulated();
 
-            MarklinLocomotiveCsv csv = MarklinLocomotiveCsv.read(HEADER + "FR049 same name,,MM2,9,0,5:00:00,0,0,,,2024-02-02\nFR049 only here,,MFX,300,0,2:00:00,0,0,,,2024-02-02\n"
+            MarklinLocomotiveCsv csv = testLocomotiveCsvImport.read(HEADER + "FR049 same name,,MM2,9,0,5:00:00,0,0,,,2024-02-02\nFR049 only here,,MFX,300,0,2:00:00,0,0,,,2024-02-02\n"
                 + "FR049 other decoder,,MFX,400,0,1:00:00,0,0,,,2024-02-02\n");
 
             csv.apply(model, csv.plan(model));

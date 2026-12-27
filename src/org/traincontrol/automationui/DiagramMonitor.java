@@ -286,7 +286,7 @@ public class DiagramMonitor
 
             // The locomotive itself, at the point it most recently reached: `getLocomotiveLocation` returns an
             // ARBITRARY one of the points a running train reserves, so the marker could jump ahead.
-            Point at = layout.whereTheTrainIs(entry.getKey());
+            Point at = layout.standingTrains().whereTheTrainIs(entry.getKey());
 
             // Running decides the icon (FR-027), asked of the LOCOMOTIVE: a train with a path can stand waiting.
             boolean running = entry.getKey() != null && entry.getKey().getSpeed() > 0;
@@ -432,7 +432,7 @@ public class DiagramMonitor
 
             try
             {
-                at = layout.whereTheTrainIs(train);
+                at = layout.standingTrains().whereTheTrainIs(train);
             }
             catch (RuntimeException replaced)
             {
@@ -461,7 +461,7 @@ public class DiagramMonitor
     {
         try
         {
-            return layout.copyItWillStandOn(loc);
+            return layout.standingTrains().copyItWillStandOn(loc);
         }
         catch (RuntimeException replaced)
         {
@@ -488,7 +488,7 @@ public class DiagramMonitor
         // Standing still it shows the locomotive facing its way, not the dot (OB-317); running, it is the run's own
         // icon.  It faces the way it will stand (MT-701): a train that kept its direction at a square it may turn at
         // stops on the turning copy and is stood on the plain copy only once its run is done; that copy is the one the
-        // caption's arrow asks (`AutonomySession.facingOnTheRailway`, OB-314).
+        // caption's arrow asks (`SetupTrains.facingOnTheRailway`, OB-314).
         Point facingCopy = will != null && will != at && will.isSamePlaceAs(at) ? will : at;
 
         TilePorts.Side facing = facings.get(facingCopy.getName());

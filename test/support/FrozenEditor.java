@@ -2,7 +2,6 @@ package support;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
 import javax.swing.AbstractButton;
 import javax.swing.SwingUtilities;
 import org.testng.Assert;
@@ -33,7 +32,7 @@ public final class FrozenEditor implements AutoCloseable
         this.model = model;
         this.ui = ui;
         this.session = ui.getAutonomySession();
-        this.asOpened = session == null ? null : Components.onTheEventThread(() -> session.snapshotSetup());
+        this.asOpened = session == null ? null : Components.onTheEventThread(() -> session.edits().snapshotSetup());
     }
 
     /** Opens the railway in its hidden window; skips the class on a machine with no display. */
@@ -71,16 +70,7 @@ public final class FrozenEditor implements AutoCloseable
             TrainControlUI[] ui = new TrainControlUI[1];
 
             SwingUtilities.invokeAndWait(() -> ui[0] = new TrainControlUI());
-
-            // On the event thread, as the application calls it: off it, the build deadlocks against a resize.
-            final MarklinControlStation station = model;
-
-            Components.onTheEventThread(() ->
-            {
-                ui[0].setViewListener(station, new CountDownLatch(1));
-
-                return null;
-            });
+            SandboxedWindow.wire(ui[0], model);
 
             return new FrozenEditor(sandbox, model, ui[0]);
         }
@@ -104,17 +94,15 @@ public final class FrozenEditor implements AutoCloseable
     /** {@link #putBack()} for a window this class did not open. */
     public static void putBack(TrainControlUI ui, AutonomySession session, org.json.JSONObject setup)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
-            session.restoreSetup(setup);
+            session.edits().restoreSetup(setup);
 
-            Set<String> trains = new LinkedHashSet<>(session.placementsAutonomyWillWrite().values());
+            Set<String> trains = new LinkedHashSet<>(session.trains().placementsAutonomyWillWrite().values());
 
-            trains.addAll(session.homesToPlace().values());
+            trains.addAll(session.trains().homesToPlace().values());
 
             ui.rebuildRunningLayoutFromSetup(false, trains);
-
-            return null;
         });
 
         Components.settle();
@@ -138,18 +126,27 @@ public final class FrozenEditor implements AutoCloseable
         return page;
     }
 
-    /** An editor on this page, rendered on the event thread, in autonomy mode when asked. */
+    /** An editor on this page, rendered on the event thread, in autonomy mode when asked; closed if that throws. */
     public LayoutEditor render(LayoutDiagram page, boolean autonomy) throws Exception
     {
         final LayoutEditor[] built = new LayoutEditor[1];
 
-        SwingUtilities.invokeAndWait(() ->
+        try
         {
-            built[0] = new LayoutEditor(page, 30, ui, 0);
-            built[0].render();
+            SwingUtilities.invokeAndWait(() ->
+            {
+                built[0] = new LayoutEditor(page, 30, ui, 0);
+                built[0].render();
 
-            if (autonomy) built[0].setAutonomyMode(session);
-        });
+                if (autonomy) built[0].setAutonomyMode(session);
+            });
+        }
+        catch (Exception | Error failed)
+        {
+            dispose(built[0]);
+
+            throw failed;
+        }
 
         return built[0];
     }
@@ -158,6 +155,14 @@ public final class FrozenEditor implements AutoCloseable
     public LayoutEditor editorOn(String page)
     {
         return editorOn(model, ui, session, page);
+    }
+
+    /** The size an earlier class of the run left the editor at, which its next opening would take over. */
+    private static void forgetTheSize()
+    {
+        java.util.prefs.Preferences kept = org.traincontrol.util.Preference.node();
+
+        for (String key : new String[] {"_x", "_y", "_width", "_height", "_state"}) kept.remove("LayoutEditor_editor" + key);
     }
 
     /** {@link #editorOn(String)} for a window this class did not open. */
@@ -169,6 +174,8 @@ public final class FrozenEditor implements AutoCloseable
 
         LayoutEditor built = Components.onTheEventThread(() ->
         {
+            forgetTheSize();
+
             LayoutEditor editor = new LayoutEditor(diagram, 30, ui, 0);
 
             editor.render();

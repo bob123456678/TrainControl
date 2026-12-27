@@ -6,7 +6,7 @@ import java.util.Set;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.gui.autonomy.DiagramExport;
+import org.traincontrol.gui.layout.DiagramExport;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.testng.Assert.assertEquals;
@@ -122,14 +122,14 @@ public class testTheExportRetiresItsGrid
             final javax.swing.JPanel host = new javax.swing.JPanel();
 
             SwingUtilities.invokeAndWait(() ->
-                new org.traincontrol.gui.LayoutGrid(up.page, 30, host, null, true, up.ui));
+                new org.traincontrol.gui.layout.LayoutGrid(up.page, 30, host, null, true, up.ui));
 
             assertTrue(quiesced(up.ui) > before,
                 "precondition: building a grid into a panel registered no captions at all, so retiring it"
                 + " cannot be shown to hand any back");
 
             // BY THE PANEL, with no reference to the grid, which is all a failed constructor leaves.
-            SwingUtilities.invokeAndWait(() -> org.traincontrol.gui.LayoutGrid.retire(host));
+            SwingUtilities.invokeAndWait(() -> org.traincontrol.gui.layout.LayoutGrid.retire(host));
 
             assertEquals(quiesced(up.ui), before,
                 "retiring by the panel left the grid's caption labels in the window's table, so the export's"
@@ -224,18 +224,8 @@ public class testTheExportRetiresItsGrid
             final MarklinControlStation model = up.model;
             final TrainControlUI[] made = new TrainControlUI[1];
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    made[0] = new TrainControlUI();
-                    made[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
-                }
-                catch (Exception e)
-                {
-                    throw new RuntimeException(e);
-                }
-            });
+            SwingUtilities.invokeAndWait(() -> made[0] = new TrainControlUI());
+            support.SandboxedWindow.wire(made[0], model);
 
             up.ui = made[0];
 
@@ -246,7 +236,7 @@ public class testTheExportRetiresItsGrid
 
             return up;
         }
-        catch (Exception e)
+        catch (Exception | Error e)
         {
             up.close();
 

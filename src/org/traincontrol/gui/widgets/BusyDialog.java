@@ -14,7 +14,7 @@ import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**
@@ -34,17 +34,17 @@ public final class BusyDialog extends JDialog
     // the process.
     static
     {
-        if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
+        if (!java.awt.GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
     }
 
     private final JLabel says;
 
-    private BusyDialog(Window parent, String message, BooleanSupplier cancel, BooleanSupplier offered)
+    private BusyDialog(Window parent, String message, BooleanSupplier cancel, BooleanSupplier offered, String tip)
     {
         super(parent, Dialog.ModalityType.APPLICATION_MODAL);
 
         // The window icon (OB-124).
-        TrainControlUI.applyWindowIcon(this);
+        ApplicationLook.applyWindowIcon(this);
 
         setUndecorated(true);
         setResizable(false);
@@ -69,7 +69,7 @@ public final class BusyDialog extends JDialog
         {
             JPanel bottom = new JPanel(new BorderLayout(0, 8));
             bottom.add(says, BorderLayout.NORTH);
-            bottom.add(cancelRow(cancel, offered, this), BorderLayout.SOUTH);
+            bottom.add(cancelRow(cancel, offered, this, tip), BorderLayout.SOUTH);
             content.add(bottom, BorderLayout.SOUTH);
             setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         }
@@ -80,10 +80,11 @@ public final class BusyDialog extends JDialog
     }
 
     /**
-     * The red X Cancel, centered, which Escape presses while its window has the focus, enabled while `offered`, as
-     * does closing `closes` unless null; `cancel` gives the work up, and the work's own end takes the window down.
+     * The red X Cancel, centered, with its tooltip `tip`, which Escape presses while its window has the focus, enabled
+     * while `offered`, as does closing `closes` unless null; `cancel` gives the work up, and the work's own end takes
+     * the window down.
      */
-    public static JPanel cancelRow(BooleanSupplier cancel, BooleanSupplier offered, Window closes)
+    public static JPanel cancelRow(BooleanSupplier cancel, BooleanSupplier offered, Window closes, String tip)
     {
         if (closes != null) closes.addWindowListener(new java.awt.event.WindowAdapter()
         {
@@ -94,7 +95,7 @@ public final class BusyDialog extends JDialog
             }
         });
         JButton stop = UiStyle.button(new JButton(I18n.t("ui.cancel"), RowIcons.cross(16)));
-        stop.setToolTipText(I18n.t("ui.busyCancelTip"));
+        stop.setToolTipText(tip);
         stop.addActionListener(e -> cancel.getAsBoolean());
         stop.setEnabled(offered.getAsBoolean());
         // Asked again until the row's window goes, however soon, as the answer only changes off the event thread
@@ -120,13 +121,13 @@ public final class BusyDialog extends JDialog
      */
     public static Closer showUntilClosed(Window parent, String message)
     {
-        return showUntilClosed(parent, message, null, null);
+        return showUntilClosed(parent, message, null, null, null);
     }
-    /** The same with a Cancel that runs `cancel` while `offered`, unless they are null. */
+    /** The same with a Cancel that runs `cancel` while `offered`, its tooltip `tip`, unless they are null. */
     public static Closer showUntilClosed(Window parent, String message, BooleanSupplier cancel,
-        BooleanSupplier offered)
+        BooleanSupplier offered, String tip)
     {
-        Closer closer = new Closer(parent, message, cancel, offered);
+        Closer closer = new Closer(parent, message, cancel, offered, tip);
 
         // Posted rather than run: showing a modal dialog blocks its thread in a nested event loop, and the caller has
         // work to do.
@@ -142,17 +143,19 @@ public final class BusyDialog extends JDialog
     {
         private final Window parent;
         private final BooleanSupplier cancel, offered;
+        private final String tip;
         private String message;
 
         private BusyDialog dialog;
         private boolean closed;
 
-        private Closer(Window parent, String message, BooleanSupplier cancel, BooleanSupplier offered)
+        private Closer(Window parent, String message, BooleanSupplier cancel, BooleanSupplier offered, String tip)
         {
             this.parent = parent;
             this.message = message;
             this.cancel = cancel;
             this.offered = offered;
+            this.tip = tip;
         }
 
         /**
@@ -166,7 +169,7 @@ public final class BusyDialog extends JDialog
                 // showing it now would leave an undecorated modal dialog with nothing to dismiss it.
                 if (closed) return;
 
-                dialog = new BusyDialog(parent, message, cancel, offered);
+                dialog = new BusyDialog(parent, message, cancel, offered, tip);
             }
 
             // Blocks here, in a nested event loop, until close() disposes it - the same arrangement
@@ -225,17 +228,45 @@ public final class BusyDialog extends JDialog
     public static void run(Window parent, String message, BooleanSupplier cancel, BooleanSupplier offered, Runnable work,
         Runnable whenDone)
     {
+        run(true, parent, message, cancel, offered, work, whenDone);
+    }
+    /**
+     * The same for work that replaces nothing: the windows stay in use, and the keyboard stays where it was, so the stop
+     * keys keep working (OB-812); closing `parent`, which takes the sign with it, cancels too.  It returns at once.
+     */
+    public static void runBeside(Window parent, String message, BooleanSupplier cancel, BooleanSupplier offered,
+        Runnable work, Runnable whenDone)
+    {
+        run(false, parent, message, cancel, offered, work, whenDone);
+    }
+    private static void run(boolean holdsTheWindows, Window parent, String message, BooleanSupplier cancel,
+        BooleanSupplier offered, Runnable work, Runnable whenDone)
+    {
         // Called from the event thread, always: the dispose below is posted with invokeLater and the show blocks until
         // it runs, so off the EDT the two race, and the dispose can run first, leaving an undecorated application-modal
         // window nothing can close and hanging the program.  Bounced rather than refused, so a caller on the wrong
         // thread still works.
         if (!SwingUtilities.isEventDispatchThread())
         {
-            SwingUtilities.invokeLater(() -> run(parent, message, cancel, offered, work, whenDone));
+            SwingUtilities.invokeLater(() -> run(holdsTheWindows, parent, message, cancel, offered, work, whenDone));
             return;
         }
 
-        final BusyDialog dialog = new BusyDialog(parent, message, cancel, offered);
+        final BusyDialog dialog = new BusyDialog(parent, message, cancel, offered, I18n.t("ui.busyCancelTip"));
+
+        if (!holdsTheWindows)
+        {
+            dialog.setModalityType(Dialog.ModalityType.MODELESS);
+            dialog.setFocusableWindowState(false);
+            dialog.addWindowListener(new java.awt.event.WindowAdapter()
+            {
+                @Override
+                public void windowClosed(java.awt.event.WindowEvent e)
+                {
+                    cancel.getAsBoolean();
+                }
+            });
+        }
 
         Thread worker = new Thread(() ->
         {
@@ -259,7 +290,7 @@ public final class BusyDialog extends JDialog
         worker.setDaemon(true);
         worker.start();
 
-        // Blocks here until the worker disposes it.  Safe because the dialog is shown from the event
+        // A modal one blocks here until the worker disposes it.  Safe because the dialog is shown from the event
         // thread and Swing runs a nested event loop for a modal one, so the spinner still animates.
         dialog.setVisible(true);
     }

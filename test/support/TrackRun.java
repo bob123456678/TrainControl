@@ -1,5 +1,6 @@
 package support;
 
+import java.util.Arrays;
 import java.util.List;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
@@ -21,5 +22,11 @@ public final class TrackRun
         run.start();
 
         return run;
+    }
+
+    /** Whether the run waits for a sensor by now: one pressed before that is no proof of where its train is. */
+    public static boolean waitsForASensor(Thread run)
+    {
+        return Arrays.stream(run.getStackTrace()).anyMatch(at -> "waitForOccupiedFeedback".equals(at.getMethodName()));
     }
 }

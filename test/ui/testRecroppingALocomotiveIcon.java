@@ -1,42 +1,61 @@
 package ui;
 
 import java.awt.Color;
+import java.awt.Image;
 import java.awt.Point;
-import java.awt.Window;
+import java.awt.Rectangle;
+import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.function.Predicate;
 import javax.imageio.ImageIO;
+import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JRootPane;
 import javax.swing.JSlider;
-import javax.swing.SwingUtilities;
+import javax.swing.KeyStroke;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveIconActions;
 import org.traincontrol.gui.locomotive.LocomotiveIconCropDialog.CropPanel;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 import support.Components;
+import support.Display;
+import support.LayoutSandbox;
+import support.MainWindow;
 import support.Mouse;
-import support.Reflect;
+import support.Pixels;
+import support.ProgramConstants;
+import support.Questions;
+import support.SettingsWindow;
+import support.Teardown;
+import support.TestStation;
 
 /**
  * Re-cropping a locomotive's icon from the crop mark over the picture: the crop window opens over the photograph, the
@@ -56,15 +75,18 @@ public class testRecroppingALocomotiveIcon
     private static final long WAIT = 8000;
 
     /** The photograph: twice the icon's size and shape, red on the left half and blue on the right. */
-    private static final int PHOTO_WIDTH = 2 * TrainControlUI.LOC_ICON_WIDTH;
-    private static final int PHOTO_HEIGHT = 2 * TrainControlUI.LOC_ICON_HEIGHT;
+    private static final int PHOTO_WIDTH = 2 * LocomotiveIconActions.LOC_ICON_WIDTH;
+    private static final int PHOTO_HEIGHT = 2 * LocomotiveIconActions.LOC_ICON_HEIGHT;
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static MarklinLocomotive loc;
     private static File folder;
     private static File photograph;
+
+    /** The icon folder when this class makes it, removed after it: a later class may need the name free (OB-592). */
+    private static File iconsMade;
 
     /** The crops of this locomotive that exist before a claim, so that the claim's own can be told from them. */
     private List<String> before;
@@ -72,29 +94,29 @@ public class testRecroppingALocomotiveIcon
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the crop mark is on a window");
+        Display.needed("the crop mark is on a window");
 
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulatedWithWindowInDebug();
+        if (!Util.locIconFolder().exists()) iconsMade = Util.locIconFolder();
+
+        model = TestStation.simulatedWithWindowInDebug();
 
         ui = (TrainControlUI) model.getGUI();
 
         assertNotNull(ui, "the model has no window");
 
-        folder = java.nio.file.Files.createTempDirectory("recrop").toFile();
+        folder = Files.createTempDirectory("recrop").toFile();
 
         photograph = new File(folder, "photograph.png");
 
-        BufferedImage drawn = new BufferedImage(PHOTO_WIDTH, PHOTO_HEIGHT, BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = drawn.createGraphics();
-
-        g.setColor(Color.RED);
-        g.fillRect(0, 0, PHOTO_WIDTH / 2, PHOTO_HEIGHT);
-        g.setColor(Color.BLUE);
-        g.fillRect(PHOTO_WIDTH / 2, 0, PHOTO_WIDTH / 2, PHOTO_HEIGHT);
-        g.dispose();
+        BufferedImage drawn = Pixels.on(null, PHOTO_WIDTH, PHOTO_HEIGHT, g ->
+        {
+            g.setColor(Color.RED);
+            g.fillRect(0, 0, PHOTO_WIDTH / 2, PHOTO_HEIGHT);
+            g.setColor(Color.BLUE);
+            g.fillRect(PHOTO_WIDTH / 2, 0, PHOTO_WIDTH / 2, PHOTO_HEIGHT);
+        });
 
         assertTrue(ImageIO.write(drawn, "png", photograph), "precondition: the photograph was not written");
 
@@ -102,11 +124,9 @@ public class testRecroppingALocomotiveIcon
 
         loc = model.newDCCLocomotive(NAME, ADDRESS);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             if (ui.getActiveLoc() != loc) ui.mapLocToCurrentButton(NAME);
-
-            return null;
         });
 
         assertTrue(Components.waitFor(() -> ui.getActiveLoc() == loc, WAIT), "precondition: the train is not the one on show");
@@ -117,29 +137,19 @@ public class testRecroppingALocomotiveIcon
     {
         try
         {
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(closing::dispose);
-            }
-
             if (model != null && model.getLocByName(NAME) != null) model.deleteLoc(NAME);
-
-            if (model != null) model.stop();
         }
         finally
         {
-            if (folder != null)
+            try
             {
-                File[] files = folder.listFiles();
-
-                if (files != null) for (File f : files) f.delete();
-
-                folder.delete();
+                Teardown.close(sandbox, model, ui);
             }
-
-            if (sandbox != null) sandbox.close();
+            finally
+            {
+                Util.deleteTree(folder, 0);
+                Util.deleteTree(iconsMade, 0);
+            }
         }
     }
 
@@ -193,23 +203,19 @@ public class testRecroppingALocomotiveIcon
         pan(panelIn(dialog), -250, 0);
         pan(panelIn(dialog), -250, 0);
 
-        press(dialog, I18n.t("ui.ok"));
-
-        assertTrue(Components.waitFor(() -> !old.equals(loc.getLocalImageURL()), WAIT), "OK did not give the train a new icon");
-
-        String url = loc.getLocalImageURL();
+        String url = pressOk(dialog, "a new icon", now -> !old.equals(now));
 
         assertTrue(Util.isLocIconFile(url), "the crop was not kept among the application's own icons: " + url);
 
         String data = System.getProperty(Util.DATA_DIR_PROPERTY);
 
-        assertTrue(data != null && new File(new java.net.URI(url)).getCanonicalPath().startsWith(
+        assertTrue(data != null && fileOf(url).getCanonicalPath().startsWith(
             new File(data).getCanonicalPath()), "the crop was kept outside the run's own data folder: " + url);
 
-        BufferedImage kept = ImageIO.read(new File(new java.net.URI(url)));
+        BufferedImage kept = ImageIO.read(fileOf(url));
 
-        assertEquals(kept.getWidth(), TrainControlUI.LOC_ICON_WIDTH.intValue(), "the crop is not the icon's width");
-        assertEquals(kept.getHeight(), TrainControlUI.LOC_ICON_HEIGHT.intValue(), "the crop is not the icon's height");
+        assertEquals(kept.getWidth(), LocomotiveIconActions.LOC_ICON_WIDTH.intValue(), "the crop is not the icon's width");
+        assertEquals(kept.getHeight(), LocomotiveIconActions.LOC_ICON_HEIGHT.intValue(), "the crop is not the icon's height");
 
         assertTrue(isColor(kept.getRGB(4, kept.getHeight() / 2), Color.BLUE) && isColor(kept.getRGB(kept.getWidth() - 5,
             kept.getHeight() / 2), Color.BLUE), "the crop is not the blue half the operator moved the picture to");
@@ -235,7 +241,7 @@ public class testRecroppingALocomotiveIcon
 
         assertTrue(panel.isIconShaped(), "precondition: the frame does not open at the icon's shape");
 
-        java.awt.Rectangle window = Components.onTheEventThread(panel::cropWindow);
+        Rectangle window = Components.onTheEventThread(panel::cropWindow);
 
         // The right edge, level with the middle but well off the grip in the middle, pulled in towards it
         int y = window.y + window.height / 2;
@@ -245,15 +251,11 @@ public class testRecroppingALocomotiveIcon
         assertFalse(panel.isIconShaped(), "pulling the right edge in left the frame at the icon's shape");
         assertTrue(panel.getFrameAspect() < 1.5, "pulling the right edge in did not narrow the frame: " + panel.getFrameAspect());
 
-        press(dialog, I18n.t("ui.ok"));
-
-        assertTrue(Components.waitFor(() -> Util.isLocIconFile(loc.getLocalImageURL()), WAIT), "OK did not give the train a crop");
-
-        BufferedImage kept = ImageIO.read(new File(new java.net.URI(loc.getLocalImageURL())));
+        BufferedImage kept = ImageIO.read(fileOf(pressOk(dialog, "a crop", Util::isLocIconFile)));
 
         int middle = kept.getHeight() / 2;
 
-        assertEquals(kept.getWidth(), TrainControlUI.LOC_ICON_WIDTH.intValue(), "the crop is not the icon's width");
+        assertEquals(kept.getWidth(), LocomotiveIconActions.LOC_ICON_WIDTH.intValue(), "the crop is not the icon's width");
 
         assertTrue(isColor(kept.getRGB(3, middle), Color.WHITE) && isColor(kept.getRGB(kept.getWidth() - 4, middle), Color.WHITE),
             "the narrower frame was stretched across the icon instead of fitted inside it with white either side");
@@ -296,18 +298,16 @@ public class testRecroppingALocomotiveIcon
 
         zoomTo(dialog, 500);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
-            javax.swing.JRootPane root = dialog.getRootPane();
+            JRootPane root = dialog.getRootPane();
 
-            Object action = root.getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
-                .get(javax.swing.KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
+            Object action = root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .get(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
 
             assertNotNull(action, "the crop window has no Escape key");
 
-            root.getActionMap().get(action).actionPerformed(new java.awt.event.ActionEvent(root, 0, "escape"));
-
-            return null;
+            root.getActionMap().get(action).actionPerformed(new ActionEvent(root, 0, "escape"));
         });
 
         assertLeftAlone(dialog, "Escape");
@@ -325,12 +325,7 @@ public class testRecroppingALocomotiveIcon
 
         zoomTo(dialog, 500);
 
-        Components.onTheEventThread(() ->
-        {
-            dialog.dispatchEvent(new WindowEvent(dialog, WindowEvent.WINDOW_CLOSING));
-
-            return null;
-        });
+        Components.run(() -> dialog.dispatchEvent(new WindowEvent(dialog, WindowEvent.WINDOW_CLOSING)));
 
         assertLeftAlone(dialog, "the close box");
     }
@@ -355,12 +350,8 @@ public class testRecroppingALocomotiveIcon
 
         double[] chosen = viewOf(panelIn(dialog));
 
-        press(dialog, I18n.t("ui.ok"));
-
-        assertTrue(Components.waitFor(() -> Util.isLocIconFile(loc.getLocalImageURL()), WAIT), "OK did not give the train a crop");
-
-        final String first = loc.getLocalImageURL();
-        final File firstFile = new File(new java.net.URI(first));
+        final String first = pressOk(dialog, "a crop", Util::isLocIconFile);
+        final File firstFile = fileOf(first);
 
         dialog = openTheCrop();
 
@@ -379,11 +370,7 @@ public class testRecroppingALocomotiveIcon
         // Back to the whole photograph, red and blue both
         press(dialog, I18n.t("loc.ui.cropReset"));
 
-        press(dialog, I18n.t("ui.ok"));
-
-        assertTrue(Components.waitFor(() -> !first.equals(loc.getLocalImageURL()), WAIT), "OK did not give the train a new crop");
-
-        BufferedImage second = ImageIO.read(new File(new java.net.URI(loc.getLocalImageURL())));
+        BufferedImage second = ImageIO.read(fileOf(pressOk(dialog, "a new crop", now -> !first.equals(now))));
 
         assertTrue(isColor(second.getRGB(4, second.getHeight() / 2), Color.RED)
             && isColor(second.getRGB(second.getWidth() - 5, second.getHeight() / 2), Color.BLUE),
@@ -405,11 +392,7 @@ public class testRecroppingALocomotiveIcon
     {
         JDialog dialog = openTheCrop();
 
-        press(dialog, I18n.t("ui.ok"));
-
-        assertTrue(Components.waitFor(() -> Util.isLocIconFile(loc.getLocalImageURL()), WAIT), "OK did not give the train a crop");
-
-        final String first = loc.getLocalImageURL();
+        final String first = pressOk(dialog, "a crop", Util::isLocIconFile);
 
         File away = new File(folder, "away.png");
 
@@ -421,18 +404,14 @@ public class testRecroppingALocomotiveIcon
 
             CropPanel panel = panelIn(dialog);
 
-            assertEquals(panel.source().getWidth(), TrainControlUI.LOC_ICON_WIDTH.intValue(),
+            assertEquals(panel.source().getWidth(), LocomotiveIconActions.LOC_ICON_WIDTH.intValue(),
                 "with the photograph gone the crop window was not cut from the crop");
 
-            press(dialog, I18n.t("ui.ok"));
-
-            assertTrue(Components.waitFor(() -> !first.equals(loc.getLocalImageURL()), WAIT), "OK did not give the train a new crop");
-
-            File note = noteOf(new File(new java.net.URI(loc.getLocalImageURL())));
+            File note = noteOf(fileOf(pressOk(dialog, "a new crop", now -> !first.equals(now))));
 
             assertTrue(note.isFile(), "the new crop has no note");
 
-            assertEquals(new String(java.nio.file.Files.readAllBytes(note.toPath()), java.nio.charset.StandardCharsets.UTF_8)
+            assertEquals(new String(Files.readAllBytes(note.toPath()), StandardCharsets.UTF_8)
                 .split("\n")[0].trim(), photograph.getAbsolutePath(), "the new crop's note lost the path of the photograph");
         }
         finally
@@ -451,13 +430,13 @@ public class testRecroppingALocomotiveIcon
     /** Left-clicks the crop mark over the picture in Locomotive Settings, and the crop window that opens. */
     private static JDialog openTheCrop() throws Exception
     {
-        support.SettingsWindow.closeIfOpen();
+        SettingsWindow.closeIfOpen();
 
-        assertTrue(support.SettingsWindow.open(ui, loc, org.traincontrol.gui.LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null),
+        assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null),
             "the settings window did not open");
-        assertNotNull(support.SettingsWindow.awaited(), "the settings window is not on screen");
+        assertNotNull(SettingsWindow.awaited(), "the settings window is not on screen");
 
-        final JLabel overlay = support.SettingsWindow.part("settings.crop", JLabel.class);
+        final JLabel overlay = SettingsWindow.part("settings.crop", JLabel.class);
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(overlay::isVisible), WAIT),
             "the crop mark is not shown over the picture");
@@ -466,26 +445,13 @@ public class testRecroppingALocomotiveIcon
 
         JDialog[] found = new JDialog[1];
 
-        assertTrue(Components.waitFor(() -> (found[0] = showing(I18n.t("loc.ui.cropTitle"))) != null, WAIT),
+        assertTrue(Components.waitFor(() -> (found[0] = Questions.titled(I18n.t("loc.ui.cropTitle"))) != null, WAIT),
             "the crop mark opened no crop window");
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> panelIn(found[0]).getWidth() > 0), WAIT),
             "the crop window never got a size");
 
         return found[0];
-    }
-
-    private static JDialog showing(String title)
-    {
-        return Components.onTheEventThread(() ->
-        {
-            for (Window w : Window.getWindows())
-            {
-                if (w instanceof JDialog && w.isShowing() && title.equals(((JDialog) w).getTitle())) return (JDialog) w;
-            }
-
-            return null;
-        });
     }
 
     private static CropPanel panelIn(JDialog dialog)
@@ -498,12 +464,7 @@ public class testRecroppingALocomotiveIcon
     {
         JSlider slider = Components.find(dialog, JSlider.class, null);
 
-        Components.onTheEventThread(() ->
-        {
-            slider.setValue(value);
-
-            return null;
-        });
+        Components.run(() -> slider.setValue(value));
     }
 
     /** Takes hold of the picture in the middle and moves it by this much. */
@@ -516,7 +477,7 @@ public class testRecroppingALocomotiveIcon
 
     private static void drag(CropPanel panel, Point from, Point to)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             long now = System.currentTimeMillis();
 
@@ -526,8 +487,6 @@ public class testRecroppingALocomotiveIcon
                 0, false, MouseEvent.NOBUTTON));
             panel.dispatchEvent(new MouseEvent(panel, MouseEvent.MOUSE_RELEASED, now + 2, 0, to.x, to.y, 1, false,
                 MouseEvent.BUTTON1));
-
-            return null;
         });
 
         Components.settle();
@@ -543,16 +502,27 @@ public class testRecroppingALocomotiveIcon
         Components.settle();
     }
 
+    /** Presses OK and waits until the locomotive's icon passes the test; the icon's URL then. */
+    private static String pressOk(JDialog dialog, String gives, Predicate<String> kept)
+    {
+        press(dialog, I18n.t("ui.ok"));
+
+        assertTrue(Components.waitFor(() -> kept.test(loc.getLocalImageURL()), WAIT),
+            "OK did not give the train " + gives);
+
+        return loc.getLocalImageURL();
+    }
+
+    private static File fileOf(String url) throws Exception
+    {
+        return new File(new URI(url));
+    }
+
     private static double[] viewOf(CropPanel panel)
     {
         double[] view = new double[6];
 
-        Components.onTheEventThread(() ->
-        {
-            panel.copyViewInto(view);
-
-            return null;
-        });
+        Components.run(() -> panel.copyViewInto(view));
 
         return view;
     }
@@ -587,17 +557,16 @@ public class testRecroppingALocomotiveIcon
             }
         }
 
-        java.util.Collections.sort(found);
+        Collections.sort(found);
 
         return found;
     }
 
     /** The file beside a crop that names the photograph it was cut from. */
-    private static File noteOf(File crop) throws Exception
+    private static File noteOf(File crop)
     {
-        java.lang.reflect.Field suffix = Reflect.field(TrainControlUI.class, "CROP_SOURCE_SUFFIX");
-
-        return new File(crop.getAbsolutePath() + suffix.get(null));
+        return new File(crop.getAbsolutePath()
+            + ProgramConstants.get(LocomotiveIconActions.class, "CROP_SOURCE_SUFFIX"));
     }
 
     /** Whether the big picture of the train is the one the window makes of this icon. */
@@ -605,46 +574,22 @@ public class testRecroppingALocomotiveIcon
     {
         return Components.onTheEventThread(() ->
         {
-            try
-            {
-                JLabel picture = (JLabel) field("locIcon");
+            Icon picture = MainWindow.<JLabel>part(ui, "locIcon").getIcon();
+            Image ofTheIcon = MainWindow.call(ui, "getLocImageMaxHeight", url, LocomotiveIconActions.LOC_ICON_WIDTH,
+                LocomotiveIconActions.LOC_ICON_HEIGHT);
 
-                return picture.getIcon() instanceof ImageIcon && ((ImageIcon) picture.getIcon()).getImage()
-                    == ui.getLocImageMaxHeight(url, TrainControlUI.LOC_ICON_WIDTH, TrainControlUI.LOC_ICON_HEIGHT);
-            }
-            catch (Exception e)
-            {
-                throw new IllegalStateException(e);
-            }
+            return picture instanceof ImageIcon && ((ImageIcon) picture).getImage() == ofTheIcon;
         });
-    }
-
-    private static Object field(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
     }
 
     private static boolean isColor(int argb, Color color)
     {
-        return Math.abs(((argb >> 16) & 255) - color.getRed()) < 40 && Math.abs(((argb >> 8) & 255) - color.getGreen()) < 40
-            && Math.abs((argb & 255) - color.getBlue()) < 40;
+        return Pixels.within(argb, color.getRGB(), 39);
     }
 
-    private static void closeEverythingOpen()
+    private static void closeEverythingOpen() throws Exception
     {
-        Mouse.closeMenus();
-        support.SettingsWindow.closeIfOpen();
-
-        Components.onTheEventThread(() ->
-        {
-            for (Window w : Window.getWindows())
-            {
-                if (w instanceof JDialog && w.isShowing()) w.dispose();
-            }
-
-            return null;
-        });
-
-        Components.settle();
+        SettingsWindow.closeIfOpen();
+        Questions.closeAll();
     }
 }

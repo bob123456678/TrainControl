@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.TrainControlUI;
 import java.io.File;
 import java.util.*;
 import static org.testng.Assert.*;
@@ -251,11 +252,6 @@ public class testSwitchingToACentralStationLayout
         "testWhyStuck.java",
     };
 
-    private static String stripComments(String source)
-    {
-        return source.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\\n]*", "");
-    }
-
     private static Object field(Object target, String name) throws Exception
     {
         return Reflect.get(target.getClass(), target, name);
@@ -299,7 +295,7 @@ public class testSwitchingToACentralStationLayout
                     + " menu offering what the handler refuses (REG-C3)");
 
                 // AND THE GRAYED ITEM SAYS THE REFUSAL'S OWN REASON: its tooltip is this sentence.
-                assertEquals(ui.whyAutonomyWillNotStart(),
+                assertEquals(Reflect.<String>call(TrainControlUI.class, ui, "whyAutonomyWillNotStart"),
                     org.traincontrol.util.I18n.t("autosetup.ui.menuNoSetupPossible"), "the greyed Start explains"
                     + " itself with a reason that is not the refusal's: over a Central Station layout it is that"
                     + " autonomy needs a layout on this computer, which is what pressing Start says (REG2-C2)");
@@ -310,17 +306,7 @@ public class testSwitchingToACentralStationLayout
 
                 final Object[] said = new Object[1];
 
-                javax.swing.SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        said[0] = gate.invoke(ui, true);
-                    }
-                    catch (ReflectiveOperationException e)
-                    {
-                        throw new IllegalStateException(e);
-                    }
-                });
+                support.Components.run(() -> said[0] = gate.invoke(ui, true));
 
                 assertEquals(said[0], org.traincontrol.util.I18n.t("autosetup.ui.menuNoSetupPossible"), "Start pressed"
                     + " over a layout that lives on the Central Station is not refused with 'autonomy needs a layout on"
@@ -394,13 +380,7 @@ public class testSwitchingToACentralStationLayout
 
             org.traincontrol.gui.TrainControlUI ui = built[0];
 
-            // On the event thread, as the application does: off it, its Swing work races the event thread's repaints.
-            support.Components.onTheEventThread(() ->
-            {
-                ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
-
-                return null;
-            });
+            support.SandboxedWindow.wire(ui, model);
 
             // The fixture has pages, so this is the loaded case - and the control for it is that the
             // model really does have some.
@@ -638,8 +618,8 @@ public class testSwitchingToACentralStationLayout
             // one test that calls it (core.testTheApiExamplesRun) opens its sandbox first (FR-138).
             if (f.getName().equals("SimulatedStation.java")) continue;
 
-            // The station's own helpers: their callers are counted, each against its own sandbox.
-            if (f.getName().equals("TestStation.java") || f.getName().equals("WindowRailway.java")) continue;
+            // The station's own helper: its callers are counted, each against its own sandbox.
+            if (f.getName().equals("TestStation.java")) continue;
 
             String raw = new String(java.nio.file.Files.readAllBytes(f.toPath()),
                 java.nio.charset.StandardCharsets.UTF_8);
@@ -647,8 +627,7 @@ public class testSwitchingToACentralStationLayout
             // ONE SCAN FOR BOTH INDICES: they are compared with each other, so they must come from the same string.
             String code = withoutStringsAndComments(raw);
 
-            int builds = earliest(code, "MarklinControlStation.init(", "= init(null", "TestStation.simulated",
-                "WindowRailway.open(");
+            int builds = earliest(code, "MarklinControlStation.init(", "= init(null", "TestStation.simulated");
 
             if (builds < 0) continue;
 
@@ -698,8 +677,8 @@ public class testSwitchingToACentralStationLayout
         // placed before a safety check hides it.  Every SAFETY assertion comes first and the numbers that merely record
         // where we are come after.  Raise the count when a class that builds a window and opens its sandbox first is
         // added.
-        assertEquals(checked, 100,
-            checked + " test classes were found to build a window, not the 100 there were when this "
+        assertEquals(checked, 138,
+            checked + " test classes were found to build a window, not the 138 there were when this "
             + "was pinned. Fewer means the pattern has gone stale and is checking less than it "
             + "thinks; more means a new class builds a window and this line wants updating - and "
             + "nothing else in this method is hidden by that any more, because the checks that "
@@ -710,21 +689,24 @@ public class testSwitchingToACentralStationLayout
             + " recorded. Lower MODELS_WITHOUT_A_SANDBOX to " + loose + " so the improvement is kept.");
     }
 
-    /** Where a window is built, qualified or not. */
+    /** Where a window is built, qualified or not, or by a helper that opens no sandbox of its own. */
     private static final java.util.regex.Pattern WINDOW_BUILT =
-        java.util.regex.Pattern.compile("new\\s+(?:org\\.traincontrol\\.gui\\.)?TrainControlUI\\s*\\(");
+        java.util.regex.Pattern.compile("new\\s+(?:org\\.traincontrol\\.gui\\.)?TrainControlUI\\s*\\(|"
+            + "SandboxedWindow\\s*\\.\\s*openSettled\\s*\\(|\\.\\s*openWindow\\s*\\(");
 
     /** Calls to the support helpers that build a window behind their own sandbox. */
     private static final java.util.regex.Pattern WINDOW_HELPER_CALLED = java.util.regex.Pattern.compile(
-        "FrozenEditor\\s*\\.\\s*(?:window|open)\\s*\\(|SandboxedWindow\\s*\\.\\s*build\\s*\\(|"
-        + "AskingWindows\\s*\\.\\s*openRailway\\s*\\(");
+        "FrozenEditor\\s*\\.\\s*(?:window|open)\\s*\\(|SandboxedWindow\\s*\\.\\s*(?:build|with|onAPoweredWindow)\\s*\\(|"
+        + "\\bRailway\\s*\\.\\s*open\\s*\\(");
 
     /** Each helper: its file, its declaration, and the call in it that builds the window. */
     private static final String[][] WINDOW_HELPERS =
     {
         {"FrozenEditor.java", "public static FrozenEditor window(", "new TrainControlUI("},
         {"SandboxedWindow.java", "public static TrainControlUI build(", "new TrainControlUI("},
-        {"AskingWindows.java", "public static Railway openRailway(", "TestStation.simulatedWithWindowInDebug("}
+        {"SandboxedWindow.java", "public static void with(String scenario, OnTheWindow claim, OnTheWindow cleanup)", "openSettled("},
+        {"Railway.java", "public static Railway open(String scenario, Consumer<File> inTheSandbox)",
+            "TestStation.simulatedWithWindowInDebug("}
     };
 
     /** Where a sandbox is opened, with or without arguments (LayoutSandbox.open(folder) is an overload). */
@@ -905,26 +887,26 @@ public class testSwitchingToACentralStationLayout
         java.io.File uiState = new java.io.File(dir, "UIState.data");
         java.io.File locos = new java.io.File(dir, "LocDB.data");
 
-        assertTrue(org.traincontrol.gui.TrainControlUI.isFirstLaunch(uiState, locos),
+        assertTrue(Reflect.<Boolean>call(TrainControlUI.class, null, "isFirstLaunch", uiState, locos),
             "neither database file exists and this is not being treated as a first launch, so a new "
             + "user is asked whether to create the track diagram they have not seen yet");
 
         // ANY of them present means somebody has been here before.
         write(locos, "not really a database");
 
-        assertFalse(org.traincontrol.gui.TrainControlUI.isFirstLaunch(uiState, locos),
+        assertFalse(Reflect.<Boolean>call(TrainControlUI.class, null, "isFirstLaunch", uiState, locos),
             "a locomotive database is present and this still reports a first launch - a track "
             + "diagram would be created without asking on a machine that already has a setup, and "
             + "an UNREADABLE database is exactly the case where that is most destructive");
 
         write(uiState, "not really a state file");
 
-        assertFalse(org.traincontrol.gui.TrainControlUI.isFirstLaunch(uiState, locos),
+        assertFalse(Reflect.<Boolean>call(TrainControlUI.class, null, "isFirstLaunch", uiState, locos),
             "both database files are present and this reports a first launch");
 
         assertTrue(locos.delete(), "could not remove the fixture database");
 
-        assertFalse(org.traincontrol.gui.TrainControlUI.isFirstLaunch(uiState, locos),
+        assertFalse(Reflect.<Boolean>call(TrainControlUI.class, null, "isFirstLaunch", uiState, locos),
             "saved window state is present and this reports a first launch, so the application has "
             + "run here before and is being treated as though it had not");
 
@@ -944,7 +926,7 @@ public class testSwitchingToACentralStationLayout
      * Start-up shows the notice on its own window (FR-041), and never hides that window on the way in.  Read rather
      * than run: a test that put a start-up notice on the screen would do it on every battery.
      *
-     * MUTATION this catches: putting `connectingFailed()` back in the finally after `latch.countDown()`.
+     * MUTATION this catches: putting `connectingFailed()` back in `Startup.wire`'s finally after `latch.countDown()`.
      */
     @Test
     public void testTheStartupNoticeGoesOnTheWindowAndStaysThere() throws Exception
@@ -981,18 +963,20 @@ public class testSwitchingToACentralStationLayout
             + "exists to cover");
 
         // AND TAKEN DOWN WHEN THE START-UP FAILS: it is on the window now, so that takes the window with it.
-        assertTrue(init.contains("!built.get() && theUI != null) theUI.connectingFailed()"),
+        String wire = SourceOf.declaration("public boolean wire(View window, ViewListener station)");
+
+        assertTrue(wire.contains("if (!built.get()) theUI.connectingFailed()"),
             "a failed window build leaves a window standing that says it is connecting, with the "
             + "error dialog in front of it - which is the symptom FR-041 exists to remove, wearing "
             + "the fix's own clothes");
 
         // AND NOT ON THE WAY IN: the `finally` below runs on every path out of the window build, success included, so
         // anything in it that hides the window hides one `display()` is about to show again.
-        int countDown = init.indexOf("latch.countDown();");
+        int countDown = wire.indexOf("latch.countDown();");
 
         assertTrue(countDown > 0, "the latch has moved, so the region below means nothing");
 
-        String restOfTheFinally = init.substring(countDown, init.indexOf("latch.await()", countDown));
+        String restOfTheFinally = wire.substring(countDown, wire.indexOf("latch.await()", countDown));
 
         assertFalse(restOfTheFinally.contains("connectingFailed()"),
             "the notice is taken down in the finally of the window build, which runs on the SUCCESS "
@@ -1000,12 +984,13 @@ public class testSwitchingToACentralStationLayout
             + "display(), which is what the operator sees as the window closing and reopening");
 
         // AND NOTHING AFTER display() TAKES IT AWAY EITHER.
-        int displays = init.indexOf("theUI.display();");
+        String shows = SourceOf.declaration("public void display(View window, Runnable shown)");
+        int displays = shows.indexOf(".display();");
 
         assertTrue(displays > 0, "nothing calls display(), so the ordering below means nothing");
 
-        String afterDisplay = init.substring(displays,
-            Math.min(init.length(), init.indexOf("});", displays) + 3));
+        String afterDisplay = shows.substring(displays,
+            Math.min(shows.length(), shows.indexOf("});", displays) + 3));
 
         assertFalse(afterDisplay.contains("connectingFailed"),
             "the window is hidden immediately after being shown.  What follows display(): "

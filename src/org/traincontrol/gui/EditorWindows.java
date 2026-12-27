@@ -4,8 +4,14 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.layout.LayoutMenus;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.ControlHints;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import java.awt.Component;
 import java.awt.Frame;
 import java.util.List;
@@ -75,7 +81,7 @@ public final class EditorWindows
 
     /** As above, then hands {@code then} the editor's autonomy tools once the square is drawn; refused, nothing runs. */
     public void openAutonomyEditor(final TileGraph.TileKey tile, final List<TileGraph.TileKey> related,
-        final Consumer<org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel> then)
+        final Consumer<AutonomyEditorPanel> then)
     {
         openLayoutEditor(tile == null ? null : tile.getPage(), Boolean.TRUE, tile, false, related, then);
     }
@@ -96,22 +102,27 @@ public final class EditorWindows
     }
 
     /** Lights or grays everything that edits the track diagram; call it on every transition that changes the answer. */
-    void applyLayoutEditingAvailability()
+    public void applyLayoutEditingAvailability()
     {
-        // Also no editor window: a switch's hand-over says none is open while its window still is
-        boolean live = ui.noEditorOpen && !isLayoutEditorOpen() && layoutCanBeEdited();
+        // Also no editor window: a switch's hand-over says none is open while its window still is.  Nor while the pages
+        // are read again: the refresh ends by resetting the session, and an editor's edits with it (OB-619)
+        boolean live = ui.noEditorOpen && !isLayoutEditorOpen() && layoutCanBeEdited() && !ui.diagramRefreshUnderWay();
 
         ui.editLayoutButton().setEnabled(live);
+        ui.editLayoutButton().setToolTipText(TooltipText.wrappedIfLong(
+            I18n.t(live ? "ui.main.tooltip.editLayout" : reasonLayoutIsNotEditable())));
 
         // Manage Pages goes with it: same permission, same folder
         if (ui.modifyLocalLayoutMenu() != null) ui.modifyLocalLayoutMenu().setEnabled(live);
 
         // Lit with an editor open too, as it brings that editor forward
-        if (ui.managePagesItem != null)
-        {
-            ui.managePagesItem.setEnabled(layoutCanBeEdited());
+        javax.swing.JMenuItem managePages = ui.layoutMenus() == null ? null : ui.layoutMenus().managePagesItem();
 
-            LayoutMenus.sayWhy(ui.managePagesItem, "ui.main.toolbar.tooltip.modifyLayout", whyLayoutCannotBeEdited());
+        if (managePages != null)
+        {
+            managePages.setEnabled(layoutCanBeEdited());
+
+            LayoutMenus.sayWhy(managePages, "ui.main.toolbar.tooltip.modifyLayout", whyLayoutCannotBeEdited());
         }
 
         // The settings panel's button goes with it: same editor, same guard (OB-057)
@@ -147,6 +158,8 @@ public final class EditorWindows
     /** Why the Edit Layout button is gray, as a message key (OB-126); asks in `layoutCanBeEdited`'s order. */
     String reasonLayoutIsNotEditable()
     {
+        if (layoutCanBeEdited() && ui.diagramRefreshUnderWay()) return "autosetup.ui.errorDiagramRefreshing";
+
         String why = whyLayoutCannotBeEdited();
 
         return why != null ? why : "autosetup.ui.errorEditorAlreadyOpen";
@@ -154,7 +167,7 @@ public final class EditorWindows
 
     public String whyLayoutCannotBeEdited()
     {
-        if (!isLayoutLoaded()) return "layout.ui.errorNoLayoutLoaded";
+        if (!isLayoutLoaded()) return "layout.ui.tooltipNoDiagramYet";
 
         if (!ui.isLocalLayout()) return "layout.ui.errorEditingOnlySupportedForLocalFiles";
 
@@ -186,15 +199,19 @@ public final class EditorWindows
         }
 
         // Not while a route runs either (`RunGates.refuseWhileARunHoldsTheSetup`)
-        if (ui.aRunHoldsTheSetup()) return RunGates.NO_EDITS_WHILE_RUNNING;
+        if (ui.aRunHoldsTheSetup()) return ControlHints.NO_EDITS_WHILE_RUNNING;
 
-        if (!ui.editLayoutButton().isEnabled() && !isLayoutEditorOpen()) return "autosetup.ui.errorEditorAlreadyOpen";
+        if (!ui.editLayoutButton().isEnabled() && !isLayoutEditorOpen())
+        {
+            return ui.diagramRefreshUnderWay()
+                ? "autosetup.ui.errorDiagramRefreshing" : "autosetup.ui.errorEditorAlreadyOpen";
+        }
 
         return null;
     }
 
     /** A refusal `whyAutonomyEditorCannotOpen` handed back, as the sentence to show; an unreadable setup says why. */
-    String sayWhyAutonomyEditorCannotOpen(String why)
+    public String sayWhyAutonomyEditorCannotOpen(String why)
     {
         if ("autosetup.ui.errorSetupUnreadable".equals(why))
         {
@@ -225,7 +242,7 @@ public final class EditorWindows
     private void openLayoutEditor(String page, Boolean autonomy,
         final TileGraph.TileKey reveal, boolean remember,
         final List<TileGraph.TileKey> outline,
-        final Consumer<org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel> then)
+        final Consumer<AutonomyEditorPanel> then)
     {
         if (!ui.isLocalLayout())
         {
@@ -280,7 +297,7 @@ public final class EditorWindows
         ui.captureRunningLayout();
 
         // Every door settles the track diagram's Station Settings first, and the editor closes it once open
-        if (ui.autonomyTileMenus != null && !ui.autonomyTileMenus.stationSettingsLetGo()) return;
+        if (ui.liveSetupMenus.panel() != null && !ui.liveSetupMenus.panel().stationSettingsLetGo()) return;
         setEditLayoutEnabled(false);
 
         // The editor edits one page, so it is selected first; selecting the page shown again only redraws it (FR-334)
@@ -341,9 +358,9 @@ public final class EditorWindows
                 // Once the editor shows, the track diagram's Station Settings goes; not under an editor closed since
                 SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() ->
                 {
-                    if (editor.isDisplayable() && ui.openEditor == editor && ui.autonomyTileMenus != null)
+                    if (editor.isDisplayable() && ui.openEditor == editor && ui.liveSetupMenus.panel() != null)
                     {
-                        ui.autonomyTileMenus.closeStationWindows();
+                        ui.liveSetupMenus.panel().closeStationWindows();
                     }
                 }));
 
@@ -355,13 +372,13 @@ public final class EditorWindows
                         {
                             editor.reveal(reveal);
                             // Outline what the finding names beside it (OB-352), if any
-                            if (outline != null && editor.getAutonomyPanel() != null)
+                            if (outline != null && AutonomyEditorPanel.of(editor) != null)
                             {
-                                editor.getAutonomyPanel().outlineTheNotice(reveal, outline);
+                                AutonomyEditorPanel.of(editor).outlineTheNotice(reveal, outline);
                             }
                             // Not into an editor closed before this ran
                             if (then != null && editor.isDisplayable() && ui.openEditor == editor
-                                && editor.getAutonomyPanel() != null) then.accept(editor.getAutonomyPanel());
+                                && AutonomyEditorPanel.of(editor) != null) then.accept(AutonomyEditorPanel.of(editor));
                         }));
                 }
             }
@@ -400,7 +417,7 @@ public final class EditorWindows
      * An editor window of this window's that is still there, or null (newest first); asked of the windows, not the
      * button.
      */
-    LayoutEditor anEditorWindow()
+    public LayoutEditor anEditorWindow()
     {
         if (ui.openEditor != null && ui.openEditor.isDisplayable()) return ui.openEditor;
 
@@ -449,14 +466,14 @@ public final class EditorWindows
      * The layout editor's window while one is open where it can be seen, or null: for a question that opens in front of
      * it (MT-575).  Not a minimized one: its owned windows hide with it on Windows, leaving a modal invisible.
      */
-    java.awt.Window openLayoutEditorWindow()
+    public java.awt.Window openLayoutEditorWindow()
     {
         return ui.openEditor != null && ui.openEditor.isDisplayable() && ui.openEditor.isShowing()
             && (ui.openEditor.getExtendedState() & Frame.ICONIFIED) == 0 ? ui.openEditor : null;
     }
 
     /** Brings the open editor forward, for the menu item that says "it is over there". */
-    void showOpenEditor()
+    public void showOpenEditor()
     {
         LayoutEditor shown = anEditorWindow();
 
@@ -499,20 +516,21 @@ public final class EditorWindows
      */
     public void autonomyEditorClosedFromTheEditor(final Runnable then)
     {
-        ui.refreshesUnderWay.incrementAndGet();
+        ui.countRefresh(1);
 
         SwingUtilities.invokeLater(() ->
         {
             try
             {
                 autonomyEditorClosed();
-
-                if (then != null) then.run();
             }
             finally
             {
-                ui.refreshesUnderWay.updateAndGet(n -> Math.max(0, n - 1));
+                ui.countRefresh(-1);
             }
+
+            // Once Edit is back, as it may open the next editor
+            if (then != null) then.run();
         });
     }
 

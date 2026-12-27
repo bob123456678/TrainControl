@@ -14,10 +14,8 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * Autonomy's tier of Test a Path means what autonomy means.
@@ -26,7 +24,7 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
  * gone (FR-221) and Test a Path draws both tiers at once.
  *
  * Autonomy's tier reports a station as somewhere autonomy will never choose, and it decides
- * that from `AutonomySession.stationsAutonomyWillNotChoose()` - a rule computed from the DIAGRAM.  The
+ * that from `SetupStations.stationsAutonomyWillNotChoose()` - a rule computed from the DIAGRAM.  The
  * railway decides it somewhere else entirely: `Layout` refuses a destination that is reversing or is
  * not an auto destination before it is a candidate at all.  Two rules, two files, one question.
  *
@@ -87,7 +85,7 @@ public class testTheAutoTierScopeMatchesTheRuntime
 
         assertTrue(built != null, "the sample configuration did not build, so nothing was compared");
 
-        Set<TileKey> excludedByTheDiagram = session.stationsAutonomyWillNotChoose();
+        Set<TileKey> excludedByTheDiagram = session.stations().stationsAutonomyWillNotChoose();
 
         List<String> disagreements = new LinkedList<>();
 
@@ -156,7 +154,7 @@ public class testTheAutoTierScopeMatchesTheRuntime
     @Test
     public void testTheSetActuallyDividesTheStations() throws Exception
     {
-        Set<TileKey> excluded = session.stationsAutonomyWillNotChoose();
+        Set<TileKey> excluded = session.stations().stationsAutonomyWillNotChoose();
 
         int stations = 0;
 

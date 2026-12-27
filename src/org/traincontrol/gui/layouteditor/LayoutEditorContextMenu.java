@@ -8,8 +8,9 @@ import javax.swing.JPopupMenu;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Route;
-import org.traincontrol.gui.LayoutLabel;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.util.ControlHints;
+import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.util.I18n;
 
 /**
@@ -47,12 +48,12 @@ final class LayoutEditorContextMenu extends JPopupMenu
             }
         });
 
-        TrainControlUI.showShortcut(item, key);
+        ControlHints.showShortcut(item, key);
 
         return item;
     }
 
-    public LayoutEditorContextMenu(LayoutEditor edit, TrainControlUI ui, LayoutLabel label, LayoutDiagramComponent component)
+    public LayoutEditorContextMenu(LayoutEditor edit, LayoutEditor.Main ui, LayoutLabel label, LayoutDiagramComponent component)
     {        
         this.owner = edit;
 
@@ -94,7 +95,7 @@ final class LayoutEditorContextMenu extends JPopupMenu
             }
         });
 
-        TrainControlUI.showShortcut(pasteMenuItem, LayoutEditor.PASTE_KEY);
+        ControlHints.showShortcut(pasteMenuItem, LayoutEditor.PASTE_KEY);
         pasteMenuItem.setEnabled(edit.hasToolFlag() || edit.hasGroupClipboard());
 
         add(pasteMenuItem);
@@ -172,7 +173,7 @@ final class LayoutEditorContextMenu extends JPopupMenu
             // than leaving a mode running.
             JMenuItem oneBox = new JMenuItem(I18n.t("layout.ui.menuSelectByDragging"));
             oneBox.addActionListener(event -> edit.selectOnce());
-            TrainControlUI.showShortcut(oneBox, LayoutEditor.SELECT_BY_DRAGGING_KEY);
+            ControlHints.showShortcut(oneBox, LayoutEditor.SELECT_BY_DRAGGING_KEY);
             oneBox.setToolTipText(I18n.t("layout.ui.tooltipSelectByDragging"));
             add(oneBox);
         }
@@ -246,7 +247,7 @@ final class LayoutEditorContextMenu extends JPopupMenu
                             {
                                 javax.swing.SwingUtilities.invokeLater(() -> 
                                 {
-                                    ui.pressFromWindow(edit, () -> ui.routeListPanel().editRoute(route.getName()));
+                                    ui.pressFromWindow(edit, () -> ui.editRoute(route.getName()));
                                 });
                             }
                             catch (Exception e)
@@ -318,8 +319,8 @@ final class LayoutEditorContextMenu extends JPopupMenu
         // and swaps the tooltip to the reason.
         boolean canGrow = edit.roomToGrow(1, 1);
         menuItem.setEnabled(canGrow);
-        TrainControlUI.showShortcut(menuItem, LayoutEditor.GROW_KEY);
-        if (!canGrow) menuItem.setToolTipText(I18n.f("layout.ui.errorMaxSizeExceeded", LayoutEditor.MAX_SIZE));
+        ControlHints.showShortcut(menuItem, LayoutEditor.GROW_KEY);
+        if (!canGrow) menuItem.setToolTipText(I18n.f("layout.ui.errorMaxSizeExceeded", LayoutGrid.MAX_SIZE));
         diagramSubmenu.add(menuItem);
 
         menuItem = new JMenuItem(I18n.t("layout.ui.menuDecreaseSize"));

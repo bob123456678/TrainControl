@@ -6,9 +6,9 @@ import javax.swing.JButton;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.LocomotiveSettingsWindow;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.PopupMenuTrigger;
+import org.traincontrol.gui.util.ControlHints;
+import org.traincontrol.gui.util.PopupMenuTrigger;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 
 /**
@@ -17,10 +17,47 @@ import org.traincontrol.util.I18n;
  */
 public class LocomotiveButtonContextMenu extends PopupMenuTrigger
 {    
-    protected TrainControlUI ui;
+    /** What the keyboard's buttons, their menu and their drag and drop reach of the main window. */
+    public interface Main extends LocomotiveMenuItems.Main
+    {
+        org.traincontrol.model.ViewListener getModel();
+        int getLocMappingNumber();
+        void selectLocomotiveActivated(JButton button);
+        boolean offersTheIconTools();
+        LocomotiveIconActions locIconActions();
+        Locomotive getButtonLocomotive(JButton b);
+        boolean buttonHasLocomotive(JButton b);
+        void setCopyTarget(JButton button, boolean cut);
+        boolean hasCopyTarget();
+        Locomotive getCopyTarget();
+        Locomotive getSwapTarget();
+        void doPaste(JButton b, boolean swap, boolean move);
+        void applyPreferredFunctions(Locomotive l);
+        void applyPreferredSpeed(Locomotive l);
+        void savePreferredFunctions(Locomotive l);
+        void savePreferredSpeed(Locomotive l);
+        void locFunctionsOff(Locomotive l);
+        /** The key the window's shortcut table gives this row. */
+        javax.swing.KeyStroke shortcutKeys(String row);
+    }
+
+    protected Main ui;
     protected JButton source;
     
-    public LocomotiveButtonContextMenu(TrainControlUI u, JButton source)
+    /** Whether the locomotive has a saved speed preset: what Apply Saved Speed Preset needs, in the menu and on Alt+V. */
+    public static boolean hasSpeedPreset(Locomotive l)
+    {
+        return l != null && l.getPreferredSpeed() > 0;
+    }
+
+    /** Whether Swap has two locomotives to exchange, the source key's and the one on `b`: for the menu and Control+S. */
+    public static boolean canSwap(Main ui, JButton b)
+    {
+        return ui.hasCopyTarget() && ui.getSwapTarget() != null && ui.getButtonLocomotive(b) != null
+            && !ui.getButtonLocomotive(b).getName().equals(ui.getSwapTarget().getName());
+    }
+
+    public LocomotiveButtonContextMenu(Main u, JButton source)
     {
         this.ui = u;
         this.source = source;
@@ -30,6 +67,7 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
     protected void showPopup(MouseEvent e)
     {
         RightClickMenu menu = new RightClickMenu(ui);
+        TooltipText.wrapTheTooltips(menu);
         menu.show(e.getComponent(), e.getX(), e.getY());
     }
     
@@ -76,16 +114,16 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
     }
 
     /** Shows on the item the key the window's shortcut table gives this row, display only. */
-    private static void keyed(JMenuItem item, String row)
+    private void keyed(JMenuItem item, String row)
     {
-        TrainControlUI.showShortcut(item, TrainControlUI.KeyShortcuts.named(row).stroke());
+        ControlHints.showShortcut(item, ui.shortcutKeys(row));
     }
 
     final class RightClickMenu extends JPopupMenu
     {
         JMenuItem menuItem;
 
-        public RightClickMenu(TrainControlUI ui)
+        public RightClickMenu(Main ui)
         {
             addTop(this, ui.getButtonLocomotive(source), null, false);
             addSeparator();
@@ -125,12 +163,10 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
                 keyed(menuItem, "move onto the button");
                 add(menuItem);
 
-                if (ui.getSwapTarget() != null
-                    && ui.getButtonLocomotive(source) != null
-                    && !ui.getButtonLocomotive(source).getName().equals(ui.getCopyTarget().getName()))
+                if (canSwap(ui, source))
                 {
                     menuItem = new JMenuItem(
-                        I18n.f("loc.ui.menuSwapLocomotive", ui.getCopyTarget().getName())
+                        I18n.f("loc.ui.menuSwapLocomotive", ui.getSwapTarget().getName())
                     );
                     menuItem.addActionListener(event -> ui.doPaste(source, true, false));
                     keyed(menuItem, "swap with the button");
@@ -163,7 +199,7 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
                 menuItem.addActionListener(event -> ui.applyPreferredSpeed(ui.getButtonLocomotive(source)));
                 keyed(menuItem, "apply preferred speed");
 
-                if (!TrainControlUI.hasSpeedPreset(ui.getButtonLocomotive(source)))
+                if (!hasSpeedPreset(ui.getButtonLocomotive(source)))
                 {
                     menuItem.setEnabled(false);
                     menuItem.setToolTipText(I18n.t("loc.ui.tooltip.noSpeedPreset"));

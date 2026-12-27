@@ -1,9 +1,17 @@
 package org.traincontrol.gui;
 
 import java.awt.Component;
+import java.awt.Window;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
+import org.traincontrol.gui.util.ControlHints;
+import org.traincontrol.gui.util.TrackPower;
 import org.traincontrol.util.I18n;
+import org.traincontrol.model.ViewListener;
 
 /**
  * The refusal gates: whether a door may send a train, edit a locomotive or the setup, or act while an editor holds the
@@ -23,7 +31,6 @@ public final class RunGates
         org.traincontrol.automationui.AutonomySession getAutonomySession();
         org.traincontrol.model.ViewListener getModel();
         java.awt.Window stillShowing(java.awt.Window asked);
-        String whyAutonomyStartIsRefused();
     }
     private RunGates()
     {
@@ -34,7 +41,7 @@ public final class RunGates
      * refusal does not cover it, as a route runs by hand with autonomy idle).  Package-private for `LocomotiveActions`'
      * edit and delete doors; event thread only, as it shows a dialog.  True when the caller must not proceed.
      */
-    static boolean refuseWhileARouteDrivesIt(Main ui, Component source, String name)
+    public static boolean refuseWhileARouteDrivesIt(Main ui, Component source, String name)
     {
         if (ui.getModel() == null) return false;
 
@@ -51,7 +58,7 @@ public final class RunGates
      * `refuseWhileARouteDrivesIt` of each of these locomotives in turn: the first a running route drives is refused
      * (OB-287).
      */
-    static boolean refuseWhileARouteDrivesAny(Main ui, Component source, java.util.Collection<String> names)
+    public static boolean refuseWhileARouteDrivesAny(Main ui, Component source, java.util.Collection<String> names)
     {
         for (String name : names)
         {
@@ -65,7 +72,7 @@ public final class RunGates
      * Refuses to change the locomotive database while autonomy is running (MT-141), collected here so that a fifth
      * door is one call.  True when the caller must not proceed.
      */
-    static boolean refuseWhileAutonomyRunning(Main ui, Component source)
+    public static boolean refuseWhileAutonomyRunning(Main ui, Component source)
     {
         String why = whyAutonomyRunningRefuses(ui);
 
@@ -83,9 +90,6 @@ public final class RunGates
             ? "autolayout.ui.errorCannotEditLocomotivesWhileRunning" : null;
     }
 
-    /** What a door that edits the setup, the diagram, the timetable or the settings says while a run holds the setup. */
-    public static final String NO_EDITS_WHILE_RUNNING = "ui.main.errorNoEditsWhileRunning";
-
     /** What a door that would start, send, export or load, rather than edit, says while a run holds the setup. */
     static final String WAIT_FOR_THE_TRAINS = "autolayout.ui.errorWaitForActiveLocomotivesToStop";
 
@@ -96,11 +100,11 @@ public final class RunGates
      */
     static boolean refuseWhileARunHoldsTheSetup(Main ui, Component source, Runnable putBack)
     {
-        return refuseWhileHeld(ui, source, putBack, NO_EDITS_WHILE_RUNNING);
+        return refuseWhileHeld(ui, source, putBack, ControlHints.NO_EDITS_WHILE_RUNNING);
     }
 
     /** The same for a door that must wait for the run rather than edit (`WAIT_FOR_THE_TRAINS`). */
-    static boolean refuseUntilTheTrainsStop(Main ui, Component source)
+    public static boolean refuseUntilTheTrainsStop(Main ui, Component source)
     {
         return refuseWhileHeld(ui, source, null, WAIT_FOR_THE_TRAINS);
     }
@@ -108,7 +112,7 @@ public final class RunGates
     /** The message key `refuseWhileARunHoldsTheSetup` would show now, or null: what grays its doors' menu items. */
     static String whyARunHoldingTheSetupRefuses(Main ui)
     {
-        return ui.aRunHoldsTheSetup() ? NO_EDITS_WHILE_RUNNING : null;
+        return ui.aRunHoldsTheSetup() ? ControlHints.NO_EDITS_WHILE_RUNNING : null;
     }
 
     private static boolean refuseWhileHeld(Main ui, Component source, Runnable putBack, String key)
@@ -163,7 +167,7 @@ public final class RunGates
      * can take a standing train off the railway, which the editor's Cancel would stand back over another.  Any thread;
      * true when the caller must not proceed.
      */
-    static boolean refuseALinkOrSyncWhileEditorOpen(Main ui, Component source)
+    public static boolean refuseALinkOrSyncWhileEditorOpen(Main ui, Component source)
     {
         if (!ui.anEditorIsOpenOrOnItsWay()) return false;
 
@@ -177,9 +181,9 @@ public final class RunGates
     }
 
     /**
-     * What stops a train being sent now, or null: the one question every door that sends a train asks.  An open editor
+     * What but the power stops a train being sent now, or null; `refusedToSendATrain` asks for the doors.  An open editor
      * holds the diagram and no setup edit is made during a run (OB-047); a setup with errors sends nothing (MT-263).
-     * What a door asks besides is its own (`whyThisPathCannotBeTaken` for a hand send's path).  `startingAutonomy`:
+     * What a door asks besides is its own (`RouteSearch.whyItCannotFit` for a hand send's path).  `startingAutonomy`:
      * the door is Start, which words a broken setup its own way.
      */
     static String whyNoTrainMayBeSent(TrainControlUI ui, boolean startingAutonomy)
@@ -192,16 +196,88 @@ public final class RunGates
 
         // NOR WHILE A ROUTE RUNS: a run must not begin under one, or a turn held for the route (`turnsHeldByARoute`) would
         // meet a run that began before it ended.  Adam: *"prevent starting autonomy etc if a route is still running"*
-        if (TrainControlUI.aRouteIsExecuting(ui.getModel())) return TrainControlUI.routeRunningRefusal(
-            TrainControlUI.executingRouteNames(ui.getModel()));
+        if (ViewListener.aRouteIsExecuting(ui.getModel())) return TrainControlUI.routeRunningRefusal(
+            ViewListener.executingRouteNames(ui.getModel()));
 
-        String broken = startingAutonomy ? ui.whyAutonomyStartIsRefused() : ui.whyAHandSendIsRefused();
+        return startingAutonomy ? ui.whyAutonomyStartIsRefused() : ui.whyAHandSendIsRefused();
+    }
 
-        if (broken != null) return broken;
+    /** Whether a door that sends a train stops here: told why, or offered the power, on which it is pressed `again`.
+     * `refused`, the door's own questions, is asked before the power; true once it has said why not. */
+    static boolean refusedToSendATrain(TrainControlUI ui, boolean startingAutonomy, BooleanSupplier refused, Runnable again)
+    {
+        // Another press waits for the power: only one start may come of it
+        if (ui.powerAsked) return true;
+        final String why = whyNoTrainMayBeSent(ui, startingAutonomy);
+        if (why == null && ui.getModel().getPowerState()) return false;
 
-        if (ui.getModel() == null || !ui.getModel().getPowerState()) return I18n.t("autolayout.ui.powerOnToStart");
+        final Window asked = ui.dialogParent();
+        final Runnable say = () ->
+        {
+            if (why == null) offerThePower(ui, asked, refused, again);
+            else JOptionPane.showMessageDialog(ui.stillShowing(asked), why);
+        };
+        if (SwingUtilities.isEventDispatchThread()) say.run();
+        else SwingUtilities.invokeLater(say);
+        return true;
+    }
 
-        return null;
+    /** Asks to turn the power on for a door, and presses it again from the same window once it is on.  From the yes the
+     * start is pending: a stop or a power cut since drops it without a word, as a stop does a pressed door's (OB-615). */
+    private static void offerThePower(TrainControlUI ui, Window asked, BooleanSupplier refused, Runnable again)
+    {
+        if (ui.powerAsked) return;
+
+        boolean yes = false;
+        ui.powerAsked = true;
+        try
+        {
+            yes = !refused.getAsBoolean() && TrackPower.ask(asked, ui, I18n.t("autolayout.ui.confirmPowerOnToStart"), false)
+                == TrackPower.TURN_ON;
+        }
+        finally
+        {
+            ui.powerAsked = yes;
+        }
+        if (!yes) return;
+        final ViewListener model = ui.getModel();
+        final Layout railway = model.getAutoLayout();
+        // Each only goes up, the epoch by one as the power comes on
+        final IntSupplier stops = () -> railway.runs().gracefulStops() + railway.runs().stopsOrdered() + model.getPowerEpoch();
+        final int unstopped = stops.getAsInt() + (model.getPowerState() ? 0 : 1);
+        ui.aStartIsPending();
+        new Thread(() ->
+        {
+            boolean confirmed = false;
+            try
+            {
+                confirmed = TrackPower.turnOn(model);
+            }
+            finally
+            {
+                // The press was for the railway loaded then: a path of another is not this one's
+                final String why = !confirmed ? "autolayout.ui.errorPowerNotConfirmed"
+                    : model.getAutoLayoutIfLoaded() != railway ? "autosetup.ui.errorDiagramRefreshing" : null;
+                SwingUtilities.invokeLater(() ->
+                {
+                    ui.powerAsked = false;
+                    ui.giveBackWhatARefusalGrayed();
+                    try
+                    {
+                        if (stops.getAsInt() <= unstopped)
+                            ui.pressFromWindow(asked, why == null ? again : () -> ui.refusedByKey(I18n.t(why), true));
+                        // Again for one taken as the door was pressed, which it may have counted as an earlier run's
+                        if (stops.getAsInt() > unstopped) railway.runs().stopGracefully();
+                    }
+                    finally
+                    {
+                        ui.autonomyLifecycle().run().setStartPending(false);
+                        // Grayed again by an answer that came during a message above
+                        ui.returnHomeController().refreshReturnHomeButton();
+                    }
+                });
+            }
+        }, "TrainControl power on").start();
     }
 
     /**
@@ -210,7 +286,7 @@ public final class RunGates
     public static String whyEditingHoldsARun(TrainControlUI ui)
     {
         if (ui.anEditorIsOpenOrOnItsWay()) return I18n.t("autosetup.ui.menuEditorOpen");
-        if (ui.autonomyTileMenus != null && ui.autonomyTileMenus.stationSettingsWindow() != null)
+        if (ui.liveSetupMenus.panel() != null && ui.liveSetupMenus.panel().stationSettingsWindow() != null)
         {
             return I18n.t("autosetup.ui.errorStationSettingsOpen");
         }
@@ -223,11 +299,11 @@ public final class RunGates
      * Whether this train may be sent by hand now as far as runs go: not while autonomy, a timetable or Return Home runs
      * or plans, nor while it is out itself; another train sent by hand does not stop it (FR-187).  Takes no monitor.
      */
-    static boolean mayBeSentByHandNow(TrainControlUI ui, org.traincontrol.automation.Layout railway,
+    public static boolean mayBeSentByHandNow(TrainControlUI ui, org.traincontrol.automation.Layout railway,
         org.traincontrol.base.Locomotive train)
     {
-        return !ui.stagingFlowActive && !railway.isAutoRunning() && !railway.isStagingInProgress()
-            && !railway.isAlreadyUnderway(train);
+        return !ui.autonomyLifecycle().run().isStaging() && !railway.isAutoRunning() && !railway.isStagingInProgress()
+            && !railway.runs().isAlreadyUnderway(train);
     }
 
     /**
@@ -240,7 +316,7 @@ public final class RunGates
 
         org.traincontrol.automationui.AutonomySession asked = ui.getAutonomySession();
 
-        return whyAHandSendIsRefused(ui.autonomyErrorCount(), asked == null ? 0 : asked.blockingProblemCount());
+        return whyAHandSendIsRefused(ui.autonomyErrorCount(), asked == null ? 0 : asked.checks().blockingProblemCount());
     }
 
     /**

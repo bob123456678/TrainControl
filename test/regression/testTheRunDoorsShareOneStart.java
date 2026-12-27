@@ -11,12 +11,12 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
-import static regression.testNoSetupEditDuringARun.aTrainAwayFromHome;
-import static regression.testNoSetupEditDuringARun.answeringAll;
-import static regression.testNoSetupEditDuringARun.control;
-import static regression.testNoSetupEditDuringARun.noThreadIn;
-import static regression.testNoSetupEditDuringARun.onAPoweredWindow;
-import static regression.testNoSetupEditDuringARun.press;
+import static support.StandingTrain.aTrainAwayFromHome;
+import static support.Answering.answeringAll;
+import static support.MainWindow.control;
+import static support.Settle.noThreadIn;
+import static support.SandboxedWindow.onAPoweredWindow;
+import static support.MainWindow.press;
 import support.Reflect;
 import support.Settle;
 
@@ -95,17 +95,7 @@ public class testTheRunDoorsShareOneStart
                 assertTrue(Settle.until(() -> !ui.getModel().getPowerState(), 5000), "precondition: the power did not"
                     + " go off");
 
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        Reflect.method(TrainControlUI.class, "forceEndAutonomy").invoke(ui);
-                    }
-                    catch (ReflectiveOperationException e)
-                    {
-                        throw new IllegalStateException(e);
-                    }
-                });
+                support.Components.run(() -> Reflect.method(TrainControlUI.class, "forceEndAutonomy").invoke(ui));
 
                 assertTrue(asked.contains(I18n.t("autosetup.ui.confirmForceEnd")), "precondition: Force End did not ask: "
                     + asked);
@@ -136,7 +126,7 @@ public class testTheRunDoorsShareOneStart
             final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
             final List<String> asked = answeringAll(ui, going);
 
-            TrainControlUI.beforeATimetableRuns = timetables::incrementAndGet;
+            Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", (Runnable) timetables::incrementAndGet);
 
             try
             {
@@ -155,7 +145,7 @@ public class testTheRunDoorsShareOneStart
             }
             finally
             {
-                TrainControlUI.beforeATimetableRuns = null;
+                Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", null);
                 going.set(false);
             }
         });
@@ -246,7 +236,7 @@ public class testTheRunDoorsShareOneStart
         assertNotNull(rail, "precondition: no rail of his railway reaches a station");
         rail.setLength(0);
         railway.setAtomicRoutes(false);
-        assertFalse(railway.unmeasuredTrackThatCouldBeReleased().isEmpty(), "precondition: every rail has a length, so"
+        assertFalse(railway.fit().unmeasuredTrackThatCouldBeReleased().isEmpty(), "precondition: every rail has a length, so"
             + " the gate has nothing to say");
 
         final String key = I18n.t("autolayout.warnAtomicRoutesKeptOn");
@@ -306,16 +296,9 @@ public class testTheRunDoorsShareOneStart
 
         SwingUtilities.invokeAndWait(() ->
         {
-            try
+            for (String name : new String[] {"startAutonomy", "gracefulStop", "executeTimetable", "timetableCapture"})
             {
-                for (String name : new String[] {"startAutonomy", "gracefulStop", "executeTimetable", "timetableCapture"})
-                {
-                    now.add(control(ui, name).isEnabled());
-                }
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
+                now.add(control(ui, name).isEnabled());
             }
         });
 

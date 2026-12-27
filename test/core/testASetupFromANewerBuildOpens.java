@@ -102,16 +102,16 @@ public class testASetupFromANewerBuildOpens
 
         List<String> withThem = new ArrayList<>();
 
-        for (AutonomyChecks.Finding finding : session.check()) withThem.add(said(finding));
+        for (AutonomyChecks.Finding finding : session.checks().check()) withThem.add(said(finding));
 
-        org.json.JSONObject held = session.snapshotSetup();
+        org.json.JSONObject held = session.edits().snapshotSetup();
 
-        session.setPointProperty(approach, STOP_ONLY_KEY, null);
-        session.setPointProperty(main, REMEMBERED_KEY, null);
+        session.stations().setPointProperty(approach, STOP_ONLY_KEY, null);
+        session.stations().setPointProperty(main, REMEMBERED_KEY, null);
 
         List<String> without = new ArrayList<>();
 
-        for (AutonomyChecks.Finding finding : session.check()) without.add(said(finding));
+        for (AutonomyChecks.Finding finding : session.checks().check()) without.add(said(finding));
 
         session.getStore().restoreSetup(held);
 
@@ -122,7 +122,7 @@ public class testASetupFromANewerBuildOpens
      * Nothing is lost: not on a load, a save, a reopen, nor the exit's capture from the running railway, so a setup
      * carried through this build and back keeps its choices.
      *
-     * MUTATION: add the remembered list's key to `AutonomySession.POINT_OPERATIONAL_KEYS` and this fails.
+     * MUTATION: add the remembered list's key to `RailwayFold.POINT_OPERATIONAL_KEYS` and this fails.
      */
     @Test
     public void testNothingIsLostOnLoadAndSave() throws Exception
@@ -139,7 +139,7 @@ public class testASetupFromANewerBuildOpens
 
         scenario.getModel().parseAuto(reopened.buildConfiguration());
 
-        reopened.captureFromLayout(scenario.getModel().getAutoLayout().toJSON());
+        reopened.fold().captureFromLayout(scenario.getModel().getAutoLayout().toJSON());
 
         assertKept(reopened, "after a capture from the running railway");
 
@@ -168,13 +168,13 @@ public class testASetupFromANewerBuildOpens
      * May depart's One Way, as this build writes it, the station's own square's direction (OB-472), is read back after
      * a save and a reopen, here and in 3.0.8, and the railway still builds.
      *
-     * MUTATION: have `AutonomyCompanionStore.readDirectionMap` drop a one-way direction, and this fails.
+     * MUTATION: have `PageIndex.readDirectionMap` drop a one-way direction, and this fails.
      */
     @Test
     public void testAOneWayStationReadsBack() throws Exception
     {
-        org.json.JSONObject held = session.snapshotSetup();
-        TileGraph.RouteId road = session.getRoutes(main).keySet().iterator().next();
+        org.json.JSONObject held = session.edits().snapshotSetup();
+        TileGraph.RouteId road = session.directions().getRoutes(main).keySet().iterator().next();
 
         try
         {
@@ -204,16 +204,16 @@ public class testASetupFromANewerBuildOpens
 
     private static void assertKept(AutonomySession from, String when)
     {
-        assertEquals(from.getPointProperty(approach, STOP_ONLY_KEY), Boolean.FALSE, "the stop-only choice was lost " + when);
+        assertEquals(from.stations().getPointProperty(approach, STOP_ONLY_KEY), Boolean.FALSE, "the stop-only choice was lost " + when);
 
-        assertEquals(String.valueOf(from.getPointProperty(main, REMEMBERED_KEY)), "[\"" + LISTED + "\"]",
+        assertEquals(String.valueOf(from.stations().getPointProperty(main, REMEMBERED_KEY)), "[\"" + LISTED + "\"]",
             "the remembered list was lost " + when);
 
-        assertNull(from.getPointProperty(main, "excludedLocs"), "the remembered list came to be in force " + when);
+        assertNull(from.stations().getPointProperty(main, "excludedLocs"), "the remembered list came to be in force " + when);
     }
 
     /**
-     * A list All remembers keeps nobody out, in any build: it must not read as a Blacklist or a Whitelist.
+     * A list All remembers keeps nobody out, in any build: it must not read as an All except list or an Only list.
      *
      * MUTATION: store it in the fixture as `excludedLocs` with `excludedLocsMode: all` and run this in 3.0.8: it fails.
      */
@@ -235,7 +235,7 @@ public class testASetupFromANewerBuildOpens
      * ordinary station: a train offered what it is offered with the setting gone, and it runs through to the end.  No
      * worse than with the feature off, and that is what the owner accepted.
      *
-     * MUTATION: take the `isStopOnly` line out of `Layout.bfsBySettings` and this fails here.
+     * MUTATION: take the `isStopOnly` line out of `RouteSearch.bfsBySettings` and this fails here.
      */
     @Test
     public void testAStopOnlyStationIsSafeWhereItIsNotKnown() throws Exception
@@ -257,10 +257,10 @@ public class testASetupFromANewerBuildOpens
 
         List<String> withTheSetting = support.Scenario.endsOffered(railway, other);
 
-        org.json.JSONObject held = session.snapshotSetup();
+        org.json.JSONObject held = session.edits().snapshotSetup();
 
-        session.setPointProperty(approach, STOP_ONLY_KEY, null);
-        session.setPointProperty(main, REMEMBERED_KEY, null);
+        session.stations().setPointProperty(approach, STOP_ONLY_KEY, null);
+        session.stations().setPointProperty(main, REMEMBERED_KEY, null);
 
         Layout control = build();
 
@@ -278,7 +278,7 @@ public class testASetupFromANewerBuildOpens
 
         assertNotNull(route, "the older build has no route through an ordinary station");
 
-        assertTrue(railway.executePathByHand(route, other, 50, Layout.ALWAYS_REVERSE, -1), "the train did not arrive");
+        assertTrue(railway.journeys().executePathByHand(route, other, 50, Layout.ALWAYS_REVERSE, -1), "the train did not arrive");
 
         assertEquals(railway.getLocomotiveLocation(other).getName(), "MainPlatform", "the train is not where it was sent");
     }

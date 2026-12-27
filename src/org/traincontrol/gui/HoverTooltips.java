@@ -12,6 +12,7 @@ import javax.swing.KeyStroke;
 import javax.swing.MenuElement;
 import javax.swing.MenuSelectionManager;
 import javax.swing.ToolTipManager;
+import org.traincontrol.util.Preference;
 
 /**
  * The "Hide Hover Tooltips" setting (FR-168, FR-199): when on, every open menu, the menu bar's and pop-ups alike, shows
@@ -22,7 +23,7 @@ import javax.swing.ToolTipManager;
 public final class HoverTooltips
 {
     /** The preference that holds the setting.  Off by default; its name stays, so a saved choice carries over. */
-    public static final String PREF = "HideRightClickMenuTips";
+    public static final String PREF = Preference.HIDE_HOVER_TOOLTIPS.key;
 
     private static final String HELD_TIP = "HoverTooltips.held";
 

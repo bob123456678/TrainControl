@@ -35,7 +35,7 @@ git's `-C`, which git itself obeys, is the one way to run a whole-tree revert in
 * killing or waiting on java by name, by any common spelling: a command that names `java` or `javaw` as an argument and kills anywhere in it, across pipes (`Get-Process java | Stop-Process`, `gps java | kill`, `spps`, `pkill`, `killall`, `taskkill /IM java.exe`, `wmic ... terminate`, `.Kill()`, `Wait-Process`). `Get-Process java` alone passes, and so does a `java` that is itself the command being run
 * a Write or Edit of the root `LocDB*.data`, `UIState*.data` or `autonomy.json`, or of anything in `cs2_sample_layout/`
 * non-ASCII characters written into a `.properties` file
-* an em dash, an en dash or a spaced hyphen in a line added to `Readme.md` or `Automation.md`. Lines already there, code spans, image alt text, a bracketed date range such as `[11/2025 - 3/2026]` and a table cell holding only keys such as `+ and -` are left alone
+* an em dash, an en dash or a spaced hyphen in a line added to `Readme.md`, `Changelog.md`, `Automation.md` or `docs/keyboard.md`. Lines already there, code spans, image alt text, a bracketed date range such as `[11/2025 - 3/2026]` and a table cell holding only keys such as `+ and -` are left alone
 
 Commands such as `grep`, `rg`, `Select-String`, `echo` and `cat` are readers: a rule's text among their words never counts as a call.
 
@@ -61,7 +61,7 @@ The guard catches slips, not intent: a script, an alias or a variable can still 
 * the root `LocDB*.data`, `UIState*.data` or `autonomy.json`
 * a `.properties` file with a non-ASCII byte
 * a `.java` file with a javadoc straight above another (`testJavadocsAreAttached`'s count, pinned at zero)
-* an added line in `Readme.md` or `Automation.md` with an em dash, an en dash or a spaced hyphen, judged as the Claude hook judges it (dates in brackets, key table cells and image alt text are left alone)
+* an added line in `Readme.md`, `Changelog.md`, `Automation.md` or `docs/keyboard.md` with an em dash, an en dash or a spaced hyphen, judged as the Claude hook judges it (dates in brackets, key table cells and image alt text are left alone)
 
 It also prints a note, without stopping the commit, when `cs2_sample_layout` has unstaged changes. The slower guards (`testCommentsStayLean` and the rest) stay in the battery.
 

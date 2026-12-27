@@ -249,7 +249,7 @@
         <test-one-class class="testAutonomyDiagramReducer"/>
         <test-one-class class="testAutonomyDiagramStore"/>
         <!-- testAutonomyDiagramSession, split by topic (FR-136 Phase 3); the fixtures they share are in
-             test/core/AutonomySessionFixture.java, which carries no test. -->
+             test/support/AutonomySessionFixture.java, which carries no test. -->
         <test-one-class class="testAStationsTimetableFollowsItThroughRenamesAndEdits"/>
         <test-one-class class="testASetupIsBuiltSavedAndReopenedWhole"/>
         <test-one-class class="testTheEditorWarnsOfARailwayThatCannotWork"/>
@@ -758,6 +758,25 @@
         <test-one-class class="testTheRunDoorsShareOneStart"/>
         <test-one-class class="testTheAutonomyEditorOpensOnItsPage"/>
         <test-one-class class="testTheRouteSquaresMenu"/>
+        <test-one-class class="testChangeRouteIdTakesTheIdAlong"/>
+        <test-one-class class="testChangeRouteIdPaysWhatItCouldNotWrite"/>
+        <test-one-class class="testThePackagesKeepTheirLayers"/>
+        <test-one-class class="testAClosedWindowAndItsStationLetGo"/>
+        <test-one-class class="testTheFeaturesHoldTheirWindow"/>
+        <test-one-class class="testTheLocomotiveFeaturesHoldTheirWindow"/>
+        <test-one-class class="testTheArchitectureDocNamesEveryPackage"/>
+        <test-one-class class="testTheEditorsKeysFollowARestingPointer"/>
+        <test-one-class class="testALaterSensorCountsTheTrain"/>
+        <test-one-class class="testALaterSensorClickedOnTheDiagram"/>
+        <test-one-class class="testItsOwnCarsCountNoTrain"/>
+        <test-one-class class="testAGestureAnnouncesOnce"/>
+        <test-one-class class="testAnExportUnderANameWindowsCannotHold"/>
+        <test-one-class class="testANewLayoutNeverReplacesOne"/>
+        <test-one-class class="testMovingTheKeyboardPages"/>
+        <test-one-class class="testTheDiagramMenuOpensAtOnce"/>
+        <test-one-class class="testAHeldFileKeepsThePagesSettings"/>
+        <test-one-class class="testTheLogDuringARun"/>
+        <test-one-class class="testStartingWithThePowerOff"/>
     </target>
     <target name="package-for-store" depends="jar">
         <property name="store.jar.name" value="TrainControl"/>

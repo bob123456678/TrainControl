@@ -2,6 +2,7 @@ package ui;
 
 import java.util.prefs.Preferences;
 import javax.swing.SwingUtilities;
+import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.Test;
@@ -154,6 +155,62 @@ public class testAMaximisedWindowComesForward
             if (was == null) prefs.remove(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION);
             else prefs.put(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, was);
         }
+    }
+
+    /**
+     * A window saved before Windows enlarged the program, when the screen held more pixels, opens whole on the screen;
+     * where Windows does not enlarge, it opens as it was saved (OB-793).
+     *
+     * MUTATION: remove the `keepOnTheScreen` call from `PositionAwareJFrame.loadWindowBounds`, and this fails.
+     */
+    @Test
+    public void testAPlaceFromBeforeTheEnlargingIsKeptOnTheScreen() throws Exception
+    {
+        support.Display.needed("a window needs a display");
+
+        java.util.Properties was = (java.util.Properties) System.getProperties().clone();
+        Preferences prefs = TrainControlUI.getPrefs();
+        String name = Remembering.class.getSimpleName() + "_OB-793";
+        java.awt.Rectangle screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        int[] saved = {screen.x + screen.width - 90, screen.y + screen.height - 70, 500, screen.height + 200};
+        String[] keys = {"_x", "_y", "_width", "_height", "_state"};
+        boolean rememberWas = PositionAwareJFrame.remembersWindowLocations();
+
+        try
+        {
+            prefs.putBoolean(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, true);
+            for (int i = 0; i < saved.length; i++) prefs.putInt(name + keys[i], saved[i]);
+            prefs.putInt(name + "_state", 0);
+
+            System.clearProperty("sun.java2d.dpiaware");
+            assertEquals(opened(name), new java.awt.Rectangle(saved[0], saved[1], saved[2], saved[3]));
+
+            System.setProperty("sun.java2d.dpiaware", "false");
+            assertEquals(opened(name), new java.awt.Rectangle(screen.x + screen.width - 500, screen.y, 500, screen.height),
+                "the window is not whole on the screen");
+        }
+        finally
+        {
+            System.setProperties(was);
+
+            for (String key : keys) prefs.remove(name + key);
+
+            prefs.putBoolean(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, rememberWas);
+        }
+    }
+
+    /** Where a window remembered under this name opens. */
+    private static java.awt.Rectangle opened(String name)
+    {
+        return support.Components.onTheEventThread(() ->
+        {
+            Remembering window = new Remembering();
+            window.setWindowIndex(name.substring(name.indexOf('_') + 1));
+            window.takeTheRememberedBounds();
+            java.awt.Rectangle at = window.getBounds();
+            window.dispose();
+            return at;
+        });
     }
 
     /**

@@ -5,15 +5,17 @@
 
 Compares <base> with <head> (the working tree, untracked files included, when no head is given).  Run from the project
 root.  A test class is listed when it
-  - names a changed source class (its name as a word anywhere in the test), which covers imports, mentions and tests that
-    read that file's source by path;
+  - names a changed source class (its name as a word anywhere in the test or a support class it extends), which covers
+    imports, mentions and tests that read that file's source by path; a test that uses a window's driver in test/support
+    (DRIVERS below) names that window;
   - reads source through support.SourceOf and looks for a method that a changed source file declares;
   - names a message key whose line changed in a bundle, or a changed doc, resource or scenario folder by file name;
   - is itself changed, or names a changed test support class;
   - is a bookkeeping class the change calls for: a new test (testEveryTestIsInTheBattery, plus the census class when it
     builds a window, plus the scenario class when it names one), a comment line touched (testCommentsStayLean,
     testJavadocsAreAttached), a `synchronized` line touched (the railway monitor class), a bundle (testMessageBundles,
-    testEveryMessageKeyIsAskedFor, testEveryLanguageFits), a source file (testNoNewCopies);
+    testEveryMessageKeyIsAskedFor, testEveryLanguageFits), a source file (testNoNewCopies, and with the layer baseline
+    testThePackagesKeepTheirLayers);
   - is paired by CLAUDE.md's standing rules (PAIRINGS below).
 --guards prints only the bookkeeping and pairing classes, plus the classes that read the source of a method a changed
 file declares, and testEveryTestIsInTheBattery when serial-lane.txt or a test using its words changed: the guard set,
@@ -39,6 +41,15 @@ PAIRINGS = [
     ("LayoutEditor.java", ["testTheEditorNamesItsShortcuts", "testTheTrackEditorByHand"]),
     ("gui/autonomyeditor/", ["testTheVisibleElementsHeadingIsSpacedLikeTheOthers"]),
 ]
+
+# The drivers of test/support: a test that presses a window through one names the driver and not the window.
+DRIVERS = {
+    "MainWindow": "TrainControlUI", "Railway": "TrainControlUI", "SandboxedWindow": "TrainControlUI",
+    "FrozenEditor": "TrainControlUI LayoutEditor", "EditorWindow": "LayoutEditor", "AutonomyPanel": "AutonomyEditorPanel LayoutEditor",
+    "StationDoors": "StationSettingsWindow AutonomyEditorPanel", "SettingsWindow": "LocomotiveSettingsWindow",
+    "RouteEditing": "RouteEditorWindow", "RouteListDoors": "RouteListPanel", "PageWindow": "LayoutPopupWindow",
+}
+DRIVER = re.compile(r"\b(%s)\b" % "|".join(DRIVERS))
 
 WINDOW = re.compile(r"new\s+(?:org\.traincontrol\.gui\.)?TrainControlUI\s*\(")
 
@@ -77,6 +88,18 @@ def without_comments(src):
             out.append(src[i])
             i += 1
     return "".join(out)
+
+
+EXTENDS = re.compile(r"\bclass\s+\w+\s+extends\s+(?:\w+\.)*(\w+)")
+
+
+def with_superclasses(text, support):
+    """The text and that of the support classes it extends: what a superclass names, the test uses."""
+    found = EXTENDS.search(text)
+    if not found or found.group(1) not in support:
+        return text
+    rest = dict(support)
+    return text + with_superclasses(rest.pop(found.group(1)), rest)
 
 
 def qualified(path):
@@ -200,10 +223,13 @@ def main(argv):
         for m in set(DECLARATION.findall(text)):
             called.setdefault(m, set()).add(os.path.basename(path)[:-5])
 
+    bare = {q.rsplit(".", 1)[1]: without_comments(text) for q, text in support.items()}
     for q, full in tests.items():
         text = without_comments(full)
+        named = with_superclasses(text, bare)
+        named += "\n" + " ".join(DRIVERS[d] for d in sorted(set(DRIVER.findall(named))))
         for n, rx in words:
-            if rx.search(text):
+            if rx.search(named):
                 add(q, "names %s" % n)
         if "SourceOf" in text:
             for lit in re.findall(r'"([^"\n]*\()', text):
@@ -229,6 +255,9 @@ def main(argv):
         for n in ("testCommentsStayLean", "testJavadocsAreAttached"):
             if n in by_simple:
                 add(by_simple[n], "a comment line changed", True)
+    if any(p.startswith("src/") and p.endswith(".java") or p == "test/regression/layers.baseline" for p in changed) \
+            and "testThePackagesKeepTheirLayers" in by_simple:
+        add(by_simple["testThePackagesKeepTheirLayers"], "a source file or the layer baseline changed", True)
     if synchronized_touched and "testNothingOnTheEventThreadTakesTheRailwaysMonitor" in by_simple:
         add(by_simple["testNothingOnTheEventThreadTakesTheRailwaysMonitor"], "a synchronized line changed", True)
     if bundle:

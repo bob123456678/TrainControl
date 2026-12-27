@@ -112,6 +112,12 @@ else
     copy_in support/SetupDump.java
     copy_in core/testSetupDumpComparesBuilds.java
 
+    # A build from before 3.1.8 has these methods on Layout and AutonomySession themselves (FR-343).
+    if [ ! -f "$OTHER/src/org/traincontrol/automation/RunControl.java" ]
+    then
+        sed -i -E 's/\.(checks|journeys|standingTrains|explanations)\(\)\././g' "$OTHER/test/support/SetupDump.java"
+    fi
+
     # One copy, so both read the same railway whatever the live one does meanwhile; LayoutSandbox copies it again.
     rm -rf "$OUT/base" "$OUT/new" "$OUT/live-copy"
 
@@ -124,6 +130,12 @@ else
 
     (cd "$OTHER" && TC_OLD_SETUPS_OUT="$OUT/base" TC_SCRATCH="$OTHER_SCRATCH" \
         sh docs/tools/one.sh core.testSetupDumpComparesBuilds) || status=1
+
+    if [ ! -d "$OUT/base" ]
+    then
+        echo "old-setups: $COMMIT dumped nothing (does support.SetupDump compile there?), so there is nothing to compare." >&2
+        exit 2
+    fi
 
     TC_OLD_SETUPS_OUT="$OUT/new" TC_SCRATCH="$S" sh docs/tools/one.sh core.testSetupDumpComparesBuilds || status=1
 

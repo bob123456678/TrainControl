@@ -6,10 +6,8 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 import org.json.JSONObject;
 import static org.testng.Assert.*;
@@ -20,8 +18,6 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.file.CS2File;
@@ -90,7 +86,7 @@ public class testTheGoldenLayoutHoldsTogether
 
         store = new AutonomyCompanionStore(working);
 
-        store.setPageIds(pageIds());
+        store.pages().setPageIds(pageIds());
         store.load();
     }
 
@@ -253,7 +249,7 @@ public class testTheGoldenLayoutHoldsTogether
 
         // Asked of the store's own detection (`pageIdConflicts`, populated at load) rather than recomputed, which would
         // be a second opinion about the same question.
-        Map<String, String> conflicts = store.getPageIdConflicts();
+        Map<String, String> conflicts = store.pages().getPageIdConflicts();
 
         assertTrue(conflicts.isEmpty(),
             "the autonomy setup and the layout index disagree about which page is which.  Every "

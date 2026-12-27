@@ -19,7 +19,6 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * Return Home brings a train back facing the way it was homed, not merely onto the square (MT-165): a copy of the home
@@ -71,7 +70,7 @@ public class testATrainComesHomeFacingTheWayItWasHomed
 
         assertNotNull(mainA, "his railway has no BottomMainA");
 
-        session.setBarredArrivals(mainA, java.util.Collections.<org.traincontrol.automationui.TilePorts.Side>emptySet());
+        session.stations().setBarredArrivals(mainA, java.util.Collections.<org.traincontrol.automationui.TilePorts.Side>emptySet());
 
         model.parseAuto(session.buildConfiguration());
 
@@ -246,8 +245,8 @@ public class testATrainComesHomeFacingTheWayItWasHomed
 
         assertNotNull(square, "precondition: BottomMainB is not a square of the setup");
 
-        String plainFacing = session.facingsFor(square).get(plain.getName()).name();
-        String twinFacing = session.facingsFor(square).get(twin.getName()).name();
+        String plainFacing = session.stations().facingsFor(square).get(plain.getName()).name();
+        String twinFacing = session.stations().facingsFor(square).get(twin.getName()).name();
 
         assertTrue(!plainFacing.equals(twinFacing), "precondition: the twin faces the way its plain copy does");
 
@@ -256,22 +255,22 @@ public class testATrainComesHomeFacingTheWayItWasHomed
         try
         {
             // The setup says it stands here facing east...
-            session.placeLocomotive(square, OUR_TRAIN);
-            session.setFacing(square, org.traincontrol.automationui.TilePorts.Side.valueOf(plainFacing));
+            session.trains().placeLocomotive(square, OUR_TRAIN);
+            session.trains().setFacing(square, org.traincontrol.automationui.TilePorts.Side.valueOf(plainFacing));
 
             // ...and on the railway it has turned, uncaptured.
             assertTrue(layout.moveLocomotive(OUR_TRAIN, twin.getName(), false), "could not stand the train on " + twin.getName());
 
-            session.setHome(square, OUR_TRAIN);
+            session.trains().setHome(square, OUR_TRAIN);
 
-            assertEquals(session.getPointProperty(square, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING),
+            assertEquals(session.stations().getPointProperty(square, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING),
                 twinFacing, "the train stands on " + twin.getName() + ", facing " + twinFacing + ", and its home there was"
                 + " set facing the way the setup last said.  Adam: \"Direction it is facing when home is set\"");
         }
         finally
         {
-            session.setHome(square, null);
-            session.placeLocomotive(square, null);
+            session.trains().setHome(square, null);
+            session.trains().placeLocomotive(square, null);
             session.setRunningLayoutSource(null);
 
             layout.clearHomeLocomotives();
@@ -321,20 +320,20 @@ public class testATrainComesHomeFacingTheWayItWasHomed
         try
         {
             // The setup still says it stands here facing east...
-            session.placeLocomotive(square, OUR_TRAIN);
-            session.setFacing(square, session.facingsFor(square).get(plain.getName()));
+            session.trains().placeLocomotive(square, OUR_TRAIN);
+            session.trains().setFacing(square, session.stations().facingsFor(square).get(plain.getName()));
 
             // ...and on the railway it has driven off, uncaptured.
             assertTrue(layout.moveLocomotive(OUR_TRAIN, elsewhere.getName(), false), "could not stand the train on "
                 + elsewhere.getName());
 
-            assertNull(session.knownHomeFacing(square, OUR_TRAIN), "the train stands on " + elsewhere.getName() + ","
+            assertNull(session.trains().knownHomeFacing(square, OUR_TRAIN), "the train stands on " + elsewhere.getName() + ","
                 + " and a home at BottomMainB would be saved facing the way the setup last said it faced here - the"
                 + " heading of a train that is no longer here, and nobody asked (TDY2-C4)");
         }
         finally
         {
-            session.placeLocomotive(square, null);
+            session.trains().placeLocomotive(square, null);
             session.setRunningLayoutSource(null);
 
             liftTheProbeTrainOffTheRailway();

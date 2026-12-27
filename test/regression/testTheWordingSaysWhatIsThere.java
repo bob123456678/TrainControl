@@ -10,11 +10,11 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.gui.AutonomyOverlayToggle;
+import org.traincontrol.gui.autonomy.AutonomyOverlayToggle;
 import org.traincontrol.util.I18n;
 
 /**
- * The words say what is there, in all nine languages: a count agrees with its number, and no message names a button, a
+ * The words say what is there, in all ten languages: a count agrees with its number, and no message names a button, a
  * key or a step that is not where it is read.
  *
  * @author Adam
@@ -172,9 +172,12 @@ public class testTheWordingSaysWhatIsThere
                 + " prompt still says how to pair it, which is an item of its own: "
                 + p.getProperty("autosetup.ui.promptLinkName"));
 
-            assertFalse(p.getProperty("autosetup.ui.tooltipMaxTrainLength").contains("Control+"), which + ": the longest"
+            // German keyboards say Strg
+            String control = LANGS[i].equals("_de") ? "Strg+" : "Ctrl+";
+
+            assertFalse(p.getProperty("autosetup.ui.tooltipMaxTrainLength").contains(control), which + ": the longest"
                 + " train's tooltip names its key in itself, so the diagram's menu, where the key does not work, shows it");
-            assertTrue(p.getProperty("autosetup.ui.tooltipMaxTrainLengthKey").contains("Control+B"), which
+            assertTrue(p.getProperty("autosetup.ui.tooltipMaxTrainLengthKey").contains(control + "B"), which
                 + ": the longest train's key is not said for the editor");
         }
     }

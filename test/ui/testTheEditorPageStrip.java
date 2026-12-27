@@ -13,7 +13,6 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.util.I18n;
 import support.Components;
@@ -243,6 +242,6 @@ public class testTheEditorPageStrip extends support.PageWindowTest
 
     private static List<LayoutEditor> editors()
     {
-        return support.EditorsOpen.editors();
+        return support.EditorWindow.editors();
     }
 }

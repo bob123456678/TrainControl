@@ -51,12 +51,12 @@ public class testACompulsoryTurnIsChosenLikeAnyOtherStation
     {
         TileKey berth = scenario.tile(X, Y);
 
-        assertTrue(scenario.getSession().isMustTurnAround(berth),
+        assertTrue(scenario.getSession().stations().isMustTurnAround(berth),
             "MainPlatform is not a compulsory turn on this fixture, so nothing below is about one."
             + " The scenario's README states it as an invariant - the three stub ends carry"
             + " mustReverse, because that is what a buffer stop is");
 
-        assertTrue(scenario.getSession().isAutoDestination(berth),
+        assertTrue(scenario.getSession().stations().isAutoDestination(berth),
             "MainPlatform is already marked as one autonomy leaves alone, which is the case where the"
             + " two markings agree by accident - and the case in which this defect cannot be seen");
     }
@@ -65,7 +65,7 @@ public class testACompulsoryTurnIsChosenLikeAnyOtherStation
      * A compulsory turn autonomy may choose is not reported as one it will not choose: the editor must not say
      * autonomy leaves the square alone while it sends trains there.
      *
-     * MUTATION: putting `|| isMustTurnAround(tile)` back into `AutonomySession.stationsAutonomyWillNotChoose` fails
+     * MUTATION: putting `|| isMustTurnAround(tile)` back into `SetupStations.stationsAutonomyWillNotChoose` fails
      * this and passes everything else here.
      */
     @Test
@@ -73,9 +73,9 @@ public class testACompulsoryTurnIsChosenLikeAnyOtherStation
     {
         TileKey berth = scenario.tile(X, Y);
 
-        scenario.getSession().setAutoDestination(berth, true);
+        scenario.getSession().stations().setAutoDestination(berth, true);
 
-        Set<TileKey> left = scenario.getSession().stationsAutonomyWillNotChoose();
+        Set<TileKey> left = scenario.getSession().stations().stationsAutonomyWillNotChoose();
 
         assertFalse(left.contains(berth),
             "the editor still reports MainPlatform as a station autonomy never chooses, and autonomy"
@@ -92,7 +92,7 @@ public class testACompulsoryTurnIsChosenLikeAnyOtherStation
     {
         TileKey berth = scenario.tile(X, Y);
 
-        scenario.getSession().setAutoDestination(berth, true);
+        scenario.getSession().stations().setAutoDestination(berth, true);
 
         Layout built = scenario.build();
 
@@ -118,11 +118,11 @@ public class testACompulsoryTurnIsChosenLikeAnyOtherStation
     {
         TileKey berth = scenario.tile(X, Y);
 
-        scenario.getSession().setAutoDestination(berth, false);
+        scenario.getSession().stations().setAutoDestination(berth, false);
 
         try
         {
-            assertTrue(scenario.getSession().stationsAutonomyWillNotChoose().contains(berth),
+            assertTrue(scenario.getSession().stations().stationsAutonomyWillNotChoose().contains(berth),
                 "MainPlatform is marked as one autonomy leaves alone and the editor does not report"
                 + " it, so the notice has stopped saying anything at all");
 
@@ -138,7 +138,7 @@ public class testACompulsoryTurnIsChosenLikeAnyOtherStation
         }
         finally
         {
-            scenario.getSession().setAutoDestination(berth, true);
+            scenario.getSession().stations().setAutoDestination(berth, true);
         }
     }
 }

@@ -24,6 +24,14 @@
             {
                 "type": "TYPE_ACCESSORY",
                 "state": {
+                    "ADDRESS": "1",
+                    "SETTING": "false",
+                    "PROTOCOL": "MM2"
+                }
+            },
+            {
+                "type": "TYPE_ACCESSORY",
+                "state": {
                     "ADDRESS": "84",
                     "SETTING": "false",
                     "PROTOCOL": "MM2"
@@ -1064,6 +1072,14 @@
             {
                 "type": "TYPE_ACCESSORY",
                 "state": {
+                    "ADDRESS": "1",
+                    "SETTING": "true",
+                    "PROTOCOL": "MM2"
+                }
+            },
+            {
+                "type": "TYPE_ACCESSORY",
+                "state": {
                     "ADDRESS": "50",
                     "SETTING": "false",
                     "PROTOCOL": "MM2"
@@ -1133,6 +1149,14 @@
         "auto": false,
         "triggerType": "CLEAR_THEN_OCCUPIED",
         "commands": [
+            {
+                "type": "TYPE_ACCESSORY",
+                "state": {
+                    "ADDRESS": "1",
+                    "SETTING": "true",
+                    "PROTOCOL": "MM2"
+                }
+            },
             {
                 "type": "TYPE_ACCESSORY",
                 "state": {
@@ -1216,6 +1240,14 @@
             {
                 "type": "TYPE_ACCESSORY",
                 "state": {
+                    "ADDRESS": "1",
+                    "SETTING": "true",
+                    "PROTOCOL": "MM2"
+                }
+            },
+            {
+                "type": "TYPE_ACCESSORY",
+                "state": {
                     "ADDRESS": "50",
                     "SETTING": "true",
                     "PROTOCOL": "MM2"
@@ -1245,6 +1277,14 @@
         "auto": false,
         "triggerType": "CLEAR_THEN_OCCUPIED",
         "commands": [
+            {
+                "type": "TYPE_ACCESSORY",
+                "state": {
+                    "ADDRESS": "1",
+                    "SETTING": "true",
+                    "PROTOCOL": "MM2"
+                }
+            },
             {
                 "type": "TYPE_ACCESSORY",
                 "state": {
@@ -1471,6 +1511,14 @@
             {
                 "type": "TYPE_ACCESSORY",
                 "state": {
+                    "ADDRESS": "1",
+                    "SETTING": "false",
+                    "PROTOCOL": "MM2"
+                }
+            },
+            {
+                "type": "TYPE_ACCESSORY",
+                "state": {
                     "ADDRESS": "50",
                     "SETTING": "false",
                     "PROTOCOL": "MM2"
@@ -1548,6 +1596,14 @@
         "auto": false,
         "triggerType": "CLEAR_THEN_OCCUPIED",
         "commands": [
+            {
+                "type": "TYPE_ACCESSORY",
+                "state": {
+                    "ADDRESS": "1",
+                    "SETTING": "false",
+                    "PROTOCOL": "MM2"
+                }
+            },
             {
                 "type": "TYPE_ACCESSORY",
                 "state": {
@@ -1639,6 +1695,14 @@
             {
                 "type": "TYPE_ACCESSORY",
                 "state": {
+                    "ADDRESS": "1",
+                    "SETTING": "false",
+                    "PROTOCOL": "MM2"
+                }
+            },
+            {
+                "type": "TYPE_ACCESSORY",
+                "state": {
                     "ADDRESS": "50",
                     "SETTING": "true",
                     "PROTOCOL": "MM2"
@@ -1668,6 +1732,14 @@
         "auto": false,
         "triggerType": "CLEAR_THEN_OCCUPIED",
         "commands": [
+            {
+                "type": "TYPE_ACCESSORY",
+                "state": {
+                    "ADDRESS": "1",
+                    "SETTING": "false",
+                    "PROTOCOL": "MM2"
+                }
+            },
             {
                 "type": "TYPE_ACCESSORY",
                 "state": {
@@ -3295,6 +3367,14 @@
             {
                 "type": "TYPE_ACCESSORY",
                 "state": {
+                    "ADDRESS": "1",
+                    "SETTING": "true",
+                    "PROTOCOL": "MM2"
+                }
+            },
+            {
+                "type": "TYPE_ACCESSORY",
+                "state": {
                     "ADDRESS": "11",
                     "SETTING": "false",
                     "PROTOCOL": "MM2"
@@ -4087,6 +4167,14 @@
             {
                 "type": "TYPE_ACCESSORY",
                 "state": {
+                    "ADDRESS": "1",
+                    "SETTING": "false",
+                    "PROTOCOL": "MM2"
+                }
+            },
+            {
+                "type": "TYPE_ACCESSORY",
+                "state": {
                     "ADDRESS": "12",
                     "SETTING": "false",
                     "PROTOCOL": "MM2"
@@ -4561,6 +4649,14 @@
                 "state": {
                     "ADDRESS": "11",
                     "SETTING": "false",
+                    "PROTOCOL": "MM2"
+                }
+            },
+            {
+                "type": "TYPE_ACCESSORY",
+                "state": {
+                    "ADDRESS": "1",
+                    "SETTING": "true",
                     "PROTOCOL": "MM2"
                 }
             },

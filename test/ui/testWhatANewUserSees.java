@@ -1,5 +1,6 @@
 package ui;
 
+import support.Reflect;
 import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
@@ -55,7 +56,7 @@ public class testWhatANewUserSees
         MarklinControlStation model = null;
 
         // Check for Updates is on for a new user: the check is served here rather than asked of GitHub.
-        TrainControlUI.releaseInfoForTests = () -> { throw new IllegalStateException("no release in a test"); };
+        Reflect.set(TrainControlUI.class, null, "releaseInfoForTests", (java.util.concurrent.Callable<org.json.JSONObject>) () -> { throw new IllegalStateException("no release in a test"); });
 
         try
         {
@@ -69,19 +70,12 @@ public class testWhatANewUserSees
             final MarklinControlStation station = model;
             final TrainControlUI[] made = new TrainControlUI[1];
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            support.Components.run(() ->
             {
-                try
-                {
-                    made[0] = new TrainControlUI();
-                    made[0].showConnecting(I18n.t("ui.splashConnecting"));
-                    made[0].setViewListener(station, new java.util.concurrent.CountDownLatch(1));
-                    made[0].display();
-                }
-                catch (Exception e)
-                {
-                    throw new RuntimeException(e);
-                }
+                made[0] = new TrainControlUI();
+                made[0].showConnecting(I18n.t("ui.splashConnecting"));
+                support.SandboxedWindow.wire(made[0], station);
+                made[0].display();
             });
 
             final TrainControlUI ui = sandboxed.hold(made[0]);
@@ -116,7 +110,7 @@ public class testWhatANewUserSees
         }
         finally
         {
-            TrainControlUI.releaseInfoForTests = null;
+            Reflect.set(TrainControlUI.class, null, "releaseInfoForTests", null);
 
             try
             {

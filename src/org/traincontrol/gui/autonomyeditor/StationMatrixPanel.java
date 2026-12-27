@@ -30,13 +30,14 @@ import org.traincontrol.automation.StandingRules.Cell;
 import org.traincontrol.automation.StandingRules.Limit;
 import org.traincontrol.automation.StandingRules.Row;
 import org.traincontrol.automationui.TilePorts;
-import org.traincontrol.gui.InfoMark;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.widgets.RowIcons;
-import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**
- * "What's allowed here" (FR-111): draws what `Layout.standingRulesAt` answered, and holds no rule itself.  A cell names a
+ * "What's allowed here" (FR-111): draws what `LayoutExplanations.standingRulesAt` answered, and holds no rule itself.  A cell names a
  * side only where the sides differ; Sent Through Here is one cell, as automatic and manual trips ask it alike.
  */
 final class StationMatrixPanel extends JPanel
@@ -58,6 +59,7 @@ final class StationMatrixPanel extends JPanel
     private final JLabel chosenLine = new StationWindowBase.RoomyLabel();
     private final JPanel line = new JPanel(new BorderLayout(8, 0));
     private final JButton back;
+    private final Component backGap = Box.createHorizontalStrut(10);
     private List<String> chosen = new ArrayList<>();
 
     /** With the Information for line's pencil, which picks the trains, and its X back to General. */
@@ -74,16 +76,12 @@ final class StationMatrixPanel extends JPanel
         heading.add(Box.createHorizontalStrut(4));
         heading.add(mark(I18n.t("autosetup.ui.stationMatrixHelp")));
         heading.setAlignmentX(LEFT_ALIGNMENT);
-        // The pencil and X padded and spaced as the guard rows' (MT-1164); the X's room kept while hidden, so the pencil stays
+        // The pencil and X padded and spaced as the guard rows' (MT-1164); whichever shows last ends at the table's edge
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        JPanel room = new JPanel(new BorderLayout());
         tools.setOpaque(false);
-        room.setOpaque(false);
-        room.setPreferredSize(back.getPreferredSize());
-        room.add(back);
         tools.add(pick);
-        tools.add(Box.createHorizontalStrut(10));
-        tools.add(room);
+        tools.add(backGap);
+        tools.add(back);
         chosenLine.setName("station.trainsFor");
         chosenLine.setFont(UiStyle.TEXT_FONT);
         chosenLine.setHorizontalAlignment(JLabel.RIGHT);
@@ -206,7 +204,7 @@ final class StationMatrixPanel extends JPanel
         return table.getInsets().left + table.getInsets().right + widths[0] + widths[1] + widths[2];
     }
 
-    /** Room for the lines each row may draw (`Layout.standingLinesAt`), so no answer grows the window (D367). */
+    /** Room for the lines each row may draw (`LayoutExplanations.standingLinesAt`), so no answer grows the window (D367). */
     void keepRoomFor(Map<Row, Integer> lines)
     {
         int[] heights = new int[1 + Row.values().length];
@@ -243,6 +241,7 @@ final class StationMatrixPanel extends JPanel
             ? trains.get(0) : I18n.f("autosetup.ui.stationInfoTrains", trains.size()));
         chosenLine.setToolTipText(trains.isEmpty() ? null : I18n.andJoined(trains));
         back.setVisible(!trains.isEmpty());
+        backGap.setVisible(!trains.isEmpty());
     }
 
     List<String> chosen()
@@ -304,7 +303,7 @@ final class StationMatrixPanel extends JPanel
 
     private String wrapAt(String text)
     {
-        return AutonomyEditorPanel.wrappedAt(text, StationWindowBase.wrapWithin(lineWidth));
+        return TooltipText.wrappedAt(text, StationWindowBase.wrapWithin(lineWidth));
     }
 
     private void heading(GridBagConstraints c, int x, JComponent part)
@@ -369,7 +368,7 @@ final class StationMatrixPanel extends JPanel
         {
             out.add(line(Answer.NO, I18n.t("autosetup.ui.stationAnswerNo")));
 
-            out.setToolTipText(AutonomyEditorPanel.wrapped(error == null ? title : title + ": " + error));
+            out.setToolTipText(TooltipText.wrapped(error == null ? title : title + ": " + error));
 
             tipOnChildren(out);
 
@@ -409,7 +408,7 @@ final class StationMatrixPanel extends JPanel
         boolean bySide = different.size() > 1 || sentences.size() > 1;
 
         out.setToolTipText(different.contains(Answer.SOME) ? conditions(title, cells, sideKey, bySide)
-            : AutonomyEditorPanel.wrapped(title + ": " + String.join("  ", bySide ? sideSentences(sideKey, cells) : sentences)));
+            : TooltipText.wrapped(title + ": " + String.join("  ", bySide ? sideSentences(sideKey, cells) : sentences)));
 
         tipOnChildren(out);
 
@@ -442,7 +441,7 @@ final class StationMatrixPanel extends JPanel
     private static String conditions(String title, Map<String, Cell> cells, String sideKey, boolean bySide)
     {
         StringBuilder html = new StringBuilder("<html><body style='width: 300px'><b>")
-            .append(AutonomyEditorPanel.escape(title)).append("</b>");
+            .append(EditorWhy.escape(title)).append("</b>");
 
         for (Map.Entry<String, Cell> each : cells.entrySet())
         {
@@ -452,24 +451,24 @@ final class StationMatrixPanel extends JPanel
 
             if (cell.getLimits().isEmpty() || cell.getAnswer() != Answer.SOME)
             {
-                said.append(AutonomyEditorPanel.escape(cell.getWhy()));
+                said.append(EditorWhy.escape(cell.getWhy()));
             }
             else
             {
-                if (cell.getReason() != null) said.append(AutonomyEditorPanel.escape(cell.getReason())).append(' ');
+                if (cell.getReason() != null) said.append(EditorWhy.escape(cell.getReason())).append(' ');
 
-                said.append(AutonomyEditorPanel.escape(I18n.t("autosetup.ui.stationSomeTrains")));
+                said.append(EditorWhy.escape(I18n.t("autosetup.ui.stationSomeTrains")));
 
                 for (Map.Entry<Limit, String> limit : cell.getLimits().entrySet())
                 {
                     said.append("<br>&bull; ").append(I18n.f("autosetup.ui.stationCellSide",
-                        "<b>" + AutonomyEditorPanel.escape(I18n.t(LIMIT_LABELS.get(limit.getKey()))) + "</b>",
-                        AutonomyEditorPanel.escape(limit.getValue())));
+                        "<b>" + EditorWhy.escape(I18n.t(LIMIT_LABELS.get(limit.getKey()))) + "</b>",
+                        EditorWhy.escape(limit.getValue())));
                 }
             }
 
             html.append("<br>").append(!bySide || each.getKey().isEmpty() ? said : I18n.f("autosetup.ui.stationCellSide",
-                "<b>" + AutonomyEditorPanel.escape(I18n.f(sideKey, sideName(each.getKey()))) + "</b>", said.toString()));
+                "<b>" + EditorWhy.escape(I18n.f(sideKey, sideName(each.getKey()))) + "</b>", said.toString()));
 
             // Every side says the same: once
             if (!bySide) break;

@@ -3,9 +3,9 @@ package ui;
 import java.awt.image.BufferedImage;
 import javax.swing.JDialog;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.LocomotiveSettingsWindow;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.locomotive.UsageChart;
-import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 import support.Components;
 import support.Looks;
@@ -62,7 +62,7 @@ public class testTheHandBuiltWindowsWearTheStandard extends support.SettingsClas
         }
         finally
         {
-            Components.onTheEventThread(() -> { chart.dispose(); return null; });
+            Components.run(() -> chart.dispose());
         }
     }
 
@@ -91,7 +91,7 @@ public class testTheHandBuiltWindowsWearTheStandard extends support.SettingsClas
         }
         finally
         {
-            Components.onTheEventThread(() -> { dialog.dispose(); return null; });
+            Components.run(() -> dialog.dispose());
         }
     }
 }

@@ -12,7 +12,6 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomyRefreshCallback;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * Capture, tested the way the operator meets it: a real configuration (`model.parseAuto`), capture switched on where
@@ -134,67 +133,6 @@ public class testTimetableCaptureThroughARealRun
             + "and the panel showing them is never repainted, which is exactly what the operator "
             + "reports as \"nothing gets captured\" - the table stays empty on screen while the data "
             + "behind it is perfectly correct.  Deleted with the GraphStream window in d8db4879");
-    }
-
-    /**
-     * What the railway says about each train that did not start (`explainCannotStart`): a diagnosis to append to a
-     * failure, deliberately not asserted ON.  `when` says which reading this is, running or stopped, because the two do
-     * not agree (MT-374).
-     */
-    private String whyNothingMoved(Layout layout, String when)
-    {
-        StringBuilder why = new StringBuilder("\n  What the railway says about each train, " + when
-            + ":");
-
-        try
-        {
-            for (org.traincontrol.base.Locomotive loc : layout.getLocomotivesToRun())
-            {
-                String reason = layout.explainCannotStart(loc);
-
-                why.append("\n    ").append(loc.getName()).append(": ")
-                    .append(reason == null ? "free to be given a route" : reason);
-
-                // AND WHERE IT COULD ACTUALLY GO: `explainCannotStart` asks four things about the TRAIN, so a railway
-                // where every train is blocked by the others reads as every train being free.
-                if (reason == null)
-                {
-                    java.util.Map<String, String> destinations = layout.explainDestinations(loc);
-
-                    int open = 0;
-
-                    for (String each : destinations.keySet())
-                    {
-                        if (destinations.get(each) == null) open++;
-                    }
-
-                    why.append(" - ").append(open).append(" of ").append(destinations.size())
-                        .append(" destinations open");
-
-                    if (open == 0) why.append(", so it has nowhere to go: ").append(destinations);
-                }
-            }
-
-            why.append("\n  Auto running: ").append(layout.isAutoRunning());
-
-            // AND WHETHER THIS IS THE LAYOUT THAT WOULD DISPATCH (MT-374): a retired Layout refuses to dispatch
-            // SILENTLY (`loadedConfiguration`), and a test watching one sees a running railway with open destinations
-            // that never moves, which nothing printed above can tell from a busy machine.
-            why.append("\n  This layout is the one the model holds: ")
-                .append(model != null && model.getAutoLayout() == layout);
-
-            why.append("\n  Active on it: ").append(layout.getActiveLocomotives());
-
-            why.append("\n  Trains it would run: ").append(layout.getLocomotivesToRun());
-        }
-        catch (RuntimeException e)
-        {
-            // A failure here would replace a real failure with this one, and this is only ever
-            // reached when the test has already lost.
-            why.append("\n    (could not be asked: ").append(e).append(")");
-        }
-
-        return why.toString();
     }
 
     /**

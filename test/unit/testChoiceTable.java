@@ -20,7 +20,7 @@ import javax.swing.JLabel;
 import javax.swing.JRadioButton;
 import javax.swing.KeyStroke;
 import org.traincontrol.gui.widgets.ChoiceTable;
-import org.traincontrol.gui.widgets.HandPointer;
+import org.traincontrol.gui.util.HandPointer;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import static support.Components.onTheEventThread;

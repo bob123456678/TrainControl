@@ -269,12 +269,7 @@ public final class Mouse
      */
     public static void closeMenus()
     {
-        Components.onTheEventThread(() ->
-        {
-            MenuSelectionManager.defaultManager().clearSelectedPath();
-
-            return null;
-        });
+        Components.run(() -> MenuSelectionManager.defaultManager().clearSelectedPath());
     }
 
     private static int downMask(int button)
@@ -294,7 +289,7 @@ public final class Mouse
      */
     public static boolean restForItsTooltip(final Component on)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Point at = middle(on);
             for (int id : new int[] {MouseEvent.MOUSE_ENTERED, MouseEvent.MOUSE_MOVED})
@@ -303,7 +298,6 @@ public final class Mouse
                 if (id == MouseEvent.MOUSE_ENTERED) javax.swing.ToolTipManager.sharedInstance().mouseEntered(e);
                 else javax.swing.ToolTipManager.sharedInstance().mouseMoved(e);
             }
-            return null;
         });
         return Components.waitFor(Mouse::aTooltipShows, 5000);
     }

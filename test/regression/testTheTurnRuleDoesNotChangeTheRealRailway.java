@@ -114,11 +114,11 @@ public class testTheTurnRuleDoesNotChangeTheRealRailway
 
             for (Edge arriving : in)
             {
-                String cameInBy = built.entrySideOf(arriving, copy);
+                String cameInBy = built.standingTrains().entrySideOf(arriving, copy);
 
                 for (Edge leaving : out)
                 {
-                    String leavesBy = built.entrySideOf(leaving, copy);
+                    String leavesBy = built.standingTrains().entrySideOf(leaving, copy);
 
                     // The rule turns when it cannot tell, so an unknown is not a change.
                     if (cameInBy == null || leavesBy == null) continue;

@@ -1,9 +1,12 @@
 package regression;
 
+import java.awt.Color;
+import java.awt.image.BufferedImage;
 import java.util.Collections;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileAnnotation;
+import support.Pixels;
 
 /**
  * A square whose only annotation is "a train is standing here" is not a blank square (FR-005): `isBlank()` must count
@@ -90,27 +93,7 @@ public class testTrainMarkIsNotBlank
                 }
             }
 
-            java.awt.image.BufferedImage tile = new java.awt.image.BufferedImage(30, 30,
-                java.awt.image.BufferedImage.TYPE_INT_RGB);
-
-            java.awt.Graphics2D g = tile.createGraphics();
-
-            g.setColor(java.awt.Color.WHITE);
-            g.fillRect(0, 0, 30, 30);
-
-            marked.paint(g, 30, 30);
-
-            g.dispose();
-
-            int inked = 0;
-
-            for (int x = 0; x < 30; x++)
-            {
-                for (int y = 0; y < 30; y++)
-                {
-                    if ((tile.getRGB(x, y) & 0xFFFFFF) != 0xFFFFFF) inked++;
-                }
-            }
+            int inked = Pixels.count(painted(mark), rgb -> (rgb & 0xFFFFFF) != 0xFFFFFF);
 
             assertTrue(inked > 0, "a square marked " + mark + " painted nothing");
         }
@@ -127,7 +110,7 @@ public class testTrainMarkIsNotBlank
     @Test
     public void testTheClickableSquaresAreOrangeAndTheClickedOneBlue()
     {
-        java.awt.image.BufferedImage clickable = painted(TileAnnotation.ToolMark.CLICKABLE);
+        BufferedImage clickable = painted(TileAnnotation.ToolMark.CLICKABLE);
 
         assertEquals(clickable.getRGB(1, 15) & 0xFFFFFF, 0xFF8C00, "a square that can be clicked is not outlined in"
             + " orange at its edge");
@@ -137,27 +120,15 @@ public class testTrainMarkIsNotBlank
 
         assertEquals(clickable.getRGB(15, 15) & 0xFFFFFF, 0xFFFFFF, "a square that can be clicked is washed over");
 
-        java.awt.Color middle = new java.awt.Color(painted(TileAnnotation.ToolMark.PICKED).getRGB(15, 15));
+        Color middle = new Color(painted(TileAnnotation.ToolMark.PICKED).getRGB(15, 15));
 
         assertTrue(middle.getBlue() > middle.getRed() + 20, "the square clicked is not washed in blue: " + middle);
     }
 
     /** A 30-pixel white square painted with nothing but this mark. */
-    private java.awt.image.BufferedImage painted(TileAnnotation.ToolMark mark)
+    private BufferedImage painted(TileAnnotation.ToolMark mark)
     {
-        java.awt.image.BufferedImage tile = new java.awt.image.BufferedImage(30, 30,
-            java.awt.image.BufferedImage.TYPE_INT_RGB);
-
-        java.awt.Graphics2D g = tile.createGraphics();
-
-        g.setColor(java.awt.Color.WHITE);
-        g.fillRect(0, 0, 30, 30);
-
-        plain().markedByATool(mark).paint(g, 30, 30);
-
-        g.dispose();
-
-        return tile;
+        return Pixels.on(Color.WHITE, 30, 30, g -> plain().markedByATool(mark).paint(g, 30, 30));
     }
 
     /** An annotation with nothing on it at all. */

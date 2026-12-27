@@ -97,7 +97,7 @@ public final class Restart
 
             if (ui != null)
             {
-                ui.saveState(false);
+                Reflect.<String>call(TrainControlUI.class, ui, "saveState", false);
 
                 ui.dispose();
             }

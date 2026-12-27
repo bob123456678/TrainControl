@@ -6,7 +6,7 @@ import org.traincontrol.automationui.TilePorts.Side;
 import static org.testng.Assert.*;
 
 /**
- * A side read from the name a diagram stores for it (FR-298), `AutonomySession.sideNamed`, private, through reflection:
+ * A side read from the name a diagram stores for it (FR-298), `AutonomySession.sideNamed`, through reflection:
  * a station's facing in a saved setup.  `core.testAutonomyDiagramStore` and the setup tests are its integration tests.
  */
 public class testStoredSideNames
@@ -35,5 +35,20 @@ public class testStoredSideNames
         assertNull(sideNamed(null), "no name");
         assertNull(sideNamed("north"), "a name that is not a side");
         assertNull(sideNamed(""), "an empty name");
+    }
+
+    /**
+     * A list of stored sides turns side by side, either way round; a name that is no side stays, and none is none (OB-689).
+     *
+     * MUTATION: in `TilePorts.turned`, drop the test for a name that is no side, or for null, and those fail.
+     */
+    @Test
+    public void testStoredSidesTurn()
+    {
+        assertEquals(TilePorts.turned("E,W", 1), "S,N");
+        assertEquals(TilePorts.turned("N", -1), "W");
+        assertEquals(TilePorts.turned("N,E", 4), "N,E");
+        assertEquals(TilePorts.turned("north,E", 1), "north,S");
+        assertNull(TilePorts.turned(null, 1));
     }
 }

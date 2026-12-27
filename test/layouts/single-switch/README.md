@@ -52,6 +52,7 @@ It also produces something else the suite has never had by hand: **a split squar
 - `regression.testTheDiagramCeiling`
 - `regression.testALocalLayoutNeverWritesAutonomyJson`
 - `regression.testTheAutonomyMenuLinksItsDocumentation`
+- `regression.testTheAutonomyEditorKnowsWhichSquare`
 - `regression.testTheDebugMenuSwitchesTheEcho`
 - `regression.testTheVisibleElementsHeadingIsSpacedLikeTheOthers`
 - `core.testAFailedDispatchSaysWhichKindItWas`

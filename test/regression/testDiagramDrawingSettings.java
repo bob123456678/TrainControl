@@ -1,5 +1,6 @@
 package regression;
 
+import support.Reflect;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import support.SourceOf;
@@ -23,21 +24,21 @@ public class testDiagramDrawingSettings
     {
         java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
 
-        boolean had = prefs.get(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, null) != null;
-        boolean was = prefs.getBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, true);
+        boolean had = prefs.get(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null) != null;
+        boolean was = prefs.getBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, true);
 
         try
         {
-            prefs.remove(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS);
+            prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
 
-            assertTrue(TrainControlUI.diagramShowsRestrictionArrows(),
+            assertTrue(Reflect.<Boolean>call(TrainControlUI.class, null, "diagramShowsRestrictionArrows"),
                 "with nothing stored, the travel restrictions are off - so a new installation shows "
                 + "none of them, which is what Adam asked to change");
         }
         finally
         {
-            if (had) prefs.putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, was);
-            else prefs.remove(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS);
+            if (had) prefs.putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, was);
+            else prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
         }
     }
 
@@ -55,8 +56,7 @@ public class testDiagramDrawingSettings
 
         int defaults = 0;
 
-        for (int at = ui.indexOf("DIAGRAM_RESTRICTION_ARROWS,"); at >= 0;
-            at = ui.indexOf("DIAGRAM_RESTRICTION_ARROWS,", at + 1))
+        for (int at = ui.indexOf("RESTRICTION_ARROWS(\""); at >= 0; at = ui.indexOf("RESTRICTION_ARROWS(\"", at + 1))
         {
             int end = ui.indexOf(')', at);
 
@@ -69,7 +69,7 @@ public class testDiagramDrawingSettings
         assertEquals(defaults, 1, split);
 
         assertEquals(countsIn("Preference.RESTRICTION_ARROWS.flag(",
-            "public static boolean diagramShowsRestrictionArrows()", "void buildDiagramDrawingMenu()"),
+            "private static boolean diagramShowsRestrictionArrows()", "void buildDiagramDrawingMenu()"),
             java.util.Arrays.asList(1, 1), split);
     }
 
@@ -99,7 +99,7 @@ public class testDiagramDrawingSettings
             "nothing checks that autonomy is showing and that there is a graph, so the arrows would "
             + "be drawn for a railway with no setup on it");
 
-        int noConfiguration = layer.indexOf("if (activeDiagramConfiguration == null)");
+        int noConfiguration = layer.indexOf("if (getActiveDiagramConfiguration() == null)");
 
         assertTrue(noConfiguration > 0,
             "nothing checks that a configuration is LOADED - the graph exists whenever there is "
@@ -143,11 +143,11 @@ public class testDiagramDrawingSettings
                 + "on the diagram are not together");
         }
 
-        assertFalse(SourceOf.allCode().contains("layoutMenuItem.add(this.greyStationLabelsMenuItem)"),
+        assertFalse(SourceOf.allCode().contains("layoutMenu.add(greyStationLabelsMenuItem)"),
             "Grey Station Labels is back in the Layout menu, which is where the diagram is "
             + "configured rather than where what autonomy draws on it is");
 
-        assertFalse(SourceOf.allCode().contains("layoutMenuItem.add(this.restrictionArrowsMenuItem)"),
+        assertFalse(SourceOf.allCode().contains("layoutMenu.add(restrictionArrowsMenuItem)"),
             "the one-way arrows setting is in the Layout menu rather than with the group it belongs "
             + "to");
 
@@ -169,7 +169,7 @@ public class testDiagramDrawingSettings
     {
         String group = SourceOf.declaration("void buildDiagramDrawingMenu()");
 
-        assertTrue(group.contains("ui.autonomyOverlayToggle != null && ui.autonomyOverlayToggle.isOverlayShown()"),
+        assertTrue(group.contains("ui.showStaticAutonomyLayer(ui.overlayShown())"),
             "the arrows setting refreshes the autonomy layer without asking whether that layer is "
             + "being shown - so switching the arrows on would turn the whole static overlay on with "
             + "them, and with no toggle built yet it would throw");
@@ -177,22 +177,20 @@ public class testDiagramDrawingSettings
 
     /**
      * The EDITOR's arrival chevrons are not touched by the viewer's setting (*"Be careful not to disturb their behavior
-     * in the editor."*). The editor governs its arrivals with its own four-way control, one mode of which shows EVERY
-     * side of EVERY station so the setting can be read (the reason `arrivalMarks` takes an `always` flag). It must go
-     * on passing its own answer and never read this preference; coupling the two windows would be easy to do by
-     * accident and impossible to see afterwards.
+     * in the editor."*). The editor asks the session for its arrivals as every view does (D488 A), and never reads
+     * this preference; coupling the two windows would be easy to do by accident and impossible to see afterwards.
      *
      * MUTATION: having the editor ask `diagramShowsRestrictionArrows` fails this.
      */
     @Test
     public void testTheEditorsArrivalsAreNotCoupledToTheViewersSetting() throws Exception
     {
-        assertTrue(SourceOf.allCode().contains("session.arrivalMarks(tile, directionsView() == VIEW_ARRIVALS)"),
-            "the editor no longer asks its own directions control about arrivals, so the mode whose "
-            + "whole purpose is showing every side of every station has lost its answer");
+        assertTrue(SourceOf.allCode().contains(
+            "panel.session.directions().arrivalMarks(tile)"), "the editor no longer asks the session for its arrivals");
 
         // The editor's code is not one file, so the claim asks the whole program: the accessor is named by its
-        // declaration, the drawing's own read in TrainControlUI and the session's static annotation, and nothing else:
+        // declaration and the drawing's own read in TrainControlUI (the session's static annotation reads the
+        // preference itself, counted below), and nothing else:
         // Station Settings' picture draws every arrow whatever it says (MT-1106).  A fourth place is either legitimate
         // (count it here) or the editor reading the viewer's setting.  Counted place by place (FR-136), so a read that goes and one
         // the editor gains in the same change do not cancel.
@@ -201,29 +199,32 @@ public class testDiagramDrawingSettings
             + " if it is the autonomy editor, that is exactly what Adam asked not to happen: the editor is where these are"
             + " being decided, and it has its own control for them";
 
-        assertEquals(SourceOf.occurrences("diagramShowsRestrictionArrows"), 3, readers);
+        assertEquals(SourceOf.occurrences("diagramShowsRestrictionArrows"), 2, readers);
 
         assertEquals(countsIn("diagramShowsRestrictionArrows",
-                "public static boolean diagramShowsRestrictionArrows()",
-                "public void showStaticAutonomyLayer(boolean show)",
-                "public TileAnnotation staticAnnotationFor(TileKey tile)"),
-            java.util.Arrays.asList(1, 1, 1), readers);
+                "private static boolean diagramShowsRestrictionArrows()",
+                "public void showStaticAutonomyLayer(boolean show)"),
+            java.util.Arrays.asList(1, 1), readers);
 
-        // The METHOD NAME is not the coupling; the STORED PREFERENCE is: reading DIAGRAM_RESTRICTION_ARROWS out of
+        // The METHOD NAME is not the coupling; the STORED PREFERENCE is: reading its key out of
         // Preferences directly would couple the two windows while leaving the check above satisfied.
         String keyNamed = "the stored preference key is now named somewhere beyond its declaration, its registry entry"
             + " and the menu's write - if it is the autonomy editor reading it directly, bypassing "
             + "diagramShowsRestrictionArrows() rather than calling it, that is the coupling Adam asked to "
             + "avoid, reached by a different door";
 
-        assertEquals(SourceOf.occurrences("DIAGRAM_RESTRICTION_ARROWS"), 3, keyNamed);
+        assertEquals(SourceOf.occurrences("DIAGRAM_RESTRICTION_ARROWS"), 0, keyNamed);
+        assertEquals(SourceOf.occurrences("\"DiagramRestrictionArrows\""), 1, keyNamed);
 
-        // Place by place as well: the declaration and the menu's write (the registry entry is the third).
-        assertEquals(countsIn("DIAGRAM_RESTRICTION_ARROWS", "public static final String DIAGRAM_RESTRICTION_ARROWS",
-            "void buildDiagramDrawingMenu()"), java.util.Arrays.asList(1, 1), keyNamed);
+        // Place by place as well: the menu's tick and write (the registry entry spells the key).
+        assertEquals(countsIn("Preference.RESTRICTION_ARROWS", "void buildDiagramDrawingMenu()"),
+            java.util.Arrays.asList(2), keyNamed);
 
-        // And the entry that reads it: only the accessor and the menu's tick.
-        assertEquals(SourceOf.occurrences("Preference.RESTRICTION_ARROWS"), 2, keyNamed);
+        // And the entry that reads it: only the accessor, the menu's tick and the session's static annotation, beside
+        // the menu's write.
+        assertEquals(SourceOf.occurrences("Preference.RESTRICTION_ARROWS"), 4, keyNamed);
+        assertEquals(countsIn("Preference.RESTRICTION_ARROWS.flag(", "public TileAnnotation staticAnnotationFor(TileKey tile)"),
+            java.util.Arrays.asList(1), keyNamed);
     }
 
     /** How many times a text is in the code of each of these declarations, found wherever the program keeps them. */

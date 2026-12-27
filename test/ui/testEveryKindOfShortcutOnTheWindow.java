@@ -1,5 +1,7 @@
 package ui;
 
+import support.MainWindow;
+import support.ProgramConstants;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.lang.reflect.Method;
@@ -27,6 +29,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import support.Answering;
 import support.Components;
 import support.Keys;
+import support.OwnClipboard;
 import support.Reflect;
 
 /**
@@ -60,6 +63,8 @@ public class testEveryKindOfShortcutOnTheWindow
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a keyboard needs a window");
 
+        OwnClipboard.take();
+
         sandbox = support.LayoutSandbox.open();
 
         model = support.TestStation.simulatedWithWindowInDebug();
@@ -81,12 +86,10 @@ public class testEveryKindOfShortcutOnTheWindow
         {
             if (ui != null)
             {
-                Components.onTheEventThread(() ->
+                Components.run(() ->
                 {
-                    ui.stopDrivingTrainsFromTheWholeWindow();
+                    Reflect.call(TrainControlUI.class, ui, "stopDrivingTrainsFromTheWholeWindow");
                     ui.dispose();
-
-                    return null;
                 });
             }
 
@@ -95,6 +98,8 @@ public class testEveryKindOfShortcutOnTheWindow
         finally
         {
             if (sandbox != null) sandbox.close();
+
+            OwnClipboard.giveBack();
         }
     }
 
@@ -146,7 +151,7 @@ public class testEveryKindOfShortcutOnTheWindow
     /**
      * Alt+V on a train with no saved speed preset does nothing: the speed stays where it was.
      *
-     * MUTATION: in `TrainControlUI.hasSpeedPreset`, drop the `> 0`, and Alt+V sets the speed to 0.
+     * MUTATION: in `LocomotiveButtonContextMenu.hasSpeedPreset`, drop the `> 0`, and Alt+V sets the speed to 0.
      */
     @Test
     public void testAltVDoesNothingWithoutAPreset() throws Exception
@@ -284,11 +289,11 @@ public class testEveryKindOfShortcutOnTheWindow
 
         assertSame(settled(), before, "Control+J chose a button");
 
-        String[] layouts = {TrainControlUI.KEYBOARD_QWERTZ, TrainControlUI.KEYBOARD_AZERTY, TrainControlUI.KEYBOARD_QWERTY};
+        String[] layouts = {((String) ProgramConstants.get(TrainControlUI.class, "KEYBOARD_QWERTZ")), ((String) ProgramConstants.get(TrainControlUI.class, "KEYBOARD_AZERTY")), ((String) ProgramConstants.get(TrainControlUI.class, "KEYBOARD_QWERTY"))};
 
-        JButton buttonZ = field("ZButton");
-        JButton buttonY = field("YButton");
-        JButton buttonW = field("WButton");
+        JButton buttonZ = MainWindow.part(ui, "ZButton");
+        JButton buttonY = MainWindow.part(ui, "YButton");
+        JButton buttonW = MainWindow.part(ui, "WButton");
 
         JButton[] onZ = {buttonY, buttonW, buttonZ};
 
@@ -317,7 +322,7 @@ public class testEveryKindOfShortcutOnTheWindow
 
             int chosen = Components.onTheEventThread(() -> (Integer) selected.invoke(ui));
 
-            applyLayout(TrainControlUI.KEYBOARD_TYPES[Math.max(chosen, 0)]);
+            applyLayout(((String[]) ProgramConstants.get(TrainControlUI.class, "KEYBOARD_TYPES"))[Math.max(chosen, 0)]);
         }
     }
 
@@ -382,16 +387,14 @@ public class testEveryKindOfShortcutOnTheWindow
             {KeyEvent.VK_MINUS, 0, 1}, {KeyEvent.VK_CLOSE_BRACKET, CTRL, 5}, {KeyEvent.VK_OPEN_BRACKET, CTRL, 1},
             {KeyEvent.VK_EQUALS, 0, 2}});
 
-        javax.swing.JComboBox<?> pages = field("LayoutList");
+        javax.swing.JComboBox<?> pages = MainWindow.part(ui, "LayoutList");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             tabs().setEnabledAt(1, true);
             tabs().setSelectedIndex(1);
 
             if (pages.getItemCount() > 0) pages.setSelectedIndex(0);
-
-            return null;
         });
 
         int page = pages.getSelectedIndex();
@@ -462,7 +465,7 @@ public class testEveryKindOfShortcutOnTheWindow
             assertEquals(tabs.getSelectedIndex(), 0, "Alt+" + KeyEvent.getKeyText(key) + " did not bring the tab before");
         }
 
-        JTabbedPane functions = field("FunctionTabs");
+        JTabbedPane functions = MainWindow.part(ui, "FunctionTabs");
 
         int count = functions.getComponentCount();
 
@@ -582,11 +585,9 @@ public class testEveryKindOfShortcutOnTheWindow
         }
         else
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 if (ui.getButtonLocomotive(letter(key)) != loc) ui.mapLocToCurrentButton(loc.getName());
-
-                return null;
             });
         }
 
@@ -609,12 +610,12 @@ public class testEveryKindOfShortcutOnTheWindow
 
     private static Map<Integer, JButton> letters()
     {
-        return field("buttonMapping");
+        return MainWindow.part(ui, "buttonMapping");
     }
 
     private static JButton currentButton()
     {
-        return field("currentButton");
+        return MainWindow.part(ui, "currentButton");
     }
 
     /** The button showing, once the press's queued work is done. */
@@ -627,23 +628,18 @@ public class testEveryKindOfShortcutOnTheWindow
 
     private static int keyboardNumber()
     {
-        return field("keyboardNumber");
+        return MainWindow.part(ui, "keyboardNumber");
     }
 
     private static JTabbedPane tabs()
     {
-        return field("KeyboardTab");
+        return MainWindow.part(ui, "KeyboardTab");
     }
 
     /** The tabbed pane holds the window's key map, as it does for the operator. */
     private static JTabbedPane keyboard()
     {
         return tabs();
-    }
-
-    private static <T> T field(String name)
-    {
-        return support.WindowField.of(ui, name);
     }
 
     private static boolean waitFor(BooleanSupplier condition)

@@ -30,7 +30,7 @@ import support.TcpStation;
  *
  * Each claim starts a model whose start-up sync finds a CS3 at a `support.StandInStation`, serving the fixture's routes
  * and one of its own, and connects over TCP to a `support.TcpStation`, the Link S88 the route's sensor is on.  The route
- * is armed through the door Enable Auto Execution uses, `editRoute`.
+ * is armed through the door Enable Automatic Firing uses, `editRoute`.
  *
  * @author Adam
  */
@@ -118,7 +118,7 @@ public class testASyncKeepsARoutesArming
         }
     }
 
-    /** Enable Auto Execution's write: the route edited with its flag on. */
+    /** Enable Automatic Firing's write: the route edited with its flag on. */
     private static MarklinRoute armed(StationRig rig, int contact)
     {
         MarklinRoute r = rig.model.getRoute(name(contact));
@@ -262,6 +262,33 @@ public class testASyncKeepsARoutesArming
 
             keptArmed(rig, after, contact, "its switch set the other way");
             assertTrue(after.isLocked(), "the replaced route is not locked as a Central Station route");
+        });
+    }
+
+    /**
+     * A route held without its command for the switch at address 1 (OB-810) gets it at the next sync, still locked,
+     * armed and in autonomy's selection of routes.
+     *
+     * MUTATION: in `CS2File.parseRoutesCS3`, read a switch item only where it has `magnetartikel`.
+     */
+    @Test(timeOut = 120000)
+    public void testAHeldRouteGetsItsCommandForAddressOneAndKeepsItsArming() throws Exception
+    {
+        int contact = 4336;
+
+        connected(contact, (rig, station, served) ->
+        {
+            rig.model.getAutoLayout().getActivateRouteIDs().add(contact);
+
+            JSONObject whole = route(contact, "1", true);
+            whole.getJSONArray("items").put(new JSONObject().put("typ", "mag").put("stellung", "1"));
+            MarklinRoute after = armedThenSynced(rig, served, contact, whole);
+
+            assertEquals(after.getRoute().size(), 2, "the command for address 1 did not come: " + after.getRoute());
+            assertEquals(after.getRoute().get(1).getAddress(), 1);
+            keptArmed(rig, after, contact, "its switch at address 1 added");
+            assertTrue(after.isLocked(), "the route is not locked");
+            assertTrue(rig.model.isRouteActivatedByAutonomy(contact), "the route left autonomy's selection");
         });
     }
 

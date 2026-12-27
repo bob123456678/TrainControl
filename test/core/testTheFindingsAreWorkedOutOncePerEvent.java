@@ -110,11 +110,11 @@ public class testTheFindingsAreWorkedOutOncePerEvent
     {
         List<List<AutonomyChecks.Finding>> out = new ArrayList<>();
 
-        out.add(inOneEvent(() -> session.check()));
+        out.add(inOneEvent(() -> session.checks().check()));
 
         inOneEvent(change);
 
-        out.add(inOneEvent(() -> session.check()));
+        out.add(inOneEvent(() -> session.checks().check()));
 
         return out;
     }
@@ -206,8 +206,8 @@ public class testTheFindingsAreWorkedOutOncePerEvent
         {
             List<List<AutonomyChecks.Finding>> out = new ArrayList<>();
 
-            out.add(session.check());
-            out.add(session.check());
+            out.add(session.checks().check());
+            out.add(session.checks().check());
 
             return out;
         });
@@ -220,7 +220,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
 
         two.get(1).clear();
 
-        assertEquals(inOneEvent(() -> session.check()).size(), two.get(0).size(),
+        assertEquals(inOneEvent(() -> session.checks().check()).size(), two.get(0).size(),
             "a caller emptying its list emptied the next check's");
     }
 
@@ -276,7 +276,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
 
         final TileKey on = labelled;
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -293,7 +293,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
         }
         finally
         {
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -412,7 +412,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
             assertTrue(moved[0], "precondition: " + train + " could not be moved to " + free.get(1));
 
             // Off the event thread nothing is kept, so this is worked out afresh
-            List<AutonomyChecks.Finding> fresh = session.check();
+            List<AutonomyChecks.Finding> fresh = session.checks().check();
 
             assertNotEquals(said(fresh), said(got.get(0)), "precondition: moving a train of no length from " + free.get(0)
                 + " to " + free.get(1) + " changed none of the findings");
@@ -466,7 +466,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
 
         java.util.Locale other = java.util.Locale.GERMAN.equals(was) ? java.util.Locale.FRENCH : java.util.Locale.GERMAN;
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -484,7 +484,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
             });
 
             // Off the event thread nothing is kept, so this is worked out afresh
-            List<AutonomyChecks.Finding> fresh = session.check();
+            List<AutonomyChecks.Finding> fresh = session.checks().check();
 
             assertNotEquals(said(fresh), said(got.get(0)), "precondition: no finding is worked out in words, so the"
                 + " language changes none");
@@ -495,7 +495,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
         {
             org.traincontrol.util.I18n.setLocale(was);
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -508,7 +508,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
     @Test
     public void testAHiddenPlacedTrainsLengthIsCheckedAgain() throws Exception
     {
-        Map<TileKey, String> placed = session.trainsWhereTheyStand();
+        Map<TileKey, String> placed = session.lengths().trainsWhereTheyStand();
 
         assertFalse(placed.isEmpty(), "precondition: the frozen setup places no train");
 
@@ -544,7 +544,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
 
             session.setRunningLayoutSource(() -> running);
 
-            assertFalse(session.trainsWhereTheyStand().containsValue(hidden), "precondition: " + hidden + " still stands"
+            assertFalse(session.lengths().trainsWhereTheyStand().containsValue(hidden), "precondition: " + hidden + " still stands"
                 + " somewhere, so its length is keyed where it stands");
 
             List<List<AutonomyChecks.Finding>> got = acrossEvents(() -> length[0] = 100);
@@ -585,7 +585,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
 
         final org.traincontrol.base.Accessory second = threeWay.getAccessory2();
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -606,7 +606,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
         {
             threeWay.setAccessory2(second);
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
 
             inOneEvent(() ->
             {
@@ -627,19 +627,19 @@ public class testTheFindingsAreWorkedOutOncePerEvent
     @Test
     public void testAnIndexDerivedAnewIsChecked() throws Exception
     {
-        Map<TileKey, String> placed = session.trainsWhereTheyStand();
+        Map<TileKey, String> placed = session.lengths().trainsWhereTheyStand();
 
         assertFalse(placed.isEmpty(), "precondition: the frozen setup places no train");
 
         final TileKey square = placed.keySet().iterator().next();
 
-        final Object priority = session.getPointProperty(square, "priority");
+        final Object priority = session.stations().getPointProperty(square, "priority");
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
-            inOneEvent(() -> session.check());
+            inOneEvent(() -> session.checks().check());
 
             // Straight into the setup, as no door does: the index is not derived
             inOneEvent(() -> session.getStore().getConfiguration(session.getStore().getActiveConfiguration())
@@ -647,13 +647,13 @@ public class testTheFindingsAreWorkedOutOncePerEvent
 
             List<List<AutonomyChecks.Finding>> got = acrossEvents(() ->
             {
-                session.setPointProperty(square, "priority", priority);
+                session.stations().setPointProperty(square, "priority", priority);
 
                 return null;
             });
 
             // Off the event thread nothing is kept, so this is worked out afresh
-            List<AutonomyChecks.Finding> fresh = session.check();
+            List<AutonomyChecks.Finding> fresh = session.checks().check();
 
             assertEquals(said(got.get(1)), said(fresh), "the findings do not follow the index derived anew");
 
@@ -663,7 +663,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
         }
         finally
         {
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
 
             inOneEvent(() ->
             {

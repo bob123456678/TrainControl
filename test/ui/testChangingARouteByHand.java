@@ -25,9 +25,9 @@ import org.traincontrol.base.NodeRouteCommand;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.base.ThreeWaySwitch;
-import org.traincontrol.gui.RouteEditorWindow;
+import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.FallbackFonts;
+import org.traincontrol.gui.util.FallbackFonts;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -286,7 +286,7 @@ public class testChangingARouteByHand
      * Scenario 4: Cancel keeps the route.  The yard route is renamed, made manual, readdressed, reordered, cut and added
      * to, and its conditions ungrouped, added to and given another rule; Cancel asks whether to throw the changes away,
      * and Yes closes the editor.  The model's route is as it was, no route has the new name, and Edit Route opens it
-     * again showing the original: its name, its sensor, Automatically Fire ticked, its commands' targets and its
+     * again showing the original: its name, its sensor, Fire Automatically ticked, its commands' targets and its
      * conditions.  Cancel there closes without asking.
      *
      * MUTATION: in `RouteEditorWindow.build`, give Cancel `this::onSave` rather than `this::closeIfThrowingNothingAway`,
@@ -361,6 +361,30 @@ public class testChangingARouteByHand
         finally
         {
             closeEditors();
+        }
+    }
+
+    /**
+     * A route with a percent sign in its name is copied as any other, under the next free number (OB-647).
+     *
+     * MUTATION: in `RouteListPanel.duplicateRoute`, put the route's name into a format string.
+     */
+    @Test
+    public void testARouteWithAPercentSignIsDuplicated() throws Exception
+    {
+        final String name = aYardRoute("100% power, 50%s");
+
+        for (int i = 1; i <= 2; i++)
+        {
+            final String copy = name + " (" + I18n.t("route.ui.copy") + " " + i + ")";
+
+            support.Mouse.choose((javax.swing.JMenuItem) Components.withText(RouteListDoors.rightClick(ui, name),
+                I18n.t("route.ui.menuDuplicateRoute")));
+
+            assertTrue(Components.waitFor(() -> model.getRoute(copy) != null, 15000), "Duplicate Route made no " + copy);
+            assertTrue(Components.waitFor(() -> !RouteListDoors.duplicating(), 60000), "Duplicate Route's worker was"
+                + " still going a minute on");
+            assertEquals(commandsOf(model.getRoute(copy)), commandsOf(model.getRoute(name)), "the copy's commands");
         }
     }
 
@@ -470,12 +494,7 @@ public class testChangingARouteByHand
         assertEquals(conditionsOf(model.getRoute(name).getConditions()), "Feedback 5,1 & (" + yard.conditionSwitch
             + ",1 | Feedback 6,0)", "precondition: the model did not store the conditions as written");
 
-        Components.onTheEventThread(() ->
-        {
-            ui.routeListPanel().refreshRouteList();
-
-            return null;
-        });
+        Components.run(() -> ui.routeListPanel().refreshRouteList());
 
         Components.settle();
 
@@ -621,5 +640,39 @@ public class testChangingARouteByHand
         }
 
         return out.toString();
+    }
+
+    /**
+     * Test Condition answers from the conditions alone (OB-788).  The yard route fires when a train leaves sensor 7: with
+     * the sensor clear, as it is when the route fires, and the conditions met, it said "would not be triggered".
+     *
+     * MUTATION: in `RouteEditorWindow.testAgainstTheRailway`, make `held` also ask for sensor 7 to be occupied, and this
+     * fails.
+     */
+    @Test
+    public void testTestConditionAnswersFromTheConditions() throws Exception
+    {
+        RouteEditorWindow frame = edit(aYardRoute("Yard tested"));
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.ok"))))
+        {
+            model.setFeedbackState("7", false);
+            model.setFeedbackState("6", false);
+
+            for (boolean met : new boolean[] {true, false})
+            {
+                int asked = answering.asked().size();
+                model.setFeedbackState("5", met);
+                press(frame, "route.ui.testCondition");
+
+                assertTrue(answering.awaitAsked(asked + 1, 15000), "Test Condition said nothing");
+                assertEquals(answering.asked().get(asked),
+                    I18n.t(met ? "route.ui.testConditionsMet" : "route.ui.testConditionsNotMet"));
+            }
+        }
+        finally
+        {
+            closeEditors();
+        }
     }
 }

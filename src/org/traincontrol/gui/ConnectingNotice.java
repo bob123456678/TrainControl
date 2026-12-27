@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
+import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 
@@ -16,7 +17,7 @@ import javax.swing.text.JTextComponent;
  * The window's arrival on screen: the menus the connecting notice holds and gives back, the work that waits for the
  * notice to go, and the one raise to the foreground with the keyboard after it (OB-170).
  */
-final class ConnectingNotice
+public final class ConnectingNotice
 {
     private final TrainControlUI ui;
     /** What the notice asks of the main window, besides the frame itself and the notice's fields (FR-259). */
@@ -61,7 +62,7 @@ final class ConnectingNotice
     }
 
     /** Runs this on the event thread once the connecting notice is gone (OB-349); at once where there is none. */
-    void whenTheConnectingNoticeIsGone(Runnable action)
+    public void whenTheConnectingNoticeIsGone(Runnable action)
     {
         synchronized (this.ui.afterTheNotice)
         {
@@ -189,6 +190,14 @@ final class ConnectingNotice
 
         javax.swing.Timer settle = new javax.swing.Timer(FOREGROUND_SETTLE_MS, event ->
         {
+            // Not under an open menu, which Windows closes as the flag changes: asked again until it has closed
+            if (MenuSelectionManager.defaultManager().getSelectedPath().length > 0)
+            {
+                ((javax.swing.Timer) event.getSource()).restart();
+
+                return;
+            }
+
             // The setting back, off under an editor, which a second try would cover
             this.ui.editorWindows.applyAlwaysOnTop();
 

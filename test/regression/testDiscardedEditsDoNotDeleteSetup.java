@@ -10,10 +10,8 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * Edits the user threw away do not take their stations with them: experimenting with multi-select in the diagram editor
@@ -106,7 +104,7 @@ public class testDiscardedEditsDoNotDeleteSetup
 
         int noticed = 0;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (org.traincontrol.automationui.AutonomyChecks.NO_SIGNAL_PAIRED
                 .equals(finding.getMessageKey()))

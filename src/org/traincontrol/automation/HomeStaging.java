@@ -102,7 +102,11 @@ public final class HomeStaging
     private Map<Locomotive, List<Edge>> movedAlong = new HashMap<>();
 
     /** A train's body at a square, by the square, the train and the road the plan moved it along (OB-294). */
-    private final Map<List<Object>, Map<String, Integer>> bodies = new HashMap<>();
+    private final Map<List<Object>, TrainFit.Body> bodies = new HashMap<>();
+
+    /** The last refusal by the train's own cars, and whether the search passes them, to tell if they alone hold it (OB-771). */
+    private String heldByItsCars;
+    private boolean passesItsCars;
 
     /** What the greedy pass left in `movedAlong`, for A* to start from. */
     private Map<Locomotive, List<Edge>> greedyMovedAlong = new HashMap<>();
@@ -383,6 +387,13 @@ public final class HomeStaging
             return Collections.unmodifiableMap(this.reasons);
         }
 
+        /** A reason with the train's name before it, but where it names the train itself, its own cars being in the way (OB-771). */
+        public static String line(Locomotive loc, String named, String why)
+        {
+            return why.startsWith(I18n.f("autolayout.errorTrackCoveredByStandingTrain", loc.getName(), "|").split("\\|")[0])
+                ? why : I18n.f("autolayout.infoReturnToHomeWhy", named, why);
+        }
+
         public Outcome getOutcome()
         {
             return this.outcome;
@@ -489,8 +500,11 @@ public final class HomeStaging
             if (this.hasAFirstMove(l, from, false)) continue;
 
             unreachable.add(l);
-
-            reason(reasons, l, I18n.f("autolayout.whyHomeCannotLeave", Layout.placeNameOf(from)));
+            this.passesItsCars = true;
+            boolean itsCars = this.hasAFirstMove(l, from, false);
+            this.passesItsCars = false;
+            reason(reasons, l, itsCars ? this.heldByItsCars
+                : I18n.f("autolayout.whyHomeCannotLeave", Layout.placeNameOf(from)));
         }
 
         // Goals that conflict, which no arrangement can satisfy: two homes on one detection section.  Provable
@@ -583,7 +597,7 @@ public final class HomeStaging
                 if (!plannerSays.contains(p))
                 {
                     disagreements++;
-                    this.layout.logStagingAudit(loc.getName(), Layout.placeNameOf(p), true);
+                    this.logStagingAudit(loc.getName(), Layout.placeNameOf(p), true);
                 }
             }
 
@@ -596,7 +610,7 @@ public final class HomeStaging
                 if (!runtimeSays.contains(p))
                 {
                     disagreements++;
-                    this.layout.logStagingAudit(loc.getName(), Layout.placeNameOf(p), false);
+                    this.logStagingAudit(loc.getName(), Layout.placeNameOf(p), false);
                 }
             }
         }
@@ -938,9 +952,9 @@ public final class HomeStaging
             cameAlong = null;
         }
 
-        final Map<String, Integer> ownBody = this.layout == null ? null
+        final TrainFit.Body ownBody = this.layout == null ? new TrainFit.Body()
             : this.bodies.computeIfAbsent(java.util.Arrays.asList(from, loc, cameAlong),
-                key -> this.layout.bodyOfATrainAt(from, loc, (List<Edge>) key.get(2)));
+                key -> this.layout.fit().bodyOfATrainAt(from, loc, (List<Edge>) key.get(2)));
 
         Deque<Candidate> queue = new ArrayDeque<>();
         Map<String, List<Map<String, Accessory.accessorySetting>>> seen = new HashMap<>();
@@ -952,7 +966,7 @@ public final class HomeStaging
         // `executePath`'s flip turns a backed-in train to face out, so seeding true would count it twice.
         //
         // From the copy it turns on where it may not carry on and may turn there (FR-260), as getPossiblePaths sets off
-        final Point setOff = this.layout == null ? from : this.layout.setsOffFrom(from, loc);
+        final Point setOff = this.layout == null ? from : this.layout.journeys().setsOffFrom(from, loc);
         queue.add(new Candidate(setOff, new LinkedList<Edge>(),
             new HashMap<String, Accessory.accessorySetting>(), setOff.isReversing(), 0));
 
@@ -1015,20 +1029,25 @@ public final class HomeStaging
                 if (walksItsBody) this.spent += places;
 
                 // And not round a loop into its own tail (OB-294), as `Layout.isPathClear` asks; prefix-closed.
-                if (Layout.whyItWouldMeetItsOwnTail(route, loc, ownBody) != null) continue;
+                String ownTail = this.passesItsCars ? null : TrainFit.whyItWouldMeetItsOwnTail(route, loc, ownBody);
+                if (ownTail != null)
+                {
+                    this.heldByItsCars = ownTail;
+                    continue;
+                }
 
                 // Room is asked before the arrival is recorded: `alreadyReached` is a DOMINANCE test, so a short
                 // arrival recorded first would drop a longer one unmeasured.  Asked only where the runtime asks
                 // (MT-333).
                 if (next.equals(to))
                 {
-                    // At the destination, the berth rule as well as the room (`Layout.whyABerthCannotHoldIt`, OB-073);
+                    // At the destination, the berth rule as well as the room (`TrainFit.whyABerthCannotHoldIt`, OB-073);
                     // the room as `measuredRoomAtTheEndOf`, not `whyTooLongForThisRoute`, which would be stricter
                     // (FR-087).
-                    Integer room = Layout.measuredRoomAtTheEndOf(route, loc);
+                    Integer room = TrainFit.measuredRoomAtTheEndOf(route, loc);
 
                     if (room != null && loc.getTrainLength() > room
-                        && !Layout.theApproachItselfHoldsIt(route, loc))
+                        && !TrainFit.theApproachItselfHoldsIt(route, loc))
                     {
                         continue;
                     }
@@ -1036,12 +1055,12 @@ public final class HomeStaging
                     // The station's stated capacity is not asked here: `canRest` ends with
                     // `at.validateTrainLength(loc)`.
 
-                    if (Layout.whyABerthCannotHoldIt(route, loc) != null) continue;
+                    if (TrainFit.whyABerthCannotHoldIt(route, loc) != null) continue;
                 }
                 else if (next.isReversing())
                 {
                     // Only a square the train turns at, as the runtime judges it (MT-333).
-                    Integer room = Layout.measuredRoomAtTheEndOf(route, loc);
+                    Integer room = TrainFit.measuredRoomAtTheEndOf(route, loc);
 
                     if (room != null && loc.getTrainLength() > room) continue;
                 }
@@ -1255,10 +1274,10 @@ public final class HomeStaging
 
             if (!sharing.getLockEdges().contains(edge)) continue;
 
-            // Only over the part of the edge the train lies on (OB-207), as `Layout.tailLiesOn` with the same fallback:
+            // Only over the part of the edge the train lies on (OB-207), as `StandingTrains.tailLiesOn` with the same fallback:
             // both sides must be described in places or nothing narrows.
             if (!edge.getPlaceIds().isEmpty() && !sharing.getPlaceIds().isEmpty()
-                && !Layout.tailLiesOn(edge, train, places))
+                && !StandingTrains.tailLiesOn(edge, train, places))
             {
                 continue;
             }
@@ -1268,7 +1287,7 @@ public final class HomeStaging
 
         // AND EVERY OTHER COPY OF THE SAME METAL, as `Layout.isPathClear` asks it: the rail into a turning copy
         // runs over the places of the rail into its plain twin, and is no lock partner of it.
-        return Layout.tailLiesOn(edge, train, places);
+        return StandingTrains.tailLiesOn(edge, train, places);
     }
 
     /**
@@ -1323,7 +1342,7 @@ public final class HomeStaging
         }
 
         // Passing, not stopping (`canRest`): the rule isPathClear asks.
-        return !this.layout.barsPassing(p, loc);
+        return !this.layout.journeys().barsPassing(p, loc);
     }
 
     /**
@@ -1367,7 +1386,7 @@ public final class HomeStaging
 
                 if (end == null || end.getS88() == null) continue;
 
-                // Only the end the tail reached: `Layout.tailLiesOn` answers for the whole edge, which would free the
+                // Only the end the tail reached: `StandingTrains.tailLiesOn` answers for the whole edge, which would free the
                 // far point of a long edge too.  With no places, the edge is claimed whole.
                 if (!places.isEmpty())
                 {
@@ -1494,10 +1513,10 @@ public final class HomeStaging
         if (!from.isActive()) out.add(I18n.f("autolayout.whyHomeStartOutOfService", Layout.placeNameOf(from)));
 
         // A placement turns the train round, so "place it on a station first" would loop the operator.
-        if (this.layout.isABarredCopyOfAStation(from))
+        if (this.layout.journeys().isABarredCopyOfAStation(from))
         {
             // Without "open that side" where every train turns: that is the terminus error.
-            out.add(this.layout.turnsEveryTrainAt(from)
+            out.add(this.layout.journeys().turnsEveryTrainAt(from)
                 ? I18n.f("autolayout.whyHomeStartFacingBarredMustTurn", Layout.placeNameOf(from))
                 : I18n.f("autolayout.whyHomeStartFacingBarred", Layout.placeNameOf(from),
                     I18n.t("autosetup.ui.menuArrivalsGroup")));
@@ -1816,9 +1835,9 @@ public final class HomeStaging
 
         try
         {
-            if (this.layout.bfsGoingHome(from, to, null) != null) return false;
+            if (this.layout.routes().bfsGoingHome(from, to, null) != null) return false;
 
-            return this.layout.anyTrackRouteBetween(from, to);
+            return this.layout.routes().anyTrackRouteBetween(from, to);
         }
         catch (Exception unsearchable)
         {
@@ -2006,5 +2025,17 @@ public final class HomeStaging
     private static List<Locomotive> noLocs()
     {
         return new ArrayList<>();
+    }
+
+    /**
+     * Reports one disagreement between the staging planner and the runtime's own path check.
+     * @param runtimeAllowsIt - true when the runtime would allow the move and the planner would not
+     */
+    private void logStagingAudit(String loc, String destination, boolean runtimeAllowsIt)
+    {
+        this.layout.control.logf(
+            runtimeAllowsIt ? "autolayout.warnStagingPlannerTooStrict" : "autolayout.warnStagingPlannerTooLoose",
+            loc, destination
+        );
     }
 }

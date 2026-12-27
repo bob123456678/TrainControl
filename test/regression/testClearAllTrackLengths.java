@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.SwingUtilities;
@@ -10,16 +11,8 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import support.Display;
-import support.Teardown;
 
 /**
  * FR-069: Clear All Track Lengths, on the Bulk Tools menu: it clears the segment lengths across all pages, after the
@@ -39,45 +32,23 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testClearAllTrackLengths
+public class testClearAllTrackLengths extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
-    private static LayoutEditor editor;
-
     private static final String PAGE = "1 - Main";
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the autonomy editor and its menus need a display");
+        use(support.FrozenEditor.window("live-snapshot"),
+            "no autonomy configuration, so there is no bulk tool to open");
 
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = frozen.sessionOrFail("no autonomy configuration, so there is no bulk tool to open");
-
-        final LayoutDiagram page = frozen.pageOrFail(PAGE);
-
-        editor = frozen.render(page, true);
+        editor = frozen.render(frozen.pageOrFail(PAGE), true);
     }
 
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
+    public void forgetTheLengths()
     {
-        try
-        {
-            if (session != null) session.clearEveryTileLength();
-        }
-        finally
-        {
-            Teardown.close(sandbox, model, editor, ui);
-        }
+        if (session != null) session.lengths().clearEveryTileLength();
     }
 
     /**
@@ -93,11 +64,11 @@ public class testClearAllTrackLengths
             + " that only emptied the page in front of it would pass. The fixture has to span pages"
             + " for the claim to be about all of them");
 
-        assertEquals(session.tilesWithALength().size(), measured.size(),
+        assertEquals(session.lengths().tilesWithALength().size(), measured.size(),
             "the session does not report the " + measured.size() + " squares this test measured, so"
             + " the count below would be about some other set");
 
-        int cleared = session.clearEveryTileLength();
+        int cleared = session.lengths().clearEveryTileLength();
 
         assertEquals(cleared, measured.size(),
             "the clear reported " + cleared + " squares where " + measured.size() + " were measured");
@@ -113,9 +84,9 @@ public class testClearAllTrackLengths
             "these squares still have a length after Clear All Track Lengths: " + left
             + ". Adam asked for it to clear them \"across all pages\"");
 
-        assertTrue(session.tilesWithALength().isEmpty(),
+        assertTrue(session.lengths().tilesWithALength().isEmpty(),
             "the session still reports measured squares after the clear: "
-            + session.tilesWithALength());
+            + session.lengths().tilesWithALength());
     }
 
     /**
@@ -124,7 +95,7 @@ public class testClearAllTrackLengths
     @Test
     public void testItIsGreyedWhenThereIsNothingToClear() throws Exception
     {
-        session.clearEveryTileLength();
+        session.lengths().clearEveryTileLength();
 
         javax.swing.JMenuItem item = theItem();
 
@@ -172,7 +143,7 @@ public class testClearAllTrackLengths
     /** Measures three squares, on more than one page where the railway has more than one. */
     private static List<TileKey> measureAcrossPages()
     {
-        session.clearEveryTileLength();
+        session.lengths().clearEveryTileLength();
 
         List<TileKey> squares = new ArrayList<>();
 
@@ -193,7 +164,7 @@ public class testClearAllTrackLengths
             if (squares.size() >= 3 && pages.size() > 1) break;
         }
 
-        for (TileKey tile : squares) session.setTileLength(tile, 4);
+        for (TileKey tile : squares) session.lengths().setTileLength(tile, 4);
 
         return squares;
     }
@@ -221,7 +192,7 @@ public class testClearAllTrackLengths
 
         SwingUtilities.invokeAndWait(() ->
         {
-            javax.swing.JMenu bulk = editor.getAutonomyPanel().buildBulkMenuForTest();
+            javax.swing.JMenu bulk = AutonomyEditorPanel.of(editor).buildBulkMenuForTest();
 
             for (int i = 0; i < bulk.getItemCount(); i++)
             {

@@ -152,7 +152,7 @@ public class Point
 
     /**
      * The locomotive this station is the home of, or null.  Held as the object; the file holds its name (the boundary
-     * is `Layout.parseAuto` and `toJSON`).  An assignment outlives placement: an absent locomotive keeps its station.
+     * is `Layout.fromJSON` and `toJSON`).  An assignment outlives placement: an absent locomotive keeps its station.
      */
     private Locomotive homeLoc;
 
@@ -344,7 +344,7 @@ public class Point
         return allowOnlyListed ? !listed : listed;
     }
 
-    /** Whether this copy has its own cells (FR-260); without, `Layout.barsPassing` reads the one list. */
+    /** Whether this copy has its own cells (FR-260); without, `Journeys.barsPassing` reads the one list. */
     public boolean hasCellsBySide()
     {
         return stopCell != null;
@@ -611,13 +611,13 @@ public class Point
         // One locomotive, one place, enforced at this only door: swept off every other Point BEFORE this Point's
         // monitor is taken (holding two Point locks can deadlock).  Sweep and assignment are not atomic; if that
         // matters, add a placement lock, not a wider monitor.
-        if (l != null && this.layout != null) this.layout.clearLocomotiveExcept(l, this);
+        if (l != null && this.layout != null) this.layout.standingTrains().clearLocomotiveExcept(l, this);
 
         assign(l);
 
-        // The signal follows the platform through this one door: red while claimed (OB-315, `Layout.onlyPassing`), green
-        // when not, never red while an active path holds it green (OB-340).
-        if (this.layout != null) this.layout.refreshProtectingSignal(this);
+        // The signal follows the platform through this one door: red while claimed (OB-315,
+        // `StandingTrains.onlyPassing`), green when not, never red while an active path holds it green (OB-340).
+        if (this.layout != null) this.layout.locks().refreshProtectingSignal(this);
 
         // AND THE TAIL BELONGS TO THE TRAIN THAT LEFT.
         //
@@ -644,7 +644,7 @@ public class Point
     {
         assign(l);
 
-        if (this.layout != null) this.layout.refreshProtectingSignal(this);
+        if (this.layout != null) this.layout.locks().refreshProtectingSignal(this);
 
         return this;
     }
@@ -717,7 +717,7 @@ public class Point
 
     /**
      * Points whose occupancy makes this station unavailable to autonomy (FR-001).  The Points themselves, not names:
-     * `Layout.parseAuto` resolves names once every point exists.  Never null.
+     * `Layout.fromJSON` resolves names once every point exists.  Never null.
      */
     private final List<Point> blockedBy = new ArrayList<>();
 
@@ -886,7 +886,7 @@ public class Point
      */
     public Point setBlock(String block)
     {
-        if (this.layout != null) this.layout.reblock(this, this.block, block);
+        if (this.layout != null) this.layout.standingTrains().reblock(this, this.block, block);
         this.block = block;
 
         return this;
@@ -905,7 +905,7 @@ public class Point
 
         if (this.block == null || this.layout == null) return null;
 
-        return this.layout.locomotiveInBlock(this.block);
+        return this.layout.standingTrains().locomotiveInBlock(this.block);
     }
 
     /** The layout this Point belongs to, set as the layout takes it; null on a Point built and not added. */
@@ -1004,7 +1004,7 @@ public class Point
     
     /**
      * Whether a trip may end here but not run through (FR-111).  Every copy of a square says the same; nothing turns a
-     * train round here.  Return Home alone is exempt: `Layout.stopOnlyStationRunThrough`.
+     * train round here.  Return Home alone is exempt: `RouteSearch.stopOnlyStationRunThrough`.
      */
     public boolean isStopOnly()
     {
@@ -1146,7 +1146,7 @@ public class Point
         
         if (this.homeLoc != null)
         {
-            // By NAME, because a file has to (the other side is Layout.parseAuto).
+            // By NAME, because a file has to (the other side is Layout.fromJSON).
             jsonObj.put("home", this.homeLoc.getName());
 
             if (this.homeFacingFixed) jsonObj.put("homeFacingFixed", true);
@@ -1206,7 +1206,7 @@ public class Point
         if (this.arrivalSide != null) jsonObj.put(ARRIVAL_SIDE, this.arrivalSide);
         if (!this.blockedBy.isEmpty())
         {
-            // By NAME, because a file has to; Layout.parseAuto resolves them once every point exists.
+            // By NAME, because a file has to; Layout.fromJSON resolves them once every point exists.
             List<String> named = new ArrayList<>();
 
             for (Point blocker : this.blockedBy) named.add(blocker.getName());
@@ -1220,8 +1220,8 @@ public class Point
             jsonObj.put("arrivedFrom", this.arrivedFrom);
         }
 
-        // And the road it came in on, which the side cannot say past a junction: name pairs (`Layout.roadNamed`).
-        String road = Layout.namesOfRoad(this.arrivedAlong);
+        // And the road it came in on, which the side cannot say past a junction: name pairs (`StandingTrains.roadNamed`).
+        String road = StandingTrains.namesOfRoad(this.arrivedAlong);
 
         if (road != null && standing != null && standing == this.currentLoc)
         {

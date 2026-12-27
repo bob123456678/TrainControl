@@ -11,6 +11,9 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.Accessory.accessoryDecoderType;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.util.I18n;
 import static org.testng.Assert.*;
 
@@ -138,7 +141,11 @@ public class testAutonomySetup
         folder = Files.createTempDirectory("fr327").toFile();
         folder.deleteOnExit();
         session = new AutonomySession(folder);
-        session.open(Collections.emptyList());
+        // Ashby's square is there, or a save drops its train (OB-764)
+        LayoutDiagram page = new LayoutDiagram("P", 4, 3, null, null);
+        page.setPageId("1");
+        page.addComponent(componentType.FEEDBACK, 1, 1, 0, 0, 9, 9, accessoryDecoderType.MM2, null);
+        session.open(Collections.singletonList(page));
         session.initialize("Main");
         session.getStore().setPointName(ashby, "Ashby");
         host = new Stub();
@@ -157,6 +164,25 @@ public class testAutonomySetup
             assertTrue(type.isInstance(e), "refused as " + e.getClass().getSimpleName() + ": " + e.getMessage());
             assertEquals(e.getMessage(), message);
         }
+    }
+
+    /**
+     * A program's write is told to the window at its save: it marks the setup unsaved and counts no edit, so a question
+     * the editor has open meanwhile announces nothing when it is canceled (FR-345).
+     *
+     * MUTATION: in `answer`, leave the count where the write took it, and this fails.
+     */
+    @Test
+    public void testAProgramsWriteIsNoEditOfTheEditors() throws Exception
+    {
+        assertFalse(session.isDirty(), "precondition: the setup starts unsaved");
+        long before = session.changesSoFar();
+
+        setup.station("Ashby").setPriority(3);
+        setup.station("Ashby").setName("Alford");
+
+        assertTrue(session.isDirty(), "precondition: the program wrote nothing");
+        assertEquals(session.changesSoFar(), before, "a program's write counts as an edit of the editor's");
     }
 
     /**
@@ -293,10 +319,10 @@ public class testAutonomySetup
         assertEquals(setup.getMaxDelay(), 20);
         assertEquals(setup.getDefaultLocSpeed(), 40);
         assertEquals(setup.getPreArrivalSpeedReduction(), 30);
-        assertEquals(session.getGlobal("preArrivalSpeedReduction"), "0.3");
+        assertEquals(session.fold().getGlobal("preArrivalSpeedReduction"), "0.3");
         assertEquals(setup.getMaxActiveTrains(), 2, "a negative number keeps the setting, as the Layout setter does");
         assertEquals(setup.getPrioritizeAfterMinutes(), 2);
-        assertEquals(session.getGlobal("maxLocInactiveSeconds"), "120");
+        assertEquals(session.fold().getGlobal("maxLocInactiveSeconds"), "120");
         assertEquals(setup.getPathPreference(), Layout.PathPreference.values()[1]);
         assertEquals(setup.getMaxLatency(), 0, "under 100 milliseconds is off");
         assertFalse(setup.isTurnOnFunctionsOnDeparture());
@@ -356,7 +382,7 @@ public class testAutonomySetup
     }
 
     /**
-     * Unavailable while occupied round-trips: a blocker with no name is left out of the list, so the list handed back
+     * Closed while occupied round-trips: a blocker with no name is left out of the list, so the list handed back
      * is taken.
      *
      * MUTATION: in `AutonomySetup.Station.getUnavailableWhileOccupied`, add the null name and the list is refused.
@@ -392,7 +418,7 @@ public class testAutonomySetup
         a.addExitGuard(88);
         refused(() -> a.addExitGuard(88), IllegalArgumentException.class, I18n.f("autosetup.ui.signalAlreadyPaired", "88"));
         refused(() -> a.addEntryGuard(88), IllegalArgumentException.class,
-            I18n.f("autosetup.ui.signalIsTheExitGuard", "88", session.describeTile(ashby)));
+            I18n.f("autosetup.ui.signalIsTheExitGuard", "88", session.stations().describeTile(ashby)));
 
         assertEquals(a.getExitGuards(), Collections.singletonList("88"));
         assertTrue(a.getEntryGuards().isEmpty(), "a refused entry guard was kept");
@@ -425,8 +451,9 @@ public class testAutonomySetup
 
         AutonomySetup.Station ashbyNow = AutonomySetup.over(() -> first, host).station("Ashby");
         ashbyNow.getPriority();
+        ashbyNow.getHome();
         AutonomySetup.over(() -> first, host).getMinDelay();
-        assertEquals(host.writes, 4, "a station's read or a setting's read was not made through the host");
+        assertEquals(host.writes, 5, "a station's read or a setting's read was not made through the host");
     }
 
     private void switchLayoutTo(String name, TileKey square) throws Exception
@@ -460,6 +487,7 @@ public class testAutonomySetup
         switchLayoutTo("Brook", ashby);
         refused(() -> kept.setPriority(5), IllegalStateException.class, I18n.f("autosetup.api.errorNoSuchStation", "Ashby"));
         assertEquals(AutonomySetup.over(() -> session, host).station("Brook").getPriority(), 0);
+        refused(kept::getHome, IllegalStateException.class, I18n.f("autosetup.api.errorNoSuchStation", "Ashby"));
 
         switchLayoutTo(null, ashby);
         refused(() -> kept.setPriority(5), IllegalStateException.class, I18n.f("autosetup.api.errorNoSuchStation", "Ashby"));
@@ -507,7 +535,7 @@ public class testAutonomySetup
         File exported = Files.createTempFile("fr327", ".json").toFile();
         exported.deleteOnExit();
         setup.exportConfiguration("Main", exported);
-        session.placeLocomotive(ashby, "BR 111");
+        session.trains().placeLocomotive(ashby, "BR 111");
 
         for (int pass = 0; pass < 2; pass++)
         {
@@ -538,7 +566,7 @@ public class testAutonomySetup
                 () -> setup.setOneWayRun("P 1,1", "P 2,2"), () -> station.setDepartToward(Side.E, Side.W, null)};
             for (Runnable write : squares) refused(write, IllegalStateException.class, why);
             assertEquals(setup.getConfigurationNames(), Collections.singletonList("Main"));
-            assertEquals(session.placementsAutonomyWillWrite().size(), 1, "a refused clear took the train off");
+            assertEquals(session.trains().placementsAutonomyWillWrite().size(), 1, "a refused clear took the train off");
 
             assertEquals(station.getName(), "Ashby", "reading works, and nothing was written");
         }
@@ -618,7 +646,7 @@ public class testAutonomySetup
 
         org.json.JSONObject file = new org.json.JSONObject(new String(Files.readAllBytes(out.toPath()), "UTF-8"));
 
-        assertEquals(AutonomySession.detectImportFormat(file), AutonomySession.ImportFormat.BUNDLE);
+        assertEquals(SessionImport.detectImportFormat(file), SessionImport.ImportFormat.BUNDLE);
         refused(() -> configure(() -> setup.exportConfiguration("Nowhere", out)), IllegalArgumentException.class,
             I18n.f("autosetup.api.errorNoSuchConfiguration", "Nowhere"));
     }
@@ -729,7 +757,7 @@ public class testAutonomySetup
     @Test
     public void testClearLocomotivesNamesTheTrainsToTheSave() throws Exception
     {
-        session.placeLocomotive(ashby, "BR 111");
+        session.trains().placeLocomotive(ashby, "BR 111");
         assertEquals(setup.clearEveryPlacement(), 1);
         assertEquals(setup.clearEveryPlacement(), 0, "a second clear found a train");
 
@@ -744,17 +772,39 @@ public class testAutonomySetup
      * A train Clear Locomotives took off, then placed again by another door before the save (the editor, a reload of
      * the setup), is not named to that save: the rebuild must not put it where the setup says over where it stands.
      *
-     * MUTATION: in `AutonomySession.takePlacementsEdited`, keep the trains placed again and the save names BR 111.
+     * MUTATION: in `SetupTrains.takePlacementsEdited`, keep the trains placed again and the save names BR 111.
      */
     @Test
     public void testATrainPlacedAgainSinceAClearIsNotNamedToTheSave() throws Exception
     {
-        session.placeLocomotive(ashby, "BR 111");
+        session.trains().placeLocomotive(ashby, "BR 111");
         setup.clearEveryPlacement();
-        session.placeLocomotive(ashby, "BR 111");
+        session.trains().placeLocomotive(ashby, "BR 111");
 
         setup.save();
         assertTrue(host.lifted.isEmpty(), "the save named a train placed again since the clear");
+    }
+
+    /**
+     * A setup opened while its pages are not there keeps its trains through a save, in every configuration.
+     *
+     * MUTATION: in `AutonomySession.save`, reconcile where pages are missing too, and this fails.
+     */
+    @Test
+    public void testASaveWithoutItsPagesKeepsEveryTrain() throws Exception
+    {
+        session.trains().placeLocomotive(ashby, "BR 111");
+        session.save();
+        setup.saveConfigurationAs("Copy");
+
+        AutonomySession without = new AutonomySession(folder);
+        without.open(Collections.emptyList());
+        without.save();
+
+        AutonomySession again = new AutonomySession(folder);
+        again.open(Collections.emptyList());
+        for (String name : new String[] {"Main", "Copy"}) assertTrue(again.getStore().getConfiguration(name).getJSONObject("points")
+            .getJSONObject(ashby.toString()).toString().contains("BR 111"), name + " lost its train: " + again.getStore().getConfiguration(name));
     }
 
     /**
@@ -769,7 +819,7 @@ public class testAutonomySetup
     {
         File file = new File(folder, "main.json");
 
-        session.placeLocomotive(ashby, "BR 111");
+        session.trains().placeLocomotive(ashby, "BR 111");
         session.save();
         setup.saveConfigurationAs("Copy");
         assertEquals(host.saves, 0, "a saved setup was saved again");
@@ -811,7 +861,7 @@ public class testAutonomySetup
     @Test
     public void testAWriteADoorSavedIsHeldUntilItIsBuilt() throws Exception
     {
-        session.placeLocomotive(ashby, "BR 111");
+        session.trains().placeLocomotive(ashby, "BR 111");
         session.save();
         setup.setDefaultLocSpeed(44);
         setup.setLocomotiveActive("BR 111", false);
@@ -833,7 +883,7 @@ public class testAutonomySetup
     @Test
     public void testAConfigurationStepBuildsAWriteADoorSavedFirst() throws Exception
     {
-        session.placeLocomotive(ashby, "BR 111");
+        session.trains().placeLocomotive(ashby, "BR 111");
         session.save();
         setup.setDefaultLocSpeed(44);
         setup.setLocomotiveActive("BR 111", false);
@@ -850,7 +900,7 @@ public class testAutonomySetup
     @Test
     public void testAnUnknownPageIsRefused()
     {
-        assertTrue(setup.getPageNames().isEmpty());
+        assertEquals(setup.getPageNames(), Collections.singletonList("P"));
         refused(() -> setup.isPageEnabled("Nowhere"), IllegalArgumentException.class,
             I18n.f("layout.ui.errorLayoutPageDoesNotExist", "Nowhere"));
     }
@@ -882,7 +932,7 @@ public class testAutonomySetup
         assertEquals(setup.getPausedLocomotives(), Collections.singleton("BR 111"), "the run refused the pause");
         AutonomySession read = new AutonomySession(folder);
         read.open(Collections.emptyList());
-        assertEquals(read.getPausedLocomotives(), Collections.singleton("BR 111"), "not saved");
+        assertEquals(read.fold().getPausedLocomotives(), Collections.singleton("BR 111"), "not saved");
 
         host.editing = I18n.t("autosetup.ui.menuEditorOpen");
         refused(() -> configure(() -> setup.setLocomotiveActive("BR 111", true)), IllegalStateException.class,

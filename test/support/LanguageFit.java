@@ -35,7 +35,7 @@ import org.traincontrol.util.I18n;
 public final class LanguageFit
 {
     /** Every language the bundles carry: a test that walks them all reads this, never a count. */
-    public static final String[] BUNDLED = {"en", "de", "fr", "es", "it", "nl", "da", "pl", "sv"};
+    public static final String[] BUNDLED = {"en", "de", "fr", "es", "it", "nl", "da", "pl", "sv", "cs"};
 
     /** BUNDLED, or those TC_LANGUAGES lists (`en,de` for docs/tools/linuxvis.sh). */
     public static final String[] LANGUAGES = System.getenv("TC_LANGUAGES") != null ? System.getenv("TC_LANGUAGES").split(",")
@@ -188,12 +188,7 @@ public final class LanguageFit
     /** Disposes a window on the event thread, for {@link #measureBuilt}. */
     public static void dispose(RootPaneContainer window)
     {
-        Components.onTheEventThread(() ->
-        {
-            ((Window) window).dispose();
-
-            return null;
-        });
+        support.Components.run(() -> ((Window) window).dispose());
     }
 
     /**
@@ -203,26 +198,26 @@ public final class LanguageFit
     public static final class Railway
     {
         private final String before;
-        public final AskingWindows.Railway opened;
+        public final support.Railway opened;
         public final org.traincontrol.marklin.MarklinControlStation model;
         public final org.traincontrol.gui.TrainControlUI ui;
         public final org.traincontrol.automationui.AutonomySession session;
         public final org.json.JSONObject asOpened;
 
-        private Railway(String before, AskingWindows.Railway opened)
+        private Railway(String before, support.Railway opened)
         {
             this.before = before;
             this.opened = opened;
             this.model = opened.model;
             this.ui = opened.ui;
             this.session = opened.ui.getAutonomySession();
-            this.asOpened = session == null ? null : Components.onTheEventThread(() -> session.snapshotSetup());
+            this.asOpened = session == null ? null : Components.onTheEventThread(() -> session.edits().snapshotSetup());
         }
 
         public static Railway open(String scenario) throws Exception
         {
             String before = fingerprint(LIVE);
-            Railway out = new Railway(before, AskingWindows.openRailway(scenario, null));
+            Railway out = new Railway(before, support.Railway.open(scenario));
 
             Components.settle();
 
@@ -597,8 +592,8 @@ public final class LanguageFit
 
         for (Component c : parent.getComponents())
         {
-            if (!c.isVisible() || c.getWidth() <= 0 || c instanceof org.traincontrol.gui.LayoutLabel
-                || c instanceof org.traincontrol.gui.widgets.StationCaption) continue;
+            if (!c.isVisible() || c.getWidth() <= 0 || c instanceof org.traincontrol.gui.layout.LayoutLabel
+                || c instanceof org.traincontrol.gui.layout.StationCaption) continue;
 
             file(c, kinds);
 
@@ -909,8 +904,8 @@ public final class LanguageFit
                 String text = textOf(child);
 
                 // The diagram's squares and captions draw the railway's own names across their neighbors by design.
-                if (child instanceof org.traincontrol.gui.LayoutLabel
-                    || child instanceof org.traincontrol.gui.widgets.StationCaption) continue;
+                if (child instanceof org.traincontrol.gui.layout.LayoutLabel
+                    || child instanceof org.traincontrol.gui.layout.StationCaption) continue;
 
                 if (text != null && !text.trim().isEmpty() && child.getWidth() > 0)
                 {

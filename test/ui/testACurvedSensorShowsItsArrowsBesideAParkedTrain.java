@@ -19,11 +19,13 @@ import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.automationui.TilePorts.Route;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.Feedback;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
-import org.traincontrol.gui.LayoutGrid;
-import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.autonomy.CoveredTrackView;
+import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
 
 import static org.testng.Assert.assertEquals;
@@ -283,7 +285,7 @@ public class testACurvedSensorShowsItsArrowsBesideAParkedTrain
             }
 
             @Override
-            public void addTile(LayoutLabel l)
+            public void addTile(DeviceTile l)
             {
             }
         };
@@ -313,7 +315,7 @@ public class testACurvedSensorShowsItsArrowsBesideAParkedTrain
     private static LayoutLabel square(LayoutDiagramComponent c, int size, TrainControlUI window, TileKey at)
         throws Exception
     {
-        TrainControlUI.getImageCache().putIfAbsent(c.getImageKey(size, false), c.getImage(size, false));
+        org.traincontrol.gui.layout.LayoutLabel.imageCache().putIfAbsent(c.getImageKey(size, false), c.getImage(size, false));
 
         LayoutLabel label = new LayoutLabel(c, null, size, window, false);
 
@@ -325,6 +327,14 @@ public class testACurvedSensorShowsItsArrowsBesideAParkedTrain
 
     private static void setOn(TrainControlUI window, String name, Object value) throws Exception
     {
-        Reflect.set(TrainControlUI.class, window, name, value);
+        Object view = Reflect.get(TrainControlUI.class, window, "coveredTrackView");
+
+        if (view == null)
+        {
+            view = Reflect.unconstructed(CoveredTrackView.class);
+            Reflect.set(TrainControlUI.class, window, "coveredTrackView", view);
+        }
+
+        Reflect.set(CoveredTrackView.class, view, name, value);
     }
 }

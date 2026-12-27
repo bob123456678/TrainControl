@@ -10,7 +10,6 @@ import java.util.Arrays;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.NodeExpression;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinRoute;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;

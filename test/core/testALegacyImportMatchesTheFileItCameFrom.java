@@ -11,11 +11,11 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.marklin.MarklinControlStation;
 
@@ -103,7 +103,7 @@ public class testALegacyImportMatchesTheFileItCameFrom
 
         // A FRESH CONFIGURATION, as the entry's steps say: the import gap-fills, so importing over the setup this
         // snapshot already carries would skip every square that is already named and test nothing.
-        session.getStore().createConfiguration("Imported", null);
+        session.getStore().configurationFiles().createConfiguration("Imported", null);
         session.getStore().setActiveConfiguration("Imported");
 
         // The reduction is derived per configuration and the import matches legacy points to squares through it.
@@ -111,12 +111,12 @@ public class testALegacyImportMatchesTheFileItCameFrom
 
         lengthsBefore = new LinkedHashMap<>();
 
-        for (TileKey measured : session.tilesWithALength())
+        for (TileKey measured : session.lengths().tilesWithALength())
         {
             lengthsBefore.put(measured, session.getStore().getTileLength(measured));
         }
 
-        AutonomySession.LegacyImport result = session.importLegacy(legacy);
+        SessionImport.LegacyImport result = session.imports().importLegacy(legacy);
 
         // MATCHED OR SKIPPED, because a square that already has a name is still a square the file reached; what would
         // mean the file and the pages are no longer one railway is nothing landing anywhere.
@@ -242,7 +242,7 @@ public class testALegacyImportMatchesTheFileItCameFrom
 
             checked++;
 
-            Object carried = session.getPointProperty(square, "maxTrainLength");
+            Object carried = session.stations().getPointProperty(square, "maxTrainLength");
 
             // As a NUMBER: an Integer and a JSON number are the same capacity.
             assertTrue(carried instanceof Number
@@ -269,7 +269,7 @@ public class testALegacyImportMatchesTheFileItCameFrom
 
         Map<TileKey, Integer> after = new LinkedHashMap<>();
 
-        for (TileKey measured : session.tilesWithALength())
+        for (TileKey measured : session.lengths().tilesWithALength())
         {
             after.put(measured, session.getStore().getTileLength(measured));
         }

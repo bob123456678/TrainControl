@@ -11,7 +11,7 @@ import java.util.TreeSet;
 
 /**
  * What the built railway lets a train do at one square, whoever stands where (FR-111): the answers Station Settings
- * shows.  `Layout.standingRulesAt` fills it in from the copies of the square and the clauses the real doors ask.
+ * shows.  `standingRulesAt` fills it in from the copies of the square and the clauses the real doors ask.
  */
 public final class StandingRules
 {

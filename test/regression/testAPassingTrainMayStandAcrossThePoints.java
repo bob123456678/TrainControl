@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomy.RunningLayoutSync;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * A train is refused for standing across the points only where it stops (MT-333): a square the train only PASSES is not
@@ -52,15 +54,15 @@ public class testAPassingTrainMayStandAcrossThePoints
         assertNotNull(other, "could not create the other train");
 
         // ADAM'S MEASUREMENTS, and nothing else.
-        for (TileKey tile : new java.util.ArrayList<>(scenario.getSession().tilesWithALength()))
+        for (TileKey tile : new java.util.ArrayList<>(scenario.getSession().lengths().tilesWithALength()))
         {
-            scenario.getSession().setTileLength(tile, 0);
+            scenario.getSession().lengths().setTileLength(tile, 0);
         }
 
-        scenario.getSession().setTileLength(scenario.tile("1 - Main", 7, 9), 1);
-        scenario.getSession().setTileLength(scenario.tile("1 - Main", 10, 10), 2);
-        scenario.getSession().setTileLength(scenario.tile("1 - Main", 13, 12), 1);
-        scenario.getSession().setTileLength(scenario.tile("1 - Main", 19, 12), 1);
+        scenario.getSession().lengths().setTileLength(scenario.tile("1 - Main", 7, 9), 1);
+        scenario.getSession().lengths().setTileLength(scenario.tile("1 - Main", 10, 10), 2);
+        scenario.getSession().lengths().setTileLength(scenario.tile("1 - Main", 13, 12), 1);
+        scenario.getSession().lengths().setTileLength(scenario.tile("1 - Main", 19, 12), 1);
     }
 
     @AfterMethod(alwaysRun = true)
@@ -105,8 +107,8 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertTrue(built.moveLocomotive(STANDING, tunnel.getName(), false), "could not stand the train at " + tunnel.getName());
 
-        assertNull(Layout.whyTooLongForThisRoute(route, standing),
-            "a two-unit train is refused Tunnel -> BottomMainA: '" + Layout.whyTooLongForThisRoute(route, standing)
+        assertNull(TrainFit.whyTooLongForThisRoute(route, standing),
+            "a two-unit train is refused Tunnel -> BottomMainA: '" + TrainFit.whyTooLongForThisRoute(route, standing)
             + "'.  It only PASSES the square after the one-unit run and stops at BottomMainA, whose approach holds"
             + " it.  Adam, MT-333: 'this SHOULD be allowed per the standing rule that this switch blocking should"
             + " only affect berthes'");
@@ -142,14 +144,14 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         standing.setTrainLength(3);
 
-        assertNull(Layout.whyTooLongForThisRoute(route, standing),
+        assertNull(TrainFit.whyTooLongForThisRoute(route, standing),
             "three units are refused BottomMainA, a station autonomy may choose, though the route in measures three and the"
             + " tail lying on it is tracked.  Adam, MT-431: 'BottomMainA should be allowed at length 3'.  Refused: "
-            + Layout.whyTooLongForThisRoute(route, standing));
+            + TrainFit.whyTooLongForThisRoute(route, standing));
 
         standing.setTrainLength(4);
 
-        String why = Layout.whyTooLongForThisRoute(route, standing);
+        String why = TrainFit.whyTooLongForThisRoute(route, standing);
 
         assertNotNull(why, "four units are accepted at BottomMainA, and the route in measures three - the tail would lie on"
             + " track nothing has measured");
@@ -159,7 +161,7 @@ public class testAPassingTrainMayStandAcrossThePoints
         // AND THE NUMBER THAT REFUSED IT: three units were admitted over this route, so a refusal quoting the room past
         // the switch would say the square holds less than it just held.
         assertTrue(why.contains(org.traincontrol.util.I18n.f("autolayout.errorTrainTooLongForBerth", standing.getName(),
-            "BottomMainA", 3, 4).replaceAll(".*which measures ", "which measures ").replaceAll(" - .*", "")),
+            "BottomMainA", 3, 4)),
             "the four-unit refusal does not say the route in measures three - it quotes another bound: " + why);
     }
 
@@ -186,7 +188,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertTrue(built.moveLocomotive(STANDING, mainA.getName(), false), "could not stand the train at BottomMainA");
 
-        mainA.setArrivedFrom(built.entrySideOf(route.get(route.size() - 1), mainA));
+        mainA.setArrivedFrom(built.standingTrains().entrySideOf(route.get(route.size() - 1), mainA));
         mainA.setArrivedAlong(route);
 
         assertTrue(built.moveLocomotive(OTHER, tunnel.getName(), false), "could not stand the other train at Tunnel");
@@ -219,7 +221,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
     /**
      * And after a rebuild the three units still close B and C: the road comes back with the train
-     * (`TrainControlUI.putTheTrainsBack` carries the road back with the train).
+     * (`RunningLayoutSync.putTheTrainsBack` carries the road back with the train).
      */
     @Test
     public void testTheRoadIsKeptAcrossARebuild() throws Exception
@@ -230,7 +232,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         Layout rebuilt = emptied();
 
-        org.traincontrol.gui.TrainControlUI.putTheTrainsBack(rebuilt, standing, null);
+        RunningLayoutSync.putTheTrainsBack(rebuilt, standing, null);
 
         assertBAndCAreClosed(rebuilt, "after a rebuild");
     }
@@ -245,7 +247,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertNotNull(active, "precondition: the scenario has no active configuration to capture into");
 
-        scenario.getSession().captureFromLayout(built.toJSON(), active);
+        scenario.getSession().fold().captureFromLayout(built.toJSON(), active);
 
         Layout restarted = scenario.build();
 
@@ -254,7 +256,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
     /**
      * Turned where it stands, the train still covers the road it came in on: a facing change stands it on the other
-     * lane's copy and carries its side and road across (`AutonomySession.moveOntoFacingCopy`), and the walk that
+     * lane's copy and carries its side and road across (`SetupTrains.moveOntoFacingCopy`), and the walk that
      * follows a road "either way round" once matched the platform's own edge from the far end and turned back on
      * itself.
      */
@@ -268,7 +270,7 @@ public class testAPassingTrainMayStandAcrossThePoints
         assertEquals(scenario.getSession().getStore().getPointName(mainASquare), "BottomMainA",
             "precondition: 1 - Main 20,12 is not BottomMainA on this snapshot");
 
-        scenario.getSession().setBarredArrivals(mainASquare,
+        scenario.getSession().stations().setBarredArrivals(mainASquare,
             java.util.Collections.<org.traincontrol.automationui.TilePorts.Side>emptySet());
 
         Layout built = aThreeUnitTrainDrivenToBottomMainA();
@@ -284,7 +286,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertNotNull(square, "precondition: BottomMainA is not a square of the setup");
 
-        Map<String, org.traincontrol.automationui.TilePorts.Side> copies = scenario.getSession().facingsFor(square);
+        Map<String, org.traincontrol.automationui.TilePorts.Side> copies = scenario.getSession().stations().facingsFor(square);
 
         org.traincontrol.automationui.TilePorts.Side now = copies.get(mainA.getName());
         org.traincontrol.automationui.TilePorts.Side other = null;
@@ -296,12 +298,12 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         if (other == null) throw new AssertionError("BottomMainA is not split into two lanes on the snapshot: " + copies);
 
-        final java.lang.reflect.Method turn = org.traincontrol.automationui.AutonomySession.class.getDeclaredMethod(
+        final java.lang.reflect.Method turn = org.traincontrol.automationui.SetupTrains.class.getDeclaredMethod(
             "moveOntoFacingCopy", Layout.class, String.class, TileKey.class, org.traincontrol.automationui.TilePorts.Side.class);
 
         turn.setAccessible(true);
 
-        turn.invoke(scenario.getSession(), built, STANDING, square, other);
+        turn.invoke(scenario.getSession().trains(), built, STANDING, square, other);
 
         Point turned = null;
 
@@ -331,7 +333,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertNotNull(active, "precondition: no active configuration");
 
-        scenario.getSession().captureFromLayout(built.toJSON(), active);
+        scenario.getSession().fold().captureFromLayout(built.toJSON(), active);
 
         Layout rebuilt = scenario.build();
 
@@ -346,7 +348,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         TileKey square = scenario.getSession().getStationIndex().squareOf(mainA);
 
-        if (scenario.getSession().facingsFor(square).size() < 2)
+        if (scenario.getSession().stations().facingsFor(square).size() < 2)
         {
             throw new AssertionError("BottomMainA is not split on the snapshot, so it has no other copy to hold a stale tail");
         }
@@ -355,12 +357,12 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertTrue(rebuilt.moveLocomotive(null, mainA.getName(), true), "could not take the train off BottomMainA");
 
-        scenario.getSession().captureFromLayout(rebuilt.toJSON(), active);
+        scenario.getSession().fold().captureFromLayout(rebuilt.toJSON(), active);
 
         assertNull(scenario.getSession().getArrivedFrom(square), "the train left BottomMainA and the setup still records"
             + " the side it came in by - read back from another copy of the square, so a restart gives it to the next train");
 
-        assertNull(scenario.getSession().getArrivedAlong(square), "the train left BottomMainA and the setup still records"
+        assertNull(scenario.getSession().trains().getArrivedAlong(square), "the train left BottomMainA and the setup still records"
             + " its road - read back from another copy of the square");
     }
 
@@ -383,7 +385,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertTrue(built.moveLocomotive(STANDING, mainA.getName(), false), "could not stand the train at BottomMainA");
 
-        mainA.setArrivedFrom(built.entrySideOf(route.get(route.size() - 1), mainA));
+        mainA.setArrivedFrom(built.standingTrains().entrySideOf(route.get(route.size() - 1), mainA));
         mainA.setArrivedAlong(route);
 
         assertTrue(built.moveLocomotive(OTHER, tunnel.getName(), false), "could not stand the other train at Tunnel");

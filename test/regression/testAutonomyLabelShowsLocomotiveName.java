@@ -49,7 +49,7 @@ public class testAutonomyLabelShowsLocomotiveName
     {
         TileKey tile = placedAt("EN57-203");
 
-        assertEquals(session.getLocomotiveNameAt(tile), "EN57-203",
+        assertEquals(session.trains().getLocomotiveNameAt(tile), "EN57-203",
             "the placement was rendered rather than read - this is the JSON the editor drew over "
             + "the diagram");
     }
@@ -63,14 +63,14 @@ public class testAutonomyLabelShowsLocomotiveName
     {
         TileKey tile = placedAt("V 200 150");
 
-        session.setPointProperty(tile, "loc",
-            new org.json.JSONObject(session.getPointProperty(tile, "loc").toString())
+        session.stations().setPointProperty(tile, "loc",
+            new org.json.JSONObject(session.stations().getPointProperty(tile, "loc").toString())
                 .put("arrivalFunc", 15).put("trainLength", 240));
 
-        assertEquals(session.getLocomotiveNameAt(tile), "V 200 150", "the name");
+        assertEquals(session.trains().getLocomotiveNameAt(tile), "V 200 150", "the name");
 
         org.json.JSONObject stored =
-            (org.json.JSONObject) session.getPointProperty(tile, "loc");
+            (org.json.JSONObject) session.stations().getPointProperty(tile, "loc");
 
         assertEquals(stored.getInt("arrivalFunc"), 15, "the arrival function was lost");
         assertEquals(stored.getInt("trainLength"), 240, "the train length was lost");
@@ -85,13 +85,13 @@ public class testAutonomyLabelShowsLocomotiveName
     {
         session.open(Arrays.asList(runOfTrack()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
-        assertNull(session.getLocomotiveNameAt(new TileKey("main", 1, 1)),
+        assertNull(session.trains().getLocomotiveNameAt(new TileKey("main", 1, 1)),
             "nothing is placed here, so there is no name to draw");
 
-        assertNull(session.getLocomotiveNameAt(null), "no square at all");
+        assertNull(session.trains().getLocomotiveNameAt(null), "no square at all");
     }
 
     /**
@@ -103,14 +103,14 @@ public class testAutonomyLabelShowsLocomotiveName
     {
         session.open(Arrays.asList(runOfTrack()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         TileKey tile = new TileKey("main", 1, 1);
 
-        session.setPointProperty(tile, "loc", "BR 218");
+        session.stations().setPointProperty(tile, "loc", "BR 218");
 
-        assertEquals(session.getLocomotiveNameAt(tile), "BR 218",
+        assertEquals(session.trains().getLocomotiveNameAt(tile), "BR 218",
             "a bare name is still a name");
     }
 
@@ -123,15 +123,15 @@ public class testAutonomyLabelShowsLocomotiveName
     public void testACaptionIsJustTheNameCutToLength()
     {
         // No brackets since FR-028: they were the caption's SHAPE, and the pill is its shape now.
-        assertEquals(org.traincontrol.gui.LayoutGrid.stationCaption("EN57-203", ""), "EN57-203",
+        assertEquals(org.traincontrol.gui.layout.LayoutGrid.stationCaption("EN57-203", ""), "EN57-203",
             "a caption is the name and nothing else - the brackets went with the pill that replaced "
             + "what they were doing");
 
         String longName = "065 001-0 DB Baureihe";
 
-        String caption = org.traincontrol.gui.LayoutGrid.stationCaption(longName, "");
+        String caption = org.traincontrol.gui.layout.LayoutGrid.stationCaption(longName, "");
 
-        assertTrue(caption.length() <= org.traincontrol.gui.LayoutGrid.LAYOUT_STATION_MAX_LENGTH,
+        assertTrue(caption.length() <= org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_MAX_LENGTH,
             "a caption must not grow with the name - that is what covered the neighbouring tiles, and "
             + "it covers more of them now that the name is drawn on an oval. Got " + caption);
 
@@ -143,11 +143,11 @@ public class testAutonomyLabelShowsLocomotiveName
     @Test
     public void testTheFacingArrowIsPartOfTheCaption()
     {
-        assertEquals(org.traincontrol.gui.LayoutGrid.stationCaption("EN57-203", " \u25BA"),
+        assertEquals(org.traincontrol.gui.layout.LayoutGrid.stationCaption("EN57-203", " \u25BA"),
             "EN57-203 \u25BA",
             "the arrow belongs at the end of the caption, after the name");
 
-        assertEquals(org.traincontrol.gui.LayoutGrid.stationCaption("EN57-203", null), "EN57-203",
+        assertEquals(org.traincontrol.gui.layout.LayoutGrid.stationCaption("EN57-203", null), "EN57-203",
             "no facing recorded is not the word null");
     }
 
@@ -157,8 +157,8 @@ public class testAutonomyLabelShowsLocomotiveName
     @Test
     public void testAnEmptyPlatformIsThePlaceholder()
     {
-        assertEquals(org.traincontrol.gui.LayoutGrid.stationCaption(null, " >"),
-            org.traincontrol.gui.LayoutGrid.LAYOUT_STATION_EMPTY,
+        assertEquals(org.traincontrol.gui.layout.LayoutGrid.stationCaption(null, " >"),
+            org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_EMPTY,
             "nothing standing there is the placeholder, arrow or no arrow");
     }
 
@@ -166,16 +166,16 @@ public class testAutonomyLabelShowsLocomotiveName
     {
         session.open(Arrays.asList(runOfTrack()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         TileKey tile = new TileKey("main", 1, 1);
 
-        session.placeLocomotive(tile, name);
+        session.trains().placeLocomotive(tile, name);
 
         // The bug is in the READING, so the test has to know the writing really did store an object -
         // otherwise a test that passes proves only that the shape changed underneath it.
-        assertTrue(session.getPointProperty(tile, "loc") instanceof org.json.JSONObject,
+        assertTrue(session.stations().getPointProperty(tile, "loc") instanceof org.json.JSONObject,
             "a placement is stored as an object, and this test is about unwrapping one");
 
         return tile;

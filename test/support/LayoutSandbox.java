@@ -82,7 +82,7 @@ public final class LayoutSandbox
 
         // Nobody is watching, which the window has no other way to know: a modal dialog (the new-track-diagram prompt)
         // stops an automated run.  Set here because every test that stands a window up calls this.
-        TrainControlUI.setUnattended(true);
+        Reflect.call(TrainControlUI.class, null, "setUnattended", true);
 
         return new LayoutSandbox(to, was);
     }
@@ -94,7 +94,7 @@ public final class LayoutSandbox
     public void close()
     {
         // Put back first, so an exception below cannot leave the application believing nobody is there.
-        TrainControlUI.setUnattended(false);
+        Reflect.call(TrainControlUI.class, null, "setUnattended", false);
 
         putBack(prefs, was);
 

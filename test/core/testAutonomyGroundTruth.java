@@ -2,7 +2,6 @@ package core;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URL;
@@ -12,14 +11,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
-import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.TestStation;
+import static org.testng.Assert.*;
 
 /**
  * The paths a real, hand-authored railway offers, pinned.
@@ -54,7 +53,7 @@ public class testAutonomyGroundTruth
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
         model.stop();
 
         // Resolved as a classpath resource, not a CWD-relative File, which only exists when the process is launched
@@ -118,14 +117,7 @@ public class testAutonomyGroundTruth
     {
         Layout layout = load();
 
-        int stations = 0;
-
-        for (Point point : layout.getPoints())
-        {
-            if (point.isDestination()) stations++;
-        }
-
-        assertEquals(stations, 44, "the configuration describes 44 stations");
+        assertEquals(stationsOf(layout).size(), 44, "the configuration describes 44 stations");
 
         assertEquals(layout.getEdges().size(), 121, "the configuration describes 121 edges");
 
@@ -162,18 +154,10 @@ public class testAutonomyGroundTruth
     {
         Layout layout = load();
 
-        List<Point> stations = new ArrayList<>();
-
-        for (Point point : layout.getPoints())
-        {
-            if (point.isDestination()) stations.add(point);
-        }
+        List<Point> stations = stationsOf(layout);
 
         // Nothing standing anywhere, so occupancy cannot make a route look impossible
-        for (Point point : layout.getPoints())
-        {
-            point.setLocomotive(null);
-        }
+        for (Point point : layout.getPoints()) point.setLocomotive(null);
 
         List<String> pairs = new ArrayList<>();
 
@@ -185,15 +169,17 @@ public class testAutonomyGroundTruth
 
                 List<Edge> path = layout.bfs(from, to, null);
 
-                if (path != null && !path.isEmpty())
-                {
-                    pairs.add(from.getName() + " -> " + to.getName());
-                }
+                if (path != null && !path.isEmpty()) pairs.add(from.getName() + " -> " + to.getName());
             }
         }
 
         Collections.sort(pairs);
 
         return pairs;
+    }
+
+    private static List<Point> stationsOf(Layout layout)
+    {
+        return layout.getPoints().stream().filter(Point::isDestination).collect(Collectors.toList());
     }
 }

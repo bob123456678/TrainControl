@@ -2,43 +2,48 @@ package ui;
 
 import com.formdev.flatlaf.ui.FlatLineBorder;
 import java.awt.Color;
-import java.awt.Component;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JScrollPane;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
-import org.testng.SkipException;
-import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
+import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
-import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
+import support.MainWindow;
 import support.Narrowed;
+import support.Railway;
 import support.Reflect;
+import support.Settle;
+import support.WindowPerClaimTest;
 
 /**
  * The Auto tab keeps its cards across a running-layout rebuild that leaves the same trains in the same order, and a
  * kept card shows exactly what a card built anew would (OB-460).  On the single-switch railway, in a sandbox.
  */
-public class testTheAutoTabKeepsItsCards
+public class testTheAutoTabKeepsItsCards extends WindowPerClaimTest
 {
     private static final String PAGE = "1 - Junction";
 
-    private support.LayoutSandbox sandbox;
-    private MarklinControlStation model;
-    private TrainControlUI ui;
     private AutonomySession session;
     private Locomotive alpha, beta;
 
@@ -53,18 +58,17 @@ public class testTheAutoTabKeepsItsCards
     {
         List<AutonomyLocomotiveStatus> before = cards();
 
-        Layout was = railway();
+        Layout was = layout();
 
-        SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
-        quiesce();
+        rebuild();
 
-        assertNotSame(railway(), was, "precondition: the rebuild did not replace the running layout");
+        assertNotSame(layout(), was, "precondition: the rebuild did not replace the running layout");
 
         assertSameCards(before, "the rebuild");
         assertEveryCardIsAsNew();
 
-        SwingUtilities.invokeAndWait(() -> ui.autonomySetupChanged());
-        quiesce();
+        Components.run(() -> ui.autonomySetupChanged());
+        Settle.theCards(ui);
 
         assertSameCards(before, "a setup change");
         assertEveryCardIsAsNew();
@@ -91,8 +95,8 @@ public class testTheAutoTabKeepsItsCards
         Object facing = session.facingOf(gamma.getName());
         List<AutonomyLocomotiveStatus> kept = cards();
 
-        SwingUtilities.invokeAndWait(() -> call("followTheTurn", gamma.getName()));
-        quiesce();
+        Components.run(() -> MainWindow.call(ui, "followTheTurn", gamma.getName()));
+        Settle.theCards(ui);
 
         assertNotEquals(session.facingOf(gamma.getName()), facing, "precondition: the train did not turn");
         assertSameCards(kept, "a turn");
@@ -111,14 +115,14 @@ public class testTheAutoTabKeepsItsCards
         assertSameCards(kept, "a rename");
         assertEveryCardIsAsNew();
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            session.placeLocomotive(new TileKey(PAGE, 7, 3), null);
-            railway().moveLocomotive(null, railway().getLocomotiveLocation(gamma).getName(), false);
+            session.trains().placeLocomotive(new TileKey(PAGE, 7, 3), null);
+            layout().moveLocomotive(null, layout().getLocomotiveLocation(gamma).getName(), false);
         });
         rebuild();
 
-        assertNull(railway().getLocomotiveLocation(gamma), "precondition: the train is still on the railway");
+        assertNull(layout().getLocomotiveLocation(gamma), "precondition: the train is still on the railway");
         assertEveryCardIsAsNew();
 
         kept = cards();
@@ -146,14 +150,50 @@ public class testTheAutoTabKeepsItsCards
 
         rebuild();
 
-        assertTrue(card == card(alpha) && card.getRunningLayout() == railway() && railway() != before, "precondition: the"
+        assertTrue(card == card(alpha) && card.getRunningLayout() == layout() && layout() != before, "precondition: the"
             + " rebuild did not keep the card on a new running layout");
-        assertFalse(((JList<?>) field(card, "locAvailPaths")).getModel().getSize() == 0, "precondition: the card"
+        assertFalse(routes(card).getModel().getSize() == 0, "precondition: the card"
             + " offers no routes, so an answer of none would change nothing");
 
-        SwingUtilities.invokeAndWait(() -> card.updateState(alpha, new ArrayList<>(), before));
+        Components.run(() -> card.updateState(alpha, new ArrayList<>(), before));
 
         assertEveryCardIsAsNew();
+    }
+
+    /**
+     * A card lists its stations as a person reads their names (OB-713), as the diagram's menu does.
+     *
+     * MUTATION: in `AutonomyLocomotiveStatus`, sort by `Edge.pathToString` alone, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testACardListsItsStationsAsRead() throws Exception
+    {
+        Layout drawn = new Layout(model);
+        List<List<Edge>> paths = new ArrayList<>();
+
+        drawn.createPoint("From", false, null);
+
+        for (String to : new String[] {"Track 10", "Zoo", "\u00d6lberg", "Track 4"})
+        {
+            drawn.createPoint(to, false, null);
+            paths.add(Collections.singletonList(drawn.createEdge("From", to)));
+        }
+
+        AutonomyLocomotiveStatus card = card(alpha);
+        List<String> shown = Components.onTheEventThread(() ->
+        {
+            card.updateState(alpha, paths, layout());
+
+            List<String> rows = new ArrayList<>();
+            JList<?> list = routes(card);
+
+            for (int i = 0; i < list.getModel().getSize(); i++) rows.add(String.valueOf(list.getModel().getElementAt(i)));
+
+            return rows;
+        });
+
+        assertEquals(shown, Arrays.asList("-> \u00d6lberg", "-> Track 4", "-> Track 10", "-> Zoo"),
+            "the stations are not in the order they are read");
     }
 
     /**
@@ -166,13 +206,13 @@ public class testTheAutoTabKeepsItsCards
     public void testAKeptCardReadsTheTimetableAfresh() throws Exception
     {
         timetableFrom(alpha);
-        SwingUtilities.invokeAndWait(() -> ui.repaintAutoLocList(false));
-        quiesce();
+        Components.run(() -> ui.repaintAutoLocList(false));
+        Settle.theCards(ui);
 
         assertTrue(station(alpha).contains(" *"), "precondition: the card does not mark the timetable's start: "
             + station(alpha));
 
-        railway().emptyTimetable();
+        layout().emptyTimetable();
 
         assertWaitingCardIsAsNew(card(alpha), card -> { });
     }
@@ -189,19 +229,19 @@ public class testTheAutoTabKeepsItsCards
         timetableFrom(alpha);
 
         AutonomyLocomotiveStatus card = card(alpha);
-        java.util.concurrent.CountDownLatch shown = new java.util.concurrent.CountDownLatch(1);
+        CountDownLatch shown = new CountDownLatch(1);
         String[] line = new String[1];
 
-        assertTrue(Components.withTheMonitorHeld(railway(), () ->
+        assertTrue(Components.withTheMonitorHeld(layout(), () ->
         {
             SwingUtilities.invokeLater(() ->
             {
-                card.showOn(railway());
+                card.showOn(layout());
                 line[0] = text(card, "locStation");
                 shown.countDown();
             });
 
-            return shown.await(30, java.util.concurrent.TimeUnit.SECONDS);
+            return shown.await(30, TimeUnit.SECONDS);
         }), "the card waited for the railway's monitor to read the timetable's start");
 
         assertTrue(line[0].contains(" *"), "the card does not mark the timetable's start: " + line[0]);
@@ -218,8 +258,8 @@ public class testTheAutoTabKeepsItsCards
     public void testANullAnswerLandsWithoutASearch() throws Exception
     {
         ExecutorService renderer = ui.autonomyRenderer();
-        java.util.concurrent.CountDownLatch hold = new java.util.concurrent.CountDownLatch(1);
-        java.util.concurrent.Future<?> held = renderer.submit(() -> { hold.await(); return null; });
+        CountDownLatch hold = new CountDownLatch(1);
+        Future<?> held = renderer.submit(() -> { hold.await(); return null; });
         boolean answered;
 
         // The arrival's pass waits behind the hold; its search runs with the railway running, so it answers null
@@ -227,38 +267,38 @@ public class testTheAutoTabKeepsItsCards
         {
             ui.repaintAutoLocListLite();
             Components.drain(2);
-            Reflect.set(Layout.class, railway(), "running", true);
+            autonomyRuns(true);
 
-            answered = Components.withTheMonitorHeld(railway(), () ->
+            answered = Components.withTheMonitorHeld(layout(), () ->
             {
                 // The answer lands only once the railway stands by again
                 Components.withTheEventThreadHeld(() -> null, () ->
                 {
                     hold.countDown();
                     renderer.submit(() -> { }).get();
-                    Reflect.set(Layout.class, railway(), "running", false);
+                    autonomyRuns(false);
                     return null;
                 });
 
-                java.util.concurrent.CountDownLatch turn = new java.util.concurrent.CountDownLatch(1);
+                CountDownLatch turn = new CountDownLatch(1);
 
                 SwingUtilities.invokeLater(turn::countDown);
 
-                return turn.await(30, java.util.concurrent.TimeUnit.SECONDS);
+                return turn.await(30, TimeUnit.SECONDS);
             });
         }
         finally
         {
             hold.countDown();
-            Reflect.set(Layout.class, railway(), "running", false);
+            autonomyRuns(false);
         }
 
         held.get();
         assertTrue(answered, "the event thread waited for the railway's monitor when a card's empty answer landed");
 
-        quiesce();
+        Settle.theCards(ui);
         assertEveryCardIsAsNew();
-        assertTrue(Components.onTheEventThread(() -> ((JList<?>) field(card(alpha), "locAvailPaths")).getModel()
+        assertTrue(Components.onTheEventThread(() -> routes(card(alpha)).getModel()
             .getSize()) > 0, "the card, asked again, offers no routes");
     }
 
@@ -272,8 +312,8 @@ public class testTheAutoTabKeepsItsCards
     public void testACardWithNoAnswerIsAskedAgainOnce() throws Exception
     {
         AutonomyLocomotiveStatus card = card(alpha);
-        org.traincontrol.automation.Point at = railway().getLocomotiveLocation(alpha);
-        java.util.concurrent.atomic.AtomicInteger searches = new java.util.concurrent.atomic.AtomicInteger();
+        Point at = layout().getLocomotiveLocation(alpha);
+        AtomicInteger searches = new AtomicInteger();
 
         Layout split = new Layout(model)
         {
@@ -287,31 +327,21 @@ public class testTheAutoTabKeepsItsCards
             }
 
             @Override
-            public org.traincontrol.automation.Point getLocomotiveLocation(Locomotive loc)
+            public Point getLocomotiveLocation(Locomotive loc)
             {
                 return loc == alpha ? at : null;
             }
         };
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                Reflect.set(AutonomyLocomotiveStatus.class, card, "layout", split);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> drawFrom(card, split));
 
         ui.repaintAutoLocListLite();
-        quiesce();
+        Settle.theCards(ui);
 
         assertTrue(searches.get() >= 2, "precondition: the card was not asked again (" + searches.get() + " searches)");
 
         // Another round of both threads, in which an unbounded asking would go on searching
-        quiesce();
+        Settle.theCards(ui);
         assertEquals(searches.get(), 2, "the searches of the card with no answer");
     }
 
@@ -341,7 +371,7 @@ public class testTheAutoTabKeepsItsCards
         // None built, and the event thread held meanwhile, so a build seen is the search's and not one there
         Object[] seen = Components.withTheEventThreadHeld(() ->
         {
-            Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+            Reflect.setRun(ui, "autonomySession", null);
             return null;
         }, () -> new Object[] {card.findPaths(), ui.autonomySession()});
 
@@ -359,20 +389,20 @@ public class testTheAutoTabKeepsItsCards
     public void testOnlyAChangeSetsTheBadgesBorder() throws Exception
     {
         AutonomyLocomotiveStatus card = card(alpha);
-        JLabel badge = (JLabel) field(card, "locStation");
+        JLabel badge = badge(card);
         Object blue = Components.onTheEventThread(badge::getBorder);
         Color tab = Components.onTheEventThread(badge::getBackground);
-        org.traincontrol.automation.Point at = railway().getLocomotiveLocation(alpha);
+        Point at = layout().getLocomotiveLocation(alpha);
         List<List<Edge>> routes = card.findPaths();
 
-        SwingUtilities.invokeAndWait(() -> Narrowed.updateState(card, alpha, routes));
+        Components.run(() -> Narrowed.updateState(card, alpha, routes));
 
         assertSame(Components.onTheEventThread(badge::getBorder), blue, "an unchanged refresh set a new border");
 
         for (boolean active : new boolean[] {false, true})
         {
             at.setActive(active);
-            SwingUtilities.invokeAndWait(() -> Narrowed.updateState(card, alpha, routes));
+            Components.run(() -> Narrowed.updateState(card, alpha, routes));
 
             String border = Components.onTheEventThread(() -> ((FlatLineBorder) badge.getBorder()).getLineColor() + " on "
                 + badge.getBackground());
@@ -443,25 +473,18 @@ public class testTheAutoTabKeepsItsCards
             }
         };
 
-        java.util.concurrent.CountDownLatch hold = new java.util.concurrent.CountDownLatch(1);
-        java.util.concurrent.Future<?> held = ui.autonomyRenderer().submit(() -> { hold.await(); return null; });
+        CountDownLatch hold = new CountDownLatch(1);
+        Future<?> held = ui.autonomyRenderer().submit(() -> { hold.await(); return null; });
         try
         {
             pass.run();
             Components.drain(2);
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    Reflect.set(AutonomyLocomotiveStatus.class, both.get(0), "layout", throwing);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-                ((JLabel) field(both.get(0), "locStation")).setToolTipText("stale");
-                ((JLabel) field(both.get(1), "locStation")).setToolTipText("stale");
+                drawFrom(both.get(0), throwing);
+
+                for (AutonomyLocomotiveStatus card : both) badge(card).setToolTipText("stale");
             });
         }
         finally
@@ -470,37 +493,20 @@ public class testTheAutoTabKeepsItsCards
         }
 
         held.get();
-        quiesce();
+        Settle.theCards(ui);
 
         assertTrue(cards().equals(both), "precondition: the pass built the cards anew");
 
-        return Components.onTheEventThread(() -> ((JLabel) field(both.get(shown), "locStation")).getToolTipText());
+        return Components.onTheEventThread(() -> badge(both.get(shown)).getToolTipText());
     }
 
     @BeforeMethod
     public void open() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the Auto tab is a window");
+        use(Railway.open("single-switch"));
 
-        // Closed again if anything here throws, which puts the layout preference back (OB-111)
-        try
-        {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("single-switch"));
-
-            model = support.TestStation.simulatedWithWindowInDebug();
-            model.setNetworkCommState(false);
-
-            ui = (TrainControlUI) model.getGUI();
-
-            assertTrue(Components.waitFor(() -> ui.getAutonomySession() != null
-                && model.getAutoLayoutIfLoaded() != null, 30000), "the window built no railway");
-        }
-        catch (Throwable failed)
-        {
-            close();
-
-            throw failed;
-        }
+        assertTrue(Components.waitFor(() -> ui.getAutonomySession() != null
+            && model.getAutoLayoutIfLoaded() != null, 30000), "the window built no railway");
 
         session = ui.getAutonomySession();
 
@@ -514,38 +520,24 @@ public class testTheAutoTabKeepsItsCards
         assertEquals(cards().size(), 2, "precondition: the two trains have no cards");
     }
 
-    @AfterMethod(alwaysRun = true)
-    public void close() throws Exception
-    {
-        try
-        {
-            if (ui != null) SwingUtilities.invokeAndWait(() -> ui.dispose());
-
-            if (model != null) model.stop();
-        }
-        finally
-        {
-            ui = null;
-            model = null;
-
-            if (sandbox != null) sandbox.close();
-
-            sandbox = null;
-        }
-    }
-
-    private Layout railway()
+    /** The railway as it runs. */
+    private Layout layout()
     {
         return model.getAutoLayout();
+    }
+
+    /** Says that autonomy runs, or that it does not, with no train sent. */
+    private void autonomyRuns(boolean runs) throws Exception
+    {
+        Reflect.set(Layout.class, layout(), "running", runs);
     }
 
     /** A timetable of one entry, the train's first route, so its card marks where it stands as the start. */
     private void timetableFrom(Locomotive train)
     {
-        List<Edge> route = railway().getPossiblePaths(train, true).get(0);
+        List<Edge> route = layout().getPossiblePaths(train, true).get(0);
 
-        railway().setTimetable(new ArrayList<>(java.util.Arrays.asList(
-            new org.traincontrol.automation.TimetablePath(train, route, 0))));
+        layout().setTimetable(new ArrayList<>(Arrays.asList(new TimetablePath(train, route, 0))));
     }
 
     private int nextAddress = 3501;
@@ -565,21 +557,21 @@ public class testTheAutoTabKeepsItsCards
     {
         final TileKey tile = new TileKey(PAGE, x, y);
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            session.placeLocomotive(tile, train.getName());
+            session.trains().placeLocomotive(tile, train.getName());
 
-            String copy = session.facingsFor(tile).keySet().iterator().next();
+            String copy = session.stations().facingsFor(tile).keySet().iterator().next();
 
-            railway().moveLocomotive(train.getName(), copy, false);
+            layout().moveLocomotive(train.getName(), copy, false);
         });
     }
 
     /** The diagram menu's rebuild of the running layout from the setup. */
     private void rebuild() throws Exception
     {
-        SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
-        quiesce();
+        Components.run(() -> ui.rebuildRunningLayoutFromSetup());
+        Settle.theCards(ui);
     }
 
     /** Renames the train through the door Locomotive Settings' Save goes through. */
@@ -587,28 +579,16 @@ public class testTheAutoTabKeepsItsCards
     {
         Object actions = ui.locomotiveActions();
 
-        Method write = Reflect.method(actions.getClass(), "writeNameAndAddress", Component.class, Locomotive.class,
-            String.class, String.class, Locomotive.decoderType.class);
+        Components.run(() -> assertTrue(Reflect.<Boolean>call(actions.getClass(), actions, "writeNameAndAddress", ui, train,
+            name, null, null), "the rename was refused"));
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                assertTrue((Boolean) write.invoke(actions, ui, train, name, null, null), "the rename was refused");
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
-
-        quiesce();
+        Settle.theCards(ui);
     }
 
     /** Drives the train to the station on the running layout, simulated, and waits for it to arrive. */
     private void arrives(Locomotive train, String station) throws Exception
     {
-        final Layout running = railway();
+        final Layout running = layout();
 
         running.setSimulate(true);
 
@@ -634,32 +614,6 @@ public class testTheAutoTabKeepsItsCards
 
         assertTrue(Components.waitFor(() -> station(train).contains(station), 30000), "the arrival did not reach the"
             + " card: " + station(train));
-    }
-
-    private void call(String method, String argument)
-    {
-        try
-        {
-            Reflect.method(TrainControlUI.class, method, String.class).invoke(ui, argument);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    /** Until the event thread and the cards' search thread have both run dry; each queues work on the other. */
-    private void quiesce() throws Exception
-    {
-        ExecutorService renderer = ui.autonomyRenderer();
-
-        for (int turn = 0; turn < 4; turn++)
-        {
-            Components.drain(1);
-            renderer.submit(() -> { }).get();
-        }
-
-        Components.settle();
     }
 
     // ---------------------------------------------------------------- the cards
@@ -704,16 +658,14 @@ public class testTheAutoTabKeepsItsCards
         {
             Locomotive train = card.getLocomotive();
 
-            AutonomyLocomotiveStatus[] fresh = new AutonomyLocomotiveStatus[1];
+            AutonomyLocomotiveStatus fresh = Components.onTheEventThread(() -> aNewCardFor(train));
 
-            SwingUtilities.invokeAndWait(() -> fresh[0] = new AutonomyLocomotiveStatus(train, ui));
+            List<List<Edge>> found = fresh.findPaths();
 
-            List<List<Edge>> found = fresh[0].findPaths();
-
-            SwingUtilities.invokeAndWait(() -> Narrowed.updateState(fresh[0], train, found));
+            Components.run(() -> Narrowed.updateState(fresh, train, found));
 
             assertEquals(Components.onTheEventThread(() -> look(card)),
-                Components.onTheEventThread(() -> look(fresh[0])), "the card of " + train.getName()
+                Components.onTheEventThread(() -> look(fresh)), "the card of " + train.getName()
                 + " does not say what a new card says");
         }
     }
@@ -722,17 +674,17 @@ public class testTheAutoTabKeepsItsCards
      * The card, after `before`, shown on the running layout as the rebuild that keeps it does, and read in the same
      * turn of the event thread, before its search lands: it says what a new card says while it waits.
      */
-    private void assertWaitingCardIsAsNew(AutonomyLocomotiveStatus card, java.util.function.Consumer<AutonomyLocomotiveStatus>
-        before) throws Exception
+    private void assertWaitingCardIsAsNew(AutonomyLocomotiveStatus card,
+        Consumer<AutonomyLocomotiveStatus> before) throws Exception
     {
         String[] looks = new String[2];
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             before.accept(card);
-            card.showOn(railway());
+            card.showOn(layout());
 
-            AutonomyLocomotiveStatus fresh = new AutonomyLocomotiveStatus(card.getLocomotive(), ui);
+            AutonomyLocomotiveStatus fresh = aNewCardFor(card.getLocomotive());
 
             looks[0] = look(card) + " at " + scroller(card).getViewport().getViewPosition();
             looks[1] = look(fresh) + " at " + scroller(fresh).getViewport().getViewPosition();
@@ -741,9 +693,31 @@ public class testTheAutoTabKeepsItsCards
         assertEquals(looks[0], looks[1], "the kept card, waiting for its search, does not say what a new card says");
     }
 
-    private static javax.swing.JScrollPane scroller(AutonomyLocomotiveStatus card)
+    /** A card as the Auto tab builds it, its search not yet made. */
+    private AutonomyLocomotiveStatus aNewCardFor(Locomotive train)
     {
-        return (javax.swing.JScrollPane) field(card, "availablePathScroll");
+        return new AutonomyLocomotiveStatus(train, ui, MainWindow.part(ui, "autoLocScroll"));
+    }
+
+    /** Has the card draw from this railway in place of the running one. */
+    private static void drawFrom(AutonomyLocomotiveStatus card, Layout drawn) throws Exception
+    {
+        Reflect.set(AutonomyLocomotiveStatus.class, card, "layout", drawn);
+    }
+
+    private static JLabel badge(AutonomyLocomotiveStatus card)
+    {
+        return part(card, "locStation");
+    }
+
+    private static JList<?> routes(AutonomyLocomotiveStatus card)
+    {
+        return part(card, "locAvailPaths");
+    }
+
+    private static JScrollPane scroller(AutonomyLocomotiveStatus card)
+    {
+        return part(card, "availablePathScroll");
     }
 
     /** All a card shows, and the running layout it sends on. */
@@ -753,42 +727,43 @@ public class testTheAutoTabKeepsItsCards
 
         for (String name : new String[] {"locName", "locStation", "locDest"})
         {
-            JLabel label = (JLabel) field(card, name);
+            JLabel label = part(card, name);
 
             out.append(name).append('=').append(label.getText()).append(' ').append(label.getForeground()).append(' ')
                 .append(label.getBackground()).append(' ').append(label.getIcon() != null).append(' ')
                 .append(label.getToolTipText()).append('\n');
         }
 
-        JList<?> list = (JList<?>) field(card, "locAvailPaths");
+        JList<?> list = routes(card);
 
         out.append("paths=").append(list.isVisible());
 
         for (int i = 0; i < list.getModel().getSize(); i++) out.append(" | ").append(list.getModel().getElementAt(i));
 
-        JToggleButton pause = (JToggleButton) field(card, "pauseButton");
+        JToggleButton pause = part(card, "pauseButton");
 
         out.append("\npause=").append(pause.isSelected()).append(' ').append(pause.isVisible());
 
-        out.append("\non the running layout=").append(field(card, "layout") == railway());
+        out.append("\non the running layout=").append(part(card, "layout") == layout());
 
         return out.toString();
     }
 
     private static String text(AutonomyLocomotiveStatus card, String label)
     {
-        return Components.onTheEventThread(() -> ((JLabel) field(card, label)).getText());
+        return Components.onTheEventThread(() -> testTheAutoTabKeepsItsCards.<JLabel>part(card, label).getText());
     }
 
-    private static Object field(AutonomyLocomotiveStatus card, String name)
+    @SuppressWarnings("unchecked")
+    private static <T> T part(AutonomyLocomotiveStatus card, String name)
     {
         try
         {
-            return Reflect.get(AutonomyLocomotiveStatus.class, card, name);
+            return (T) Reflect.get(AutonomyLocomotiveStatus.class, card, name);
         }
-        catch (ReflectiveOperationException e)
+        catch (ReflectiveOperationException missing)
         {
-            throw new IllegalStateException(e);
+            throw new AssertionError(name + " is not on the card: " + missing, missing);
         }
     }
 }

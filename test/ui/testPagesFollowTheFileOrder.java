@@ -264,9 +264,14 @@ public class testPagesFollowTheFileOrder extends support.PageWindowTest
 
         Components.settle();
 
-        press(editorOn("0 - First"), "ui.main.toolbar.duplicateCurrentPage");
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            press(editorOn("0 - First"), "ui.main.toolbar.duplicateCurrentPage");
 
-        assertTrue(Components.waitFor(() -> namesInTheIndex().size() == 7, 15000), "no copy was made");
+            assertTrue(Components.waitFor(() -> namesInTheIndex().size() == 7, 15000), "no copy was made");
+
+            assertTrue(answering.awaitAsked(1, 15000), "nothing said that the copy is left out of autonomy");
+        }
 
         assertEquals(namesInTheIndex().get(6), "0 - First copy", "the copy is not last: " + namesInTheIndex());
     }
@@ -431,6 +436,23 @@ public class testPagesFollowTheFileOrder extends support.PageWindowTest
         assertEquals(org.traincontrol.util.Util.byLetters("Stra\u00dfe", "Strasse"), 0, "Stra\u00dfe is not beside Strasse");
         assertTrue(org.traincontrol.util.Util.byLetters("Stra\u00dfe", "Strasser") < 0, "Stra\u00dfe sorts after Strasser");
         assertTrue(org.traincontrol.util.Util.byLetters("\u00c6beltoft", "Bergen") < 0, "\u00c6beltoft sorts after Bergen");
+    }
+
+    /**
+     * Czech names sort among their plain letters: \u010c with C, \u0158 with R, \u0160 with S, \u017d with Z, and \u016e and \u00da as U.
+     *
+     * MUTATION: compare without `Normalizer` in `Util.plain`, and \u010c\u00e1slav goes after Zl\u00edn.
+     */
+    @Test
+    public void testCzechNamesSortAmongTheirPlainLetters()
+    {
+        List<String> names = Arrays.asList("Zl\u00edn", "\u017d\u010f\u00e1r", "\u00davaly", "\u0158\u00ed\u010dany", "\u010c\u00e1slav", "Cheb",
+            "\u00dast\u00ed", "\u0160umperk", "D\u011b\u010d\u00edn", "Sokolov");
+
+        names.sort(org.traincontrol.util.Util::byLetters);
+
+        assertEquals(names, Arrays.asList("\u010c\u00e1slav", "Cheb", "D\u011b\u010d\u00edn", "\u0158\u00ed\u010dany", "Sokolov", "\u0160umperk",
+            "\u00dast\u00ed", "\u00davaly", "\u017d\u010f\u00e1r", "Zl\u00edn"));
     }
 
     /**
@@ -607,16 +629,16 @@ public class testPagesFollowTheFileOrder extends support.PageWindowTest
 
     private static List<LayoutEditor> editors()
     {
-        return support.EditorsOpen.editors();
+        return support.EditorWindow.editors();
     }
 
     private static List<String> titles()
     {
-        return support.EditorsOpen.titles();
+        return support.EditorWindow.titles();
     }
 
     private static LayoutEditor editorOn(String page)
     {
-        return support.EditorsOpen.editorOn(page);
+        return support.EditorWindow.editorOn(page);
     }
 }

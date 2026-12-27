@@ -57,6 +57,8 @@ public class NetworkProxy
 
     // How long to wait after a recoverable receive error, so that a persistent fault cannot spin
     private static final long RECEIVE_ERROR_BACKOFF_MS = 50;
+    // How long stopListening waits for the listener to end, so its last line is logged before a shutdown goes on
+    private static final long STOP_WAIT_MS = 2000;
 
     /** The receive buffer asked for: about 80,000 frames, minutes of the station's busiest traffic (OB-421). */
     private static final int RECEIVE_BUFFER_BYTES = 1024 * 1024;
@@ -115,6 +117,8 @@ public class NetworkProxy
 
     /** When a second UDP pass starts after the first: before the first reconnect try, 1 s on, sets UDP aside. */
     private static final long RESYNC_AGAIN_NS = 500L * 1000000L;
+    /** Longer than the window's ping interval, so awaitAnAnswerAndAsk pings only where no window does. */
+    private static final long ASK_THE_STATION_MS = 6000;
 
     // Transmission IP/port
     private final InetAddress transmitIP;
@@ -134,6 +138,15 @@ public class NetworkProxy
 
     // Written under this: the listener is replacing a lost connection, and sends go over UDP meanwhile
     private volatile boolean replacing;
+
+    // A lost connection's sensors are not asked again yet: no new trip until then, on TCP (OB-627) or, once the station
+    // has answered there, on UDP (OB-625).  Set under this, before `replacing` ends
+    private volatile boolean unheard;
+    // Whether a UDP frame may be that answer: not one still queued as UDP took over
+    private volatile boolean heeding;
+    private final java.util.concurrent.CountDownLatch stationAnswered = new java.util.concurrent.CountDownLatch(1);
+    // Whether a ping went over UDP since awaitAnAnswerAndAsk last looked
+    private volatile boolean pinged;
 
     // Counts the times `replacing` went true, so two reads tell whether a replacement began between them
     private final AtomicInteger replacements = new AtomicInteger();
@@ -196,7 +209,7 @@ public class NetworkProxy
     private long askEnded;
 
     // Counted down when the UDP listener reads the datagram awaitTheBacklog sends this socket
-    private final java.util.concurrent.CountDownLatch caughtUp = new java.util.concurrent.CountDownLatch(1);
+    private volatile java.util.concurrent.CountDownLatch caughtUp = new java.util.concurrent.CountDownLatch(1);
 
     // Held for a whole pass of queries, so the sync's and a resync's cannot share `awaiting`
     private final Object passLock = new Object();
@@ -306,22 +319,29 @@ public class NetworkProxy
         reading.start();
     }
 
-    /** Waits, at most tcpConnectTimeoutMs, until the UDP listener has delivered what the socket held. */
-    private void awaitTheBacklog()
+    /** Waits, at most tcpConnectTimeoutMs, until the UDP listener has read what the socket held; whether it has. */
+    private boolean awaitTheBacklog()
     {
+        java.util.concurrent.CountDownLatch reached = new java.util.concurrent.CountDownLatch(1);
+        this.caughtUp = reached;
         try
         {
-            int port = this.socket.getLocalPort();
-            this.socket.send(new DatagramPacket(new byte[1], 1, InetAddress.getLoopbackAddress(), port));
-            this.caughtUp.await(tcpConnectTimeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+            synchronized (this)
+            {
+                int port = this.socket.getLocalPort();
+                this.socket.send(new DatagramPacket(new byte[1], 1, InetAddress.getLoopbackAddress(), port));
+            }
+            return reached.await(tcpConnectTimeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
         }
-        catch (IOException e)
+        // The port reads -1 once the socket is closed
+        catch (IOException | IllegalArgumentException e)
         {
-            // Connected without it
+            return false;
         }
         catch (InterruptedException e)
         {
             Thread.currentThread().interrupt();
+            return false;
         }
     }
 
@@ -402,25 +422,37 @@ public class NetworkProxy
     private ReadMessages reader;
 
     /**
-     * Closes the socket, which ends the listener, so a caller that finishes with a control station gives the port back.
-     * The TCP connection is closed first, outside the lock a stuck write may hold, and again under it; later sends use
-     * UDP.
+     * Closes the socket, which ends the listener, so a caller that finishes with a control station gives the port back,
+     * and waits a moment for the listener to say so.  The TCP connection is closed first, outside the lock a stuck write
+     * may hold, and again under it; later sends use UDP.
      */
     public void stopListening()
     {
         this.stopRequested = true;
         closeQuietly(this.tcp);
 
+        Thread ending;
         synchronized (this)
         {
+            ending = this.reader;
             closeQuietly(this.tcp);
             this.tcp = null;
             this.replacing = false;
+            this.unheard = false;
+            this.stationAnswered.countDown();
             this.unconfirmed.clear();
             notifyAll();
             wakeResync();
 
             if (this.socket != null && !this.socket.isClosed()) this.socket.close();
+        }
+        try
+        {
+            if (ending != null && ending != Thread.currentThread()) ending.join(STOP_WAIT_MS);
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -528,10 +560,16 @@ public class NetworkProxy
         return this.tcp != null && !this.replacing;
     }
 
-    /** Whether the station is not answering on TCP: a frame unanswered over TCP_SUSPECT_MS, or the connection replaced. */
+    /** Whether a lost connection was replaced, but the station's answer over UDP, or its sensors, are awaited (OB-625). */
+    public boolean isAwaitingTheStation()
+    {
+        return this.unheard;
+    }
+
+    /** Whether the station is not answering: a TCP frame unanswered over TCP_SUSPECT_MS, or a loss it is silent since. */
     public boolean isNotAnswering()
     {
-        return this.replacing || this.tcp != null && suspect();
+        return this.replacing || (this.tcp != null ? suspect() : this.unheard && this.stationAnswered.getCount() > 0);
     }
 
     /** How many replacements have begun; not under the lock either. */
@@ -604,12 +642,13 @@ public class NetworkProxy
     }
 
     /** Sends a datagram, as before TCP. */
-    private boolean sendUdp(byte[] message)
+    private synchronized boolean sendUdp(byte[] message)
     {    	
 	// Generate a packet containing the message
     	DatagramPacket packet = new DatagramPacket(message, message.length, 
             transmitIP, transmitPort);
-        
+        if (command(message) == CS2Message.CAN_CMD_PING) this.pinged = true;
+
     	// Transmit
         try
         {
@@ -661,7 +700,7 @@ public class NetworkProxy
     }
 
     /** Delivers a UDP frame while UDP is live; while TCP runs, sets it aside. */
-    private void deliverUdp(byte[] buffer)
+    private void deliverUdp(byte[] buffer, InetAddress from)
     {
         synchronized (this.udpLock)
         {
@@ -670,10 +709,16 @@ public class NetworkProxy
                 this.udpSetAside++;
                 return;
             }
+            // The station's first answer: a response, which no program's own frame is, from its address.  Its sensors'
+            // passes are counted before it is delivered, so no route fires on it (D133)
+            if (this.heeding && (buffer[1] & 1) != 0 && this.transmitIP.equals(from))
+            {
+                this.heeding = false;
+                beginAsk(true);
+                this.stationAnswered.countDown();
+            }
 
-            CANMessage message = model.createMessage(buffer);
-
-            if (!learn(buffer, message)) model.receiveMessage(message);
+            deliver(buffer);
         }
     }
 
@@ -682,9 +727,7 @@ public class NetworkProxy
     {
         try
         {
-            CANMessage message = model.createMessage(frame);
-
-            if (!learn(frame, message)) model.receiveMessage(message);
+            deliver(frame);
         }
         catch (Exception e)
         {
@@ -692,16 +735,46 @@ public class NetworkProxy
         }
     }
 
+    /** Hands a frame on, and only then counts it as an answer: a pass ends with the model holding them all (OB-629). */
+    private void deliver(byte[] frame)
+    {
+        CANMessage message = model.createMessage(frame);
+
+        if (!learn(frame, message)) model.receiveMessage(message);
+
+        if (!isSensorFrame(frame) || frame[9] != frame[10]) return;
+
+        synchronized (this.resyncLock)
+        {
+            if (this.awaiting != null && this.awaiting.remove(contactOf(frame)))
+            {
+                this.answered++;
+                this.resyncLock.notifyAll();
+            }
+        }
+    }
+
+    /** Whether a frame is a sensor's state, a change or an answer, once learnsDevices is set. */
+    private boolean isSensorFrame(byte[] frame)
+    {
+        return this.learnsDevices && command(frame) == CS2Message.CMD_ACC_SENSOR && frame[4] == 8;
+    }
+
+    private static int contactOf(byte[] frame)
+    {
+        return ((frame[7] & 0xFF) << 8) | (frame[8] & 0xFF);
+    }
+
     /**
      * Once learnsDevices is set, notes a contact's device from a sensor event (a state change); a frame with the state
-     * unchanged is an answer, counted for its pass.  True, and not delivered, when it is an answer older than a real
-     * event for the contact since its query (OB-418).  Stamps `message` with the passes under way (OB-490).
+     * unchanged is an answer.  True, and not delivered, when it is an answer older than a real event for the contact
+     * since its query (OB-418).  Stamps `message` with the passes under way (OB-490).
      */
     private boolean learn(byte[] frame, CANMessage message)
     {
-        if (!this.learnsDevices || command(frame) != CS2Message.CMD_ACC_SENSOR || frame[4] != 8) return false;
+        if (!isSensorFrame(frame)) return false;
 
-        int contact = ((frame[7] & 0xFF) << 8) | (frame[8] & 0xFF);
+        int contact = contactOf(frame);
 
         synchronized (this.overtaken)
         {
@@ -717,23 +790,9 @@ public class NetworkProxy
             return false;
         }
 
-        boolean ours;
-
-        synchronized (this.resyncLock)
-        {
-            ours = this.awaiting != null && this.awaiting.remove(contact);
-
-            if (ours)
-            {
-                this.answered++;
-                this.resyncLock.notifyAll();
-            }
-        }
-
         Long event = this.overtaken.get(contact);
-        boolean older = event != null && event != 0 && System.nanoTime() - event < RESYNC_WAIT_NS;
 
-        return older;
+        return event != null && event != 0 && System.nanoTime() - event < RESYNC_WAIT_NS;
     }
 
     /**
@@ -826,7 +885,7 @@ public class NetworkProxy
     /**
      * Asks each sensor the model knows (deviceOf) for its state on the transport just made live, as frames missed
      * meanwhile are gone.  `passes` above 1 asks again RESYNC_AGAIN_NS after each start, for a late UDP copy.  Runs on
-     * a thread of its own that stops when the live transport changes.
+     * a thread of its own that stops when the live transport changes.  Over TCP its end lets new trips start (OB-627).
      */
     private void resync(boolean overTcp, int passes)
     {
@@ -835,8 +894,22 @@ public class NetworkProxy
         // Counted here, not on the thread, so no frame between this call and the thread's start fires a route (D133)
         beginAsk(true);
 
-        Thread asking = new Thread(() -> ask(overTcp, epoch, passes, "network.sensorsResynced", true),
-            "cs2-s88-resync");
+        Thread asking = new Thread(() ->
+        {
+            try
+            {
+                ask(overTcp, epoch, passes, "network.sensorsResynced", true);
+                if (overTcp) model.awaitSensorsApplied();
+            }
+            finally
+            {
+                // Not after another loss, which has a hold of its own
+                synchronized (this)
+                {
+                    if (overTcp && this.liveEpoch.get() == epoch) this.unheard = false;
+                }
+            }
+        }, "cs2-s88-resync");
 
         asking.setDaemon(true);
         asking.start();
@@ -1024,15 +1097,15 @@ public class NetworkProxy
         {
             // Nothing is left replacing the connection: UDP for the session, or autonomy would hold new routes for ever
             closeQuietly(this.tcp);
-
             synchronized (this)
             {
                 this.tcp = null;
+                this.unheard = true;
                 this.replacing = false;
             }
-
             // As recover does on its own move to UDP: what changed while UDP was set aside is asked again
             setUdpLive(true);
+            awaitTheStation();
             resync(false, 2);
             model.logf(Level.WARNING, "network.tcpLostUsingUdp", reasonOf(e));
 
@@ -1158,6 +1231,7 @@ public class NetworkProxy
                     }
 
                     useTcp(fresh);
+                    this.unheard = true;
                     this.replacing = false;
                 }
 
@@ -1176,11 +1250,54 @@ public class NetworkProxy
         {
             if (this.stopRequested) return;
 
+            // The hold before `replacing` ends, so no trip starts between the two
+            this.unheard = true;
             this.tcp = null;
             this.replacing = false;
         }
-
         if (failed != null) model.logf(Level.SEVERE, "network.tcpReconnectFailed", reasonOf(failed));
+        awaitTheStation();
+    }
+
+    /** Ends the hold on new trips, on a thread of its own, once the station is back over UDP (OB-625). */
+    private void awaitTheStation()
+    {
+        Thread waiting = new Thread(() -> awaitAnAnswerAndAsk(), "cs2-udp-answer");
+        waiting.setDaemon(true);
+        waiting.start();
+    }
+
+    /** Waits for the station's first answer over UDP, however long, then asks its sensors, answered or not. */
+    private void awaitAnAnswerAndAsk()
+    {
+        try
+        {
+            while (!this.stopRequested && !awaitTheBacklog()) Thread.sleep(TCP_READ_WAKE_MS);
+            this.pinged = false;
+            this.heeding = true;
+            while (!this.stationAnswered.await(ASK_THE_STATION_MS, java.util.concurrent.TimeUnit.MILLISECONDS))
+            {
+                synchronized (this)
+                {
+                    // Not after a stop: sendUdp opens a closed socket again
+                    if (!this.pinged && !this.stopRequested) sendUdp(PROBE);
+                }
+                this.pinged = false;
+            }
+            try
+            {
+                if (!this.stopRequested) ask(false, this.liveEpoch.get(), 2, "network.sensorsResynced", true);
+                model.awaitSensorsApplied();
+            }
+            finally
+            {
+                this.unheard = false;
+            }
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** Waits before a reconnect; false when a stop came meanwhile. */
@@ -1245,7 +1362,7 @@ public class NetworkProxy
 
                         // Only a datagram of the right length is parsed: the buffer is reused, so a short one would
                         // re-apply a stale command.
-                        if (packet.getLength() == buffer.length) deliverUdp(buffer);
+                        if (packet.getLength() == buffer.length) deliverUdp(buffer, packet.getAddress());
                         else if (packet.getLength() == 1) caughtUp.countDown();
 
                         // Reset the length of the packet just in case

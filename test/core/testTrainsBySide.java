@@ -44,7 +44,7 @@ public class testTrainsBySide
     {
         scenario = support.Scenario.openSimulated("single-switch");
         session = scenario.getSession();
-        pristine = session.snapshotSetup();
+        pristine = session.edits().snapshotSetup();
         approach = scenario.tile(3, 3);
         westEnd = scenario.tile(1, 3);
 
@@ -69,15 +69,15 @@ public class testTrainsBySide
     /** St31Apost, from the pristine setup. */
     private static void st31()
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
 
-        session.setStopsAndRunsThrough(approach, true, true);
-        session.setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, true);
-        session.setAutoDestination(approach, true);
+        session.stations().setStopsAndRunsThrough(approach, true, true);
+        session.stations().setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setAutoDestination(approach, true);
 
-        session.setWhichTrains(approach, Side.W, false, WhichTrains.WHITELIST, Collections.<String>emptyList());
-        session.setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setWhichTrains(approach, Side.W, false, WhichTrains.WHITELIST, Collections.<String>emptyList());
+        session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
     }
 
     private static Layout build() throws Exception
@@ -159,8 +159,8 @@ public class testTrainsBySide
      *
      * MUTATION: put back `e.getStart().excludes(loc) && !isAStationSquare(e.getStart())` in `Layout.isPathClear` and Q
      * runs east to west; drop the through cell from `Point.excludes` and Q is offered the plain copy; have
-     * `Layout.setsOffFrom` answer `standing` and Q standing on the plain copy has no route; drop the through cell's
-     * test from `Layout.turningCopyBarring` and MX 26 standing there is turned rather than let carry on west.
+     * `Journeys.setsOffFrom` answer `standing` and Q standing on the plain copy has no route; drop the through cell's
+     * test from `Journeys.turningCopyBarring` and MX 26 standing there is turned rather than let carry on west.
      */
     @Test
     public void testTheSt31RuleRunsEndToEnd() throws Exception
@@ -218,46 +218,46 @@ public class testTrainsBySide
      * A square-wide choice keeps a grid per side, setting only the cells the one list stands for: a station's Stop cells,
      * its Run through cells kept; a non-station's Run through cells, which agree then and fold the grid (FR-260).
      *
-     * MUTATION: in `AutonomySession.storeTrains`, set the Stop cells at a non-station too, and this fails.
+     * MUTATION: in `SetupStations.storeTrains`, set the Stop cells at a non-station too, and this fails.
      */
     @Test
     public void testASquareWideChoiceSetsTheCellsTheOneListStandsFor()
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
-        session.setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
 
-        assertTrue(session.hasTrainsBySide(approach), "a square-wide choice dropped a station's grid");
-        assertEquals(session.getTrainList(approach, Side.E, true), Collections.singletonList(mx.getName()),
+        assertTrue(session.stations().hasTrainsBySide(approach), "a square-wide choice dropped a station's grid");
+        assertEquals(session.stations().getTrainList(approach, Side.E, true), Collections.singletonList(mx.getName()),
             "a square-wide choice changed a station's Run through cell");
-        assertEquals(session.getTrainList(approach, Side.W, false), Collections.singletonList(q.getName()),
+        assertEquals(session.stations().getTrainList(approach, Side.W, false), Collections.singletonList(q.getName()),
             "a station's Stop cell did not take the square-wide choice");
 
-        session.setStopsAndRunsThrough(approach, false, true);
-        session.setWhichTrains(approach, WhichTrains.BLACKLIST, Collections.singletonList(q.getName()));
+        session.stations().setStopsAndRunsThrough(approach, false, true);
+        session.stations().setWhichTrains(approach, WhichTrains.BLACKLIST, Collections.singletonList(q.getName()));
 
         for (Side side : Arrays.asList(Side.E, Side.W))
         {
-            assertEquals(session.getWhichTrains(approach, side, true), WhichTrains.BLACKLIST,
+            assertEquals(session.stations().getWhichTrains(approach, side, true), WhichTrains.BLACKLIST,
                 "a non-station's Run through cell from the " + side + " did not take the square-wide choice");
         }
 
-        assertFalse(session.hasTrainsBySide(approach), "a non-station's cells agree but kept the grid");
+        assertFalse(session.stations().hasTrainsBySide(approach), "a non-station's cells agree but kept the grid");
     }
 
     /**
      * On a square that is no station, the run-through cells give per-direction passing: every train west to east, only
      * MX 26 east to west.  Its stop cells mean nothing; cells that agree again are the one list again.
      *
-     * MUTATION: have `Layout.barsPassing` read the one list on every point and this fails.
+     * MUTATION: have `Journeys.barsPassing` read the one list on every point and this fails.
      */
     @Test
     public void testANonStationLetsTrainsThroughOneWayOnly() throws Exception
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
-        session.setStopsAndRunsThrough(approach, false, true);
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
-        session.setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.<String>emptyList());
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
+        session.stations().setStopsAndRunsThrough(approach, false, true);
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.<String>emptyList());
 
         Layout railway = build();
 
@@ -268,40 +268,40 @@ public class testTrainsBySide
                 loc.getName() + " east to west, which only MX 26 may pass");
         }
 
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.ALL, null);
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.ALL, null);
 
-        assertFalse(session.hasTrainsBySide(approach), "run-through cells that agree were kept per side");
+        assertFalse(session.stations().hasTrainsBySide(approach), "run-through cells that agree were kept per side");
     }
 
     /**
      * An old setup's one list reads, routes and saves as before: a station's list bars stopping, every train still runs
      * through, and a cell set to what it already reads leaves the file byte for byte as it was.
      *
-     * MUTATION: in `AutonomySession.setWhichTrains` by side, always write the grid and the file changes; read a
+     * MUTATION: in `SetupStations.setWhichTrains` by side, always write the grid and the file changes; read a
      * station's through cells as its list and the first read fails.
      */
     @Test
     public void testAnOldSetupReadsRoutesAndSavesAsBefore() throws Exception
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
-        session.setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
+        session.stations().setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
         session.save();
 
         byte[] before = savedSetup();
 
-        assertEquals(session.getWhichTrains(approach, Side.E, true), WhichTrains.ALL,
+        assertEquals(session.stations().getWhichTrains(approach, Side.E, true), WhichTrains.ALL,
             "a station's one list reads as keeping trains from running through");
-        assertEquals(session.getTrainList(approach, Side.W, false), Collections.singletonList(q.getName()),
+        assertEquals(session.stations().getTrainList(approach, Side.W, false), Collections.singletonList(q.getName()),
             "a station's one list does not read as who may stop");
 
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
 
-        assertTrue(session.hasTrainsBySide(approach), "a cell unlike the others was not kept per side");
+        assertTrue(session.stations().hasTrainsBySide(approach), "a cell unlike the others was not kept per side");
 
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.ALL, null);
-        session.setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.ALL, null);
+        session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
 
-        assertFalse(session.hasTrainsBySide(approach), "cells that read as the one list were kept per side");
+        assertFalse(session.stations().hasTrainsBySide(approach), "cells that read as the one list were kept per side");
 
         session.save();
 
@@ -348,7 +348,7 @@ public class testTrainsBySide
         for (Locomotive loc : Arrays.asList(q, mx))
         {
             st31();
-            session.setPointProperty(westEnd, "home", loc.getName());
+            session.stations().setPointProperty(westEnd, "home", loc.getName());
 
             Layout railway = build();
 
@@ -371,7 +371,7 @@ public class testTrainsBySide
         for (Locomotive loc : Arrays.asList(q, plain))
         {
             st31();
-            session.setPointProperty(scenario.tile(7, 3), "home", loc.getName());
+            session.stations().setPointProperty(scenario.tile(7, 3), "home", loc.getName());
 
             Layout railway = build();
 
@@ -388,10 +388,10 @@ public class testTrainsBySide
      * A train standing on the plain copy that may not run through sets off by turning where it may (D222): Q's trip
      * leaves back east, turned; a train that cannot reverse stays, and why it does not move names the square.
      *
-     * MUTATION: take `turnsToSetOff` out of `Layout.executePathInternal` and Q's trip is refused, or its re-stand and Q
+     * MUTATION: take `turnsToSetOff` out of `Journeys.executePathInternal` and Q's trip is refused, or its re-stand and Q
      * runs with the plain copy still holding it; take `whyItCannotGoOnNorTurn` out of `LayoutExplanations` and the
      * train that cannot reverse is given no reason; start `pickPath` or `explainDestinations` where the train stands
-     * and they find Q no trip; drop the side from `Layout.turningCopyBarring` and Q, barred both ways, sets off from
+     * and they find Q no trip; drop the side from `Journeys.turningCopyBarring` and Q, barred both ways, sets off from
      * the other side's turning copy one way.
      */
     @Test(timeOut = 120000)
@@ -406,7 +406,7 @@ public class testTrainsBySide
         String why = org.traincontrol.util.I18n.f("autolayout.why.startMayNotRunThroughNorTurn", "Approach");
 
         assertEquals(railway.explainCannotStart(plain), why, "autonomy's reason the train that cannot reverse waits");
-        assertEquals(railway.explainCannotStart(plain, true), why, "the reason by hand");
+        assertEquals(railway.explanations().explainCannotStart(plain, true), why, "the reason by hand");
 
         List<Edge> trip = null;
 
@@ -442,7 +442,7 @@ public class testTrainsBySide
         assertEquals(railway.getPoint("MainPlatform").getCurrentLocomotive(), q, "Q did not arrive");
 
         // Barred both ways, it sets off from the turning copy for the side it came in by, each way
-        session.setWhichTrains(approach, Side.W, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setWhichTrains(approach, Side.W, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
 
         Layout both = build();
 
@@ -460,8 +460,8 @@ public class testTrainsBySide
         }
 
         // Nor is it told it reaches no station when only the way it may not go has none
-        session.setAutoDestination(westEnd, false);
-        session.setPointFlag(westEnd, AutonomyBuilder.MUST_REVERSE, false);
+        session.stations().setAutoDestination(westEnd, false);
+        session.stations().setPointFlag(westEnd, AutonomyBuilder.MUST_REVERSE, false);
 
         Layout noWest = build();
 
@@ -475,9 +475,9 @@ public class testTrainsBySide
      * connection replaced) sends no turn: Q stands back on the plain copy, unturned, its tail and route with it.  A
      * trip from another station is refused as not where Q stands, Q neither turned nor moved.
      *
-     * MUTATION: send `switchDirection` before `configureAndLockPath` in `Layout.executePathInternal`, or pass the
-     * stop's, the power's or the replacement's `giveBackUnrun` there no `stood`, and Q is left turned or on the turning
-     * copy; drop `setsOffFrom(standing, loc) != start` from `Layout.turnsToSetOff` and the trip from MainPlatform runs.
+     * MUTATION: send `switchDirection` before `configureAndLockPath` in `Journeys.executePathInternal`, or pass
+     * the `giveBackUnrun` there no `stood`, and Q is left turned or on the turning
+     * copy; drop `setsOffFrom(standing, loc) != start` from `Journeys.turnsToSetOff` and the trip from MainPlatform runs.
      */
     @Test(timeOut = 120000)
     public void testARefusedSetOffSendsNoTurn() throws Exception
@@ -537,10 +537,10 @@ public class testTrainsBySide
             assertEquals(railway.getLocomotiveLocation(q), plainCopy, "a trip from MainPlatform moved Q");
 
             // Refused by the lock (MainPlatform taken), then after it: a stop, the power off, the connection replaced
-            for (String why : new String[] {"autolayout.errorPathOccupied", "autolayout.log.notSentAfterTheStop",
+            for (String why : new String[] {"autolayout.log.notSent", "autolayout.log.notSentAfterTheStop",
                 "autolayout.log.notSentPowerOff", "autolayout.log.notSentReconnecting"})
             {
-                railway.getPoint("MainPlatform").setLocomotive(why.contains("Occupied") ? mx : null);
+                railway.getPoint("MainPlatform").setLocomotive(why.endsWith("notSent") ? mx : null);
 
                 power.invoke(scenario.getModel(), !why.contains("PowerOff"));
 
@@ -549,7 +549,8 @@ public class testTrainsBySide
 
                 assertEquals(parkedThenSent(railway, meanwhile, () -> railway.executePath(sent, q, 30, null))[0],
                     Boolean.FALSE, "Q set off: " + why);
-                assertTrue(said.contains(org.traincontrol.util.I18n.f(why, q.getName())), "not refused, " + why + said);
+                assertTrue(said.stream().anyMatch(line -> line.startsWith(q.getName()) && support.LogTap.says(line, why)),
+                    "not refused, " + why + said);
                 assertEquals(q.goingForward(), forward, "a set-off refused turned Q: " + why);
 
                 for (Point each : copies(railway))
@@ -575,7 +576,7 @@ public class testTrainsBySide
      * A set-off by turning whose switch does not confirm during the wait sends no turn: on a railway that switches
      * for real, Q stands back on the plain copy, unturned, its tail and route with it.
      *
-     * MUTATION: take `standBack` out of `Layout.handleMisconfiguredPath` and Q is left on the turning copy, unturned.
+     * MUTATION: take `standBack` out of `PathLocks.handleMisconfiguredPath` and Q is left on the turning copy, unturned.
      */
     @Test(timeOut = 120000)
     public void testASetOffWhoseSwitchDoesNotConfirmSendsNoTurn() throws Exception
@@ -641,11 +642,121 @@ public class testTrainsBySide
     }
 
     /**
+     * A failure at the turn a train sets off by gives its route back (OB-631) and leaves Q on the copy its direction
+     * asks for: on the plain copy if it had not turned, else on the turning copy, which faces the way it now drives, so
+     * its next trip does not turn it again.  The same for a failure just after it set off.
+     *
+     * MUTATION: in `Journeys.executePath`, take out the `giveBackUnrun` of a route never under way; in
+     * `executePathInternal`, drop `mine.unrunAt = start;`, or set it whether or not Q turned.
+     */
+    @Test(timeOut = 120000)
+    public void testAFailureAtTheTurnGivesTheRouteBack() throws Exception
+    {
+        st31();
+
+        Layout railway = scenario.buildSimulated();
+        Point plainCopy = copy(railway, "W", false), turnedOnto = copy(railway, "E", true);
+
+        for (Throwable failure : new Throwable[] {new IllegalStateException("deliberate"), new LinkageError("deliberate")})
+        {
+            for (String when : new String[] {"before the turn", "as the turn is sent", "once under way"})
+            {
+                String what = when + ", " + failure.getClass().getSimpleName() + ": ";
+                boolean turned = !when.startsWith("before");
+                List<Edge> trip = null;
+
+                for (List<Edge> path : pathsFrom(railway, q, plainCopy))
+                {
+                    if (path.get(path.size() - 1).getEnd() == railway.getPoint("MainPlatform")) trip = path;
+                }
+
+                assertNotNull(trip, what + "Q on the plain copy has no trip to MainPlatform");
+
+                plainCopy.setArrivedFrom(plainCopy.getArrivalSide());
+                q.setSpeed(20);
+
+                boolean forward = q.goingForward();
+
+                if (when.startsWith("once")) q.setCallback(Layout.CB_ROUTE_START, l -> sneak(failure));
+                else failAtTheTurn(failure, turned);
+
+                try
+                {
+                    railway.executePath(trip, q, 30, null);
+                    fail(what + "the failure never reached the caller");
+                }
+                catch (RuntimeException | Error thrown)
+                {
+                    assertSame(thrown, failure, what + "another failure reached the caller");
+                }
+                finally
+                {
+                    q.setCallback(Layout.CB_ROUTE_START, null);
+                }
+
+                Point stands = turned ? turnedOnto : plainCopy;
+
+                assertEquals(q.goingForward() != forward, turned, what + "precondition: whether Q had turned");
+                assertEquals(q.getSpeed(), 0, what + "Q's speed");
+                assertFalse(railway.runs().isAlreadyUnderway(q), what + "Q still counts as under way");
+
+                for (Edge e : trip) assertFalse(e.isLockHeld(q), what + e.getName() + " is still held");
+
+                for (Point each : railway.getPoints())
+                {
+                    assertEquals(each.getCurrentLocomotive(), each == stands ? q : null, what + "held by Q: " + each.getName());
+                }
+
+                assertEquals(stands.getArrivedFrom(), plainCopy.getArrivalSide(), what + "Q's tail was left");
+            }
+        }
+    }
+
+    /** Q's next turn fails, its direction changed first if `turned`: a locomotive linked to it fails for it. */
+    private static void failAtTheTurn(Throwable failure, boolean turned) throws Exception
+    {
+        Class<?> marklin = org.traincontrol.marklin.MarklinLocomotive.class;
+
+        Locomotive linked = new org.traincontrol.marklin.MarklinLocomotive(null, 3140, Locomotive.decoderType.MM2, "Linked")
+        {
+            @Override
+            public synchronized Locomotive setDirection(Locomotive.locDirection direction)
+            {
+                try
+                {
+                    support.Reflect.set(marklin, q, "linkedLocomotives", Collections.emptyMap());
+
+                    if (turned)
+                    {
+                        support.Reflect.method(Locomotive.class, "_setDirection", Locomotive.locDirection.class)
+                            .invoke(q, direction);
+                    }
+                }
+                catch (ReflectiveOperationException e)
+                {
+                    throw new AssertionError(e);
+                }
+
+                return sneak(failure);
+            }
+        };
+
+        support.Reflect.set(marklin, q, "linkedLocomotives", Collections.singletonMap(linked, 1.0));
+    }
+
+    private static Locomotive sneak(Throwable failure)
+    {
+        if (failure instanceof Error) throw (Error) failure;
+
+        throw (RuntimeException) failure;
+    }
+
+    /**
      * Two hand sends of Q from the plain copy at once turn it once: the second, waiting while the first holds the
      * railway, is refused as busy and moves nothing, so Q ends as one send leaves it.  A send whose train was moved
      * while it waited is refused as not where the train stands, and moves nothing.
      *
-     * MUTATION: stand Q on the turning copy before `configureAndLockPath`'s monitor in `Layout.executePathInternal`
+     * MUTATION: stand Q on the turning copy before `configureAndLockPath`'s monitor in `Journeys.executePathInternal`
      * and the refused send moves Q back under the first; take the `stood` check out of `configureAndLockPath` and the
      * send of a train moved meanwhile takes it back to Approach.
      */
@@ -670,7 +781,7 @@ public class testTrainsBySide
         final List<Edge> sent = trip;
 
         java.util.concurrent.Callable<Boolean> send =
-            () -> railway.executePathByHand(new ArrayList<>(sent), q, 30, Layout.ALWAYS_REVERSE, -1);
+            () -> railway.journeys().executePathByHand(new ArrayList<>(sent), q, 30, Layout.ALWAYS_REVERSE, -1);
 
         // One send alone, for what it leaves
         boolean before = q.goingForward();
@@ -846,11 +957,11 @@ public class testTrainsBySide
     @Test
     public void testANonStationThatMayTurnTurnsATrainItBarsFromRunningThrough() throws Exception
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
-        session.setStopsAndRunsThrough(approach, false, true);
-        session.setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, true);
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
-        session.setWhichTrains(approach, Side.W, true, WhichTrains.WHITELIST,
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
+        session.stations().setStopsAndRunsThrough(approach, false, true);
+        session.stations().setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setWhichTrains(approach, Side.W, true, WhichTrains.WHITELIST,
             Arrays.asList(mx.getName(), plain.getName()));
 
         Layout railway = build();
@@ -868,7 +979,7 @@ public class testTrainsBySide
         }
 
         // Sent out east by hand: a train that turned there leaves whatever the run-through cell from the east says
-        StandingRules.Cell out = railway.standingRulesAt(session.getStationIndex().pointNamesAt(approach))
+        StandingRules.Cell out = railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach))
             .cells(StandingRules.Row.SENT_FROM, true).get("E");
 
         assertEquals(out.getAnswer(), StandingRules.Answer.YES, "sent out east: " + out.getWhy());
@@ -887,7 +998,7 @@ public class testTrainsBySide
 
         Layout railway = build();
 
-        StandingRules rules = railway.standingRulesAt(session.getStationIndex().pointNamesAt(approach));
+        StandingRules rules = railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach));
 
         for (boolean byHand : new boolean[] {true, false})
         {
@@ -913,17 +1024,17 @@ public class testTrainsBySide
     @Test
     public void testWhatIsAllowedHereAtAStationThatNeverTurns() throws Exception
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
-        session.setStopsAndRunsThrough(approach, true, true);
-        session.setAutoDestination(approach, true);
-        session.setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
+        session.stations().setStopsAndRunsThrough(approach, true, true);
+        session.stations().setAutoDestination(approach, true);
+        session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
 
         Layout railway = build();
 
         assertEquals(endsFrom(railway, q, "MainPlatform"), Collections.emptyList(), "Q may stop at Approach");
 
-        StandingRules rules = railway.standingRulesAt(session.getStationIndex().pointNamesAt(approach));
+        StandingRules rules = railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach));
 
         for (boolean byHand : new boolean[] {true, false})
         {
@@ -937,7 +1048,7 @@ public class testTrainsBySide
      * The setup's checks name a train that may stop from a side, may not run through from it, and cannot reverse: it
      * could neither carry on nor turn.  Q, which can reverse, is not named.
      *
-     * MUTATION: take `checkTrainsThatCannotTurn` out of `AutonomySession.check`, its Blacklist arm, or its arm for a
+     * MUTATION: take `checkTrainsThatCannotTurn` out of `AutonomySession.check`, its All except arm, or its arm for a
      * square that never turns, and this fails.
      */
     @Test
@@ -945,35 +1056,35 @@ public class testTrainsBySide
     {
         st31();
         session.setLocomotiveSource(scenario.getModel()::getLocByName);
-        session.setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST,
+        session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST,
             Arrays.asList(q.getName(), plain.getName()));
 
         assertEquals(said(), Collections.singletonList(plain.getName()), "the checks said: " + said());
 
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.BLACKLIST,
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.BLACKLIST,
             Collections.singletonList(plain.getName()));
 
         assertEquals(said(), Collections.singletonList(plain.getName()), "a blacklist from the east: " + said());
 
         // Where trains never turn, every train the stop cell names and the run-through cell bars is named
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
-        session.setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, false);
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, false);
 
         assertEquals(said(), Collections.singletonList(q.getName() + ", " + plain.getName()),
             "where trains never turn: " + said());
 
-        session.setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, true);
 
         // Not where nothing arrives from the east, nor where every train must turn, nor at a square that is no station
         int[] none = new int[3];
 
-        session.setBarredArrivals(approach, Collections.singleton(Side.E));
+        session.stations().setBarredArrivals(approach, Collections.singleton(Side.E));
         none[0] = cannotTurn();
-        session.setBarredArrivals(approach, Collections.<Side>emptySet());
-        session.setPointProperty(approach, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        session.stations().setBarredArrivals(approach, Collections.<Side>emptySet());
+        session.stations().setPointProperty(approach, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
         none[1] = cannotTurn();
-        session.setPointProperty(approach, AutonomyBuilder.MUST_REVERSE, null);
-        session.setStopsAndRunsThrough(approach, false, true);
+        session.stations().setPointProperty(approach, AutonomyBuilder.MUST_REVERSE, null);
+        session.stations().setStopsAndRunsThrough(approach, false, true);
         none[2] = cannotTurn();
 
         assertEquals(none, new int[3], "findings where trains may not arrive by the east side, where every train must"
@@ -984,16 +1095,16 @@ public class testTrainsBySide
      * A side trains may not arrive by stops no train, yet its run-through list still decides who passes from it, which
      * is why Station Settings grays only its stop row (FR-291): from the barred east, MX 26 runs through, Q does not.
      *
-     * MUTATION: have `Layout.barsPassing` read a copy's through cell only where it is a destination, and this fails.
+     * MUTATION: have `Journeys.barsPassing` read a copy's through cell only where it is a destination, and this fails.
      */
     @Test
     public void testABarredSidesRunThroughListStillApplies() throws Exception
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
-        session.setStopsAndRunsThrough(approach, true, true);
-        session.setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
-        session.setBarredArrivals(approach, Collections.singleton(Side.E));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
+        session.stations().setStopsAndRunsThrough(approach, true, true);
+        session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setBarredArrivals(approach, Collections.singleton(Side.E));
 
         Layout barred = build();
 
@@ -1005,7 +1116,7 @@ public class testTrainsBySide
     {
         List<String> out = new ArrayList<>();
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (AutonomyChecks.TRAINS_CANNOT_TURN.equals(finding.getMessageKey()) && approach.equals(finding.getTile()))
             {
@@ -1020,7 +1131,7 @@ public class testTrainsBySide
     {
         int out = 0;
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (AutonomyChecks.TRAINS_CANNOT_TURN.equals(finding.getMessageKey())) out++;
         }
@@ -1054,25 +1165,25 @@ public class testTrainsBySide
                 "an export names a deleted train: " + each.toJSON());
         }
 
-        session.getStore().locomotiveRenamed(mx.getName(), "Sides MX renamed");
+        session.getStore().repairs().locomotiveRenamed(mx.getName(), "Sides MX renamed");
 
-        assertEquals(session.getTrainList(approach, Side.E, true), Collections.singletonList("Sides MX renamed"),
+        assertEquals(session.stations().getTrainList(approach, Side.E, true), Collections.singletonList("Sides MX renamed"),
             "a rename missed a cell");
 
-        session.getStore().locomotiveDeleted("Sides MX renamed");
+        session.getStore().repairs().locomotiveDeleted("Sides MX renamed");
 
-        assertEquals(session.getTrainList(approach, Side.E, true), Collections.emptyList(), "a deletion missed a cell");
+        assertEquals(session.stations().getTrainList(approach, Side.E, true), Collections.emptyList(), "a deletion missed a cell");
 
-        assertFalse(session.forgetLocomotivesNotIn("Main", Collections.singleton(mx.getName())).isEmpty(),
+        assertFalse(session.trains().forgetLocomotivesNotIn("Main", Collections.singleton(mx.getName())).isEmpty(),
             "Q, named on a cell and not in the database given, was not let go of");
-        assertEquals(session.getTrainList(approach, Side.E, false), Collections.emptyList(), "Q is still on the cell");
+        assertEquals(session.stations().getTrainList(approach, Side.E, false), Collections.emptyList(), "Q is still on the cell");
     }
 
     /**
      * A locomotive renamed in the database is followed into the cells the running layout writes out, as a deleted one
      * is let go of there.
      *
-     * MUTATION: drop the cells' sweep from `Layout.locRenamed`, or the name check from `Point.listedLocRenamed`, and
+     * MUTATION: drop the cells' sweep from `Journeys.locRenamed`, or the name check from `Point.listedLocRenamed`, and
      * this fails.
      */
     @Test
@@ -1111,15 +1222,15 @@ public class testTrainsBySide
      * through from the east and the only train on the Stop list from the east.  Q may be sent there and turns; the
      * others run over it and are never sent to stop there.
      *
-     * MUTATION: have `Layout.setsOffFrom` answer `standing` and Q standing on the plain copy has no route; drop the
-     * stop cell from `Point.excludes` and MX 26 and the plain train are offered the copy; have `Layout.barsPassing`
+     * MUTATION: have `Journeys.setsOffFrom` answer `standing` and Q standing on the plain copy has no route; drop the
+     * stop cell from `Point.excludes` and MX 26 and the plain train are offered the copy; have `Journeys.barsPassing`
      * answer false and Q runs east to west.
      */
     @Test
     public void testOneTrainTurnsWhereTheOthersRunThrough() throws Exception
     {
         st31();
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.BLACKLIST, Collections.singletonList(q.getName()));
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.BLACKLIST, Collections.singletonList(q.getName()));
 
         Layout railway = build();
         Point turning = copy(railway, "E", true);

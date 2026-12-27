@@ -124,6 +124,9 @@ kept = '* v2.6.x [11/2025 - 3/2026]'
 check('Readme, one of Adam\'s lines kept', guard('Edit', {'file_path': R + '/Readme.md', 'old_string': kept,
                                                           'new_string': kept + '\n* a new line'}), 'pass')
 check('Readme, a new date range line', edit(R + '/Readme.md', '* v3.0.x [3/2026 - 11/2026]'), 'pass')
+check('Changelog spaced hyphen', edit(R + '/Changelog.md', 'Trains - fast'), 'deny')
+check('Changelog date range', edit(R + '/Changelog.md', '* v3.0.x [3/2026 - 11/2026]'), 'pass')
+check('keyboard page spaced hyphen', edit(R + '/docs/keyboard.md', 'Trains - fast'), 'deny')
 check('Automation key table row', edit(R + '/Automation.md', '| + and - | Next page |\n| - | none |'), 'pass')
 check('Automation image alt text', edit(R + '/Automation.md', '![Yes - Trains Can Stop Here](assets/a.png)'), 'pass')
 check('Automation table cell, prose dash', edit(R + '/Automation.md', '| x | Trains - fast |'), 'deny')
@@ -745,6 +748,8 @@ for name, path, text, want in [
         ('a Readme spaced hyphen', 'Readme.md', 'Trains - fast\n', 1),
         ('a Readme list', 'Readme.md', '- one\n- two\n', 0),
         ('a Readme date range', 'Readme.md', '* v3.0.x [3/2026 - 11/2026]\n', 0),
+        ('a Changelog spaced hyphen', 'Changelog.md', 'Trains - fast\n', 1),
+        ('a keyboard page em dash', 'docs/keyboard.md', 'Trains \u2014 fast\n', 1),
         ('a key table row', 'Automation.md', '| + and - | Next and previous page |\n| - | none |\n', 0),
         ('image alt text', 'Automation.md', '![Yes - Trains Can Stop Here](assets/a.png)\n', 0),
         ('a table cell in prose', 'Automation.md', '| x | Trains - fast |\n', 1),

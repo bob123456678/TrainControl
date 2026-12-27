@@ -18,15 +18,20 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.LayoutPopupWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.MainWindow;
+import support.Menus;
 import support.Mouse;
+import support.PageWindow;
+import support.Questions;
+import support.Railway;
+import support.StandingTrain;
 import support.StationDoors;
 
 /**
@@ -39,8 +44,8 @@ public class testAPageWindowsSetupMenuAsksOverIt
 {
     private static final long PATIENCE_MS = 20000;
 
-    private static final String YES = AskingWindows.YES;
-    private static final String NO = AskingWindows.NO;
+    private static final String YES = Questions.YES;
+    private static final String NO = Questions.NO;
 
     private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
@@ -54,7 +59,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        AskingWindows.Railway opened = AskingWindows.openRailway("live-snapshot", null);
+        Railway opened = Railway.open("live-snapshot");
 
         sandbox = opened.sandbox;
         model = opened.model;
@@ -66,11 +71,11 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
         assertNotNull(session, "no autonomy setup on this railway");
 
-        station = AskingWindows.stationNamed(session, "BottomMainB");
+        station = StandingTrain.squareNamed(session, "BottomMainB");
 
-        AskingWindows.showThePageOf(ui, station);
+        MainWindow.showThePageOf(ui, station);
 
-        page = AskingWindows.openThePage(ui);
+        page = PageWindow.open(ui);
     }
 
     @AfterClass(alwaysRun = true)
@@ -78,7 +83,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     {
         try
         {
-            AskingWindows.closeThePage(page);
+            PageWindow.close(page);
         }
         finally
         {
@@ -90,13 +95,13 @@ public class testAPageWindowsSetupMenuAsksOverIt
     @BeforeMethod
     public void theWindowsOnTheStationsPage() throws Exception
     {
-        AskingWindows.showThePageOf(ui, station);
+        MainWindow.showThePageOf(ui, station);
     }
 
     @AfterMethod(alwaysRun = true)
     public void closeWhatIsLeft() throws Exception
     {
-        AskingWindows.closeEveryDialog();
+        Questions.closeAll();
     }
 
     /** The first square on the windows' page that this says yes to. */
@@ -114,12 +119,12 @@ public class testAPageWindowsSetupMenuAsksOverIt
     private static List<Answering.Question> press(Window window, TileKey square, Function<JPopupMenu, JMenuItem> item,
         Function<String, Answering.Answer> rule, int questions) throws Exception
     {
-        return AskingWindows.choose(item.apply(AskingWindows.menuOn(ui, window, square)), rule, questions);
+        return Menus.choose(item.apply(MainWindow.menuOn(ui, window, square)), rule, questions);
     }
 
     private static Function<JPopupMenu, JMenuItem> item(String text)
     {
-        return menu -> AskingWindows.itemOf(menu, text);
+        return menu -> Menus.item(menu, text);
     }
 
     /** An item whose text holds a number: `key` with whichever count the menu shows. */
@@ -129,7 +134,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
         {
             for (int count = 0; count < 2000; count++)
             {
-                if (AskingWindows.hasItem(menu, I18n.f(key, count))) return AskingWindows.itemOf(menu, I18n.f(key, count));
+                if (Menus.has(menu, I18n.f(key, count))) return Menus.item(menu, I18n.f(key, count));
             }
 
             throw new AssertionError("precondition: the menu has no " + key);
@@ -149,7 +154,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
         for (Answering.Question each : new Answering.Question[] {fromTheMain, fromThePage})
         {
-            AskingWindows.assertAsked(each, each == fromTheMain ? ui : page, title, fromTheMain.message, type, startsOn,
+            Questions.assertAsked(each, each == fromTheMain ? ui : page, title, fromTheMain.message, type, startsOn,
                 buttons);
         }
 
@@ -159,7 +164,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     /** Station Settings as this window's own menu opens it, hanging off that window. */
     private static StationSettingsWindow settingsFrom(Window window, TileKey square) throws Exception
     {
-        Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, window, square), I18n.t("autosetup.ui.menuStationSettings")));
+        Mouse.choose(Menus.item(MainWindow.menuOn(ui, window, square), I18n.t("autosetup.ui.menuStationSettings")));
 
         Components.settle();
 
@@ -188,7 +193,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
                 Components.settle();
 
-                AskingWindows.assertAsked(answering.questions().get(0), settings, title, AskingWindows.ANY_MESSAGE, type,
+                Questions.assertAsked(answering.questions().get(0), settings, title, Questions.ANY_MESSAGE, type,
                     startsOn, buttons);
             }
 
@@ -199,7 +204,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     /** A number typed into a field of each window's settings, refused beside the field, and nothing written. */
     private static void assertARefusal(String field, String problem, String property, String typed, String said) throws Exception
     {
-        Object was = session.getPointProperty(station, property);
+        Object was = session.stations().getPointProperty(station, property);
 
         for (Window window : new Window[] {ui, page})
         {
@@ -215,7 +220,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
             assertEquals(StationDoors.text(settings, field), typed, "the refusal took back what was typed");
 
-            assertEquals(session.getPointProperty(station, property), was, "a refused value was written");
+            assertEquals(session.stations().getPointProperty(station, property), was, "a refused value was written");
 
             // Back, or closing would try it again
             StationDoors.typeAndEnter(settings, field, was == null ? "" : String.valueOf(was));
@@ -273,7 +278,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
         StationDoors.typeAndEnter(settings, "station.speed", "150");
 
-        assertEquals(((Number) session.getPointProperty(station, "speedMultiplier")).doubleValue(), 1.5, 0.001,
+        assertEquals(((Number) session.stations().getPointProperty(station, "speedMultiplier")).doubleValue(), 1.5, 0.001,
             "the number in the page's window was not written");
 
         StationDoors.typeAndEnter(settings, "station.speed", "100");
@@ -357,9 +362,9 @@ public class testAPageWindowsSetupMenuAsksOverIt
         String train = null;
         TileKey elsewhere = null;
 
-        for (java.util.Map.Entry<TileKey, String> home : session.homesToPlace().entrySet())
+        for (java.util.Map.Entry<TileKey, String> home : session.trains().homesToPlace().entrySet())
         {
-            if (!home.getKey().equals(station) && session.placementsAutonomyWillWrite().containsValue(home.getValue()))
+            if (!home.getKey().equals(station) && session.trains().placementsAutonomyWillWrite().containsValue(home.getValue()))
             {
                 train = home.getValue();
                 elsewhere = home.getKey();
@@ -368,9 +373,9 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
         assertNotNull(train, "precondition: no standing train is homed away from " + station);
 
-        Object was = session.getPointProperty(station, "home");
+        Object was = session.stations().getPointProperty(station, "home");
 
-        String asked = I18n.f("autolayout.ui.confirmHomeIsAlreadySet", train, session.describeTile(elsewhere));
+        String asked = I18n.f("autolayout.ui.confirmHomeIsAlreadySet", train, session.stations().describeTile(elsewhere));
 
         for (Window window : new Window[] {ui, page})
         {
@@ -386,9 +391,9 @@ public class testAPageWindowsSetupMenuAsksOverIt
             StationDoors.close(settings);
         }
 
-        assertEquals(session.getPointProperty(station, "home"), was, "No changed the home here");
+        assertEquals(session.stations().getPointProperty(station, "home"), was, "No changed the home here");
 
-        assertEquals(session.getPointProperty(elsewhere, "home"), train, "No changed the home there");
+        assertEquals(session.stations().getPointProperty(elsewhere, "home"), train, "No changed the home there");
     }
 
     /**
@@ -399,14 +404,14 @@ public class testAPageWindowsSetupMenuAsksOverIt
     @Test(priority = -1)
     public void testTheTrainWindowHangsOffTheWindow() throws Exception
     {
-        String standing = String.valueOf(session.getLocomotiveNameAt(station));
+        String standing = String.valueOf(session.trains().getLocomotiveNameAt(station));
 
         for (Window window : new Window[] {ui, page})
         {
-            JPopupMenu menu = AskingWindows.menuOn(ui, window, station);
+            JPopupMenu menu = MainWindow.menuOn(ui, window, station);
 
-            Mouse.choose(AskingWindows.itemOf(menu, session.getLocomotiveNameAt(station) == null ? placeHere(menu)
-                : I18n.f("autosetup.ui.menuChangeTrainAt", session.describeTile(station))));
+            Mouse.choose(Menus.item(menu, session.trains().getLocomotiveNameAt(station) == null ? placeHere(menu)
+                : I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(station))));
 
             Components.settle();
 
@@ -419,13 +424,13 @@ public class testAPageWindowsSetupMenuAsksOverIt
             StationDoors.close(opened);
         }
 
-        assertEquals(String.valueOf(session.getLocomotiveNameAt(station)), standing, "looking placed something");
+        assertEquals(String.valueOf(session.trains().getLocomotiveNameAt(station)), standing, "looking placed something");
     }
 
     // ---------------------------------------------------------------- the advanced parameters
 
     /**
-     * Unavailable While asks over Station Settings, and Cancel writes nothing.
+     * Closed While Occupied asks over Station Settings, and Cancel writes nothing.
      *
      * MUTATION: have `pressedFrom` skip setting `askingWindow`, and it hangs off the window behind.
      */
@@ -442,7 +447,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     }
 
     /**
-     * Blacklist on an empty list asks over Station Settings, and Cancel writes nothing; with no locomotives it says so over
+     * All except on an empty list asks over Station Settings, and Cancel writes nothing; with no locomotives it says so over
      * it; keeping out the station's home locomotive is warned about over it, and No writes nothing.
      *
      * MUTATION: have `pressedFrom` skip setting `askingWindow`, and they hang off the window behind.
@@ -450,14 +455,14 @@ public class testAPageWindowsSetupMenuAsksOverIt
     @Test(priority = -1)
     public void testExcludedLocomotivesAsksOverTheWindow() throws Exception
     {
-        Object was = String.valueOf(session.getPointProperty(station, "excludedLocs"));
+        Object was = String.valueOf(session.stations().getPointProperty(station, "excludedLocs"));
 
         asksOverTheSettings(station, "station.whichBlack", message -> cancel(), I18n.t("autosetup.ui.labelLocomotiveExclusions"),
             JOptionPane.PLAIN_MESSAGE, null, ok(), UIManager.getString("OptionPane.cancelButtonText"));
 
-        assertEquals(String.valueOf(session.getPointProperty(station, "excludedLocs")), was, "Cancel changed the list");
+        assertEquals(String.valueOf(session.stations().getPointProperty(station, "excludedLocs")), was, "Cancel changed the list");
 
-        AskingWindows.withOnlyTheseLocomotives(model, Collections.emptyList(), () ->
+        Railway.withOnlyTheseLocomotives(model, Collections.emptyList(), () ->
         {
             StationSettingsWindow settings = settingsFrom(page, station);
 
@@ -467,7 +472,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
                 assertTrue(answering.awaitAsked(1, PATIENCE_MS), "no locomotives said nothing");
 
-                AskingWindows.assertSaid(answering.questions().get(0), settings, I18n.t("error.noLocs"));
+                Questions.assertSaid(answering.questions().get(0), settings, I18n.t("error.noLocs"));
             }
 
             StationDoors.close(settings);
@@ -475,11 +480,11 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
         final String home = model.getLocList().get(0);
 
-        session.setHome(station, home);
+        session.trains().setHome(station, home);
 
         try
         {
-            String warned = I18n.f("autolayout.ui.confirmExcludingHome", home, session.describeTile(station));
+            String warned = I18n.f("autolayout.ui.confirmExcludingHome", home, session.stations().describeTile(station));
 
             for (Window window : new Window[] {ui, page})
             {
@@ -495,11 +500,11 @@ public class testAPageWindowsSetupMenuAsksOverIt
                 StationDoors.close(settings);
             }
 
-            assertEquals(String.valueOf(session.getPointProperty(station, "excludedLocs")), was, "No wrote the list");
+            assertEquals(String.valueOf(session.stations().getPointProperty(station, "excludedLocs")), was, "No wrote the list");
         }
         finally
         {
-            session.setHome(station, null);
+            session.trains().setHome(station, null);
         }
     }
 
@@ -519,9 +524,9 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
         for (Window window : new Window[] {ui, page})
         {
-            AskingWindows.assertAsked(press(window, track, item(I18n.t("autosetup.ui.menuSetLength")),
+            Questions.assertAsked(press(window, track, item(I18n.t("autosetup.ui.menuSetLength")),
                 message -> Answering.pressAt(2), 1).get(0), window, I18n.t("autosetup.ui.menuSetLength"),
-                AskingWindows.ANY_MESSAGE, JOptionPane.PLAIN_MESSAGE, ok(), ok(), I18n.t("autosetup.ui.optionClearLength"),
+                Questions.ANY_MESSAGE, JOptionPane.PLAIN_MESSAGE, ok(), ok(), I18n.t("autosetup.ui.optionClearLength"),
                 UIManager.getString("OptionPane.cancelButtonText"));
         }
 
@@ -576,13 +581,13 @@ public class testAPageWindowsSetupMenuAsksOverIt
     @Test(priority = 1)
     public void testTheWholeLayoutToolsAskOverTheWindow() throws Exception
     {
-        assertBulk("autolayout.ui.menuAllowEveryPath", () -> session.routesNotOpenBothWays().size());
+        assertBulk("autolayout.ui.menuAllowEveryPath", () -> session.directions().routesNotOpenBothWays().size());
 
-        assertBulk("autolayout.ui.menuClearAllTrackLengths", () -> session.tilesWithALength().size());
+        assertBulk("autolayout.ui.menuClearAllTrackLengths", () -> session.lengths().tilesWithALength().size());
 
-        session.setPointProperty(station, "maxTrainLength", 3);
+        session.stations().setPointProperty(station, "maxTrainLength", 3);
 
-        assertBulk("autolayout.ui.menuClearAllMaxTrainLengths", () -> session.tilesWithAMaxTrainLength().size());
+        assertBulk("autolayout.ui.menuClearAllMaxTrainLengths", () -> session.lengths().tilesWithAMaxTrainLength().size());
     }
 
     /**
@@ -594,8 +599,8 @@ public class testAPageWindowsSetupMenuAsksOverIt
     @Test(priority = 2)
     public void testPlaceAllAtTheirHomesAsksOverTheWindow() throws Exception
     {
-        assertNoKeeps("autolayout.ui.menuPlaceEveryTrainAtHome", session.homesToPlace().size(),
-            () -> new ArrayList<>(session.placementsAutonomyWillWrite().entrySet()));
+        assertNoKeeps("autolayout.ui.menuPlaceEveryTrainAtHome", session.trains().homesToPlace().size(),
+            () -> new ArrayList<>(session.trains().placementsAutonomyWillWrite().entrySet()));
     }
 
     /**
@@ -607,8 +612,8 @@ public class testAPageWindowsSetupMenuAsksOverIt
     @Test(priority = 3)
     public void testHomeEveryTrainAsksOverTheWindow() throws Exception
     {
-        assertNoKeeps("autolayout.ui.menuHomeEveryTrainWhereItStands", session.trainsWhereTheyStand().size(),
-            () -> new ArrayList<>(session.homesToPlace().entrySet()));
+        assertNoKeeps("autolayout.ui.menuHomeEveryTrainWhereItStands", session.lengths().trainsWhereTheyStand().size(),
+            () -> new ArrayList<>(session.trains().homesToPlace().entrySet()));
     }
 
     /**
@@ -620,12 +625,12 @@ public class testAPageWindowsSetupMenuAsksOverIt
     @Test(priority = 4)
     public void testClearAllHomesAsksOverTheWindow() throws Exception
     {
-        assertBulk("autolayout.ui.menuClearAllHomeLocomotives", () -> session.tilesWithAHome().size());
+        assertBulk("autolayout.ui.menuClearAllHomeLocomotives", () -> session.trains().tilesWithAHome().size());
     }
 
     /**
      * Clear Locomotives asks over the window; No lifts nothing and Yes lifts them.  Then, with nothing placed, Home
-     * Locomotive offers none but None.
+     * Locomotive offers no train in its list, only None and Another Locomotive... (FR-338).
      *
      * MUTATION: `dialogOwner` for `((TrainControlUI) dialogOwner).dialogParent()` in `AutonomyEditorPanel.owner`, and
      * they hang off the main window.
@@ -633,53 +638,47 @@ public class testAPageWindowsSetupMenuAsksOverIt
     @Test(priority = 5)
     public void testClearLocomotivesAsksOverTheWindow() throws Exception
     {
-        assertBulk("autolayout.ui.menuClearLocomotives", () -> session.placementsAutonomyWillWrite().size());
+        assertBulk("autolayout.ui.menuClearLocomotives", () -> session.trains().placementsAutonomyWillWrite().size());
 
         StationSettingsWindow settings = settingsFrom(page, station);
 
-        assertEquals(StationDoors.part(settings, "station.home", javax.swing.JComboBox.class).getItemCount(), 1,
-            "Home Locomotive offers a train though none is placed");
+        javax.swing.JComboBox<?> home = StationDoors.part(settings, "station.home", javax.swing.JComboBox.class);
+
+        List<Object> shown = Components.onTheEventThread(() ->
+            java.util.Arrays.<Object>asList(home.getItemCount(), home.getItemAt(0), home.getItemAt(home.getItemCount() - 1)));
+
+        assertEquals(shown, java.util.Arrays.<Object>asList(2, I18n.t("autosetup.ui.labelNone"),
+            I18n.t("autosetup.ui.trainsForAnother")), "Home Locomotive offers a train though none is placed");
 
         StationDoors.close(settings);
     }
 
     /**
-     * With no train left to offer, none placed elsewhere and none in the database, the Train tab's list offers only None.
+     * With no train left to offer, none placed elsewhere and none in the database, the message that says so hangs over
+     * the window whose menu was used, and Station Settings stays shut (OB-672).
      *
      * MUTATION: `dialogOwner` for `((TrainControlUI) dialogOwner).dialogParent()` in `AutonomyEditorPanel.owner`, and it
      * hangs off the main window.
      */
     @Test(priority = 6)
-    public void testTheTrainListOffersNoneWithNoTrain() throws Exception
+    public void testNoTrainToPlaceIsSaidOverTheWindow() throws Exception
     {
-        if (session.placementsAutonomyWillWrite().size() > 0)
+        if (session.trains().placementsAutonomyWillWrite().size() > 0)
         {
             press(ui, station, counted("autolayout.ui.menuClearLocomotives"), message -> Answering.press(YES), 1);
         }
 
-        assertTrue(Components.waitFor(() -> session.placementsAutonomyWillWrite().isEmpty(), PATIENCE_MS),
+        assertTrue(Components.waitFor(() -> session.trains().placementsAutonomyWillWrite().isEmpty(), PATIENCE_MS),
             "precondition: trains are still placed");
 
-        AskingWindows.withOnlyTheseLocomotives(model, Collections.emptyList(), () ->
+        Railway.withOnlyTheseLocomotives(model, Collections.emptyList(), () ->
         {
             for (Window window : new Window[] {ui, page})
             {
-                JPopupMenu menu = AskingWindows.menuOn(ui, window, station);
+                Questions.assertSaid(press(window, station, menu -> Menus.item(menu, placeHere(menu)),
+                    message -> Answering.press(ok()), 1).get(0), window, I18n.t("error.noLocs"));
 
-                Mouse.choose(AskingWindows.itemOf(menu, placeHere(menu)));
-
-                Components.settle();
-
-                StationSettingsWindow opened = StationDoors.showing(StationSettingsWindow.class);
-
-                assertNotNull(opened, "Station Settings' Train tab did not open");
-
-                assertSame(opened.getOwner(), window, "Station Settings' Train tab hangs off the wrong window");
-
-                assertEquals(StationDoors.part(opened, "train.train", javax.swing.JComboBox.class).getItemCount(), 1,
-                    "the list offers a train where none exists");
-
-                StationDoors.close(opened);
+                assertNull(StationDoors.showing(StationSettingsWindow.class), "Station Settings opened with no train to offer");
             }
         });
     }
@@ -687,7 +686,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     /** The empty station's row that opens the Train tab, which says Another beside Place <selected> Here. */
     private static String placeHere(JPopupMenu menu)
     {
-        return AskingWindows.hasItem(menu, I18n.t("autosetup.ui.menuPlaceHere")) ? I18n.t("autosetup.ui.menuPlaceHere")
+        return Menus.has(menu, I18n.t("autosetup.ui.menuPlaceHere")) ? I18n.t("autosetup.ui.menuPlaceHere")
             : I18n.t("autosetup.ui.menuPlaceAnotherHere");
     }
 }

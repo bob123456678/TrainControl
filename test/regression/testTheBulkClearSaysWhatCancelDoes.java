@@ -1,24 +1,18 @@
 package regression;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import support.Display;
 import support.Reflect;
-import support.Teardown;
 
 /**
  * OB-194: Bulk Tools says what it is about to clear, and what Cancel will do about it.  Since OB-223 Cancel in the
@@ -27,7 +21,7 @@ import support.Teardown;
  *
  * Asserted by asking the editor, not by reading its source: the panel is stood up over the frozen railway (never
  * `cs2_sample_layout`, OB-111).  Two claims are not about English: the warning must name every locomotive it is about
- * to lift, and it must name Cancel, asked as `I18n.t("ui.cancel")`, so it holds in all nine languages.  On the track
+ * to lift, and it must name Cancel, asked as `I18n.t("ui.cancel")`, so it holds in all ten languages.  On the track
  * diagram's own menu, where there is no Cancel, it must not name one.
  *
  * MUTATION: take `{1}` out of the message and the naming claim fails; take the Cancel sentence out and
@@ -35,14 +29,8 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testTheBulkClearSaysWhatCancelDoes
+public class testTheBulkClearSaysWhatCancelDoes extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
-    private static LayoutEditor editor;
-
     private static final String PAGE = "1 - Main";
 
     /** The warning the editor produced, read once on the event thread */
@@ -51,47 +39,17 @@ public class testTheBulkClearSaysWhatCancelDoes
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the autonomy editor and its menus need a display");
+        use(support.FrozenEditor.window("live-snapshot"),
+            "no autonomy configuration, so there is no bulk tool to open");
 
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = frozen.sessionOrFail("no autonomy configuration, so there is no bulk tool to open");
-
-        final LayoutDiagram page = frozen.pageOrFail(PAGE);
-
-        editor = buildTheEditor(page);
+        editor = frozen.render(frozen.pageOrFail(PAGE), true);
 
         final String[] said = new String[1];
 
         SwingUtilities.invokeAndWait(
-            () -> said[0] = editor.getAutonomyPanel().clearLocomotivesWarning());
+            () -> said[0] = AutonomyEditorPanel.of(editor).clearLocomotivesWarning());
 
         warning = said[0];
-    }
-
-    /** The autonomy editor on a page, built as the main window builds it. */
-    private static LayoutEditor buildTheEditor(final LayoutDiagram page) throws Exception
-    {
-        final LayoutEditor[] built = new LayoutEditor[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            built[0] = new LayoutEditor(page, 30, ui, 0);
-            built[0].render();
-            built[0].setAutonomyMode(session);
-        });
-
-        return built[0];
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        Teardown.close(sandbox, model, editor, ui);
     }
 
     /** The warning names every locomotive the clear is about to lift: a count is a number nobody can check. */
@@ -104,7 +62,7 @@ public class testTheBulkClearSaysWhatCancelDoes
 
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
-            String name = session.getLocomotiveNameAt(tile);
+            String name = session.trains().getLocomotiveNameAt(tile);
 
             if (name != null && !standing.contains(name)) standing.add(name);
         }
@@ -124,7 +82,7 @@ public class testTheBulkClearSaysWhatCancelDoes
             "the warning does not name " + unnamed + ", which the clear is about to take off the"
             + " setup. It says: " + warning);
 
-        assertTrue(warning.contains(String.valueOf(session.tilesWithALocomotive().size())),
+        assertTrue(warning.contains(String.valueOf(session.trains().tilesWithALocomotive().size())),
             "the warning does not say how many squares it is about to empty, and the menu item it"
             + " belongs to does. It says: " + warning);
     }
@@ -138,7 +96,7 @@ public class testTheBulkClearSaysWhatCancelDoes
     @Test
     public void testNoNamedLocomotiveIsSplitAcrossLinesInGerman() throws Exception
     {
-        java.util.Set<String> names = new java.util.TreeSet<>(session.placementsAutonomyWillWrite().values());
+        java.util.Set<String> names = new java.util.TreeSet<>(session.trains().placementsAutonomyWillWrite().values());
         java.util.List<String> lines = new java.util.ArrayList<>();
         String[] look = new String[1];
         java.util.Locale was = I18n.getLocale();
@@ -149,7 +107,7 @@ public class testTheBulkClearSaysWhatCancelDoes
             SwingUtilities.invokeAndWait(() ->
             {
                 javax.swing.JOptionPane pane = new javax.swing.JOptionPane(
-                    editor.getAutonomyPanel().clearLocomotivesWarning(), javax.swing.JOptionPane.WARNING_MESSAGE);
+                    AutonomyEditorPanel.of(editor).clearLocomotivesWarning(), javax.swing.JOptionPane.WARNING_MESSAGE);
                 look[0] = pane.getUI().getClass().getName();
                 for (javax.swing.JLabel line : support.Components.all(pane, javax.swing.JLabel.class,
                     l -> "OptionPane.label".equals(l.getName()))) lines.add(line.getText().replace('\u00A0', ' '));
@@ -199,7 +157,7 @@ public class testTheBulkClearSaysWhatCancelDoes
         final java.util.List<String> tips = new java.util.ArrayList<>();
 
         SwingUtilities.invokeAndWait(() -> collect(
-            editor.getAutonomyPanel().buildBulkMenuForTest(), tips));
+            AutonomyEditorPanel.of(editor).buildBulkMenuForTest(), tips));
 
         assertFalse(tips.isEmpty(),
             "the Bulk Tools menu has no items with tooltips at all, so there is nothing to compare -"
@@ -210,7 +168,7 @@ public class testTheBulkClearSaysWhatCancelDoes
         for (String tip : tips)
         {
             if (tip != null && tip.contains(I18n.t("ui.cancel"))
-                && tip.contains(String.valueOf(session.tilesWithALocomotive().size())))
+                && tip.contains(String.valueOf(session.trains().tilesWithALocomotive().size())))
             {
                 carried = true;
             }
@@ -236,27 +194,27 @@ public class testTheBulkClearSaysWhatCancelDoes
 
         for (TileKey square : session.getGraph().getTiles().keySet())
         {
-            if (measured == null) { session.setTileLength(square, 5); measured = square; }
-            else if (limited == null && session.assignMaxTrainLength(square, 40)) limited = square;
+            if (measured == null) { session.lengths().setTileLength(square, 5); measured = square; }
+            else if (limited == null && session.lengths().assignMaxTrainLength(square, 40)) limited = square;
         }
 
         session.rebuild();
 
-        assertFalse(session.tilesWithALength().isEmpty(),
+        assertFalse(session.lengths().tilesWithALength().isEmpty(),
             "precondition: no square took a length, so the track-length clear has nothing to warn about");
 
-        assertFalse(session.tilesWithAMaxTrainLength().isEmpty(),
+        assertFalse(session.lengths().tilesWithAMaxTrainLength().isEmpty(),
             "precondition: no station took a maximum, so that clear has nothing to warn about");
 
         // The set the menu item reads: the clear is gated on `placementsAutonomyWillWrite`, not on
         // `tilesWithALocomotive`, which walks every page.
-        assertFalse(session.placementsAutonomyWillWrite().isEmpty(),
+        assertFalse(session.trains().placementsAutonomyWillWrite().isEmpty(),
             "precondition: autonomy would write no placements, so that clear has nothing to warn about");
 
         final java.util.List<String> tips = new java.util.ArrayList<>();
 
         SwingUtilities.invokeAndWait(() -> collect(
-            editor.getAutonomyPanel().buildBulkMenuForTest(), tips));
+            AutonomyEditorPanel.of(editor).buildBulkMenuForTest(), tips));
 
         assertFalse(tips.isEmpty(), "the Bulk Tools menu has no items with tooltips at all");
 
@@ -285,26 +243,26 @@ public class testTheBulkClearSaysWhatCancelDoes
     @Test
     public void testTheTooltipsCountOneSquareAsOneSquare() throws Exception
     {
-        session.clearEveryTileLength();
-        session.clearEveryMaxTrainLength();
+        session.lengths().clearEveryTileLength();
+        session.lengths().clearEveryMaxTrainLength();
 
         java.util.List<TileKey> squares = new java.util.ArrayList<>(session.getGraph().getTiles().keySet());
 
-        session.setTileLength(squares.get(0), 5);
+        session.lengths().setTileLength(squares.get(0), 5);
 
         TileKey station = null;
 
         for (TileKey square : squares)
         {
-            if (station == null && session.assignMaxTrainLength(square, 40)) station = square;
+            if (station == null && session.lengths().assignMaxTrainLength(square, 40)) station = square;
         }
 
         assertNotNull(station, "precondition: no station took a maximum, so there is no station tooltip to read");
 
         session.rebuild();
 
-        assertEquals(session.tilesWithALength().size(), 1, "precondition: not exactly one measured square");
-        assertEquals(session.tilesWithAMaxTrainLength().size(), 1, "precondition: not exactly one limited station");
+        assertEquals(session.lengths().tilesWithALength().size(), 1, "precondition: not exactly one measured square");
+        assertEquals(session.lengths().tilesWithAMaxTrainLength().size(), 1, "precondition: not exactly one limited station");
 
         String oneLength = tipOf("autolayout.ui.menuClearAllTrackLengths", 1);
         String oneStation = tipOf("autolayout.ui.menuClearAllMaxTrainLengths", 1);
@@ -318,7 +276,7 @@ public class testTheBulkClearSaysWhatCancelDoes
         assertTrue(oneStation.contains(I18n.f("autosetup.ui.tipClearAllMaxTrainLengthsOne", 1)),
             "the station-maximum tooltip for one station is not the singular sentence: " + oneStation);
 
-        session.setTileLength(squares.get(1), 5);
+        session.lengths().setTileLength(squares.get(1), 5);
         session.rebuild();
 
         String twoLengths = tipOf("autolayout.ui.menuClearAllTrackLengths", 2);
@@ -326,8 +284,8 @@ public class testTheBulkClearSaysWhatCancelDoes
         assertTrue(twoLengths.contains(I18n.f("autosetup.ui.tipClearAllTrackLengths" + I18n.countForm(2), 2)),
             "the track-length tooltip for two squares is not the sentence for two: " + twoLengths);
 
-        session.clearEveryTileLength();
-        session.clearEveryMaxTrainLength();
+        session.lengths().clearEveryTileLength();
+        session.lengths().clearEveryMaxTrainLength();
     }
 
     /** The tooltip of the Bulk Tools item whose label is `key` counting `count`, as the built menu carries it. */
@@ -338,7 +296,7 @@ public class testTheBulkClearSaysWhatCancelDoes
 
         SwingUtilities.invokeAndWait(() ->
         {
-            javax.swing.JMenu bulk = editor.getAutonomyPanel().buildBulkMenuForTest();
+            javax.swing.JMenu bulk = AutonomyEditorPanel.of(editor).buildBulkMenuForTest();
 
             for (int at = 0; at < bulk.getItemCount(); at++)
             {
@@ -364,13 +322,14 @@ public class testTheBulkClearSaysWhatCancelDoes
         TileKey square = null;
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
-            if (PAGE.equals(tile.getPage()) && session.getLocomotiveNameAt(tile) != null) square = tile;
+            if (PAGE.equals(tile.getPage()) && session.trains().getLocomotiveNameAt(tile) != null) square = tile;
         }
         assertNotNull(square, "precondition: no locomotive stands on " + PAGE + " to right-click");
         final TileKey at = square;
         final javax.swing.JPopupMenu[] menu = new javax.swing.JPopupMenu[1];
         final String[] said = new String[1];
-        final java.lang.reflect.Field panel = Reflect.field(TrainControlUI.class, "autonomyTileMenus");
+        final java.lang.reflect.Field panel = Reflect.field(org.traincontrol.gui.autonomyeditor.LiveSetupMenus.class, "autonomyTileMenus");
+        final Object menus = Reflect.get(TrainControlUI.class, ui, "liveSetupMenus");
         // With no editor open, as a person meets the diagram's menu; built again straight after for the later claims.
         final LayoutEditor closing = editor;
         SwingUtilities.invokeAndWait(() -> closing.dispose());
@@ -379,7 +338,7 @@ public class testTheBulkClearSaysWhatCancelDoes
             menu[0] = ui.buildAutonomyTileMenu(at);
             try
             {
-                Object built = panel.get(ui);
+                Object built = panel.get(menus);
                 if (built != null) said[0] = ((org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel) built).clearLocomotivesWarning();
             }
             catch (IllegalAccessException failed)
@@ -387,7 +346,7 @@ public class testTheBulkClearSaysWhatCancelDoes
                 throw new RuntimeException(failed);
             }
         });
-        editor = buildTheEditor(model.getLayout(PAGE));
+        editor = frozen.render(model.getLayout(PAGE), true);
         assertNotNull(menu[0], "precondition: the track diagram offered no menu on " + at);
         assertNotNull(said[0], "precondition: the diagram's menu panel was not built");
         assertFalse(said[0].contains(I18n.t("ui.cancel")),
@@ -401,7 +360,7 @@ public class testTheBulkClearSaysWhatCancelDoes
                 if (child instanceof javax.swing.JMenu) collect((javax.swing.JMenu) child, tips);
             }
         });
-        String count = String.valueOf(session.tilesWithALocomotive().size());
+        String count = String.valueOf(session.trains().tilesWithALocomotive().size());
         boolean found = false;
         for (String tip : tips)
         {

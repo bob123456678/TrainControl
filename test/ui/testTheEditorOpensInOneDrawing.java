@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.awt.Component;
 import java.awt.Rectangle;
 import java.awt.event.ContainerAdapter;
@@ -17,8 +18,8 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.gui.LayoutGrid;
-import org.traincontrol.gui.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import support.Components;
 import support.FrozenEditor;
@@ -103,11 +104,11 @@ public class testTheEditorOpensInOneDrawing
         {
             prefs.putBoolean("autonomyEditorLengths", true);
 
-            Components.onTheEventThread(() -> { diagram.setShowAddress(true); return null; });
+            Components.run(() -> diagram.setShowAddress(true));
 
             editor[0] = opened(page, true, built);
 
-            assertTrue(Components.onTheEventThread(() -> editor[0].getAutonomyPanel().getShowLengths().isSelected()),
+            assertTrue(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor[0]).getShowLengths().isSelected()),
                 "precondition: Show Lengths is not on");
             assertFalse(Components.onTheEventThread(() -> diagram.getShowAddress()), "precondition: the addresses"
                 + " stayed on beside the lengths");
@@ -122,7 +123,7 @@ public class testTheEditorOpensInOneDrawing
             if (lengthsWere == null) prefs.remove("autonomyEditorLengths");
             else prefs.put("autonomyEditorLengths", lengthsWere);
 
-            Components.onTheEventThread(() -> { diagram.setShowAddress(addressesWere); return null; });
+            Components.run(() -> diagram.setShowAddress(addressesWere));
         }
     }
 

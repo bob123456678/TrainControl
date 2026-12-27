@@ -2,7 +2,6 @@ package org.traincontrol.util;
 
 import java.awt.Desktop;
 import java.io.BufferedInputStream;
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -24,7 +23,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.IntConsumer;
 import org.json.JSONObject;
-import org.traincontrol.marklin.file.CS2File;
 
 /**
  * Helper functions
@@ -453,8 +451,7 @@ public class Util
 
     /**
      * Writes a file without ever leaving the target truncated: the content is staged in a sibling file and moved into
-     * place only once complete (REPLACE_EXISTING, as ATOMIC_MOVE is not supported everywhere); a failed write deletes
-     * the staging file and leaves the previous contents.
+     * place only once complete; a failed write or move deletes the staging file and leaves the previous contents.
      *
      * @param target the file to end up with
      * @param body writes the content to the stream it is given; need not close it
@@ -510,7 +507,14 @@ public class Util
         // corrupt target; nothing reads it.
         try
         {
-            Files.move(staging.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            try
+            {
+                Files.move(staging.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE);
+            }
+            catch (IOException refused)
+            {
+                replaceInSteps(staging, target);
+            }
         }
         catch (IOException moveFailed)
         {
@@ -529,6 +533,76 @@ public class Util
         {
             stagingInProgress.remove(staging);
         }
+    }
+
+    /** Replaces a file whose reader shares it, which Windows refuses in one step (OB-800). */
+    private static void replaceInSteps(File staging, File target) throws IOException
+    {
+        // Not by REPLACE_EXISTING: it deletes the target, which is gone if the move then fails.  A kill midway leaves the
+        // old contents in `.part.old`.
+        boolean replaces = target.exists();
+        File old = new File(staging.getPath() + ".old");
+
+        if (replaces)
+        {
+            // Refused as before, though it could be renamed
+            if (!target.isFile() || !target.canWrite()) throw new java.nio.file.AccessDeniedException(target.getPath());
+
+            try
+            {
+                Files.move(target.toPath(), old.toPath());
+            }
+            catch (java.nio.file.FileSystemException held)
+            {
+                // The user reads this message: the file's own name only
+                throw new java.nio.file.FileSystemException(target.getPath(), null, held.getReason());
+            }
+        }
+
+        try
+        {
+            Files.move(staging.toPath(), target.toPath());
+        }
+        catch (IOException failed)
+        {
+            // Another save was first: its file stays
+            if (!target.exists())
+            {
+                if (replaces) Files.move(old.toPath(), target.toPath());
+            }
+            else if (!old.delete()) old.deleteOnExit();
+
+            throw failed;
+        }
+
+        if (replaces && !old.delete()) old.deleteOnExit();
+    }
+
+    /**
+     * The first of these files that cannot be replaced now, asked again for `waitMs` unless it is write-protected; null
+     * when all can (OB-777).  Only Windows keeps an open or write-protected file from being replaced, and there a
+     * rename to its own name fails while one is held and changes nothing, no time stamp either, while it is not.
+     */
+    public static File notReplaceable(Iterable<File> files, long waitMs)
+    {
+        final long until = System.nanoTime() + waitMs * 1_000_000;
+        for (File file : files)
+        {
+            while (File.separatorChar == '\\' && file.exists() && !(file.canWrite() && file.renameTo(file)))
+            {
+                if (!file.canWrite() || System.nanoTime() - until >= 0) return file;
+                try
+                {
+                    Thread.sleep(50);
+                }
+                catch (InterruptedException stop)
+                {
+                    Thread.currentThread().interrupt();
+                    return file;
+                }
+            }
+        }
+        return null;
     }
 
     /** The staging files of the writes under way, which a sweep leaves alone however old. */
@@ -698,32 +772,6 @@ public class Util
     }
     
     /**
-     * Fetches the latest release info from github
-     * @param repo "username/repo_name"
-     * @throws java.io.IOException 
-     */
-    public static JSONObject getLatestReleaseInfo(String repo) throws IOException, Exception
-    {
-        String apiUrl = "https://api.github.com/repos/" + repo + "/releases/latest";
-
-        StringBuilder content = new StringBuilder();
-
-        // Try-with-resources, so a bad response does not keep the connection (readLine can throw before a plain close).
-        try (BufferedReader in = CS2File.fetchURL(apiUrl))
-        {
-            String inputLine;
-
-            while ((inputLine = in.readLine()) != null)
-            {
-                content.append(inputLine);
-            }
-        }
-
-        // Parse the JSON response to get the tag_name
-        return new JSONObject(content.toString());
-    }
-    
-    /**
      * Escapes data for a CSV
      */
     public static String escapeCsv(String input)
@@ -744,8 +792,8 @@ public class Util
     }
 
     /**
-     * Names in the order a person reads them (MT-865): case aside, a run of digits by its value (ParkingTrack4 before
-     * ParkingTrack10); names that read the same fall back to plain order, so only equal names tie.
+     * Names in the order a person reads them (MT-865): by their letters (`byLetters`), a run of digits by its value
+     * (ParkingTrack4 before ParkingTrack10); names that read the same fall back to plain order, so only equal names tie.
      *
      * @param a one name
      * @param b the other
@@ -753,25 +801,27 @@ public class Util
      */
     public static int compareAsRead(String a, String b)
     {
+        String p = plain(a);
+        String q = plain(b);
         int i = 0;
         int j = 0;
 
-        while (i < a.length() && j < b.length())
+        while (i < p.length() && j < q.length())
         {
-            char x = a.charAt(i);
-            char y = b.charAt(j);
+            char x = p.charAt(i);
+            char y = q.charAt(j);
 
             if (Character.isDigit(x) && Character.isDigit(y))
             {
                 int endA = i;
                 int endB = j;
 
-                while (endA < a.length() && Character.isDigit(a.charAt(endA))) endA++;
-                while (endB < b.length() && Character.isDigit(b.charAt(endB))) endB++;
+                while (endA < p.length() && Character.isDigit(p.charAt(endA))) endA++;
+                while (endB < q.length() && Character.isDigit(q.charAt(endB))) endB++;
 
                 // Leading zeros aside, the longer run is the larger number; equal lengths compare digit by digit
-                String m = a.substring(i, endA).replaceFirst("^0+(?=.)", "");
-                String n = b.substring(j, endB).replaceFirst("^0+(?=.)", "");
+                String m = p.substring(i, endA).replaceFirst("^0+(?=.)", "");
+                String n = q.substring(j, endB).replaceFirst("^0+(?=.)", "");
 
                 int byValue = m.length() != n.length() ? m.length() - n.length() : m.compareTo(n);
 
@@ -782,15 +832,13 @@ public class Util
                 continue;
             }
 
-            int byLetter = Character.compare(Character.toLowerCase(x), Character.toLowerCase(y));
-
-            if (byLetter != 0) return byLetter;
+            if (x != y) return Character.compare(x, y);
 
             i++;
             j++;
         }
 
-        int byLength = (a.length() - i) - (b.length() - j);
+        int byLength = (p.length() - i) - (q.length() - j);
 
         return byLength != 0 ? byLength : a.compareTo(b);
     }

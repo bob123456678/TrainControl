@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
 import javax.swing.AbstractButton;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -105,6 +106,14 @@ public class testLocomotivePicker
         {
             throw new AssertionError(missing);
         }
+    }
+
+    /** Puts `value` in the picker's field `name`, standing in for what its window would set; no window here. */
+    private static void standIn(LocomotivePicker picker, String name, Object value) throws ReflectiveOperationException
+    {
+        java.lang.reflect.Field field = LocomotivePicker.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(picker, value);
     }
 
     /** A row pressed with Shift held, as a Shift-click delivers it. */
@@ -232,6 +241,41 @@ public class testLocomotivePicker
 
         assertEquals(picker.chosen(), Collections.emptyList(), "None left a train chosen");
         assertTrue(ticked(picker, "home.none"), "None is not shown chosen");
+    }
+
+    /**
+     * A single choice with nothing set and no None row opens with no row chosen and OK answering nothing (OB-599);
+     * typing in Find then chooses the first match, and a row pressed is chosen.  One with a choice opens on it.
+     *
+     * MUTATION: drop the nothing-set exception from `fill`'s move, and this fails.
+     */
+    @Test
+    public void testASingleChoiceWithNothingSetOpensWithNoRowChosen()
+    {
+        LocomotivePicker picker = on(() -> new LocomotivePicker("home", true).group(null, PLACED).laidOut());
+
+        assertEquals(picker.chosen(), Collections.emptyList(), "a row was chosen on opening with nothing set");
+        for (String name : PLACED) assertFalse(ticked(picker, "home.train." + name), name + " shows chosen");
+        assertNull(on(picker::okAnswer), "OK answered with nothing chosen");
+
+        type(picker, "en");
+
+        assertEquals(picker.chosen(), Arrays.asList("EN57-947"), "typing did not choose the first match");
+
+        type(picker, "");
+
+        assertEquals(picker.chosen(), Arrays.asList("EN57-947"), "clearing Find let go of the choice");
+
+        LocomotivePicker pressed = on(() -> new LocomotivePicker("home", true).group(null, PLACED).laidOut());
+
+        press(pressed, "home.train.ICE 3");
+
+        assertEquals(on(pressed::okAnswer), Arrays.asList("ICE 3"), "a row pressed is not OK's answer");
+
+        LocomotivePicker homed = on(() -> new LocomotivePicker("home", true).group(null, PLACED)
+            .chosen(Collections.singletonList("ICE 3")).laidOut());
+
+        assertTrue(ticked(homed, "home.train.ICE 3"), "the choice set is not chosen on opening");
     }
 
     /**
@@ -400,6 +444,75 @@ public class testLocomotivePicker
 
         assertEquals(sent, Arrays.asList(on(() -> Components.named(picker, "home.use.ICE 3", javax.swing.JButton.class)),
             on(() -> Components.named(picker, "home.find", JTextField.class))), "where Tab and Shift+Tab send the keyboard");
+    }
+
+    /**
+     * While OK is gray, Tab from the list goes to Cancel, not to the OK that does nothing; once a row is chosen, to OK.
+     *
+     * MUTATION: have the rows' Tab go to `afterTheList` whether or not it is enabled, and this fails.
+     */
+    @Test
+    public void testTabFromTheListSkipsAGrayOk() throws Exception
+    {
+        LocomotivePicker picker = on(() -> new LocomotivePicker("train.another", true).group(null, PLACED).laidOut());
+        JButton ok = on(() -> new JButton("OK"));
+        JButton cancel = on(() -> new JButton("Cancel"));
+        List<java.awt.Component> sent = new ArrayList<>();
+        standIn(picker, "ok", ok);
+        standIn(picker, "cancel", cancel);
+        standIn(picker, "afterTheList", ok);
+        standIn(picker, "focus", (java.util.function.Consumer<java.awt.Component>) sent::add);
+        // Gray, as `ask` opens it with nothing chosen
+        on(() ->
+        {
+            ok.setEnabled(false);
+            return null;
+        });
+        AbstractButton row = row(picker, "train.another.train.EN57-947");
+
+        key(row, "picker.TAB");
+        press(picker, "train.another.train.EN57-947");
+
+        assertTrue(on(ok::isEnabled), "precondition: OK stays gray with a row chosen");
+
+        key(row, "picker.TAB");
+
+        assertEquals(sent, Arrays.asList(cancel, ok), "where Tab sends the keyboard, OK gray then lit");
+    }
+
+    /**
+     * Only spaces in Find choose nothing in a single choice with nothing set, so OK stays gray (OB-599).
+     *
+     * MUTATION: drop `trim()` from `fill`'s nothing-set exception, and this fails.
+     */
+    @Test
+    public void testOnlySpacesInFindChooseNothing() throws Exception
+    {
+        LocomotivePicker picker = on(() -> new LocomotivePicker("train.another", true).group(null, PLACED).laidOut());
+        JButton ok = on(() -> new JButton("OK"));
+        standIn(picker, "ok", ok);
+        type(picker, "  ");
+
+        assertEquals(shown(picker), PLACED, "precondition: only spaces in Find hid a row");
+        assertEquals(picker.chosen(), Collections.emptyList(), "only spaces in Find chose a row");
+        assertFalse(on(ok::isEnabled), "only spaces in Find lit OK");
+    }
+
+    /**
+     * A train named like HTML has its name in its row, not drawn as HTML (OB-651).
+     *
+     * MUTATION: in `row`, leave out `UiStyle.plain`, and this fails.
+     */
+    @Test
+    public void testANameThatLooksLikeHtmlIsShownAsItIs()
+    {
+        for (boolean single : new boolean[] {true, false})
+        {
+            javax.swing.AbstractButton row = on(() -> support.Components.inside(new LocomotivePicker("x", single)
+                .group("Here", Arrays.asList("<html><i>Big")).laidOut(), javax.swing.AbstractButton.class,
+                each -> each.getText().contains("Big")));
+            assertNull(row.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey), "drawn as HTML: " + row);
+        }
     }
 
     /**
@@ -588,7 +701,7 @@ public class testLocomotivePicker
             narrow.fitTitle(title);
             return null;
         });
-        int need = on(() -> narrow.getFontMetrics(org.traincontrol.gui.widgets.UiStyle.TEXT_FONT).stringWidth(title) + 110);
+        int need = on(() -> narrow.getFontMetrics(org.traincontrol.gui.util.UiStyle.TEXT_FONT).stringWidth(title) + 110);
         assertTrue(need > before, "precondition: the picker is already as wide as the title");
         assertEquals(on(() -> narrow.getPreferredSize().width), Integer.valueOf(need), "the picker is not as wide as its title");
 

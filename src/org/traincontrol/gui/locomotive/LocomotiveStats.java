@@ -14,33 +14,36 @@ import java.util.Map.Entry;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import javax.swing.RowFilter;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.Preference;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.util.Preference;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
+import org.traincontrol.gui.util.UiStyle;
+import javax.swing.JComponent;
 
 /**
  *
  */
 public class LocomotiveStats extends javax.swing.JPanel
 {
-    TrainControlUI tcui;
+    UsageChart.Main tcui;
     
     /**
      * Creates new form LocomotiveStats
      */
-    public LocomotiveStats(TrainControlUI tcui)
+    public LocomotiveStats(UsageChart.Main tcui)
     {
         initComponents();
         this.tcui = tcui;
         
         statsTable.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
+        UiStyle.plain((JComponent) statsTable.getDefaultRenderer(Object.class));
         
         refresh();
     }
@@ -184,6 +187,7 @@ public class LocomotiveStats extends javax.swing.JPanel
 
                 this.statsTable.setModel(tableModel);
                 this.statsTable.setAutoCreateRowSorter(true);
+                filterTable();
                 
                 // Widen locomotive name column
                 TableColumn locCol = statsTable.getColumnModel().getColumn(0);
@@ -450,7 +454,7 @@ public class LocomotiveStats extends javax.swing.JPanel
                     try
                     {
                         Files.write(Paths.get(f.getPath()), data.trim().getBytes(StandardCharsets.UTF_8));
-                        TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, f.getParent());
+                        Preference.node().put(Preference.LAST_USED_FOLDER.key, f.getParent());
                         break;
                     }
                     catch (IOException e)
@@ -491,6 +495,7 @@ public class LocomotiveStats extends javax.swing.JPanel
         javax.swing.SwingUtilities.invokeAndWait(() ->
         {
             JFileChooser fc = new QuickFileChooser(Preference.LAST_USED_FOLDER.text());
+            fc.addChoosableFileFilter(new FileNameExtensionFilter(I18n.t("ui.csvFile"), "csv"));
             fc.setSelectedFile(new File("TC_locstats_" + new SimpleDateFormat("yyyyMMdd_HHmmss").format(System.currentTimeMillis()) + ".csv"));
 
             if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) chosen[0] = fc.getSelectedFile();

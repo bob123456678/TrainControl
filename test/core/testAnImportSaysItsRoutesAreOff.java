@@ -1,6 +1,7 @@
 package core;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.logging.Handler;
@@ -14,12 +15,18 @@ import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.base.Accessory;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.MarklinControlStation;
+import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.LayoutSandbox;
+import support.LogTap;
+import support.Settle;
+import support.TestStation;
 
 /**
  * An import of routes says that they arrive with their automatic firing off, and how to turn it on.  Every route read
@@ -36,7 +43,7 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
  */
 public class testAnImportSaysItsRoutesAreOff
 {
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
 
     private static final List<String> logged = Collections.synchronizedList(new ArrayList<>());
@@ -52,11 +59,11 @@ public class testAnImportSaysItsRoutesAreOff
         }
 
         // BEFORE the model: `init` reads the machine-global layout preference (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
 
-        tap = support.LogTap.everyMessageInto(logged);
+        tap = LogTap.everyMessageInto(logged);
 
         Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
     }
@@ -80,27 +87,11 @@ public class testAnImportSaysItsRoutesAreOff
     @Test
     public void testAnImportSaysTheRoutesArriveOff() throws Exception
     {
-        JSONArray routes = new JSONArray();
-
-        for (int i = 0; i < 2; i++)
-        {
-            List<RouteCommand> commands = new ArrayList<>();
-            commands.add(RouteCommand.RouteCommandAccessory(293 + i, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, true));
-
-            MarklinRoute fixture = new MarklinRoute(model, "REG-B3 probe " + i, 9830 + i, commands, 8870 + i,
-                MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
-
-            JSONObject saved = fixture.toJSON();
-
-            // THE FIRST ONE WAS SAVED ARMED, as a 2.8.1 backup of a working railway holds it.
-            saved.put("auto", i == 0);
-
-            routes.put(saved);
-        }
-
         logged.clear();
 
-        int added = model.importRoutes(new JSONObject().put("routes", routes).toString());
+        // The first one saved armed, as a 2.8.1 backup of a working railway holds it
+        int added = model.importRoutes(fileOf(armed(route("REG-B3 probe 0", 9830, 293, 8870)),
+            route("REG-B3 probe 1", 9831, 294, 8871)));
 
         assertEquals(added, 2, "precondition: the file's two routes were not both imported");
 
@@ -128,24 +119,8 @@ public class testAnImportSaysItsRoutesAreOff
     @Test(dependsOnMethods = "testAnImportSaysTheRoutesArriveOff")
     public void testAnImportArmsWhatWasSavedArmedWhenAsked() throws Exception
     {
-        JSONArray routes = new JSONArray();
-
-        for (int i = 0; i < 2; i++)
-        {
-            List<RouteCommand> commands = new ArrayList<>();
-            commands.add(RouteCommand.RouteCommandAccessory(303 + i, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, true));
-
-            MarklinRoute fixture = new MarklinRoute(model, "REG2-C7 probe " + i, 9840 + i, commands, 8880 + i,
-                MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
-
-            JSONObject saved = fixture.toJSON();
-
-            saved.put("auto", i == 0);
-
-            routes.put(saved);
-        }
-
-        String file = new JSONObject().put("routes", routes).toString();
+        String file = fileOf(armed(route("REG2-C7 probe 0", 9840, 303, 8880)),
+            route("REG2-C7 probe 1", 9841, 304, 8881));
 
         assertEquals(model.routesSavedArmed(file), Collections.singletonList("REG2-C7 probe 0"), "the routes the file"
             + " saved armed are not the one it saved armed");
@@ -163,12 +138,7 @@ public class testAnImportSaysItsRoutesAreOff
             + " the file saved with it off");
 
         // AND IT IS WATCHING ITS SENSOR, as a route armed by hand is - the monitor says so when it starts.
-        long until = System.currentTimeMillis() + 3000;
-
-        while (!logged.contains(I18n.f("route.running", "REG2-C7 probe 0")) && System.currentTimeMillis() < until)
-        {
-            Thread.sleep(50);
-        }
+        Settle.until(() -> logged.contains(I18n.f("route.running", "REG2-C7 probe 0")), 3000);
 
         assertTrue(logged.contains(I18n.f("route.running", "REG2-C7 probe 0")), "the route turned back on is not"
             + " watching its sensor.  Logged: " + logged);
@@ -181,6 +151,50 @@ public class testAnImportSaysItsRoutesAreOff
     }
 
     /**
+     * An import keeps autonomy's choice of routes to activate for each route that comes back under its id and name, so
+     * the next start leaves it on; one that is gone, or whose number another route took, is out of it (OB-807).
+     *
+     * MUTATION: take `restoreRouteActivation` out of `importRoutes`, or restore whatever holds the id, and this fails.
+     */
+    @Test
+    public void testAnImportKeepsTheRoutesAutonomyActivates() throws Exception
+    {
+        JSONObject stays = armed(route("OB-807 stays", 9870, 305, 8882));
+        JSONObject unchosen = armed(route("OB-807 not chosen", 9873, 308, 8885));
+
+        assertEquals(model.importRoutes(fileOf(stays, armed(route("OB-807 renumbered", 9871, 306, 8883)),
+            armed(route("OB-807 goes", 9872, 307, 8884)), unchosen), true), 4, "precondition: four routes to replace");
+
+        Layout layout = model.getAutoLayout();
+        boolean activates = layout.isActivateRoutes();
+
+        try
+        {
+            layout.setActivateRoutes(true);
+            layout.setActivateRouteIDs(Arrays.asList(9870, 9871, 9872));
+
+            assertEquals(model.importRoutes(fileOf(stays, armed(route("OB-807 another", 9871, 306, 8883)), unchosen),
+                true), 3, "precondition: the file's three routes were not all imported");
+
+            assertEquals(layout.getActivateRouteIDs(), Collections.singletonList(9870), "after an import, the routes"
+                + " autonomy activates are not the chosen ones that came back under their id and name");
+
+            // What a start of autonomy does to every route
+            model.applyAutonomyRouteActivations();
+
+            assertTrue(model.getRoute("OB-807 stays").isEnabled(), "the start after an import switched off a route"
+                + " chosen for autonomy, though the import brought it back and was told to turn it on");
+            assertFalse(model.getRoute("OB-807 not chosen").isEnabled(), "a route not chosen for autonomy stayed on");
+        }
+        finally
+        {
+            layout.setActivateRoutes(activates);
+            layout.setActivateRouteIDs(new ArrayList<>());
+            for (MarklinRoute r : model.getRoutes()) r.disable();
+        }
+    }
+
+    /**
      * A routes file that names one route twice is refused whole, before anything is deleted (OB-253): a hand-edited or
      * merged file lost the second of two routes sharing an id or a name, and every route it replaced was already gone.
      *
@@ -189,37 +203,17 @@ public class testAnImportSaysItsRoutesAreOff
     @Test
     public void testAFileThatNamesARouteTwiceIsRefusedWhole() throws Exception
     {
-        JSONArray kept = new JSONArray();
+        assertEquals(model.importRoutes(fileOf(route("OB-253 kept 0", 9840, 295, 0),
+            route("OB-253 kept 1", 9841, 296, 0))), 2, "precondition: the two routes to keep were not imported");
 
-        for (int i = 0; i < 2; i++)
-        {
-            List<RouteCommand> commands = new ArrayList<>();
-            commands.add(RouteCommand.RouteCommandAccessory(295 + i, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, true));
-
-            kept.put(new MarklinRoute(model, "OB-253 kept " + i, 9840 + i, commands, 0,
-                MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null).toJSON());
-        }
-
-        assertEquals(model.importRoutes(new JSONObject().put("routes", kept).toString()), 2, "precondition: the two"
-            + " routes to keep were not imported");
-
-        JSONArray twice = new JSONArray();
-
-        for (int i = 0; i < 2; i++)
-        {
-            List<RouteCommand> commands = new ArrayList<>();
-            commands.add(RouteCommand.RouteCommandAccessory(297 + i, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, true));
-
-            // ONE NAME, two ids - a file merged by hand from two exports
-            twice.put(new MarklinRoute(model, "OB-253 twice", 9850 + i, commands, 0,
-                MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null).toJSON());
-        }
+        // ONE NAME, two ids: a file merged by hand from two exports
+        String twice = fileOf(route("OB-253 twice", 9850, 297, 0), route("OB-253 twice", 9851, 298, 0));
 
         boolean refused = false;
 
         try
         {
-            model.importRoutes(new JSONObject().put("routes", twice).toString());
+            model.importRoutes(twice);
         }
         catch (RuntimeException expected)
         {
@@ -242,36 +236,44 @@ public class testAnImportSaysItsRoutesAreOff
     @Test
     public void testTheRefusalSaysWhatRepeats() throws Exception
     {
-        assertEquals(refusalOf(route("C2 one", 9860), route("C2 one", 9861)),
+        assertEquals(refusalOf(route("C2 one", 9860, 299, 0), route("C2 one", 9861, 299, 0)),
             I18n.f("route.errorImportNamesARouteTwice", "C2 one"), "two routes named one way, numbered two ways");
 
-        assertEquals(refusalOf(route("C2 first", 9862), route("C2 second", 9862)),
+        assertEquals(refusalOf(route("C2 first", 9862, 299, 0), route("C2 second", 9862, 299, 0)),
             I18n.f("route.errorImportNumbersARouteTwice", "9862"), "two routes numbered one way, named two ways");
 
-        assertEquals(refusalOf(route("", 9863), route("  ", 9864)),
+        assertEquals(refusalOf(route("", 9863, 299, 0), route("  ", 9864, 299, 0)),
             I18n.t("route.errorImportTwoRoutesWithNoName"), "two routes with no name");
     }
 
-    /** A route as an export writes it. */
-    private static JSONObject route(String name, int id) throws Exception
+    /** A route as an export writes it, turning one accessory, its sensor 0 for none. */
+    private static JSONObject route(String name, int id, int address, int sensor) throws Exception
     {
         List<RouteCommand> commands = new ArrayList<>();
-        commands.add(RouteCommand.RouteCommandAccessory(299, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, true));
+        commands.add(RouteCommand.RouteCommandAccessory(address, Accessory.accessoryDecoderType.MM2, true));
 
-        return new MarklinRoute(model, name, id, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null)
-            .toJSON();
+        return new MarklinRoute(model, name, id, commands, sensor, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false,
+            null).toJSON().put("auto", false);
+    }
+
+    /** The same route, saved with its automatic firing on. */
+    private static JSONObject armed(JSONObject route) throws Exception
+    {
+        return route.put("auto", true);
+    }
+
+    /** A routes file holding these. */
+    private static String fileOf(JSONObject... routes) throws Exception
+    {
+        return new JSONObject().put("routes", new JSONArray(Arrays.asList(routes))).toString();
     }
 
     /** What the import says when it refuses a file of these routes, or null where it imports it. */
-    private static String refusalOf(JSONObject... routes)
+    private static String refusalOf(JSONObject... routes) throws Exception
     {
-        JSONArray file = new JSONArray();
-
-        for (JSONObject route : routes) file.put(route);
-
         try
         {
-            model.importRoutes(new JSONObject().put("routes", file).toString());
+            model.importRoutes(fileOf(routes));
 
             return null;
         }

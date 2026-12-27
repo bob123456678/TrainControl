@@ -1,6 +1,5 @@
 package regression;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -187,13 +186,13 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
         Turn turn = aJourneyEndingInATurn();
 
         // NOTHING RECORDED, which is the ordinary state of a square no capture has ever run over.
-        session.setFacing(turn.square, null);
+        session.trains().setFacing(turn.square, null);
 
         drive(turn);
 
         drain();
 
-        assertEquals(session.getFacing(turn.square), turn.arrival,
+        assertEquals(session.trains().getFacing(turn.square), turn.arrival,
             "the railway turned " + turn.train.getName() + " round at " + turn.plain.getName()
             + " and the setup was told nothing. `flipFacing` returns null when the square has no"
             + " recorded facing to flip, and the drain forgot the turn anyway - so the physical train"
@@ -218,16 +217,16 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
         Turn turn = aJourneyEndingInATurn();
 
         // ALREADY THE POST-TURN SIDE, left behind by whoever stood here last (the systematic case at a terminus).
-        session.setFacing(turn.square, turn.arrival);
+        session.trains().setFacing(turn.square, turn.arrival);
 
         drive(turn);
 
         drain();
 
-        assertEquals(session.getFacing(turn.square), turn.arrival,
+        assertEquals(session.trains().getFacing(turn.square), turn.arrival,
             "the setup's stale facing was flipped rather than the truth written, so the turn was"
             + " recorded backwards: " + turn.plain.getName() + " now reads "
-            + session.getFacing(turn.square) + " where the train that turned there faces "
+            + session.trains().getFacing(turn.square) + " where the train that turned there faces "
             + turn.arrival + ". The stored facing is stale at exactly this moment - behaviour.md 6a"
             + " says so as a rule - and flipping a stale record answers about the previous occupant"
             + " (REV9-A1 case 2)");
@@ -244,23 +243,23 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
     @Test
     public void testATurnThatCouldNotBeWrittenIsNotForgotten() throws Exception
     {
-        Map<String, String> owed = layout.takeReversalsOnArrival();
+        Map<String, String> owed = layout.journeys().takeReversalsOnArrival();
 
         try
         {
-            layout.restoreReversalsOnArrival(java.util.Collections.singletonMap(
+            layout.journeys().restoreReversalsOnArrival(java.util.Collections.singletonMap(
                 "OB190 nobody", "OB190 no such point"));
 
             drain();
 
-            assertTrue(layout.takeReversalsOnArrival().containsKey("OB190 nobody"),
+            assertTrue(layout.journeys().takeReversalsOnArrival().containsKey("OB190 nobody"),
                 "a turn the drain could not write was forgotten anyway, so the railway's own record"
                 + " of a reversal it performed on purpose is destroyed by the first refresh that"
                 + " cannot apply it - and being gone, no later refresh can heal it either (REV9-A1)");
         }
         finally
         {
-            layout.restoreReversalsOnArrival(owed);
+            layout.journeys().restoreReversalsOnArrival(owed);
         }
     }
 
@@ -275,7 +274,7 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
     {
         Turn turn = aJourneyEndingInATurn();
 
-        session.setFacing(turn.square, null);
+        session.trains().setFacing(turn.square, null);
 
         drive(turn);
 
@@ -285,7 +284,7 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
 
         drain();
 
-        assertTrue(layout.takeReversalsOnArrival().isEmpty(),
+        assertTrue(layout.journeys().takeReversalsOnArrival().isEmpty(),
             "the railway still owes a turn at a square the operator has just taken the train off, so"
             + " the next refresh writes the old arrival's side over their placement (REV9-A1)");
     }
@@ -314,20 +313,20 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
 
             // THE PLAIN COPY OF A SQUARE TRAINS MAY TURN AT.  `mayReverseAt` asks about the PLACE
             // rather than the copy, which is the only way to recognize one from the runtime.
-            if (!layout.mayReverseAt(plain)) { count(why, "no turning sibling"); continue; }
+            if (!layout.journeys().mayReverseAt(plain)) { count(why, "no turning sibling"); continue; }
 
             TileKey square = session.getStationIndex().squareOf(plain.getName());
 
             if (square == null) { count(why, "no square"); continue; }
 
-            Map<String, Side> copies = session.facingsFor(square);
+            Map<String, Side> copies = session.stations().facingsFor(square);
 
             // EXACTLY TWO FACINGS, so "the other one" means something, which `flipFacing` needs before it writes at
             // all.  Not two COPIES: a may-reverse square with two arrival sides builds to FOUR Points here, holding two
             // facings.
-            if (session.facingChoices(square).size() != 2)
+            if (session.trains().facingChoices(square).size() != 2)
             {
-                count(why, "facings=" + session.facingChoices(square).size());
+                count(why, "facings=" + session.trains().facingChoices(square).size());
                 continue;
             }
 
@@ -337,13 +336,13 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
 
                 if (!start.isDestination()) { count(why, "start not a destination"); continue; }
 
-                if (session.sameSquare(start.getName(), plain.getName())) continue;
+                if (session.stations().sameSquare(start.getName(), plain.getName())) continue;
 
                 List<Edge> path = layout.bfs(start, plain, null);
 
                 if (path == null || path.isEmpty()) { count(why, "no route"); continue; }
 
-                String side = layout.entrySideOf(path.get(path.size() - 1), plain);
+                String side = layout.standingTrains().entrySideOf(path.get(path.size() - 1), plain);
 
                 if (side == null) { count(why, "no entry side"); continue; }
 
@@ -403,7 +402,7 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
             @Override
             public Boolean call() throws Exception
             {
-                return layout.executePath(turn.path, turn.train, 30, null, TURN_IT_ROUND);
+                return layout.journeys().executePath(turn.path, turn.train, 30, null, TURN_IT_ROUND);
             }
         });
 
@@ -432,7 +431,7 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
     /** The copy of the journey's square the train stands on, or null. */
     private static Point standingOn(Turn turn)
     {
-        for (Map.Entry<String, Side> copy : session.facingsFor(turn.square).entrySet())
+        for (Map.Entry<String, Side> copy : session.stations().facingsFor(turn.square).entrySet())
         {
             Point point = layout.getPoint(copy.getKey());
 
@@ -460,7 +459,7 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
     {
         Point standing = null;
 
-        for (Map.Entry<String, Side> copy : session.facingsFor(turn.square).entrySet())
+        for (Map.Entry<String, Side> copy : session.stations().facingsFor(turn.square).entrySet())
         {
             Point point = layout.getPoint(copy.getKey());
 
@@ -471,10 +470,10 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
 
         assertNotNull(standing, "the train is on no copy of " + turn.square + " at all");
 
-        assertEquals(session.facingsFor(turn.square).get(standing.getName()), turn.arrival,
+        assertEquals(session.stations().facingsFor(turn.square).get(standing.getName()), turn.arrival,
             "the setup was corrected and the running layout was not: " + turn.train.getName()
             + " is standing on " + standing.getName() + ", which faces "
-            + session.facingsFor(turn.square).get(standing.getName()) + " and leaves the way the"
+            + session.stations().facingsFor(turn.square).get(standing.getName()) + " and leaves the way the"
             + " train came in - so the next dispatch is offered paths for the heading it no longer"
             + " has. Which copy a train is on IS its direction");
 

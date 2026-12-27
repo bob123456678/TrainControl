@@ -1,6 +1,7 @@
 package core;
 
 import java.io.File;
+import org.traincontrol.gui.app.BackupAction;
 import java.io.IOException;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
@@ -14,6 +15,7 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.util.Util;
+import support.Components;
 
 /**
  * Tests Util.writeAtomically - the guarantee that a failed write cannot destroy what was there before.
@@ -67,9 +69,9 @@ public class testAtomicWrite
      * A wrapper that throws in its constructor does not leak the stream underneath it.  `restoreState` opened the
      * database as `new ObjectInputStream(new FileInputStream(file))` in one try-with-resources; the constructor THROWS
      * on a corrupt header, so nothing is closed and the `FileInputStream` stays open.  Then the
-     * keep-aside-and-write-fresh recovery fails, because `writeAtomically` ends with `Files.move(REPLACE_EXISTING)` and
-     * Windows will not replace a file somebody holds open: the corrupt file stays, and each run adds another copy to
-     * `tc_backup`.
+     * keep-aside-and-write-fresh recovery fails, because `writeAtomically` ends by moving a file over this one, and
+     * Windows will not replace a file a `FileInputStream` holds open: the corrupt file stays, and each run adds another
+     * copy to `tc_backup`.
      *
      * Tested directly (a wrapper that throws mid-construction, then the same `writeAtomically`) rather than through
      * `restoreState`, which would need a corrupt `LocDB.data` in the operator's own working directory.
@@ -117,7 +119,7 @@ public class testAtomicWrite
             assertEquals(new String(java.nio.file.Files.readAllBytes(target.toPath()), "UTF-8"),
                 "recovered",
                 "the file could not be replaced after a failed read.  That is the leaked handle: the "
-                + "keep-aside-and-write-fresh recovery ends in Files.move(REPLACE_EXISTING), Windows "
+                + "keep-aside-and-write-fresh recovery ends in a move over the file, Windows "
                 + "will not replace a file somebody has open, and the session's database changes are "
                 + "lost with one log line while the corrupt file stays put for the next run (AC3-B1)");
 
@@ -355,6 +357,219 @@ public class testAtomicWrite
 
         assertEquals(entriesOf(zip), Arrays.asList("state.dat"), "the file that could not be read is in the archive"
             + " as an empty entry, which a restore writes over the real file");
+    }
+
+    /**
+     * The file another program holds is named, after the wait, and nothing about it is changed by the asking (OB-777); one
+     * that is free or missing is not, and one let go meanwhile is not.  Only Windows keeps a file so.
+     *
+     * MUTATION: leave `renameTo` out of `Util.notReplaceable`, and a held file is free; ask once, and the one let go is
+     * named; open the file sharing nothing instead, and one whose reader lets others replace it is named.
+     */
+    @Test
+    public void testAHeldFileIsNamedAndNotTouched() throws Exception
+    {
+        File free = new File(dir.toFile(), "free.json"), missing = new File(dir.toFile(), "missing.json");
+        Files.write(free.toPath(), "{}".getBytes(StandardCharsets.UTF_8));
+        List<File> files = Arrays.asList(missing, free, target);
+        Object written = Files.getLastModifiedTime(target.toPath());
+        boolean windows = System.getProperty("os.name", "").startsWith("Windows");
+
+        assertNull(Util.notReplaceable(files, 0), "a free file is held");
+
+        for (String mode : new String[] {"r", "rw"})
+        {
+            try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(target, mode))
+            {
+                long asked = System.nanoTime();
+                File named = Util.notReplaceable(files, 300);
+                long took = (System.nanoTime() - asked) / 1_000_000;
+
+                assertEquals(named, windows ? target : null, "the held file");
+                assertTrue(!windows || took >= 300 && took < 2000, "the answer took " + took + " ms");
+            }
+        }
+
+        // A channel's reader lets others replace the file, and the write goes past it
+        try (java.nio.channels.FileChannel reader = java.nio.channels.FileChannel.open(target.toPath(),
+            java.nio.file.StandardOpenOption.READ))
+        {
+            assertNull(Util.notReplaceable(files, 0), "a file its reader lets others replace");
+        }
+
+        java.io.FileInputStream brief = new java.io.FileInputStream(target);
+        Thread asker = Thread.currentThread();
+        Thread letsGo = new Thread(() ->
+        {
+            try
+            {
+                // Once the question is waiting
+                Components.waitFor(() -> Arrays.toString(asker.getStackTrace()).contains("notReplaceable")
+                    && asker.getState() == Thread.State.TIMED_WAITING, 5000);
+                brief.close();
+            }
+            catch (Exception e)
+            {
+                throw new IllegalStateException(e);
+            }
+        });
+        letsGo.start();
+        assertNull(Util.notReplaceable(files, 10000), "a file let go within the wait is held");
+        letsGo.join();
+
+        assertEquals(contents(), BEFORE, "asking changed the file");
+        assertEquals(Files.getLastModifiedTime(target.toPath()), written, "asking touched the file");
+        assertEquals(dir.toFile().list().length, 2, "asking left a file behind");
+    }
+
+    /**
+     * A move into place that fails leaves the old file, tells the caller and leaves nothing beside it (OB-800).  Staged
+     * by a reader of the staging file, as a virus scanner is, which only Windows minds.
+     *
+     * MUTATION: move with REPLACE_EXISTING in `Util.writeAtomically`, or leave out the move back in
+     * `Util.replaceInSteps`, and the old file is gone.
+     */
+    @Test
+    public void testAFailedMoveLeavesTheOldFile() throws Exception
+    {
+        if (!System.getProperty("os.name", "").startsWith("Windows")) return;
+
+        java.io.FileInputStream[] scanner = new java.io.FileInputStream[1];
+
+        try
+        {
+            Util.writeAtomically(target, out ->
+            {
+                out.write("new".getBytes(StandardCharsets.UTF_8));
+                scanner[0] = new java.io.FileInputStream(dir.toFile().listFiles((at, name) -> name.endsWith(".part"))[0]);
+            });
+            fail("the refused move was not reported");
+        }
+        catch (IOException expected)
+        {
+        }
+        finally
+        {
+            scanner[0].close();
+        }
+
+        assertTrue(target.exists(), "the save that failed deleted the file it was to replace");
+        assertEquals(contents(), BEFORE, "the old file");
+        assertFalse(Arrays.toString(dir.toFile().list()).contains(".old"), "the old file was left under another name");
+    }
+
+    /**
+     * A file open in a reader that lets others replace it (another Java program, a browser) is saved, with nothing left
+     * beside it; a write-protected one is refused, open or not, and the message names the file alone (OB-800).
+     *
+     * MUTATION: drop the call of `Util.replaceInSteps`, and the open file is not saved; its `canWrite`, and the
+     * write-protected one is replaced; its `held` catch, and the message names a `.part.old` file.
+     */
+    @Test
+    public void testAFileItsReaderLetsGoIsSavedAndAProtectedOneIsNot() throws Exception
+    {
+        try (java.nio.channels.FileChannel reader = java.nio.channels.FileChannel.open(target.toPath(),
+            java.nio.file.StandardOpenOption.READ))
+        {
+            Util.writeAtomically(target, out -> out.write("new".getBytes(StandardCharsets.UTF_8)));
+        }
+
+        assertEquals(contents(), "new", "the save past a sharing reader");
+        assertEquals(dir.toFile().list(), new String[] {target.getName()}, "what the save left");
+
+        if (!System.getProperty("os.name", "").startsWith("Windows")) return;
+
+        assertTrue(target.setWritable(false), "precondition: the file could not be made read-only");
+
+        try
+        {
+            assertEquals(whyNotSaved(target), target.getPath(), "the refusal of a write-protected file");
+        }
+        finally
+        {
+            target.setWritable(true);
+        }
+
+        try (java.io.FileInputStream held = new java.io.FileInputStream(target))
+        {
+            String said = whyNotSaved(target);
+            assertTrue(said.startsWith(target.getPath() + ": ") && !said.contains(".part"), said);
+        }
+
+        assertEquals(contents(), "new", "a refused save changed the file");
+    }
+
+    /** What the refused save of this file says. */
+    private static String whyNotSaved(File file)
+    {
+        try
+        {
+            Util.writeAtomically(file, out -> out.write("refused".getBytes(StandardCharsets.UTF_8)));
+        }
+        catch (IOException refused)
+        {
+            return refused.getMessage();
+        }
+
+        throw new AssertionError("the save was not refused");
+    }
+
+    /**
+     * On a network folder a save past a reader that shares the file reaches it, where the file used to vanish when the
+     * reader closed (OB-800).  Skipped where this computer's own share does not answer.
+     *
+     * MUTATION: move with REPLACE_EXISTING in `Util.writeAtomically`, and the file is gone.
+     */
+    @Test
+    public void testASaveOnANetworkFolderKeepsTheFile() throws Exception
+    {
+        File share = new File("\\\\localhost\\" + target.getAbsolutePath().replaceFirst(":", "\\$"));
+
+        if (File.separatorChar != '\\' || !share.isFile())
+        {
+            throw new org.testng.SkipException("no network path to " + target + " here: not tested");
+        }
+
+        IOException refused = null;
+
+        try (java.nio.channels.FileChannel reader = java.nio.channels.FileChannel.open(share.toPath(),
+            java.nio.file.StandardOpenOption.READ))
+        {
+            Util.writeAtomically(share, out -> out.write("new".getBytes(StandardCharsets.UTF_8)));
+        }
+        catch (IOException e)
+        {
+            refused = e;
+        }
+
+        assertTrue(target.exists(), "the save deleted the file: " + refused);
+        assertNull(refused, "the save past a sharing reader");
+        assertEquals(contents(), "new", "the saved file");
+        assertEquals(dir.toFile().list(), new String[] {target.getName()}, "what the save left");
+    }
+
+    /**
+     * A write-protected file is named at once, as waiting does not cure it (OB-777).
+     *
+     * MUTATION: leave `canWrite` out of the `while` of `Util.notReplaceable`, and it is free.
+     */
+    @Test
+    public void testAReadOnlyFileIsNamedAtOnce() throws Exception
+    {
+        if (!System.getProperty("os.name", "").startsWith("Windows")) return;
+
+        assertTrue(target.setWritable(false), "precondition: the file could not be made read-only");
+
+        try
+        {
+            long asked = System.nanoTime();
+            assertEquals(Util.notReplaceable(Arrays.asList(target), 10000), target, "a read-only file");
+            assertTrue((System.nanoTime() - asked) / 1_000_000 < 5000, "a read-only file was waited for");
+        }
+        finally
+        {
+            target.setWritable(true);
+        }
     }
 
     /**
@@ -618,7 +833,7 @@ public class testAtomicWrite
         Files.write(setup.toPath(), "{\"the setup\": \"now\"}".getBytes(StandardCharsets.UTF_8));
         Files.write(new File(yard, "config/gleisbild.cs2").toPath(), "index now".getBytes(StandardCharsets.UTF_8));
 
-        Class<?> archiveClass = Class.forName("org.traincontrol.gui.widgets.RestoreAction$Archive");
+        Class<?> archiveClass = Class.forName("org.traincontrol.gui.app.RestoreAction$Archive");
 
         Object archive = support.Reflect.method(archiveClass, "read", File.class,
             org.traincontrol.model.ViewListener.class).invoke(null, zip, null);
@@ -665,14 +880,14 @@ public class testAtomicWrite
             out.closeEntry();
         }
 
-        File legacy = new File(org.traincontrol.gui.TrainControlUI.AUTONOMY_FILE_NAME).getAbsoluteFile();
+        File legacy = new File(BackupAction.AUTONOMY_FILE_NAME).getAbsoluteFile();
         byte[] was = legacy.exists() ? Files.readAllBytes(legacy.toPath()) : null;
 
         try
         {
             Files.write(legacy.toPath(), "{\"the legacy setup\": \"now\"}".getBytes(StandardCharsets.UTF_8));
 
-            Class<?> archiveClass = Class.forName("org.traincontrol.gui.widgets.RestoreAction$Archive");
+            Class<?> archiveClass = Class.forName("org.traincontrol.gui.app.RestoreAction$Archive");
 
             Object archive = support.Reflect.method(archiveClass, "read", File.class,
                 org.traincontrol.model.ViewListener.class).invoke(null, zip, null);
@@ -697,7 +912,7 @@ public class testAtomicWrite
         }
     }
 
-    private static final String RESTORE = "org.traincontrol.gui.widgets.RestoreAction";
+    private static final String RESTORE = "org.traincontrol.gui.app.RestoreAction";
 
     /** Skips where the run has no data folder of its own: these claims write icons and layouts into it. */
     private static void needsTheRunsOwnDataFolder()

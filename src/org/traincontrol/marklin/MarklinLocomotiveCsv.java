@@ -7,6 +7,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -21,8 +22,6 @@ import java.util.regex.Pattern;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.LocomotiveNotes;
 import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.LocomotiveEditRule;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.model.ViewListener;
 
 /**
@@ -405,7 +404,8 @@ public final class MarklinLocomotiveCsv
 
         for (Move move : plan.moves)
         {
-            if (LocomotiveEditRule.hasSpeed(model, model.getLocByName(move.name))) moving.add(move.name);
+            Locomotive l = model.getLocByName(move.name);
+            if (l != null && l.hasSpeedAmong(model.getLocomotives())) moving.add(move.name);
         }
 
         return moving;
@@ -438,7 +438,7 @@ public final class MarklinLocomotiveCsv
             d.here.sort((a, b) -> a.getName().compareTo(b.getName()));
             Locomotive old = d.here.get(0);
             d.whyNotNew = d.here.size() > 1 ? NotNew.SEVERAL : listed.contains(old.getName()) ? NotNew.LISTED
-                : LocomotiveEditRule.hasSpeed(model, old) || model.runningRouteDriving(old.getName()) != null
+                : old.hasSpeedAmong(model.getLocomotives()) || model.runningRouteDriving(old.getName()) != null
                 ? NotNew.RUNNING : null;
             out.add(d);
         }
@@ -630,7 +630,7 @@ public final class MarklinLocomotiveCsv
                 return;
             }
 
-            if (LocomotiveEditRule.hasSpeed(model, loc))
+            if (loc.hasSpeedAmong(model.getLocomotives()))
             {
                 held.add(label(loc.getDecoderType(), loc.getAddress()));
                 result.kept.add(late);
@@ -687,8 +687,8 @@ public final class MarklinLocomotiveCsv
 
     // ------------------------------------------------------------------------------------------------ reading
 
-    /** Reads the text of an export; never throws for a bad file. */
-    public static MarklinLocomotiveCsv read(String text)
+    /** Reads the text of an export, a name longer than maxName unusable; never throws for a bad file. */
+    public static MarklinLocomotiveCsv read(String text, int maxName)
     {
         MarklinLocomotiveCsv csv = new MarklinLocomotiveCsv();
 
@@ -725,7 +725,8 @@ public final class MarklinLocomotiveCsv
         {
             Record record = records.get(r);
             List<String[]> bad = new ArrayList<>();
-            Row row = record.bad || record.fields.size() != header.size() ? null : toRow(record, column, header, bad);
+            Row row = record.bad || record.fields.size() != header.size() ? null
+                : toRow(record, column, header, bad, maxName);
 
             if (!bad.isEmpty()) csv.badCells.put(record.line, bad);
 
@@ -762,11 +763,12 @@ public final class MarklinLocomotiveCsv
     }
 
     /** The row, or null when it cannot be used; for each number cell that is wrong, `bad` gets its heading and value. */
-    private static Row toRow(Record record, Map<String, Integer> column, List<String> header, List<String[]> bad)
+    private static Row toRow(Record record, Map<String, Integer> column, List<String> header, List<String[]> bad,
+        int maxName)
     {
         String name = field(record, column, "name");
 
-        if (name.trim().isEmpty() || name.length() > TrainControlUI.MAX_LOC_NAME_DATABASE) return null;
+        if (name.trim().isEmpty() || name.length() > maxName) return null;
 
         long address = number(field(record, column, "address"));
         long speed = number(field(record, column, "preferredspeed"));
@@ -808,15 +810,15 @@ public final class MarklinLocomotiveCsv
         bad.add(new String[] {header.get(column.get(key)).replace("\ufeff", "").trim(), field(record, column, key).trim()});
     }
 
-    /** The words a decoder cell may hold for a multi-unit in any language, and the patterns for a linked locomotive. */
-    private static final Set<String> MULTI_UNIT_LABELS = new HashSet<>();
+    /** A decoder cell's words for a multi-unit, in any language and version, and the patterns for a linked one. */
+    private static final Set<String> MULTI_UNIT_LABELS = new HashSet<>(Arrays.asList("multi_unit", "multi unit", "multi-unit",
+        "multitraktion", "mehrfachtraktion", "tracci\u00f3n m\u00faltiple", "unit\u00e9 multiple", "trazione multipla",
+        "meervoudige tractie", "trakcja wielokrotna", "multipelkoppling"));
     private static final List<Pattern> LINKED_LABELS = new ArrayList<>();
 
     static
     {
-        MULTI_UNIT_LABELS.add("multi_unit");
-
-        for (String language : new String[] {"", "da", "de", "es", "fr", "it", "nl", "pl", "sv"})
+        for (String language : new String[] {"", "cs", "da", "de", "es", "fr", "it", "nl", "pl", "sv"})
         {
             ResourceBundle bundle = ResourceBundle.getBundle("org.traincontrol.resources.messages",
                 language.isEmpty() ? Locale.ROOT : new Locale(language));

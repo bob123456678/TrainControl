@@ -4,10 +4,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import org.testng.annotations.Test;
-import org.traincontrol.marklin.MarklinControlStation;
 import support.StandInStation;
 
 /**

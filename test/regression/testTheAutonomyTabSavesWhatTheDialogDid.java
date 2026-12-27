@@ -10,8 +10,8 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.LocomotiveSettingsWindow;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
 
@@ -21,7 +21,7 @@ import support.Components;
  * Settings leave the saved setup, and the train after a reload, as they are when the same values are written straight
  * onto the locomotive, which the dialog's OK was shown to do on b51f7e3a.  On the frozen copy of Adam's railway, with a train standing on BottomMainB.
  *
- * MUTATION: let `AutonomyCompanionStore.updateRecordInPoints` add a key the setup's record of the train lacks (drop
+ * MUTATION: let `SetupRepairs.updateRecordInPoints` add a key the setup's record of the train lacks (drop
  * its `!stored.has(key)`), and the saved setup differs and this fails.
  */
 public class testTheAutonomyTabSavesWhatTheDialogDid
@@ -68,7 +68,7 @@ public class testTheAutonomyTabSavesWhatTheDialogDid
         // Its heading and tail, as a placement door records them: the dialog wrote them where they were missing
         SwingUtilities.invokeAndWait(() ->
         {
-            session.setFacing(square, org.traincontrol.automationui.TilePorts.Side.E);
+            session.trains().setFacing(square, org.traincontrol.automationui.TilePorts.Side.E);
             session.setArrivedFrom(square, "W");
         });
 
@@ -107,15 +107,13 @@ public class testTheAutonomyTabSavesWhatTheDialogDid
 
         startFromTheSame();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             train.setTrainLength((Integer) SET[0]);
             train.setReversible((Boolean) SET[1]);
             train.setDepartureFunc((Integer) SET[2]);
             train.setArrivalFunc((Integer) SET[3]);
             model.getAutoLayout().applyDefaultLocCallbacks(train);
-
-            return null;
         });
 
         java.util.Map<String, String> plain = savedSetup();
@@ -139,14 +137,12 @@ public class testTheAutonomyTabSavesWhatTheDialogDid
         assertTrue(support.SettingsWindow.open(ui, train, LocomotiveSettingsWindow.Tab.AUTONOMY, null), "the window did not open");
         assertNotNull(support.SettingsWindow.awaited(), "the window is not on screen");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             support.SettingsWindow.part("autonomy.length", javax.swing.JSpinner.class).setValue(SET[0]);
             support.SettingsWindow.part("autonomy.reversible", javax.swing.JCheckBox.class).setSelected((Boolean) SET[1]);
             support.SettingsWindow.part("autonomy.departure", javax.swing.JComboBox.class).setSelectedIndex((Integer) SET[2] + 1);
             support.SettingsWindow.part("autonomy.arrival", javax.swing.JComboBox.class).setSelectedIndex((Integer) SET[3] + 1);
-
-            return null;
         });
 
         support.SettingsWindow.press(support.SettingsWindow.save());
@@ -157,15 +153,13 @@ public class testTheAutonomyTabSavesWhatTheDialogDid
     /** The train back at the starting values, and the setup saved, twice, so the next save writes only what changed. */
     private static void startFromTheSame() throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             train.setTrainLength(2);
             train.setReversible(false);
             train.setDepartureFunc(null);
             train.setArrivalFunc(null);
             train.setPreferredSpeed(40);
-
-            return null;
         });
 
         savedSetup();
@@ -177,7 +171,7 @@ public class testTheAutonomyTabSavesWhatTheDialogDid
     {
         Components.onTheEventThread(() -> session.save());
 
-        return support.StandingTrain.setupFiles(fixture.sandbox.getFolder());
+        return support.DiskState.setup(fixture.sandbox.getFolder());
     }
 
     /** The train's length, reversible flag, functions and speed after a load of the setup that does not fold. */

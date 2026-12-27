@@ -21,8 +21,8 @@ public final class StationBoxes
     public static StationBoxes of(AutonomySession session, TileKey tile)
     {
         // Stored only when off: an old station reads both on, an old out-of-service square both off
-        if (Boolean.FALSE.equals(session.getPointProperty(tile, "active"))) return new StationBoxes(false, false);
+        if (Boolean.FALSE.equals(session.stations().getPointProperty(tile, "active"))) return new StationBoxes(false, false);
 
-        return new StationBoxes(session.getStore().isStation(tile), !session.isStopOnly(tile));
+        return new StationBoxes(session.getStore().isStation(tile), !session.stations().isStopOnly(tile));
     }
 }

@@ -20,3 +20,5 @@ ship with MT-380 on the dev branch.
 - `regression.testASetupMovesToAOnePageLayout`
 - `ui.testPageLinksGoByPageId`
 - `ui.testAPresetSaveOnALayoutWithoutASetup`
+- `ui.testMovingTheKeyboardPages`
+- `core.testLayoutTiles`

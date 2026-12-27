@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
@@ -29,7 +28,7 @@ import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import support.Reflect;
+import support.AutonomyPanel;
 
 /**
  * The sample layout Create New Layout unpacks says nothing about moves no train can make (OB-361): "it is impossible
@@ -129,7 +128,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
 
         List<String> said = new ArrayList<>();
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (AutonomyChecks.EXIT_GUARD_ON_THE_WAY_IN.equals(finding.getMessageKey())) said.add(finding.toString());
         }
@@ -165,7 +164,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
 
         List<String> said = new ArrayList<>();
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (AutonomyChecks.isArrivalTrapped(finding.getMessageKey())) said.add(finding.toString());
         }
@@ -189,7 +188,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
         panel.refresh();
 
         java.util.Map<TileKey, TileAnnotation> diagram =
-            session.staticAnnotations(session.getGraph().getTiles().keySet(), true, false);
+            session.directions().staticAnnotations(session.getGraph().getTiles().keySet(), true, false);
 
         List<String> differ = new ArrayList<>();
 
@@ -246,19 +245,19 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
         assertEquals(first.getStore().getTileDirection(square(10, 3), new RouteId(0, 0)), Direction.TOWARD_A, "10,3 is"
             + " not stored one way, toward the north, as the rest of its run is");
 
-        for (TileKey square : first.runs().get(square(10, 3)).getTiles())
+        for (TileKey square : first.directions().runs().get(square(10, 3)).getTiles())
         {
             assertNotNull(first.getStore().getTileDirection(square, new RouteId(0, 0)), square + " of the run is not"
                 + " stored one way");
         }
 
-        assertTrue(first.getSquaresBroughtToTheirArrows().isEmpty(), "opening the sample brought a run into line, so it"
-            + " ships disagreeing with itself: " + first.getSquaresBroughtToTheirArrows());
+        assertTrue(first.migration().getSquaresBroughtToTheirArrows().isEmpty(), "opening the sample brought a run into line, so it"
+            + " ships disagreeing with itself: " + first.migration().getSquaresBroughtToTheirArrows());
 
         AutonomySession again = openOn(folder);
 
-        assertTrue(again.getSquaresBroughtToTheirArrows().isEmpty(), "opening the sample again brought a run into line: "
-            + again.getSquaresBroughtToTheirArrows());
+        assertTrue(again.migration().getSquaresBroughtToTheirArrows().isEmpty(), "opening the sample again brought a run into line: "
+            + again.migration().getSquaresBroughtToTheirArrows());
 
         assertEquals(again.getStore().getTileDirection(square(10, 3), new RouteId(0, 0)), Direction.TOWARD_A, "10,3 was"
             + " not saved one way");
@@ -286,15 +285,15 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
 
         for (TileKey arrow : new ArrayList<>(fresh.getGraph().getTiles().keySet()))
         {
-            if (fresh.directionMarks(arrow).isEmpty() || fresh.followsItsRun(arrow)) continue;
+            if (fresh.directions().directionMarks(arrow).isEmpty() || fresh.directions().followsItsRun(arrow)) continue;
 
             // An s88 square's click opens Station Settings and changes no arrow (OB-472)
-            if (fresh.isSensorSquare(arrow)) continue;
+            if (fresh.stations().isSensorSquare(arrow)) continue;
 
-            TileKey leader = fresh.runLeaders().get(arrow);
+            TileKey leader = fresh.directions().runLeaders().get(arrow);
 
             java.util.Set<TileKey> itself = leader == null ? Collections.singleton(arrow)
-                : new java.util.HashSet<>(fresh.runs().get(leader).getTiles());
+                : new java.util.HashSet<>(fresh.directions().runs().get(leader).getTiles());
 
             java.util.Map<TileKey, String> before = everyArrow(fresh, panel[0]);
 
@@ -347,24 +346,24 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
 
         AutonomySession fresh = openOn(folder);
 
-        fresh.takeSquaresBroughtToTheirArrows();
+        fresh.migration().takeSquaresBroughtToTheirArrows();
 
-        assertTrue(fresh.setOneWayRun(square(10, 3), square(5, 1)) > 0, "precondition: no track from 10,3 to 5,1");
+        assertTrue(fresh.directions().setOneWayRun(square(10, 3), square(5, 1)) > 0, "precondition: no track from 10,3 to 5,1");
 
         for (TileKey clicked : new TileKey[] {square(10, 3), square(5, 1)})
         {
-            TileKey leader = fresh.runLeaders().get(clicked);
+            TileKey leader = fresh.directions().runLeaders().get(clicked);
 
             assertNotNull(leader, "precondition: " + clicked + " is no plain track");
 
-            for (TileKey square : fresh.runs().get(leader).getTiles())
+            for (TileKey square : fresh.directions().runs().get(leader).getTiles())
             {
                 assertNotNull(fresh.getStore().getTileDirection(square, new RouteId(0, 0)), square + ", on the run of "
                     + clicked + " clicked with the One-Way tool, was left both ways");
             }
         }
 
-        assertTrue(fresh.takeSquaresBroughtToTheirArrows().isEmpty(), "the One-Way tool left a run for the correction to"
+        assertTrue(fresh.migration().takeSquaresBroughtToTheirArrows().isEmpty(), "the One-Way tool left a run for the correction to"
             + " bring into line");
     }
 
@@ -379,7 +378,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
     {
         AutonomySession fresh = openOn(unpackTheSample());
 
-        fresh.takeSquaresBroughtToTheirArrows();
+        fresh.migration().takeSquaresBroughtToTheirArrows();
 
         assertEquals(fresh.getStore().getTileDirection(square(10, 3), new RouteId(0, 0)), Direction.TOWARD_A,
             "precondition: 10,3 is not one way as the sample opens");
@@ -389,7 +388,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
         assertEquals(fresh.getStore().getTileDirection(square(10, 3), new RouteId(0, 0)), Direction.TOWARD_A, "10,3,"
             + " built over, did not keep the direction of the run it is part of");
 
-        assertTrue(fresh.takeSquaresBroughtToTheirArrows().isEmpty(), "a square built over taking its run's direction"
+        assertTrue(fresh.migration().takeSquaresBroughtToTheirArrows().isEmpty(), "a square built over taking its run's direction"
             + " was said as a correction");
     }
 
@@ -399,7 +398,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
     {
         java.util.Map<TileKey, String> out = new java.util.LinkedHashMap<>();
 
-        java.util.Map<TileKey, TileAnnotation> diagram = on.staticAnnotations(on.getGraph().getTiles().keySet(), true, true);
+        java.util.Map<TileKey, TileAnnotation> diagram = on.directions().staticAnnotations(on.getGraph().getTiles().keySet(), true, true);
 
         for (TileKey square : on.getGraph().getTiles().keySet())
         {
@@ -422,20 +421,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
     /** A click on a square in the editor, as the mouse gives it. */
     private static void click(final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, final TileKey square) throws Exception
     {
-        final java.lang.reflect.Method cycle =
-            Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "cycle", TileKey.class);
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                cycle.invoke(panel, square);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        AutonomyPanel.click(panel, square);
     }
 
     /** A session on a folder of the sample, opened on the model's pages. */
@@ -460,7 +446,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
     {
         List<AutonomyChecks.Finding> shared = new ArrayList<>();
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (AutonomyChecks.SENSOR_ADDRESS_SHARED.equals(finding.getMessageKey())) shared.add(finding);
         }
@@ -524,7 +510,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
 
         unpacked.add(into);
 
-        String zip = TrainControlUI.RESOURCE_PATH + TrainControlUI.DEMO_LAYOUT_ZIP;
+        String zip = org.traincontrol.gui.layout.LayoutFileActions.RESOURCE_PATH + org.traincontrol.gui.layout.LayoutFileActions.DEMO_LAYOUT_ZIP;
 
         try (InputStream in = TrainControlUI.class.getResourceAsStream(zip))
         {

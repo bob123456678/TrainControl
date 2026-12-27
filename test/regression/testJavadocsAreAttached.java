@@ -1,12 +1,13 @@
 package regression;
 
-import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import support.SourceOf;
 
 /**
  * A javadoc block immediately followed by another javadoc block documents nothing.
@@ -44,43 +45,32 @@ public class testJavadocsAreAttached
     private static final String[] TEST_ORPHANS_BY_FILE = {};
 
     @Test
-    public void testNoNewOrphanedJavadocs() throws Exception
+    public void testNoNewOrphanedJavadocs()
     {
         assertOrphansPinned("src", ALLOWED, ORPHANS_BY_FILE, "ALLOWED", "ORPHANS_BY_FILE");
     }
 
     /** A claim's javadoc left above another, as a method put in under it leaves it, documents no claim. */
     @Test
-    public void testNoNewOrphanedJavadocsInTheTests() throws Exception
+    public void testNoNewOrphanedJavadocsInTheTests()
     {
         assertOrphansPinned("test", TEST_ALLOWED, TEST_ORPHANS_BY_FILE, "TEST_ALLOWED", "TEST_ORPHANS_BY_FILE");
     }
 
     /** The orphans under `tree` against their pins: no more in all, none fewer unbanked, and in the same files. */
     private void assertOrphansPinned(String tree, int allowed, String[] byFile, String allowedName, String listName)
-        throws Exception
     {
-        File src = new File(tree);
-
-        assertTrue(src.isDirectory(), "cannot find " + src.getAbsolutePath()
-            + " - this test reads the source, so it has to run from the project root");
-
-        List<String> files = new ArrayList<>();
-
-        collect(src, files);
-
         int found = 0;
 
         List<String> worst = new ArrayList<>();
 
-        for (String path : files)
+        for (Map.Entry<String, String> file : SourceOf.textsUnder(tree, ".java").entrySet())
         {
-            int here = orphansIn(new String(
-                Files.readAllBytes(new File(path).toPath()), StandardCharsets.UTF_8));
+            int here = orphansIn(file.getValue());
 
             found += here;
 
-            if (here > 0) worst.add(path + " (" + here + ")");
+            if (here > 0) worst.add(file.getKey() + " (" + here + ")");
         }
 
         assertTrue(found <= allowed,
@@ -97,10 +87,10 @@ public class testJavadocsAreAttached
         // The total alone can absorb a repair in one file and a new orphan in another; WHICH files carry them is
         // pinned too, so a swap fails and names both.
         List<String> sortedWorst = new ArrayList<>(worst);
-        java.util.Collections.sort(sortedWorst);
+        Collections.sort(sortedWorst);
 
-        List<String> pinned = new ArrayList<>(java.util.Arrays.asList(byFile));
-        java.util.Collections.sort(pinned);
+        List<String> pinned = new ArrayList<>(Arrays.asList(byFile));
+        Collections.sort(pinned);
 
         assertEquals(sortedWorst, pinned,
             "the per-file breakdown of orphaned javadocs has changed even though the total may not "
@@ -133,18 +123,5 @@ public class testJavadocsAreAttached
         }
 
         return found;
-    }
-
-    private void collect(File from, List<String> into)
-    {
-        File[] children = from.listFiles();
-
-        if (children == null) return;
-
-        for (File child : children)
-        {
-            if (child.isDirectory()) collect(child, into);
-            else if (child.getName().endsWith(".java")) into.add(child.getPath());
-        }
     }
 }

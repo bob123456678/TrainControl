@@ -10,7 +10,8 @@ import java.awt.event.KeyEvent;
 import java.util.List;
 import javax.swing.JCheckBox;
 import javax.swing.JPanel;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.CoalescedWorker;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.model.ViewListener;
 
 /**
@@ -25,11 +26,28 @@ public final class LocomotiveSelector extends javax.swing.JFrame
     // initializer that throws leaves the class unusable.
     static
     {
-        if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
+        if (!java.awt.GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
+    }
+
+    /** What the locomotive database, its tiles and their menu reach of the main window. */
+    public interface Main extends LocomotiveMenuItems.Main
+    {
+        ViewListener getModel();
+        void childWindowKeyEvent(KeyEvent evt);
+        void doSync(Component c);
+        boolean isAlwaysOnTop();
+        boolean openAddLocomotive();
+        List<String> getAllLocButtonMappings(Locomotive l);
+        java.util.concurrent.ExecutorService getImageLoader();
+        javax.swing.ImageIcon getLocIcon(String url, int size) throws java.io.IOException;
+        Integer getKeyForCurrentButton();
+        LocomotiveSelector getLocSelector();
+        void itemsPressFromWindow(Component menu, java.awt.Window from);
+        void mapLocToCurrentButton(String s);
     }
 
     private final ViewListener model;
-    private final TrainControlUI parent;
+    private final Main parent;
     
     // The padding beween locomotive buttons
     private static final int PADDING = 6;
@@ -40,13 +58,13 @@ public final class LocomotiveSelector extends javax.swing.JFrame
     /**
      * Creates new form LocomotiveSelector
      */
-    public LocomotiveSelector(ViewListener model, TrainControlUI ui)
+    public LocomotiveSelector(ViewListener model, Main ui)
     {
         this.model = model;
         this.parent = ui;
 
         initComponents();
-        TrainControlUI.applyWindowIcon(this);
+        ApplicationLook.applyWindowIcon(this);
     }
     
     /**
@@ -68,7 +86,7 @@ public final class LocomotiveSelector extends javax.swing.JFrame
     /**
      * Returns the main UI
      */
-    public TrainControlUI getUI()
+    public Main getUI()
     {
         return parent;
     }
@@ -87,8 +105,8 @@ public final class LocomotiveSelector extends javax.swing.JFrame
 
     public synchronized void refreshLocSelectorList()
     {
-        // singlePass, not invokeLater: see TrainControlUI.singlePass.
-        TrainControlUI.singlePass(() -> 
+        // singlePass, not invokeLater: see CoalescedWorker.singlePass.
+        CoalescedWorker.singlePass(() -> 
         {
             this.MainLocList.removeAll();
 
@@ -117,7 +135,7 @@ public final class LocomotiveSelector extends javax.swing.JFrame
     {
         // singlePass, not invokeLater, the other half of the refresh: otherwise a refresh was two events, and with a
         // filter typed (the box is not cleared) the intermediate pass flashed the whole roster.
-        TrainControlUI.singlePass(() ->
+        CoalescedWorker.singlePass(() ->
         {
             String filter = this.LocFilterBox.getText().toLowerCase();
         
@@ -162,7 +180,8 @@ public final class LocomotiveSelector extends javax.swing.JFrame
         setAutoRequestFocus(false);
         setBackground(new java.awt.Color(238, 238, 238));
         setForeground(new java.awt.Color(238, 238, 238));
-        setIconImage(Toolkit.getDefaultToolkit().getImage(TrainControlUI.class.getResource("resources/locicon.png")));
+        setIconImage(Toolkit.getDefaultToolkit().getImage(
+            LocomotiveSelector.class.getResource("/org/traincontrol/gui/resources/locicon.png")));
         setMaximumSize(new java.awt.Dimension(4000, 4000));
         setMinimumSize(new java.awt.Dimension(730, 630));
         addFocusListener(new java.awt.event.FocusAdapter() {

@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.util.Preference;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -10,8 +11,8 @@ import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.app.BackupAction;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.Util;
 import static org.traincontrol.marklin.MarklinControlStation.init;
@@ -56,9 +57,9 @@ public class testALocalLayoutNeverWritesAutonomyJson
         sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("single-switch"));
 
         // NO CONFIGURATION LOADED AT START: Load Autonomy unticked, as a legacy import leaves it.
-        autoLoadWas = TrainControlUI.getPrefs().get(TrainControlUI.AUTO_LOAD_AUTONOMY, null);
+        autoLoadWas = TrainControlUI.getPrefs().get(Preference.LOAD_AUTONOMY.key, null);
 
-        TrainControlUI.getPrefs().putBoolean(TrainControlUI.AUTO_LOAD_AUTONOMY, false);
+        TrainControlUI.getPrefs().putBoolean(Preference.LOAD_AUTONOMY.key, false);
 
         // A fresh preferences node: Remember Window Locations never set (FR-252)
         rememberWas = TrainControlUI.getPrefs().get(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, null);
@@ -68,7 +69,7 @@ public class testALocalLayoutNeverWritesAutonomyJson
 
         SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
 
-        ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+        support.SandboxedWindow.wire(ui, model);
 
         for (int pass = 0; pass < 8; pass++) SwingUtilities.invokeAndWait(() -> { });
     }
@@ -81,8 +82,8 @@ public class testALocalLayoutNeverWritesAutonomyJson
             if (rememberWas == null) TrainControlUI.getPrefs().remove(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION);
             else TrainControlUI.getPrefs().put(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, rememberWas);
 
-            if (autoLoadWas == null) TrainControlUI.getPrefs().remove(TrainControlUI.AUTO_LOAD_AUTONOMY);
-            else TrainControlUI.getPrefs().put(TrainControlUI.AUTO_LOAD_AUTONOMY, autoLoadWas);
+            if (autoLoadWas == null) TrainControlUI.getPrefs().remove(Preference.LOAD_AUTONOMY.key);
+            else TrainControlUI.getPrefs().put(Preference.LOAD_AUTONOMY.key, autoLoadWas);
         }
         finally
         {
@@ -127,7 +128,7 @@ public class testALocalLayoutNeverWritesAutonomyJson
     @Test
     public void testTheSaveWritesNoAutonomyJson() throws Exception
     {
-        assertTrue(((AutonomyLifecycle.Main) ui).isLocalLayout(), "precondition: the sandbox is not a layout stored on this computer");
+        assertTrue(ui.isLocalLayout(), "precondition: the sandbox is not a layout stored on this computer");
 
         assertNull(ui.getActiveDiagramConfiguration(), "precondition: a configuration was loaded at start, so this is"
             + " not the session OB-254 is about");
@@ -148,7 +149,7 @@ public class testALocalLayoutNeverWritesAutonomyJson
         for (String name : written)
         {
             if (name.endsWith("UIState.data")) state = true;
-            if (name.endsWith(TrainControlUI.AUTONOMY_FILE_NAME)) autonomy = true;
+            if (name.endsWith(BackupAction.AUTONOMY_FILE_NAME)) autonomy = true;
         }
 
         assertTrue(state, "control: the backup save wrote no UIState.data, so it did not run: " + written);

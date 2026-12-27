@@ -19,7 +19,7 @@ import org.json.JSONObject;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomyCompanionStore;
-import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.RailwayFold;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -358,7 +358,7 @@ public class testAutonomyStoreSettingsMatrix
 
                 AutonomyCompanionStore reloaded = new AutonomyCompanionStore(folder);
 
-                reloaded.setPageIds(pageIds());
+                reloaded.pages().setPageIds(pageIds());
                 reloaded.load();
 
                 assertEquals(setting.read.apply(reloaded, was), expected,
@@ -394,7 +394,7 @@ public class testAutonomyStoreSettingsMatrix
     @SuppressWarnings("unchecked")
     public static Set<String> stationKeys() throws Exception
     {
-        Field constant = AutonomySession.class.getDeclaredField("POINT_OPERATIONAL_KEYS");
+        Field constant = RailwayFold.class.getDeclaredField("POINT_OPERATIONAL_KEYS");
 
         constant.setAccessible(true);
 
@@ -407,10 +407,10 @@ public class testAutonomyStoreSettingsMatrix
     }
 
     /**
-     * Every per-station key `AutonomySession` captures (and facing and homeFacing) is written to the file and read back,
+     * Every per-station key `RailwayFold` captures (and facing and homeFacing) is written to the file and read back,
      * one row each, the rows driven by the session's own list: a key added there without a row here fails.
      *
-     * MUTATION: adding a key to `AutonomySession.POINT_OPERATIONAL_KEYS` with no row fails this; so does a store that
+     * MUTATION: adding a key to `RailwayFold.POINT_OPERATIONAL_KEYS` with no row fails this; so does a store that
      * writes or reads a configuration's `points` object without its stations' settings.
      */
     @Test
@@ -434,8 +434,8 @@ public class testAutonomyStoreSettingsMatrix
             {
                 AutonomyCompanionStore store = new AutonomyCompanionStore(folder);
 
-                store.setPageIds(pageIds());
-                store.createConfiguration(CONFIGURATION, null);
+                store.pages().setPageIds(pageIds());
+                store.configurationFiles().createConfiguration(CONFIGURATION, null);
                 store.setActiveConfiguration(CONFIGURATION);
 
                 configurationPoints(store).put(was.toString(), new JSONObject().put(key, STATION_KEY_VALUES.get(key)));
@@ -444,7 +444,7 @@ public class testAutonomyStoreSettingsMatrix
 
                 AutonomyCompanionStore reloaded = new AutonomyCompanionStore(folder);
 
-                reloaded.setPageIds(pageIds());
+                reloaded.pages().setPageIds(pageIds());
                 reloaded.load();
 
                 JSONObject points = reloaded.getConfiguration(CONFIGURATION).optJSONObject("points");
@@ -527,9 +527,9 @@ public class testAutonomyStoreSettingsMatrix
     {
         AutonomyCompanionStore store = new AutonomyCompanionStore(folder);
 
-        store.setPageIds(pageIds());
+        store.pages().setPageIds(pageIds());
 
-        store.createConfiguration(CONFIGURATION, null);
+        store.configurationFiles().createConfiguration(CONFIGURATION, null);
         store.setActiveConfiguration(CONFIGURATION);
 
         setting.write.accept(store, at);
@@ -571,7 +571,7 @@ public class testAutonomyStoreSettingsMatrix
 
         try
         {
-            store.createConfiguration(CONFIGURATION, null);
+            store.configurationFiles().createConfiguration(CONFIGURATION, null);
         }
         catch (IOException cannotHappen)
         {
@@ -638,7 +638,7 @@ public class testAutonomyStoreSettingsMatrix
 
                 AutonomyCompanionStore reloaded = new AutonomyCompanionStore(folder);
 
-                reloaded.setPageIds(renumbered);
+                reloaded.pages().setPageIds(renumbered);
                 reloaded.load();
 
                 assertEquals(setting.read.apply(reloaded, was), expected,
@@ -689,7 +689,7 @@ public class testAutonomyStoreSettingsMatrix
 
                 AutonomyCompanionStore reloaded = new AutonomyCompanionStore(folder);
 
-                reloaded.setPageIds(afterRename);
+                reloaded.pages().setPageIds(afterRename);
                 reloaded.load();
 
                 Object now = setting.read.apply(reloaded, new TileKey("main renamed", 4, 4));
@@ -745,7 +745,7 @@ public class testAutonomyStoreSettingsMatrix
 
                 AutonomyCompanionStore reloaded = new AutonomyCompanionStore(folder);
 
-                reloaded.setPageIds(afterRename);
+                reloaded.pages().setPageIds(afterRename);
                 reloaded.load();
 
                 Object now = setting.read.apply(reloaded, new TileKey("main renamed", 4, 4));

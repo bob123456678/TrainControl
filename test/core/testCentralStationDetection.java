@@ -2,6 +2,7 @@ package core;
 
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
@@ -131,6 +132,47 @@ public class testCentralStationDetection
         assertTrue(SourceOf.occurrences("private static boolean askWebServer(") == 1,
             "the one-shot request is no longer private, so a caller can take the un-retried path "
             + "without meaning to");
+    }
+
+    /**
+     * OB-594: once the search is canceled, the web check on a device that answers a ping but never the request gives up
+     * within about a second, not after every attempt; the scan's host task asks with the search's flag.
+     *
+     * MUTATION: in `CSDetect.checkWebServer`, drop `&& !canceled.get()` from the attempts loop and this fails.
+     */
+    @Test(timeOut = 30000)
+    public void testACanceledCheckGivesUpBetweenAttempts() throws Exception
+    {
+        // Never answered, so each attempt waits out the read timeout: ten take five seconds
+        HttpServer server = serving(exchange -> { });
+        AtomicBoolean canceled = new AtomicBoolean();
+        java.util.concurrent.ScheduledExecutorService later = java.util.concurrent.Executors
+            .newSingleThreadScheduledExecutor();
+        java.util.concurrent.Future<Long> canceledAt = later.schedule(() ->
+        {
+            long at = System.nanoTime();
+            canceled.set(true);
+            return at;
+        }, 1200, java.util.concurrent.TimeUnit.MILLISECONDS);
+
+        try
+        {
+            boolean found = support.Reflect.call(CSDetect.class, null, "checkWebServer",
+                "127.0.0.1:" + server.getAddress().getPort(), PATH, 10, canceled);
+            long tookMs = (System.nanoTime() - canceledAt.get()) / 1000000;
+
+            assertFalse(found, "a device that never answered was taken for a Central Station");
+            assertTrue(tookMs >= 0, "the web check ended before Cancel, so nothing here waited on it");
+            assertTrue(tookMs < 1200, "the web check went on " + tookMs + " ms after Cancel");
+            assertTrue(SourceOf.declaration("public static String detectCentralStation(List<String> subnets")
+                .contains("checkWebServer(host, urlPath, WEB_RETRY, canceled)"),
+                "the scan's host task checks the web without the search's flag, so Cancel waits out every attempt");
+        }
+        finally
+        {
+            later.shutdownNow();
+            server.stop(0);
+        }
     }
 
     /** A local HTTP server on a free port, answering the Central Station path however it is told to. */

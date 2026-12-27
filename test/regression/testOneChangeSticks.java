@@ -1,8 +1,6 @@
 package regression;
 
-import java.io.File;
 import java.util.ArrayList;
-import java.util.LinkedList;
 import java.util.List;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
@@ -12,10 +10,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
-import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * Change ONE thing on a normally-running railway, and it is still there afterwards.
@@ -114,7 +109,7 @@ public class testOneChangeSticks
 
         // A side the square can actually be entered by, where the build knows one; any side at all where it does not,
         // since the VALUE surviving is what is tested.
-        for (org.traincontrol.automationui.TilePorts.Side side : session.arrivalSides(station))
+        for (org.traincontrol.automationui.TilePorts.Side side : session.stations().arrivalSides(station))
         {
             recorded = side.name();
 
@@ -128,7 +123,7 @@ public class testOneChangeSticks
         // carrying the train, so a side left on an empty square is dropped like a departed train's tail.
         String standing = model.getLocList().get(0);
 
-        session.placeLocomotive(station, standing);
+        session.trains().placeLocomotive(station, standing);
 
         session.setArrivedFrom(station, recorded);
 
@@ -151,13 +146,13 @@ public class testOneChangeSticks
 
         String train = model.getLocList().get(0);
 
-        session.setHome(station, train);
+        session.trains().setHome(station, train);
 
         roundTrip();
 
-        assertTrue(train.equals(String.valueOf(reopened().getPointProperty(station, "home"))),
+        assertTrue(train.equals(String.valueOf(reopened().stations().getPointProperty(station, "home"))),
             "a home locomotive was assigned to " + station + " and after the round trip the setup says "
-            + reopened().getPointProperty(station, "home") + ". A home has no source but the operator, so anything that"
+            + reopened().stations().getPointProperty(station, "home") + ". A home has no source but the operator, so anything that"
             + " loses one has invented the loss");
     }
 
@@ -166,11 +161,11 @@ public class testOneChangeSticks
     /** Writes one property and reports it if the round trip loses it. */
     private void check(List<String> lost, TileKey station, String key, Object value) throws Exception
     {
-        session.setPointProperty(station, key, value);
+        session.stations().setPointProperty(station, key, value);
 
         roundTrip();
 
-        Object back = reopened().getPointProperty(station, key);
+        Object back = reopened().stations().getPointProperty(station, key);
 
         if (!String.valueOf(value).equals(String.valueOf(back)))
         {
@@ -187,7 +182,7 @@ public class testOneChangeSticks
 
         // THE CAPTURE, which is where a value that the running layout does not itself carry can be
         // dropped - the running layout is the authority for what it knows, and the file for the rest.
-        session.captureFromLayout(model.getAutoLayout().toJSON());
+        session.fold().captureFromLayout(model.getAutoLayout().toJSON());
 
         session.save();
     }

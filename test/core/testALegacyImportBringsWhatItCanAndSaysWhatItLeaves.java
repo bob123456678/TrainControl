@@ -6,17 +6,27 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SessionImport;
+import org.traincontrol.automationui.SetupTrains;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
+import support.AutonomySessionFixture;
 import support.Diagrams;
+import support.DiskState;
+import support.SetupPages;
 import support.SourceOf;
+import support.Trees;
 
 /**
  * An import of a legacy file or a bundle brings its names, trains, settings and stations across, never
@@ -35,31 +45,15 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testLegacyNamesLandOnTheSquaresCarryingTheirSensors() throws Exception
     {
-        LayoutDiagram page = openedPageOnDisk();
+        openedPageOnDisk();
 
         // A configuration to import INTO: operational settings are stored per configuration and are skipped without
         // one.
         activeConfiguration("Legacy");
 
-        org.json.JSONArray points = new org.json.JSONArray();
-
         // pageOnDisk puts a feedback with raw address 11 at 1,1, and a legacy Point's s88 is that raw address
-        org.json.JSONObject named = new org.json.JSONObject();
-        named.put("name", "Hauptbahnhof");
-        named.put("station", true);
-        named.put("s88", 11);
-        named.put("maxTrainLength", 240);
-        points.put(named);
-
-        org.json.JSONObject elsewhere = new org.json.JSONObject();
-        elsewhere.put("name", "NotOnThisDiagram");
-        elsewhere.put("s88", 9999);
-        points.put(elsewhere);
-
-        org.json.JSONObject legacy = new org.json.JSONObject();
-        legacy.put("points", points);
-
-        AutonomySession.LegacyImport result = session.importLegacy(legacy);
+        SessionImport.LegacyImport result = session.imports().importLegacy(legacyFileOf(
+            legacyStation("Hauptbahnhof", 11).put("maxTrainLength", 240), legacyPoint("NotOnThisDiagram", 9999)));
 
         TileKey tile = onMain(1, 1);
 
@@ -71,7 +65,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         // A station's capacity, not a track length: `maxTrainLength` is the longest train a STATION holds,
         // `tileLengths` is how long a piece of TRACK is.  Reading one as the other cost every imported station its
         // limit and gave squares a track length nobody measured.
-        assertEquals(session.getPointProperty(tile, "maxTrainLength"), 240,
+        assertEquals(session.stations().getPointProperty(tile, "maxTrainLength"), 240,
             "the station's own length limit did not come across, so autonomy will send a train of "
             + "any length onto it");
 
@@ -95,19 +89,10 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testALegacyImportBringsTheSettingsAboveThePoints() throws Exception
     {
-        LayoutDiagram page = openOnAConfigurationCalled("Settings");
+        openOnAConfigurationCalled("Settings");
 
-        org.json.JSONArray points = new org.json.JSONArray();
-
-        org.json.JSONObject named = new org.json.JSONObject();
-        named.put("name", "Hauptbahnhof");
-        named.put("station", true);
-        named.put("s88", 11);
-        points.put(named);
-
-        org.json.JSONObject legacy = new org.json.JSONObject();
-        legacy.put("points", points);
-        legacy.put("edges", new org.json.JSONArray());
+        JSONObject legacy = legacyFileOf(legacyStation("Hauptbahnhof", 11));
+        legacy.put("edges", new JSONArray());
         legacy.put("minDelay", 3);
         legacy.put("maxDelay", 13);
         legacy.put("defaultLocSpeed", 41);
@@ -115,15 +100,15 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         legacy.put("activateRoutes", true);
 
         // BOTH keys: the id-list assertion below cannot fail without the second.
-        legacy.put("activateRouteIDs", new org.json.JSONArray());
+        legacy.put("activateRouteIDs", new JSONArray());
 
-        org.json.JSONArray timetable = new org.json.JSONArray();
-        timetable.put(new org.json.JSONObject().put("loc", "Some Loc").put("secondsToNext", 90));
+        JSONArray timetable = new JSONArray();
+        timetable.put(new JSONObject().put("loc", "Some Loc").put("secondsToNext", 90));
         legacy.put("timetable", timetable);
 
-        session.importLegacy(legacy);
+        session.imports().importLegacy(legacy);
 
-        org.json.JSONObject globals = session.getStore().getConfiguration("Settings")
+        JSONObject globals = session.getStore().getConfiguration("Settings")
             .optJSONObject("globals");
 
         assertNotNull(globals,
@@ -158,7 +143,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         // Gap-filled: a setting changed after the first import survives a second.
         globals.put("minDelay", 9);
 
-        session.importLegacy(legacy);
+        session.imports().importLegacy(legacy);
 
         assertEquals(session.getStore().getConfiguration("Settings").optJSONObject("globals")
             .optInt("minDelay", -1), 9,
@@ -172,32 +157,17 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testALegacyImportPutsTheLocomotivesBack() throws Exception
     {
-        LayoutDiagram page = openOnAConfigurationCalled("Restored");
+        openOnAConfigurationCalled("Restored");
 
-        org.json.JSONObject standing = new org.json.JSONObject();
-        standing.put("name", "Q 343");
-        standing.put("speed", 35);
-        standing.put("arrivalFunc", 15);
+        JSONObject standing = aTrain("Q 343").put("speed", 35).put("arrivalFunc", 15);
 
-        org.json.JSONObject point = new org.json.JSONObject();
-        point.put("name", "St21");
-        point.put("station", true);
-        point.put("s88", 11);
-        point.put("loc", standing);
-        point.put("home", "Q 343");
-
-        org.json.JSONArray points = new org.json.JSONArray();
-        points.put(point);
-
-        org.json.JSONObject legacy = new org.json.JSONObject();
-        legacy.put("points", points);
-
-        AutonomySession.LegacyImport result = session.importLegacy(legacy);
+        SessionImport.LegacyImport result = session.imports().importLegacy(legacyFileOf(
+            legacyStation("St21", 11).put("loc", standing).put("home", "Q 343")));
 
         assertEquals(result.placed, 1, "the locomotive was not placed");
 
-        org.json.JSONObject extras = session.getStore().getConfiguration("Restored")
-            .getJSONObject("points").getJSONObject(new TileKey("main", 1, 1).toString());
+        JSONObject extras = session.getStore().getConfiguration("Restored")
+            .getJSONObject("points").getJSONObject(onMain(1, 1).toString());
 
         assertEquals(extras.getJSONObject("loc").getString("name"), "Q 343",
             "the locomotive did not land on the square carrying its sensor");
@@ -214,27 +184,14 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testALegacyImportPlacesEvenWhereTheNameIsKept() throws Exception
     {
-        LayoutDiagram page = openOnAConfigurationCalled("Restored");
+        openOnAConfigurationCalled("Restored");
 
         TileKey tile = onMain(1, 1);
 
-        session.setPointName(tile, "The name I typed");
+        session.stations().setPointName(tile, "The name I typed");
 
-        org.json.JSONObject standing = new org.json.JSONObject();
-        standing.put("name", "MY 1106");
-
-        org.json.JSONObject point = new org.json.JSONObject();
-        point.put("name", "St23");
-        point.put("s88", 11);
-        point.put("loc", standing);
-
-        org.json.JSONArray points = new org.json.JSONArray();
-        points.put(point);
-
-        org.json.JSONObject legacy = new org.json.JSONObject();
-        legacy.put("points", points);
-
-        AutonomySession.LegacyImport result = session.importLegacy(legacy);
+        SessionImport.LegacyImport result = session.imports().importLegacy(legacyFileOf(
+            legacyPoint("St23", 11).put("loc", aTrain("MY 1106"))));
 
         assertEquals(result.skipped, 1, "the name should have been left alone");
 
@@ -251,46 +208,29 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testALegacyImportRestoresTerminiAndReversingPoints() throws Exception
     {
-        LayoutDiagram page = openOnAConfigurationCalled("Restored");
+        openOnAConfigurationCalled("Restored");
 
-        org.json.JSONObject terminus = new org.json.JSONObject();
-        terminus.put("name", "BottomMainCTerm");
-        terminus.put("station", true);
-        terminus.put("terminus", true);
-        terminus.put("s88", 11);
-
-        // The other feedback pageOnDisk draws, raw address 12 at 4,1
-        org.json.JSONObject berth = new org.json.JSONObject();
-        berth.put("name", "ParkingTrack10");
-        berth.put("station", true);
-        berth.put("reversing", true);
-        berth.put("s88", 12);
-
-        org.json.JSONArray points = new org.json.JSONArray();
-        points.put(terminus);
-        points.put(berth);
-
-        org.json.JSONObject legacy = new org.json.JSONObject();
-        legacy.put("points", points);
-
-        AutonomySession.LegacyImport result = session.importLegacy(legacy);
+        // 11 and 12 are the two sensors pageOnDisk draws, at 1,1 and 4,1
+        SessionImport.LegacyImport result = session.imports().importLegacy(legacyFileOf(
+            legacyStation("BottomMainCTerm", 11).put("terminus", true),
+            legacyStation("ParkingTrack10", 12).put("reversing", true)));
 
         assertEquals(result.reversing, 2, "both squares should have been marked");
 
         TileKey terminusTile = onMain(1, 1);
         TileKey berthTile = onMain(4, 1);
 
-        assertEquals(session.getPointProperty(terminusTile, AutonomyBuilder.MUST_REVERSE),
+        assertEquals(session.stations().getPointProperty(terminusTile, AutonomyBuilder.MUST_REVERSE),
             Boolean.TRUE, "the terminus does not turn trains round");
 
-        assertEquals(session.getPointProperty(berthTile, AutonomyBuilder.MUST_REVERSE),
+        assertEquals(session.stations().getPointProperty(berthTile, AutonomyBuilder.MUST_REVERSE),
             Boolean.TRUE, "the reversing station does not turn trains round");
 
-        assertEquals(session.getPointProperty(berthTile, AutonomyBuilder.PARKING), Boolean.TRUE,
+        assertEquals(session.stations().getPointProperty(berthTile, AutonomyBuilder.PARKING), Boolean.TRUE,
             "an old reversing STATION is a berth, and without the parking flag autonomy would start "
                 + "choosing it as a destination");
 
-        assertNull(session.getPointProperty(terminusTile, AutonomyBuilder.PARKING),
+        assertNull(session.stations().getPointProperty(terminusTile, AutonomyBuilder.PARKING),
             "a terminus is an ordinary destination, and must not have been shut to autonomy");
     }
 
@@ -298,33 +238,22 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testALegacyImportDoesNotOverrideReversingAlreadySet() throws Exception
     {
-        LayoutDiagram page = openOnAConfigurationCalled("Restored");
+        openOnAConfigurationCalled("Restored");
 
         TileKey tile = onMain(1, 1);
 
         // Somebody has already said this square MAY turn trains, which is not the same as must
-        session.setPointFlag(tile, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(tile, AutonomyBuilder.CAN_REVERSE, true);
 
-        org.json.JSONObject point = new org.json.JSONObject();
-        point.put("name", "St01rev");
-        point.put("station", true);
-        point.put("terminus", true);
-        point.put("s88", 11);
-
-        org.json.JSONArray points = new org.json.JSONArray();
-        points.put(point);
-
-        org.json.JSONObject legacy = new org.json.JSONObject();
-        legacy.put("points", points);
-
-        AutonomySession.LegacyImport result = session.importLegacy(legacy);
+        SessionImport.LegacyImport result = session.imports().importLegacy(legacyFileOf(
+            legacyStation("St01rev", 11).put("terminus", true)));
 
         assertEquals(result.reversing, 0, "nothing should have been marked");
 
-        assertNull(session.getPointProperty(tile, AutonomyBuilder.MUST_REVERSE),
+        assertNull(session.stations().getPointProperty(tile, AutonomyBuilder.MUST_REVERSE),
             "importing promoted a may-turn square to must-turn, which is a different instruction");
 
-        assertEquals(session.getPointProperty(tile, AutonomyBuilder.CAN_REVERSE), Boolean.TRUE,
+        assertEquals(session.stations().getPointProperty(tile, AutonomyBuilder.CAN_REVERSE), Boolean.TRUE,
             "the may-turn marking somebody made was lost");
     }
 
@@ -335,47 +264,31 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testALegacyImportCarriesThePerPointSettings() throws Exception
     {
-        LayoutDiagram page = openOnAConfigurationCalled("Restored");
+        openOnAConfigurationCalled("Restored");
 
-        org.json.JSONArray excluded = new org.json.JSONArray();
-        excluded.put("ER 2035 DSB");
-        excluded.put("MY 1150 DSB");
+        JSONArray excluded = new JSONArray(Arrays.asList("ER 2035 DSB", "MY 1150 DSB"));
 
-        org.json.JSONObject point = new org.json.JSONObject();
-        point.put("name", "St21");
-        point.put("station", true);
-        point.put("s88", 11);
-        point.put("priority", -3);
-        point.put("speedMultiplier", 0.75);
-        point.put("excludedLocs", excluded);
-        point.put("active", false);
-
-        org.json.JSONArray points = new org.json.JSONArray();
-        points.put(point);
-
-        org.json.JSONObject legacy = new org.json.JSONObject();
-        legacy.put("points", points);
-
-        AutonomySession.LegacyImport result = session.importLegacy(legacy);
+        SessionImport.LegacyImport result = session.imports().importLegacy(legacyFileOf(legacyStation("St21", 11)
+            .put("priority", -3).put("speedMultiplier", 0.75).put("excludedLocs", excluded).put("active", false)));
 
         assertEquals(result.settings, 4, "all four settings should have been carried");
 
         TileKey tile = onMain(1, 1);
 
-        assertEquals(session.getPointProperty(tile, "priority"), -3, "the priority did not come across");
+        assertEquals(session.stations().getPointProperty(tile, "priority"), -3, "the priority did not come across");
 
-        assertEquals(session.getPointProperty(tile, "speedMultiplier"), 0.75,
+        assertEquals(session.stations().getPointProperty(tile, "speedMultiplier"), 0.75,
             "the speed multiplier did not come across");
 
         // A switched-off station arrives as on but not an autonomy destination (Adam: "translate as on but not auto
         // destination"); carried as `active: false` it would be a square nothing may pass through or end on.
-        assertEquals(session.getPointProperty(tile, "active"), null,
+        assertEquals(session.stations().getPointProperty(tile, "active"), null,
             "a station the 2.8.1 file switched off arrived switched off, so no train may be sent there by hand");
 
-        assertFalse(session.isAutoDestination(tile), "a station the 2.8.1 file switched off arrived as one autonomy"
+        assertFalse(session.stations().isAutoDestination(tile), "a station the 2.8.1 file switched off arrived as one autonomy"
             + " chooses, which is what switching it off kept it from");
 
-        org.json.JSONArray carried = (org.json.JSONArray) session.getPointProperty(tile, "excludedLocs");
+        JSONArray carried = (JSONArray) session.stations().getPointProperty(tile, "excludedLocs");
 
         assertNotNull(carried, "the exclusions did not come across");
 
@@ -391,29 +304,18 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testALegacyImportDoesNotOverrideSettingsAlreadySet() throws Exception
     {
-        LayoutDiagram page = openOnAConfigurationCalled("Restored");
+        openOnAConfigurationCalled("Restored");
 
         TileKey tile = onMain(1, 1);
 
-        session.setPointProperty(tile, "priority", 5);
+        session.stations().setPointProperty(tile, "priority", 5);
 
-        org.json.JSONObject point = new org.json.JSONObject();
-        point.put("name", "St21");
-        point.put("station", true);
-        point.put("s88", 11);
-        point.put("priority", -3);
-
-        org.json.JSONArray points = new org.json.JSONArray();
-        points.put(point);
-
-        org.json.JSONObject legacy = new org.json.JSONObject();
-        legacy.put("points", points);
-
-        AutonomySession.LegacyImport result = session.importLegacy(legacy);
+        SessionImport.LegacyImport result = session.imports().importLegacy(legacyFileOf(
+            legacyStation("St21", 11).put("priority", -3)));
 
         assertEquals(result.settings, 0, "nothing should have been carried");
 
-        assertEquals(session.getPointProperty(tile, "priority"), 5,
+        assertEquals(session.stations().getPointProperty(tile, "priority"), 5,
             "importing overwrote a priority that had already been set");
     }
 
@@ -424,7 +326,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testTheDiagramSeesTheImportWithoutBeingReloaded() throws Exception
     {
-        LayoutDiagram page = openedPageOnDisk();
+        openedPageOnDisk();
 
         TileKey tile = onMain(1, 1);
 
@@ -432,18 +334,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         assertNotEquals(session.getReducer().getPoints().get(tile).getName(), "Hauptbahnhof",
             "precondition: this square is not already named what the import will name it");
 
-        org.json.JSONObject point = new org.json.JSONObject();
-        point.put("name", "Hauptbahnhof");
-        point.put("station", true);
-        point.put("s88", 11);
-
-        org.json.JSONArray points = new org.json.JSONArray();
-        points.put(point);
-
-        org.json.JSONObject legacy = new org.json.JSONObject();
-        legacy.put("points", points);
-
-        session.importLegacy(legacy);
+        session.imports().importLegacy(legacyFileOf(legacyStation("Hauptbahnhof", 11)));
 
         assertEquals(session.getReducer().getPoints().get(tile).getName(), "Hauptbahnhof",
             "the derivation the diagram draws from still holds the pre-import name");
@@ -463,21 +354,20 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         TileKey tile = onMain(1, 1);
 
-        session.getStore().createConfiguration("Adam 1", null);
-        session.getStore().setActiveConfiguration("Adam 1");
+        activeConfiguration("Adam 1");
 
         namedStation(tile, "Hauptbahnhof");
 
         // What a terminus is authored as, and a station's own switch
-        session.setPointProperty(tile, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
-        session.setPointProperty(tile, "active", Boolean.FALSE);
+        session.stations().setPointProperty(tile, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        session.stations().setPointProperty(tile, "active", Boolean.FALSE);
 
         session.rebuild();
 
         assertTrue(session.buildConfigurationForInspection().contains("\"terminus\""),
             "precondition: the source setup builds a terminus");
 
-        org.json.JSONObject bundle = session.getStore().exportBundle("Adam 1");
+        JSONObject bundle = session.getStore().bundles().exportBundle("Adam 1");
 
         assertNotNull(bundle, "there was nothing to export");
 
@@ -489,7 +379,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
             AutonomySession fresh = new AutonomySession(second);
             fresh.open(Arrays.asList(page));
 
-            fresh.importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
+            fresh.imports().importBundle("Adam 1", new JSONObject(bundle.toString()));
             fresh.getStore().setActiveConfiguration("Adam 1");
 
             fresh.rebuild();
@@ -507,7 +397,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         }
         finally
         {
-            delete(second);
+            Trees.delete(second);
         }
     }
 
@@ -530,28 +420,17 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         session.open(Arrays.asList(page));
 
-        org.json.JSONObject point = new org.json.JSONObject();
-        point.put("name", "Ambiguous");
-        point.put("station", true);
-        point.put("s88", 11);
-
-        org.json.JSONArray points = new org.json.JSONArray();
-        points.put(point);
-
-        org.json.JSONObject legacy = new org.json.JSONObject();
-        legacy.put("points", points);
-
-        AutonomySession.LegacyImport result = session.importLegacy(legacy);
+        SessionImport.LegacyImport result = session.imports().importLegacy(legacyFileOf(legacyStation("Ambiguous", 11)));
 
         assertEquals(result.matched, 0, "a sensor on two squares must not be matched to either");
 
         assertEquals(result.unmatched, Arrays.asList("Ambiguous"),
             "the ambiguous point must be reported, so somebody knows to exclude the repeated page");
 
-        assertNull(session.getStore().getPointName(new TileKey("main", 1, 1)),
+        assertNull(session.getStore().getPointName(onMain(1, 1)),
             "a name was written to one of the two squares anyway");
 
-        assertNull(session.getStore().getPointName(new TileKey("main", 3, 1)),
+        assertNull(session.getStore().getPointName(onMain(3, 1)),
             "a name was written to the other square anyway");
     }
 
@@ -562,7 +441,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testAPageRepeatingASensorIsLeftOut() throws Exception
     {
-        LayoutDiagram first = pageOnDisk();
+        LayoutDiagram first = SetupPages.run(pageFileUrl());
 
         LayoutDiagram repeat = new LayoutDiagram("repeat", 6, 4, null, null);
 
@@ -576,7 +455,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         session.open(Arrays.asList(first, repeat));
 
-        List<String> shut = session.excludeRepeatedSensorPages();
+        List<String> shut = session.imports().excludeRepeatedSensorPages();
 
         assertEquals(shut, Arrays.asList("repeat"),
             "the page repeating an earlier sensor should have been the one left out");
@@ -592,9 +471,9 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testPagesWithDistinctSensorsAreAllKept() throws Exception
     {
-        session.open(Arrays.asList(pageOnDisk(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(pageFileUrl()), SetupPages.secondPage()));
 
-        assertTrue(session.excludeRepeatedSensorPages().isEmpty(),
+        assertTrue(session.imports().excludeRepeatedSensorPages().isEmpty(),
             "nothing repeats between these pages, so nothing should have been shut");
 
         assertTrue(session.getStore().getExcludedPages().isEmpty(),
@@ -608,19 +487,12 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testRunningAgainOverASettledSetupChangesNothing() throws Exception
     {
-        LayoutDiagram first = pageOnDisk();
+        openBesideAPageRepeatingASensor();
 
-        LayoutDiagram repeat = new LayoutDiagram("repeat", 6, 4, null, null);
-        Diagrams.feedback(repeat, 1, 1, 5, 11);
-        repeat.setPageId("2");
-        repeat.checkBounds();
-
-        session.open(Arrays.asList(first, repeat));
-
-        assertEquals(session.excludeRepeatedSensorPages(), Arrays.asList("repeat"),
+        assertEquals(session.imports().excludeRepeatedSensorPages(), Arrays.asList("repeat"),
             "precondition: the first run shuts the repeating page");
 
-        assertTrue(session.excludeRepeatedSensorPages().isEmpty(),
+        assertTrue(session.imports().excludeRepeatedSensorPages().isEmpty(),
             "a second run reported shutting something that was already shut");
 
         assertEquals(session.getStore().getExcludedPages().size(), 1,
@@ -634,7 +506,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testExcludeRepeatedSensorPagesHasOnlyOneCallSite() throws IOException
     {
-        List<File> sources = javaFilesUnder(new File("src"));
+        List<File> sources = SourceOf.filesUnder("src", ".java");
 
         assertFalse(sources.isEmpty(),
             "precondition: nothing was scanned - run from the project root, not a subdirectory");
@@ -661,21 +533,18 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
             + "for, and a removed one means the behaviour was dropped without the ruling changing.");
     }
 
-    private static List<File> javaFilesUnder(File dir)
+    /**
+     * `pageOnDisk`, and beside it a page "repeat" drawing the sensor at 1,1 a second time.
+     */
+    private void openBesideAPageRepeatingASensor() throws IOException
     {
-        List<File> found = new ArrayList<>();
+        LayoutDiagram repeat = new LayoutDiagram("repeat", 6, 4, null, null);
 
-        File[] children = dir.listFiles();
+        Diagrams.feedback(repeat, 1, 1, 5, 11);
+        repeat.setPageId("2");
+        repeat.checkBounds();
 
-        if (children == null) return found;
-
-        for (File child : children)
-        {
-            if (child.isDirectory()) found.addAll(javaFilesUnder(child));
-            else if (child.getName().endsWith(".java")) found.add(child);
-        }
-
-        return found;
+        session.open(Arrays.asList(SetupPages.run(pageFileUrl()), repeat));
     }
 
     /**
@@ -688,17 +557,10 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testALegacyImportDoesNotReExcludeAPageTheOperatorTurnedBackOn() throws Exception
     {
-        LayoutDiagram first = pageOnDisk();
-
-        LayoutDiagram repeat = new LayoutDiagram("repeat", 6, 4, null, null);
-        Diagrams.feedback(repeat, 1, 1, 5, 11);
-        repeat.setPageId("2");
-        repeat.checkBounds();
-
-        session.open(Arrays.asList(first, repeat));
+        openBesideAPageRepeatingASensor();
 
         // First call site: configuration creation auto-excludes the repeating page.
-        assertEquals(session.excludeRepeatedSensorPages(), Arrays.asList("repeat"),
+        assertEquals(session.imports().excludeRepeatedSensorPages(), Arrays.asList("repeat"),
             "precondition: creating the setup shuts the repeating page, same as the test above");
 
         // The operator looks at the page checkboxes and deliberately turns "repeat" back on.
@@ -708,7 +570,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
             "precondition: the operator's re-enable did not take");
 
         // Second call site: a legacy import into the now-existing setup calls the very same method.
-        session.excludeRepeatedSensorPages();
+        session.imports().excludeRepeatedSensorPages();
 
         assertFalse(session.getStore().getExcludedPages().contains("repeat"),
             "a page the operator deliberately re-enabled was re-excluded by the next legacy import - "
@@ -723,7 +585,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testImportingABundleReDerivesImmediately() throws Exception
     {
-        LayoutDiagram page = pageOnDisk();
+        LayoutDiagram page = SetupPages.run(pageFileUrl());
 
         // A setup that already has a configuration: an import onto an empty setup happened to work since it loaded
         // afterwards.
@@ -737,32 +599,18 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
             "precondition: this square is not a station before the import");
 
         // Built elsewhere, exported, and brought here
-        File other = Files.createTempDirectory("tc-bundle-source").toFile();
-
-        try
+        session.imports().importBundle("Adam 1", theBundleOfASetupOn(page, source ->
         {
-            AutonomySession source = new AutonomySession(other);
-            source.open(Arrays.asList(page));
-
             source.getStore().setStation(station, true);
-            source.setPointName(station, "Hauptbahnhof");
-            source.getStore().createConfiguration("Adam 1", null);
+            source.stations().setPointName(station, "Hauptbahnhof");
+        }));
 
-            org.json.JSONObject bundle = source.getStore().exportBundle("Adam 1");
+        assertTrue(session.getReducer().getPoints().get(station).isStation(),
+            "the imported station is not a Point in the derivation, so the caption drawn for it "
+                + "has nothing behind it and stays blank");
 
-            session.importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
-
-            assertTrue(session.getReducer().getPoints().get(station).isStation(),
-                "the imported station is not a Point in the derivation, so the caption drawn for it "
-                    + "has nothing behind it and stays blank");
-
-            assertEquals(session.getReducer().getPoints().get(station).getName(), "Hauptbahnhof",
-                "the derivation does not carry the imported name");
-        }
-        finally
-        {
-            delete(other);
-        }
+        assertEquals(session.getReducer().getPoints().get(station).getName(), "Hauptbahnhof",
+            "the derivation does not carry the imported name");
     }
 
     /**
@@ -782,46 +630,52 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         // A square on a page this layout has never heard of
         TileKey elsewhere = new TileKey("goods yard", 30, 30);
 
-        File other = Files.createTempDirectory("tc-bundle-bigger").toFile();
-
-        try
+        session.imports().importBundle("Adam 1", theBundleOfASetupOn(page, source ->
         {
-            AutonomySession source = new AutonomySession(other);
-            source.open(Arrays.asList(page));
-
             source.getStore().setStation(here, true);
-            source.setPointName(here, "Hauptbahnhof");
+            source.stations().setPointName(here, "Hauptbahnhof");
 
             // authored against track this layout does not have
             source.getStore().setPointName(elsewhere, "Goods Arrival");
             source.getStore().setTileLength(elsewhere, 9);
+        }));
 
-            source.getStore().createConfiguration("Adam 1", null);
+        // what this layout does have, applied
+        assertTrue(session.getReducer().getPoints().get(here).isStation(),
+            "a square the diagram has did not take its imported setting");
 
-            org.json.JSONObject bundle = source.getStore().exportBundle("Adam 1");
+        assertEquals(session.getReducer().getPoints().get(here).getName(), "Hauptbahnhof");
 
-            session.importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
+        // what it does not have, kept rather than lost
+        assertEquals(session.getStore().getPointName(elsewhere), "Goods Arrival",
+            "a setting for a square this diagram lacks was dropped, so re-importing onto the "
+                + "layout it came from would not bring it back");
 
-            // what this layout does have, applied
-            assertTrue(session.getReducer().getPoints().get(here).isStation(),
-                "a square the diagram has did not take its imported setting");
+        assertEquals(session.getStore().getTileLength(elsewhere), 9);
 
-            assertEquals(session.getReducer().getPoints().get(here).getName(), "Hauptbahnhof");
+        // and it is not in the derivation, because there is no such track to derive
+        assertFalse(session.getReducer().getPoints().containsKey(elsewhere),
+            "a square that is not on any page must not appear in the graph");
+    }
 
-            // what it does not have, kept rather than lost
-            assertEquals(session.getStore().getPointName(elsewhere), "Goods Arrival",
-                "a setting for a square this diagram lacks was dropped, so re-importing onto the "
-                    + "layout it came from would not bring it back");
+    /** What a setup of its own on this page, made so, exports as the bundle of its configuration "Adam 1". */
+    private JSONObject theBundleOfASetupOn(LayoutDiagram page, Consumer<AutonomySession> making) throws IOException
+    {
+        File folder = Files.createTempDirectory("tc-bundle-source").toFile();
 
-            assertEquals(session.getStore().getTileLength(elsewhere), 9);
+        try
+        {
+            AutonomySession source = new AutonomySession(folder);
 
-            // and it is not in the derivation, because there is no such track to derive
-            assertFalse(session.getReducer().getPoints().containsKey(elsewhere),
-                "a square that is not on any page must not appear in the graph");
+            source.open(Arrays.asList(page));
+            making.accept(source);
+            source.getStore().configurationFiles().createConfiguration("Adam 1", null);
+
+            return new JSONObject(source.getStore().bundles().exportBundle("Adam 1").toString());
         }
         finally
         {
-            delete(other);
+            Trees.delete(folder);
         }
     }
 
@@ -832,19 +686,19 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testAnImportReloadsWhateverWasAlreadyRunning() throws Exception
     {
-        assertEquals(AutonomySession.configurationToLoadAfterImport("Yard", "Adam 1"), "Yard",
+        assertEquals(SessionImport.configurationToLoadAfterImport("Yard", "Adam 1"), "Yard",
             "a configuration already running must be re-derived, not left describing the old setup");
 
-        assertEquals(AutonomySession.configurationToLoadAfterImport(null, "Adam 1"), "Adam 1",
+        assertEquals(SessionImport.configurationToLoadAfterImport(null, "Adam 1"), "Adam 1",
             "with nothing running, the imported configuration is the one to bring up");
 
-        assertEquals(AutonomySession.configurationToLoadAfterImport("  ", "Adam 1"), "Adam 1",
+        assertEquals(SessionImport.configurationToLoadAfterImport("  ", "Adam 1"), "Adam 1",
             "a blank name is nothing running");
 
-        assertNull(AutonomySession.configurationToLoadAfterImport(null, null),
+        assertNull(SessionImport.configurationToLoadAfterImport(null, null),
             "nothing running and nothing imported is nothing to do");
 
-        assertEquals(AutonomySession.configurationToLoadAfterImport(null, "  Adam 1  "), "Adam 1",
+        assertEquals(SessionImport.configurationToLoadAfterImport(null, "  Adam 1  "), "Adam 1",
             "the imported name is trimmed, since it comes from a text box");
     }
 
@@ -857,30 +711,30 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     {
         // The old graph, from the author's own layout
         assertEquals(formatOf("test/autonomy_formats/legacy-graph.json"),
-            AutonomySession.ImportFormat.LEGACY_GRAPH,
+            SessionImport.ImportFormat.LEGACY_GRAPH,
             "a real autonomy.json is not recognised as one");
 
         // And from the sample layout, which is a different railway written by the same version
         assertEquals(formatOf("test/autonomy_formats/legacy-graph-sample-layout.json"),
-            AutonomySession.ImportFormat.LEGACY_GRAPH,
+            SessionImport.ImportFormat.LEGACY_GRAPH,
             "a second real autonomy.json is not recognised as one");
 
         // A bundle, built the way exportBundle builds one, so this cannot drift from what the exporter writes
         LayoutDiagram page = openedPageOnDisk();
-        session.getStore().createConfiguration("Adam 1", null);
+        session.getStore().configurationFiles().createConfiguration("Adam 1", null);
 
         // Given the globals every real configuration carries: one holding only its name is not claimed (see
         // detectImportFormat).
-        session.getStore().getConfiguration("Adam 1").put("globals", new org.json.JSONObject());
+        session.getStore().getConfiguration("Adam 1").put("globals", new JSONObject());
 
-        org.json.JSONObject bundle = session.getStore().exportBundle("Adam 1");
+        JSONObject bundle = session.getStore().bundles().exportBundle("Adam 1");
 
-        assertEquals(AutonomySession.detectImportFormat(bundle),
-            AutonomySession.ImportFormat.BUNDLE, "a bundle from exportBundle is not recognised");
+        assertEquals(SessionImport.detectImportFormat(bundle),
+            SessionImport.ImportFormat.BUNDLE, "a bundle from exportBundle is not recognised");
 
         // A bare configuration, which is what exporting wrote before bundles existed
-        assertEquals(AutonomySession.detectImportFormat(bundle.getJSONObject("configuration")),
-            AutonomySession.ImportFormat.CONFIGURATION,
+        assertEquals(SessionImport.detectImportFormat(bundle.getJSONObject("configuration")),
+            SessionImport.ImportFormat.CONFIGURATION,
             "a configuration on its own is not recognised");
     }
 
@@ -891,25 +745,25 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testAFileThatIsNotAnAutonomySetupIsRefused() throws Exception
     {
-        org.json.JSONObject routes = new org.json.JSONObject();
-        routes.put("routes", new org.json.JSONArray());
+        JSONObject routes = new JSONObject();
+        routes.put("routes", new JSONArray());
 
-        assertEquals(AutonomySession.detectImportFormat(routes),
-            AutonomySession.ImportFormat.UNKNOWN, "a routes file is not an autonomy setup");
+        assertEquals(SessionImport.detectImportFormat(routes),
+            SessionImport.ImportFormat.UNKNOWN, "a routes file is not an autonomy setup");
 
-        assertEquals(AutonomySession.detectImportFormat(new org.json.JSONObject()),
-            AutonomySession.ImportFormat.UNKNOWN, "an empty object says nothing about what it is");
+        assertEquals(SessionImport.detectImportFormat(new JSONObject()),
+            SessionImport.ImportFormat.UNKNOWN, "an empty object says nothing about what it is");
 
         // A never-used configuration carries only its name, and a name is not evidence: half the JSON in the world has
         // one.
-        org.json.JSONObject nameOnly = new org.json.JSONObject();
+        JSONObject nameOnly = new JSONObject();
         nameOnly.put("name", "Adam 1");
 
-        assertEquals(AutonomySession.detectImportFormat(nameOnly),
-            AutonomySession.ImportFormat.UNKNOWN, "a name alone is not enough to go on");
+        assertEquals(SessionImport.detectImportFormat(nameOnly),
+            SessionImport.ImportFormat.UNKNOWN, "a name alone is not enough to go on");
 
-        assertEquals(AutonomySession.detectImportFormat(null),
-            AutonomySession.ImportFormat.UNKNOWN, "and nothing at all is not a setup either");
+        assertEquals(SessionImport.detectImportFormat(null),
+            SessionImport.ImportFormat.UNKNOWN, "and nothing at all is not a setup either");
     }
 
     /**
@@ -919,25 +773,23 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testTheTwoPointsShapesCannotBeConfused() throws Exception
     {
-        org.json.JSONObject asList = new org.json.JSONObject();
-        asList.put("points", new org.json.JSONArray());
+        JSONObject asList = new JSONObject();
+        asList.put("points", new JSONArray());
 
-        org.json.JSONObject asMap = new org.json.JSONObject();
-        asMap.put("points", new org.json.JSONObject());
+        JSONObject asMap = new JSONObject();
+        asMap.put("points", new JSONObject());
 
-        assertEquals(AutonomySession.detectImportFormat(asList),
-            AutonomySession.ImportFormat.LEGACY_GRAPH, "a list of points is the old graph");
+        assertEquals(SessionImport.detectImportFormat(asList),
+            SessionImport.ImportFormat.LEGACY_GRAPH, "a list of points is the old graph");
 
-        assertEquals(AutonomySession.detectImportFormat(asMap),
-            AutonomySession.ImportFormat.CONFIGURATION, "points keyed by square is a configuration");
+        assertEquals(SessionImport.detectImportFormat(asMap),
+            SessionImport.ImportFormat.CONFIGURATION, "points keyed by square is a configuration");
     }
 
-    private AutonomySession.ImportFormat formatOf(String path) throws Exception
+    /** What the import takes the file at this path for. */
+    private static SessionImport.ImportFormat formatOf(String path) throws IOException
     {
-        String text = new String(Files.readAllBytes(new File(path).toPath()),
-            StandardCharsets.UTF_8);
-
-        return AutonomySession.detectImportFormat(new org.json.JSONObject(text));
+        return SessionImport.detectImportFormat(DiskState.json(new File(path)));
     }
 
     /**
@@ -947,38 +799,20 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testAnImportLeavesOneHomePerLocomotive() throws Exception
     {
-        LayoutDiagram page = openedPageOnDisk();
+        openedPageOnDisk();
 
         // Homes live in a configuration, so there has to be one to write into.
         activeConfiguration("Only");
 
-        org.json.JSONArray points = new org.json.JSONArray();
-
         // Both squares carry a sensor the diagram has (11 at 1,1 and 12 at 4,1) and name the SAME locomotive as home.
-        org.json.JSONObject first = new org.json.JSONObject();
-        first.put("name", "Hauptbahnhof");
-        first.put("station", true);
-        first.put("s88", 11);
-        first.put("home", "BR 232");
-        points.put(first);
-
-        org.json.JSONObject second = new org.json.JSONObject();
-        second.put("name", "Nebenbahnhof");
-        second.put("station", true);
-        second.put("s88", 12);
-        second.put("home", "BR 232");
-        points.put(second);
-
-        org.json.JSONObject legacy = new org.json.JSONObject();
-        legacy.put("points", points);
-
-        AutonomySession.LegacyImport result = session.importLegacy(legacy);
+        SessionImport.LegacyImport result = session.imports().importLegacy(legacyFileOf(
+            legacyStation("Hauptbahnhof", 11).put("home", "BR 232"), legacyStation("Nebenbahnhof", 12).put("home", "BR 232")));
 
         int homes = 0;
 
-        for (TileKey square : new TileKey[] {new TileKey("main", 1, 1), new TileKey("main", 4, 1)})
+        for (TileKey square : new TileKey[] {onMain(1, 1), onMain(4, 1)})
         {
-            if ("BR 232".equals(session.getPointProperty(square, "home"))) homes++;
+            if ("BR 232".equals(session.stations().getPointProperty(square, "home"))) homes++;
         }
 
         assertEquals(homes, 1,
@@ -1008,21 +842,16 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         TileKey west = onMain(1, 1);
         TileKey east = onMain(4, 1);
 
-        session.placeLocomotive(west, "BR 01");
-        session.setHome(east, "BR 01");
+        session.trains().placeLocomotive(west, "BR 01");
+        session.trains().setHome(east, "BR 01");
 
-        org.json.JSONArray points = new org.json.JSONArray();
+        SessionImport.LegacyImport result = session.imports().importLegacy(legacyFileOf(
+            // ANOTHER TRAIN onto the square BR 01 stands on (sensor 11), and another home onto the square that is BR 01's
+            legacyPoint("Hauptbahnhof", 11).put("loc", aTrain("BR 02")),
+            legacyPoint("Nebenbahnhof", 12).put("home", "BR 03"),
 
-        // ANOTHER TRAIN onto the square BR 01 stands on (sensor 11), and another home onto the square that is BR 01's
-        points.put(new org.json.JSONObject().put("name", "Hauptbahnhof").put("s88", 11)
-            .put("loc", new org.json.JSONObject().put("name", "BR 02")));
-        points.put(new org.json.JSONObject().put("name", "Nebenbahnhof").put("s88", 12).put("home", "BR 03"));
-
-        // AND THE SAME TRAIN onto its own square, from a second old point on that sensor: nothing to say
-        points.put(new org.json.JSONObject().put("name", "Hauptbahnhof Einfahrt").put("s88", 11)
-            .put("loc", new org.json.JSONObject().put("name", "BR 01")));
-
-        AutonomySession.LegacyImport result = session.importLegacy(new org.json.JSONObject().put("points", points));
+            // AND THE SAME TRAIN onto its own square, from a second old point on that sensor: nothing to say
+            legacyPoint("Hauptbahnhof Einfahrt", 11).put("loc", aTrain("BR 01"))));
 
         assertEquals(result.squareTaken, Arrays.asList("BR 02"), "a placement onto a square another train stands on was"
             + " skipped without a word, or the train already standing there was named as another (OB-304)");
@@ -1031,13 +860,13 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
             + " train was skipped without a word (OB-304)");
 
         // AND THE SQUARES KEPT WHAT THEY HAD
-        Object standing = session.getPointProperty(west, "loc");
+        Object standing = session.stations().getPointProperty(west, "loc");
 
-        assertTrue(standing instanceof org.json.JSONObject
-            && "BR 01".equals(((org.json.JSONObject) standing).optString("name")), "the import put another train on a"
+        assertTrue(standing instanceof JSONObject
+            && "BR 01".equals(((JSONObject) standing).optString("name")), "the import put another train on a"
             + " square that had one: " + standing);
 
-        assertEquals(session.getPointProperty(east, "home"), "BR 01", "the import took a square's home away for another"
+        assertEquals(session.stations().getPointProperty(east, "home"), "BR 01", "the import took a square's home away for another"
             + " train");
     }
 
@@ -1051,60 +880,58 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testAnImportKeepsARecordedFacingOnlyWhereTrainsMayArrive() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
 
         activeConfiguration("Barred");
 
         TileKey middle = onMain(3, 1);
 
         // A STATION, whose barred sides are read - a square that is not one has them ignored
-        session.setStation(middle, true);
-        session.setBarredArrivals(middle, java.util.EnumSet.of(Side.E));
+        session.stations().setStation(middle, true);
+        session.stations().setBarredArrivals(middle, EnumSet.of(Side.E));
         session.rebuild();
 
-        Set<Side> mayArrive = session.homeFacingsFor(middle);
+        Set<Side> mayArrive = session.trains().homeFacingsFor(middle);
 
         Side barredWay = null;
 
-        for (Side way : session.facingsFor(middle).values())
+        for (Side way : session.stations().facingsFor(middle).values())
         {
             if (!mayArrive.contains(way)) barredWay = way;
         }
 
         assertFalse(mayArrive.isEmpty(), "precondition: no copy of the middle square is one trains may arrive at");
         assertNotNull(barredWay, "precondition: no copy of the middle square faces a way trains may not arrive in: "
-            + session.facingsFor(middle) + ", " + mayArrive);
+            + session.stations().facingsFor(middle) + ", " + mayArrive);
 
         // THE LAST OCCUPANT'S FACING: the barred way
-        session.setFacing(middle, barredWay);
+        session.trains().setFacing(middle, barredWay);
 
-        org.json.JSONObject legacy = new org.json.JSONObject().put("points", new org.json.JSONArray().put(
-            new org.json.JSONObject().put("name", "Mitte").put("s88", 12)
-                .put("loc", new org.json.JSONObject().put("name", "BR 50"))));
+        JSONObject legacy = legacyFileOf(legacyPoint("Mitte", 12).put("loc", aTrain("BR 50")));
 
-        AutonomySession.LegacyImport barred = session.importLegacy(legacy);
+        SessionImport.LegacyImport barred = session.imports().importLegacy(legacy);
 
-        assertTrue(session.homeFacingsFor(middle).contains(session.getFacing(middle)), "the import kept the facing the"
-            + " square recorded, " + session.getFacing(middle) + ", a way trains may not arrive in - the train stands"
+        assertTrue(session.trains().homeFacingsFor(middle).contains(session.trains().getFacing(middle)), "the import kept the facing the"
+            + " square recorded, " + session.trains().getFacing(middle) + ", a way trains may not arrive in - the train stands"
             + " where autonomy will not start it, though the guess made in its place prefers a way trains may arrive"
             + " (REG3-C1, OB-304)");
 
         assertEquals(barred.facingsInvented, 1, "the facing the import chose for the train is not counted as a guess");
 
         // THE BAR LIFTED, in a configuration of its own: the same way is now one trains may arrive in, and stays
-        session.setBarredArrivals(middle, java.util.EnumSet.noneOf(Side.class));
+        session.stations().setBarredArrivals(middle, EnumSet.noneOf(Side.class));
 
         activeConfiguration("Open");
         session.rebuild();
 
-        assertTrue(session.homeFacingsFor(middle).contains(barredWay), "precondition: with the bar lifted, " + barredWay
+        assertTrue(session.trains().homeFacingsFor(middle).contains(barredWay), "precondition: with the bar lifted, " + barredWay
             + " is still not a way trains may arrive at the middle square");
 
-        session.setFacing(middle, barredWay);
+        session.trains().setFacing(middle, barredWay);
 
-        AutonomySession.LegacyImport lifted = session.importLegacy(legacy);
+        SessionImport.LegacyImport lifted = session.imports().importLegacy(legacy);
 
-        assertEquals(session.getFacing(middle), barredWay, "the import did not keep a recorded facing trains may arrive"
+        assertEquals(session.trains().getFacing(middle), barredWay, "the import did not keep a recorded facing trains may arrive"
             + " in (RLA2-B3)");
 
         assertEquals(lifted.facingsInvented, 1, "the import kept the facing the square recorded, which is no evidence"
@@ -1152,14 +979,14 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
      * The import's lists reach the log with plain spaces, so the Log tab's search finds a listed name as typed; only
      * the popup's Details keep each name on one line.
      *
-     * MUTATION: in `AutonomySession.listForTheLog`, drop the `replace`, and this fails.
+     * MUTATION: in `SetupTrains.listForTheLog`, drop the `replace`, and this fails.
      */
     @Test
     public void testTheLogGetsTheListsWithPlainSpaces() throws Exception
     {
         String line = "Not placed: " + org.traincontrol.gui.widgets.WrappingOptionPaneUI.names(
             Arrays.asList("75 407 DB", "EN57-203"));
-        assertEquals(org.traincontrol.automationui.AutonomySession.listForTheLog("Left:", Arrays.asList(line)),
+        assertEquals(SetupTrains.listForTheLog("Left:", Arrays.asList(line)),
             "Left:\n  Not placed: 75 407 DB, EN57-203",
             "the log gets a listed name with no-break spaces, which a typed search does not find");
     }
@@ -1175,11 +1002,11 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testALegacyImportNamesTheSignalsItStopsDriving() throws Exception
     {
-        org.json.JSONObject switchesOnly = new org.json.JSONObject("{'points':[],'edges':["
+        JSONObject switchesOnly = new JSONObject("{'points':[],'edges':["
             + "{'start':'A','end':'B','commands':[{'acc':'Switch 68','state':'straight'}]}"
             + "]}".replace('\'', '\"'));
 
-        java.util.List<String> without = session.whatALegacyImportLeaves(switchesOnly);
+        List<String> without = session.imports().whatALegacyImportLeaves(switchesOnly);
 
         // THE CONTROL: the report works at all, and a file whose commands are only switch positions gets NO signal
         // line.
@@ -1187,14 +1014,14 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
             "expected exactly the edge-command line for a file whose only extra is a switch "
             + "position, and got: " + without);
 
-        org.json.JSONObject withSignals = new org.json.JSONObject("{'points':[],'edges':["
+        JSONObject withSignals = new JSONObject("{'points':[],'edges':["
             + "{'start':'A','end':'B','commands':[{'acc':'Switch 68','state':'straight'},"
             + "{'acc':'Signal 116','state':'red'}]},"
             + "{'start':'C','end':'D','commands':[{'acc':'Signal 37','state':'red'},"
             + "{'acc':'Signal 116','state':'green'}]}"
             + "]}".replace('\'', '\"'));
 
-        java.util.List<String> named = session.whatALegacyImportLeaves(withSignals);
+        List<String> named = session.imports().whatALegacyImportLeaves(withSignals);
 
         assertEquals(named.size(), without.size() + 1,
             "the import said nothing about the signals it will stop driving.  The aggregate command "
@@ -1231,43 +1058,43 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testTheSignalNameParserIsNotFooled() throws Exception
     {
-        assertEquals(org.traincontrol.automationui.AutonomySession.legacySignalAddress("Signal 116"),
+        assertEquals(SessionImport.legacySignalAddress("Signal 116"),
             Integer.valueOf(116), "the ordinary case");
 
-        assertEquals(org.traincontrol.automationui.AutonomySession.legacySignalAddress("signal 37"),
+        assertEquals(SessionImport.legacySignalAddress("signal 37"),
             Integer.valueOf(37), "the name is a display string and its case was never guaranteed");
 
-        assertNull(org.traincontrol.automationui.AutonomySession.legacySignalAddress("Switch 68"),
+        assertNull(SessionImport.legacySignalAddress("Switch 68"),
             "a switch position is reproduced from the track diagram and needs no attention - naming "
             + "one here would bury the signals in a list of sixty");
 
-        assertNull(org.traincontrol.automationui.AutonomySession.legacySignalAddress("Signalbox 4"),
+        assertNull(SessionImport.legacySignalAddress("Signalbox 4"),
             "a user-named accessory that merely begins with the word is not a signal");
 
         // The name this program generates for anything not on the implicit protocol (`Accessory.getNameWithProtocol`
         // appends the decoder: "Signal 116 DCC"); parsing the whole remainder as a number would return null for all of
         // them.
-        assertEquals(org.traincontrol.automationui.AutonomySession.legacySignalAddress("Signal 116 DCC"),
+        assertEquals(SessionImport.legacySignalAddress("Signal 116 DCC"),
             Integer.valueOf(116), "a DCC signal is a signal");
 
-        assertEquals(org.traincontrol.automationui.AutonomySession.legacySignalAddress("Signal 5 MFX"),
+        assertEquals(SessionImport.legacySignalAddress("Signal 5 MFX"),
             Integer.valueOf(5), "and any other protocol suffix");
 
-        assertNull(org.traincontrol.automationui.AutonomySession.legacySignalAddress("Signal east"),
+        assertNull(SessionImport.legacySignalAddress("Signal east"),
             "a report that throws on a malformed old file is worse than one that leaves a line out");
 
         // NOT AN ADDRESS, though Integer.valueOf takes both: "-5" would send the operator looking for a signal that
         // cannot exist.
-        assertNull(org.traincontrol.automationui.AutonomySession.legacySignalAddress("Signal -5"),
+        assertNull(SessionImport.legacySignalAddress("Signal -5"),
             "a negative number is not an accessory address");
 
-        assertNull(org.traincontrol.automationui.AutonomySession.legacySignalAddress("Signal +116"),
+        assertNull(SessionImport.legacySignalAddress("Signal +116"),
             "nor a signed one");
 
-        assertNull(org.traincontrol.automationui.AutonomySession.legacySignalAddress("Signal 116red"),
+        assertNull(SessionImport.legacySignalAddress("Signal 116red"),
             "digits running straight into something else is not a name this program writes");
 
-        assertNull(org.traincontrol.automationui.AutonomySession.legacySignalAddress(null),
+        assertNull(SessionImport.legacySignalAddress(null),
             "a command with no acc at all");
     }
     /**
@@ -1281,23 +1108,23 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testALegacyImportSaysItIsLeavingHandWrittenLocksBehind() throws Exception
     {
-        org.json.JSONObject plain = new org.json.JSONObject("{'points':[],'edges':["
+        JSONObject plain = new JSONObject("{'points':[],'edges':["
             + "{'start':'A','end':'B','length':2}"
             + "]}".replace('\'', '\"'));
 
-        java.util.List<String> without = session.whatALegacyImportLeaves(plain);
+        List<String> without = session.imports().whatALegacyImportLeaves(plain);
 
         // THE CONTROL: the report works at all, and says the one thing this file does drop.
         assertEquals(without.size(), 1,
             "expected exactly the edge-length line for a file whose only extra is a length, and got: "
             + without);
 
-        org.json.JSONObject locked = new org.json.JSONObject("{'points':[],'edges':["
+        JSONObject locked = new JSONObject("{'points':[],'edges':["
             + "{'start':'A','end':'B','length':2,'lockedges':[{'start':'C','end':'D'}]},"
             + "{'start':'E','end':'F','lockedges':[{'start':'G','end':'H'}]}"
             + "]}".replace('\'', '\"'));
 
-        java.util.List<String> with = session.whatALegacyImportLeaves(locked);
+        List<String> with = session.imports().whatALegacyImportLeaves(locked);
 
         assertEquals(with.size(), without.size() + 1,
             "the import dropped hand-written locks and said nothing about them.  Every other thing it "
@@ -1332,8 +1159,8 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
             String json = ("{'points':[{'name':'A','" + key + "':'x'}],'edges':[]}")
                 .replace('\'', '"');
 
-            java.util.List<String> said =
-                session.whatALegacyImportLeaves(new org.json.JSONObject(json));
+            List<String> said =
+                session.imports().whatALegacyImportLeaves(new JSONObject(json));
 
             assertEquals(said.size(), 1,
                 "a file carrying `" + key + "` - a key the old format never wrote - was not "
@@ -1344,20 +1171,16 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         // everything.
         String plain = "{'points':[{'name':'A','s88':1}],'edges':[]}".replace('\'', '"');
 
-        assertEquals(session.whatALegacyImportLeaves(new org.json.JSONObject(plain)),
-            new java.util.ArrayList<String>(),
+        assertEquals(session.imports().whatALegacyImportLeaves(new JSONObject(plain)),
+            new ArrayList<String>(),
             "a genuine 2.8.1 file was reported as a modern export, which would put a warning on every "
             + "supported migration");
     }
 
-    /** The page on disk, opened in the session with a configuration of that name made and active. */
-    private LayoutDiagram openOnAConfigurationCalled(String name) throws IOException
+    /** `openedPageOnDisk` with a configuration of this name, made and active: what an import writes into. */
+    private void openOnAConfigurationCalled(String name) throws IOException
     {
-        LayoutDiagram page = openedPageOnDisk();
-
-        session.getStore().createConfiguration(name, null);
-        session.getStore().setActiveConfiguration(name);
-
-        return page;
+        openedPageOnDisk();
+        activeConfiguration(name);
     }
 }

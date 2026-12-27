@@ -22,8 +22,8 @@ import org.traincontrol.automationui.TilePorts.Route;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
@@ -47,7 +47,7 @@ public class testADirectionCarriesOnAlongTheLine
     /**
      * Reversed east, the run beside the station carries on past the plain sensor to the next station, and no further.
      *
-     * MUTATION: have `SessionRuns.carryOn` pass a station as it passes a plain sensor, and this fails.
+     * MUTATION: have `SetupDirections.carryOn` pass a station as it passes a plain sensor, and this fails.
      */
     @Test(timeOut = 60000)
     public void testAReversalCarriesOnPastAPlainSensorAndStopsAtAStation() throws Exception
@@ -56,11 +56,52 @@ public class testADirectionCarriesOnAlongTheLine
         {
             AutonomySession session = page.session;
 
-            assertEquals(session.alongTheLine(at(2), roadOf(session, 2), toward(session, 2, Side.E)).keySet(),
+            assertEquals(session.directions().alongTheLine(at(2), roadOf(session, 2), toward(session, 2, Side.E)).keySet(),
                 squares(5, 6), "the reversal does not carry on over the next run alone");
 
             assertEquals(east(session, 2), "2:E 3:E 5:E 6:E 8:W 9:W", "the line past the plain sensor was not"
                 + " reversed, or the reversal went on past the station");
+        }
+    }
+
+    /**
+     * A station on a double curve, come to by its curve without the contact, is passed as a plain sensor is (OB-609):
+     * that curve is no part of the station, so the reversal carries on round it to the next station.
+     *
+     * MUTATION: have `SetupDirections.carryOn` stop at a double-curve station by either curve, and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testAReversalCarriesOnRoundADoubleCurveStationsOtherCurve() throws Exception
+    {
+        LayoutDiagram drawn = new LayoutDiagram("main", 7, 3, null, null);
+
+        Diagrams.feedback(drawn, 1, 1, 61, 61);
+        Diagrams.straight(drawn, 2, 1);
+        Diagrams.put(drawn, componentType.FEEDBACK_DOUBLE_CURVE, 3, 1, 0, 63, 63);
+        Diagrams.put(drawn, componentType.CURVE, 3, 0, 0, 0, 0);
+        Diagrams.straight(drawn, 4, 0);
+        Diagrams.feedback(drawn, 5, 0, 65, 65);
+        drawn.setPageId("1");
+
+        try (MenuPage page = new MenuPage("tc-along-double-curve", drawn))
+        {
+            AutonomySession session = page.session;
+
+            session.initialize("OB-609");
+
+            for (TileKey station : Arrays.asList(at(1), at(3), new TileKey("main", 5, 0))) session.stations().setStation(station, true);
+
+            // Every run one way toward the double curve: west on row 1, south into it on row 0
+            for (TileKey leader : new ArrayList<>(session.directions().runs().keySet()))
+            {
+                Side to = session.directions().getRoutes(leader).get(roadOf(session, leader)).touches(Side.W) ? Side.W : Side.S;
+
+                session.directions().setRunDirection(leader, roadOf(session, leader), toward(session, leader, to));
+            }
+
+            assertEquals(session.directions().alongTheLine(at(2), roadOf(session, 2), toward(session, 2, Side.E)).keySet(),
+                new LinkedHashSet<>(Arrays.asList(new TileKey("main", 3, 0), new TileKey("main", 4, 0))), "the reversal"
+                + " stops at the double curve's station, though it came by the curve without the contact");
         }
     }
 
@@ -89,9 +130,9 @@ public class testADirectionCarriesOnAlongTheLine
             AutonomySession session = page.session;
 
             // Its straight road one way toward its toe, so only the split stops the walk
-            session.getRoutes(at(5)).forEach((id, road) ->
+            session.directions().getRoutes(at(5)).forEach((id, road) ->
             {
-                if (road.touches(Side.E)) session.setDirection(at(5), id, road.getA() == Side.W ? Direction.TOWARD_A
+                if (road.touches(Side.E)) session.directions().setDirection(at(5), id, road.getA() == Side.W ? Direction.TOWARD_A
                     : Direction.TOWARD_B);
             });
 
@@ -116,7 +157,7 @@ public class testADirectionCarriesOnAlongTheLine
         {
             AutonomySession session = page.session;
 
-            session.setRunDirection(at(4), roadOf(session, 4), Direction.BOTH);
+            session.directions().setRunDirection(at(4), roadOf(session, 4), Direction.BOTH);
 
             assertEquals(east(session, 2), "2:E 4:EW 6:E", "the walk did not go on past a run that already lets trains"
                 + " east, or changed it");
@@ -132,10 +173,10 @@ public class testADirectionCarriesOnAlongTheLine
             TileKey top = new TileKey("main", 3, 1);
             TileKey bottom = new TileKey("main", 1, 3);
 
-            session.setRunDirection(top, roadOf(session, top), toward(session, top, Side.S));
-            session.setRunDirection(bottom, roadOf(session, bottom), toward(session, bottom, Side.N));
+            session.directions().setRunDirection(top, roadOf(session, top), toward(session, top, Side.S));
+            session.directions().setRunDirection(bottom, roadOf(session, bottom), toward(session, bottom, Side.N));
 
-            assertEquals(session.alongTheLine(top, roadOf(session, top), toward(session, top, Side.W)).keySet(),
+            assertEquals(session.directions().alongTheLine(top, roadOf(session, top), toward(session, top, Side.W)).keySet(),
                 new LinkedHashSet<>(session.getGraph().runOf(bottom).getTiles()), "the other side of the loop is not"
                 + " what the reversal carries on to");
         }
@@ -145,7 +186,7 @@ public class testADirectionCarriesOnAlongTheLine
      * A setting that only takes ways away, both ways to one way or anything to closed, carries on to nothing, though
      * the run past it points the other way.
      *
-     * MUTATION: have `SessionRuns.alongTheLine` carry every way the new setting allows, not only those the old did not,
+     * MUTATION: have `SetupDirections.alongTheLine` carry every way the new setting allows, not only those the old did not,
      * and this fails.
      */
     @Test(timeOut = 60000)
@@ -154,12 +195,12 @@ public class testADirectionCarriesOnAlongTheLine
         try (MenuPage page = line("tc-along-lock", "S--P--S"))
         {
             AutonomySession session = page.session;
-            session.setRunDirection(at(5), roadOf(session, 5), toward(session, 5, Side.E));
-            session.setRunDirection(at(2), roadOf(session, 2), Direction.BOTH);
+            session.directions().setRunDirection(at(5), roadOf(session, 5), toward(session, 5, Side.E));
+            session.directions().setRunDirection(at(2), roadOf(session, 2), Direction.BOTH);
 
-            Map<TileKey, Map<RouteId, Direction>> oneWay = session.alongTheLine(at(2), roadOf(session, 2),
+            Map<TileKey, Map<RouteId, Direction>> oneWay = session.directions().alongTheLine(at(2), roadOf(session, 2),
                 toward(session, 2, Side.W));
-            Map<TileKey, Map<RouteId, Direction>> closed = session.alongTheLine(at(2), roadOf(session, 2),
+            Map<TileKey, Map<RouteId, Direction>> closed = session.directions().alongTheLine(at(2), roadOf(session, 2),
                 Direction.NONE);
 
             assertTrue(oneWay.isEmpty(), "both ways to one way carries on to " + oneWay);
@@ -186,11 +227,11 @@ public class testADirectionCarriesOnAlongTheLine
             assertEquals(ways(session), "2:E 3:E 5:W 6:W 8:W 9:W", "the menu changed more than its run");
 
             // From closed a click opens both ways
-            session.setRunDirection(at(2), roadOf(session, 2), Direction.NONE);
+            session.directions().setRunDirection(at(2), roadOf(session, 2), Direction.NONE);
 
             try (Answering clicked = answering(null, null))
             {
-                Components.onTheEventThread(() -> { panel.tileClicked(at(2), null, false); return null; });
+                Components.run(() -> panel.tileClicked(at(2), null, false));
                 asked.addAll(clicked.asked());
             }
 
@@ -248,12 +289,12 @@ public class testADirectionCarriesOnAlongTheLine
 
         for (int i = 0; i < squares.length(); i++)
         {
-            if (squares.charAt(i) == 'S') session.setStation(at(i + 1), true);
+            if (squares.charAt(i) == 'S') session.stations().setStation(at(i + 1), true);
         }
 
-        for (TileKey leader : new ArrayList<>(session.runs().keySet()))
+        for (TileKey leader : new ArrayList<>(session.directions().runs().keySet()))
         {
-            session.setRunDirection(leader, roadOf(session, leader), toward(session, leader, Side.W));
+            session.directions().setRunDirection(leader, roadOf(session, leader), toward(session, leader, Side.W));
         }
 
         return made;
@@ -262,7 +303,7 @@ public class testADirectionCarriesOnAlongTheLine
     /** Points the run at `x` east, carrying on along the line: which ways row 1 then lets, as `ways` says. */
     private static String east(AutonomySession session, int x)
     {
-        session.setRunDirection(at(x), roadOf(session, x), toward(session, x, Side.E), true);
+        session.directions().setRunDirection(at(x), roadOf(session, x), toward(session, x, Side.E), true);
         return ways(session);
     }
 
@@ -319,15 +360,13 @@ public class testADirectionCarriesOnAlongTheLine
 
         try
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 javax.swing.AbstractButton found = Components.withText(panel.buildTileMenu(at(x), null), item);
 
                 assertNotNull(found, "the menu of " + at(x) + " has no " + item);
 
                 found.doClick();
-
-                return null;
             });
         }
         finally
@@ -341,7 +380,7 @@ public class testADirectionCarriesOnAlongTheLine
     private static Answering answering(java.util.function.Consumer<javax.swing.JDialog> look, String button)
     {
         Answering answering = Answering.start(message -> Answering.press(button == null
-            ? String.valueOf(TrainControlUI.YES_NO_OPTS[1]) : button));
+            ? String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]) : button));
 
         return look == null ? answering : answering.looking(look);
     }
@@ -370,7 +409,7 @@ public class testADirectionCarriesOnAlongTheLine
     /** A plain square's one road. */
     private static RouteId roadOf(AutonomySession session, TileKey square)
     {
-        return session.getRoutes(square).keySet().iterator().next();
+        return session.directions().getRoutes(square).keySet().iterator().next();
     }
 
     /** A plain square's direction one way out by `side`. */
@@ -381,7 +420,7 @@ public class testADirectionCarriesOnAlongTheLine
 
     private static Direction toward(AutonomySession session, TileKey square, Side side)
     {
-        Route road = session.getRoutes(square).get(roadOf(session, square));
+        Route road = session.directions().getRoutes(square).get(roadOf(session, square));
 
         assertTrue(road.touches(side), "precondition: " + square + " has no track to the " + side);
 

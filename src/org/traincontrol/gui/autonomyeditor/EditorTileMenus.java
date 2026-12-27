@@ -4,12 +4,14 @@ import java.util.Map;
 import java.util.ArrayList;
 import java.util.List;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.TailCrossedPrompt;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.ControlHints;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
@@ -126,21 +128,21 @@ final class EditorTileMenus
         // Home Locomotives would be unreachable though its subject is not that page.
         if (editor.session.ignores(tile))
         {
-            editor.say(editor.hint, I18n.t("autosetup.ui.infoTileIgnored"));
+            editor.say(editor.hint, editor.session.whyIgnored(tile));
 
             JPopupMenu only = new JPopupMenu();
 
             // AND TAKING A CAPTION OFF, which the setup check names wherever it sits - on a page left out of
             // autonomy too (OB-341).
-            if (!editor.menuOnly && editor.session.getCaptionTarget(tile) != null)
+            if (!editor.menuOnly && editor.session.captions().getCaptionTarget(tile) != null)
             {
                 editor.menuTarget = tile;
 
-                addCaptionItems(only, tile, onPage, "", editor.session.getCaptionTarget(tile), true);
+                addCaptionItems(only, tile, onPage, "", editor.session.captions().getCaptionTarget(tile), true);
                 only.addSeparator();
             }
 
-            only.add(editor.bulkTools());
+            only.add(editor.bulk.bulkTools());
 
             return only;
         }
@@ -148,7 +150,7 @@ final class EditorTileMenus
         // Right-clicking anywhere in a run opens the run's own menu: the grayed tiles hand the question to the tile that
         // answers it.  A new local rather than the parameter, which the lambdas below capture and so must stay
         // effectively final.
-        final TileKey target = editor.leaderOf(tile);
+        final TileKey target = editor.annotations.leaderOf(tile);
 
         // Remembered so every item on this menu can flash what it changed without being told twice.
         editor.menuTarget = target;
@@ -172,7 +174,7 @@ final class EditorTileMenus
             // the square being in it (FR-111), which a key opens too.
             JMenuItem settings = settingsItem(target);
 
-            if (!editor.menuOnly) TrainControlUI.showShortcut(settings, AutonomyEditorPanel.SETTINGS_KEY);
+            if (!editor.menuOnly) ControlHints.showShortcut(settings, LayoutEditor.SETTINGS_KEY);
 
             menu.add(settings);
 
@@ -187,7 +189,7 @@ final class EditorTileMenus
                 {
                     menu.add(editor.toggle(I18n.f("autolayout.ui.menuLocomotiveActive", standing),
                         "autolayout.ui.hintLocomotiveActive",
-                        !editor.isPaused(standing, editor.session.getPausedLocomotives()),
+                        !editor.bulk.isPaused(standing, editor.session.fold().getPausedLocomotives()),
                         on -> editor.setActive(standing, on)));
                 }
 
@@ -228,13 +230,13 @@ final class EditorTileMenus
         // Headed, because there are four kinds of thing in here once a square has several arms
         editor.title(connections, I18n.t("autosetup.ui.menuDepartHeading"));
 
-        Map<RouteId, TilePorts.Route> routes = editor.session.getRoutes(target);
+        Map<RouteId, TilePorts.Route> routes = editor.session.directions().getRoutes(target);
 
         // A link has no direction of its own, by decision: the track either side governs which way trains may run.  Its
         // one route is a stub (the same side twice), so offering the four answers would be a setting that silently does
         // nothing.  Pinned by testALinkIsNotOfferedADirection (see TileGraph.PORTAL_ROUTE); one-way cross-page running
         // needs the jump itself to carry a direction (backlog).
-        if (editor.session.canCarryDirection(target))
+        if (editor.session.directions().canCarryDirection(target))
         {
             boolean many = routes.size() > 1;
 
@@ -243,9 +245,9 @@ final class EditorTileMenus
             // switch they are the whole of its settings (OB-351).
             if (many)
             {
-                final List<TilePorts.Side> arms = AutonomyEditorPanel.armsOf(routes);
+                final List<TilePorts.Side> arms = EditorClicks.armsOf(routes);
 
-                int mask = editor.armMask(target, routes, arms);
+                int mask = editor.clicks.armMask(target, routes, arms);
 
                 editor.title(connections, I18n.t("autosetup.ui.menuArmsHeading"));
 
@@ -253,9 +255,9 @@ final class EditorTileMenus
                 {
                     final TilePorts.Side arm = arms.get(i);
 
-                    connections.add(editor.toggle(I18n.f("autosetup.ui.menuArm", AutonomyEditorPanel.compass(arm)),
+                    connections.add(editor.toggle(I18n.f("autosetup.ui.menuArm", TileGraph.compass(arm)),
                         "autosetup.ui.hintArms", (mask & (1 << i)) != 0,
-                        on -> editor.setArm(target, arm, on)));
+                        on -> editor.clicks.setArm(target, arm, on)));
                 }
 
                 connections.addSeparator();
@@ -279,9 +281,9 @@ final class EditorTileMenus
                     // no font set: submenus inherit the look and feel's, as the editor's own do
                     JMenu branch = new JMenu(
                         I18n.f("autosetup.ui.menuBranch",
-                            AutonomyEditorPanel.compass(route.getA()), AutonomyEditorPanel.compass(route.getB())));
+                            TileGraph.compass(route.getA()), TileGraph.compass(route.getB())));
 
-                    for (JMenuItem option : editor.directionItems(target, entry.getKey(), route))
+                    for (JMenuItem option : editor.annotations.directionItems(target, entry.getKey(), route))
                     {
                         branch.add(option);
                     }
@@ -290,7 +292,7 @@ final class EditorTileMenus
                 }
                 else
                 {
-                    for (JMenuItem option : editor.directionItems(target, entry.getKey(), route))
+                    for (JMenuItem option : editor.annotations.directionItems(target, entry.getKey(), route))
                     {
                         connections.add(option);
                     }
@@ -332,14 +334,7 @@ final class EditorTileMenus
             menu.add(editor.toggle(I18n.t("autosetup.ui.menuUseLink"),
                 "autosetup.ui.hintUseLink",
                 !editor.session.getStore().isPortalDisabled(target),
-                on ->
-                {
-                    editor.session.setPortalDisabled(target, !on);
-
-                    // A shut link is a missing edge in the running graph, so the railway has to be told.  This
-                    // writer is not inside a door, which is why it pushes no undo point.
-                    editor.setupChanged();
-                }));
+                on -> editor.session.directions().setPortalDisabled(target, !on)));
 
             menu.add(editor.item(I18n.t("autosetup.ui.menuPairLink"), () -> editor.pairFromList(target)));
 
@@ -352,16 +347,7 @@ final class EditorTileMenus
                 menu.add(editor.item(I18n.f("autosetup.ui.menuGoToLinkPartner", editor.linkLabel(partner)),
                     () -> editor.goToLink(partner)));
 
-                // The railway has to be told, because this item REMOVES an edge: `session.unpairPortal` rebuilds only the
-                // editor's own graph, so on the track-diagram door, which saves at once, the unpair would reach disk while
-                // autonomy went on routing through it.
-                menu.add(editor.item(I18n.t("autosetup.ui.menuUnpairLink"),
-                    () ->
-                    {
-                        editor.session.unpairPortal(target);
-
-                        editor.setupChanged();
-                    }));
+                menu.add(editor.item(I18n.t("autosetup.ui.menuUnpairLink"), () -> editor.session.unpairPortal(target)));
             }
 
             // And a rule under the group: above it is about the link as a link, below it about the SQUARE, the same items
@@ -387,7 +373,7 @@ final class EditorTileMenus
                 () -> editor.applyLength(editor.squareTheLengthWouldGoOn(tile)));
 
             // OB-214: the item shows Control+E, where Control+E does it
-            if (!editor.menuOnly) TrainControlUI.showShortcut(lengthItem, AutonomyEditorPanel.LENGTH_KEY);
+            if (!editor.menuOnly) ControlHints.showShortcut(lengthItem, LayoutEditor.LENGTH_KEY);
 
             menu.add(lengthItem);
         }
@@ -405,15 +391,15 @@ final class EditorTileMenus
 
             String text = here == null || here.getLabel() == null ? "" : here.getLabel();
 
-            addCaptionItems(menu, tile, here, text, editor.session.getCaptionTarget(tile), false);
+            addCaptionItems(menu, tile, here, text, editor.session.captions().getCaptionTarget(tile), false);
         }
-        else if (!editor.menuOnly && editor.session.getCaptionTarget(tile) != null)
+        else if (!editor.menuOnly && editor.session.captions().getCaptionTarget(tile) != null)
         {
             // A caption sits on this square all the same (a switch or signal built where one was already shown, or a
             // setup edited by hand) and the setup check names it (OB-341), so it has to be possible to take it off here.
             menu.addSeparator();
 
-            addCaptionItems(menu, tile, here, "", editor.session.getCaptionTarget(tile), true);
+            addCaptionItems(menu, tile, here, "", editor.session.captions().getCaptionTarget(tile), true);
         }
 
         // Bulk tools last (MT-257): they are about the WHOLE SETUP rather than this square, so they sit at the bottom
@@ -421,7 +407,7 @@ final class EditorTileMenus
         // leave a stray line above the submenu.
         menu.addSeparator();
 
-        menu.add(editor.bulkTools());
+        menu.add(editor.bulk.bulkTools());
 
         AutonomyEditorPanel.tidy(menu);
 
@@ -444,7 +430,7 @@ final class EditorTileMenus
      */
     private JMenuItem placeSelectedItem(final TileKey target, String standing)
     {
-        TrainControlUI main = editor.parentWindow();
+        AutonomyEditorPanel.Main main = editor.parentWindow();
 
         org.traincontrol.base.Locomotive selected = main == null ? null : main.getActiveLoc();
 
@@ -459,7 +445,7 @@ final class EditorTileMenus
         JMenuItem item = editor.item(I18n.f("layout.ui.menuPlaceLocomotive", name),
             () -> editor.placeLocomotive(target, name));
 
-        TrainControlUI.showShortcut(item, LayoutEditor.PASTE_KEY);
+        ControlHints.showShortcut(item, LayoutEditor.PASTE_KEY);
 
         return item;
     }
@@ -470,7 +456,7 @@ final class EditorTileMenus
         JMenuItem item = editor.item(I18n.f("layout.ui.menuRemoveLocomotive", standing),
             () -> editor.removeLocomotive(target));
 
-        TrainControlUI.showShortcut(item, LayoutEditor.DELETE_KEY);
+        ControlHints.showShortcut(item, LayoutEditor.DELETE_KEY);
 
         return item;
     }
@@ -482,7 +468,7 @@ final class EditorTileMenus
      */
     void clickByKey(TileKey tile, boolean place)
     {
-        final TileKey target = editor.leaderOf(tile);
+        final TileKey target = editor.annotations.leaderOf(tile);
 
         if (editor.menuOnly || editor.session.ignores(tile) || editor.heldByARun() || editor.pickOrReturnInProgress()
             || editor.tailPickFor() != null
@@ -532,7 +518,7 @@ final class EditorTileMenus
 
         // What the square is showing: a station's caption, the user's own text, or nothing.  The caption is an autonomy
         // object drawn here, not text on the diagram, so it is asked for rather than read off the label.
-        TileKey captioned = editor.session.getCaptionTarget(tile);
+        TileKey captioned = editor.session.captions().getCaptionTarget(tile);
 
         editor.title(menu, captioned != null ? editor.describeTile(captioned)
             : label.trim().isEmpty() ? I18n.t("autosetup.ui.titleEmptyText") : label);
@@ -546,7 +532,7 @@ final class EditorTileMenus
         // square under the pointer, so they go at the bottom behind a divider, as `buildTileMenu` places them (MT-257).
         menu.addSeparator();
 
-        menu.add(editor.bulkTools());
+        menu.add(editor.bulk.bulkTools());
 
         AutonomyEditorPanel.tidy(menu);
 
@@ -589,17 +575,17 @@ final class EditorTileMenus
                 () -> editor.promptStationLabel(tile, component));
 
             // Grayed, with the reason, on a square the running diagram does not draw
-            boolean inTheDrawnArea = editor.session.isInTheDrawnArea(tile);
+            boolean inTheDrawnArea = editor.session.captions().isInTheDrawnArea(tile);
 
             name.setEnabled(!showsItself && inTheDrawnArea);
 
             // Its key (FR-086) in the editor only: the main window builds this menu with `setMenuOnly`, where Control+N
             // is the notes key.
-            if (!editor.menuOnly) TrainControlUI.showShortcut(name, AutonomyEditorPanel.STATION_KEY);
+            if (!editor.menuOnly) ControlHints.showShortcut(name, LayoutEditor.STATION_KEY);
 
             // The only place on this menu that says a caption is a live readout of another square, not a name plate
-            name.setToolTipText(!inTheDrawnArea && !showsItself ? AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.captionOutsideTheDrawnArea"))
-                : AutonomyEditorPanel.wrapped(
+            name.setToolTipText(!inTheDrawnArea && !showsItself ? TooltipText.wrapped(I18n.t("autosetup.ui.captionOutsideTheDrawnArea"))
+                : TooltipText.wrapped(
                 showsItself ? I18n.t("autosetup.ui.tooltipStationShowsItself")
                     : !mine ? I18n.t("autosetup.ui.tooltipTextInTheWay")
                     : I18n.t("autosetup.ui.tooltipShowStationHere")));
@@ -637,11 +623,11 @@ final class EditorTileMenus
         if (point.getCurrentLocomotive() == null) return null;
 
         // THE BUILD'S SIDES, which the model reads as well (OB-182): the entry side travels in the configuration, and
-        // `Layout.entrySideOf` is what both the arrival write and the tail walk consult, so offering it here stores a
+        // `StandingTrains.entrySideOf` is what both the arrival write and the tail walk consult, so offering it here stores a
         // value they can match.
         List<String> sides = new ArrayList<>(
             // UNBARRED (OB-204): this records where a train CAME FROM, which a side nothing may arrive by is not.
-            ArrivalSidePrompt.sidesOf(editor.session.unbarredArrivalSides(target)));
+            ArrivalSidePrompt.sidesOf(editor.session.stations().unbarredArrivalSides(target)));
 
         final String recorded = editor.session.getArrivedFrom(target);
 
@@ -674,7 +660,7 @@ final class EditorTileMenus
 
         JMenu menu = new JMenu(changeArrivedFromLabel(recorded));
 
-        menu.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.hintArrivedFrom")));
+        menu.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintArrivedFrom")));
 
         ButtonGroup group = new ButtonGroup();
 
@@ -695,7 +681,7 @@ final class EditorTileMenus
             // Not in the group, and not enabled: it is a statement about the square, not a choice.
             gone.setEnabled(false);
 
-            gone.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.hintArrivedFromNotOnTrack")));
+            gone.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintArrivedFromNotOnTrack")));
 
             menu.add(gone);
         }
@@ -714,10 +700,7 @@ final class EditorTileMenus
         editor.session.setArrivedFrom(target, side);
 
         // A road back describes one side: a changed side forgets it, here and on the railway below.
-        if (!side.equals(recorded)) editor.session.setArrivedAlong(target, null);
-
-        // SAVED AND SHOWN, like every other door that writes a point property.
-        editor.setupChanged();
+        if (!side.equals(recorded)) editor.session.trains().setArrivedAlong(target, null);
 
         // The running layout too: what blocks track is the Point, so a diagram changed over an old railway value is a defect.
         Layout now = editor.runningLayout == null ? null : editor.runningLayout.get();
@@ -742,7 +725,7 @@ final class EditorTileMenus
 
         Layout showing = editor.runningLayout == null ? null : editor.runningLayout.get();
 
-        String onTheRailway = editor.session == null ? null : editor.session.trainOnTheRailway(target, showing);
+        String onTheRailway = editor.session == null ? null : editor.session.trains().trainOnTheRailway(target, showing);
 
         return onTheRailway != null ? onTheRailway : editor.locomotiveAt(target);
     }
@@ -751,8 +734,6 @@ final class EditorTileMenus
     void chooseFacing(final TileKey target, final TilePorts.Side facing)
     {
         editor.session.setFacingAndMove(target, facing);
-
-        editor.setupChanged();
     }
 
     /** What the facing question offers here, or null unless a locomotive is standing there. */
@@ -767,16 +748,16 @@ final class EditorTileMenus
         if (only != null) return new FacingFacts(standing, java.util.Collections.singletonList(only), only);
 
         Layout showing = editor.runningLayout == null ? null : editor.runningLayout.get();
-        final List<TilePorts.Side> facings = new ArrayList<>(editor.session.facingChoices(target));
+        final List<TilePorts.Side> facings = new ArrayList<>(editor.session.trains().facingChoices(target));
 
         // WHAT THE RAILWAY SAYS, and only then what the file says (OB-181): the station label reads which COPY of the square the
         // train stands on, which on a split square IS its direction, while the stored facing is written only when somebody places
         // a train by hand.  The file is the fallback: an empty square has no train whose direction this could be.
-        TilePorts.Side facingOnTheRailway = editor.session.facingOnTheRailway(target, showing);
+        TilePorts.Side facingOnTheRailway = editor.session.trains().facingOnTheRailway(target, showing);
 
         // NOT ONE THE TRACK DOES NOT RUN (OB-348), which the caption does not show and the icon cannot be drawn along
         final TilePorts.Side recorded =
-            facingOnTheRailway != null ? facingOnTheRailway : editor.session.recordedFacingAlongTheTrack(target);
+            facingOnTheRailway != null ? facingOnTheRailway : editor.session.trains().recordedFacingAlongTheTrack(target);
 
         // And whatever is actually recorded, even when this square cannot hold it (OB-177): the radios are ticked by
         // `facing == recorded`, so one not among the offered would tick NOTHING, reading as "no facing" for a train
@@ -788,7 +769,7 @@ final class EditorTileMenus
     }
 
     /**
-     * The station menu's items about the train standing here (FR-181): Change Direction, Change Arrived From and, where
+     * The station menu's items about the train standing here (FR-181): Change Direction, Change Arrival Side and, where
      * there is a choice, how far back the tail reaches.  Built once, here, for both surfaces (OB-348).
      * @return whether a locomotive stands here, so anything was added
      */
@@ -847,7 +828,7 @@ final class EditorTileMenus
 
         JMenu list = new JMenu(label);
 
-        list.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.hintFacing")));
+        list.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintFacing")));
 
         ButtonGroup group = new ButtonGroup();
 
@@ -891,7 +872,7 @@ final class EditorTileMenus
         return buildArrivedFromMenu(target);
     }
 
-    /** "Change Arrived From (currently East)", or without the side where none is recorded. */
+    /** "Change Arrival Side (now East)", or without the side where none is recorded. */
     private static String changeArrivedFromLabel(String recorded)
     {
         return recorded == null ? I18n.t("autosetup.ui.menuChangeArrivedFromUnknown")
@@ -904,7 +885,7 @@ final class EditorTileMenus
         JMenuItem item = new JMenuItem(label);
 
         item.setEnabled(false);
-        item.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t(reasonKey)));
+        item.setToolTipText(TooltipText.wrapped(I18n.t(reasonKey)));
 
         return item;
     }
@@ -946,7 +927,7 @@ final class EditorTileMenus
         if (why[0] != null) return null;
 
         List<TailCrossedPrompt.Choice> choices =
-            TailCrossedPrompt.choicesFor(running, point, side, length, editor.session::baseNameOf);
+            TailCrossedPrompt.choicesFor(running, point, side, length, editor.session.stations()::baseNameOf);
 
         return new TailFacts(choices, TailCrossedPrompt.recordedChoice(choices, point.getArrivedAlong()));
     }
@@ -966,7 +947,7 @@ final class EditorTileMenus
 
         JMenu menu = new JMenu(I18n.f("autosetup.ui.menuTailCrossedGroup", standing));
 
-        menu.setToolTipText(AutonomyEditorPanel.wrapped(I18n.t("autosetup.ui.hintTailCrossed")));
+        menu.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintTailCrossed")));
 
         ButtonGroup group = new ButtonGroup();
 

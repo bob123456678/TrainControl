@@ -1,12 +1,13 @@
 package ui;
 
 import java.awt.Frame;
+import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.util.List;
 import javax.swing.AbstractButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
-import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
@@ -14,20 +15,24 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.LayoutLabel;
-import org.traincontrol.gui.LayoutPopupWindow;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.layout.AddressLabel;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.widgets.AddressLabel;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.EditorWindow;
+import support.Keys;
+import support.MainWindow;
 import support.Mouse;
-import support.Reflect;
+import support.PageWindow;
+import support.Railway;
 import support.Settle;
-import support.WindowField;
 
 /**
  * Show Addresses (D200) with an editor open: the main window's redraws leave the page the editor edits to the editor's
@@ -40,7 +45,7 @@ public class testShowAddressesWithAnEditorOpen
     private static final String LENGTHS_PREF = "autonomyEditorLengths";
     private static final String OTHER_PAGE = "2 - Bottom";
 
-    private static support.LayoutSandbox sandbox;
+    private static Railway railway;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static boolean lastEditorWasAutonomy;
@@ -49,12 +54,10 @@ public class testShowAddressesWithAnEditorOpen
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        AskingWindows.Railway opened = AskingWindows.openRailway("live-snapshot", null);
-
-        sandbox = opened.sandbox;
-        model = opened.model;
-        ui = opened.ui;
-        lastEditorWasAutonomy = TrainControlUI.getPrefs().getBoolean(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, false);
+        railway = Railway.open("live-snapshot");
+        model = railway.model;
+        ui = railway.ui;
+        lastEditorWasAutonomy = TrainControlUI.getPrefs().getBoolean(Preference.EDIT_OPENS_AUTONOMY.key, false);
         lengthsWereShown = TrainControlUI.getPrefs().getBoolean(LENGTHS_PREF, false);
         Components.settle();
     }
@@ -64,13 +67,13 @@ public class testShowAddressesWithAnEditorOpen
     {
         try
         {
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, lastEditorWasAutonomy);
+            TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, lastEditorWasAutonomy);
             // Show Lengths too, which a claim ticks: the next class in the run reads it
             TrainControlUI.getPrefs().putBoolean(LENGTHS_PREF, lengthsWereShown);
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            if (railway != null) railway.close();
         }
     }
 
@@ -86,14 +89,12 @@ public class testShowAddressesWithAnEditorOpen
     @AfterMethod(alwaysRun = true)
     public void putItBack() throws Exception
     {
-        AskingWindows.cancelTheEditor(editorOpen());
+        EditorWindow.cancel(editorOpen());
 
         Components.waitFor(() -> editButton().isEnabled(), 30000);
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (Frame frame : Frame.getFrames()) if (frame instanceof LayoutPopupWindow) frame.dispose();
-
-            return null;
         });
 
         if (Components.onTheEventThread(menu()::isSelected)) Components.press(menu());
@@ -112,14 +113,14 @@ public class testShowAddressesWithAnEditorOpen
     @Test(timeOut = 200000)
     public void testAPagePickedInTheMainWindowLeavesTheEditorsBoxAlone() throws Exception
     {
-        final LayoutEditor editor = theEditorTheEditButtonOpens(false);
-        final JCheckBox box = (JCheckBox) Reflect.get(LayoutEditor.class, editor, "showAddressCheckbox");
+        LayoutEditor editor = theEditorTheEditButtonOpens(false);
+        JCheckBox box = EditorWindow.addressesBox(editor);
 
         assertFalse(Components.onTheEventThread(box::isSelected), "precondition: the editor's box is ticked already");
         Components.press(box);
         Components.settle();
 
-        final int shown = addresses(editor);
+        int shown = addresses(editor);
 
         assertTrue(Components.onTheEventThread(box::isSelected) && shown > 0,
             "precondition: ticking the box showed no addresses (" + shown + ")");
@@ -127,13 +128,11 @@ public class testShowAddressesWithAnEditorOpen
         pickTheOtherPage();
 
         // Any edit draws the editor's diagram again
-        final LayoutLabel straight = Components.find(editor, LayoutLabel.class, l -> l.getComponent() != null
+        LayoutLabel straight = Components.find(editor, LayoutLabel.class, l -> l.getComponent() != null
             && l.getComponent().getType() == LayoutDiagramComponent.componentType.STRAIGHT);
 
         Mouse.enter(straight);
-        SwingUtilities.invokeLater(() -> editor.dispatchEvent(new KeyEvent(editor, KeyEvent.KEY_PRESSED,
-            System.currentTimeMillis(), InputEvent.CTRL_DOWN_MASK, KeyEvent.VK_R, KeyEvent.CHAR_UNDEFINED)));
-        Components.settle();
+        Keys.press(editor, KeyEvent.VK_R, InputEvent.CTRL_DOWN_MASK);
 
         assertTrue(Components.onTheEventThread(box::isSelected), "the page pick unticked the editor's box");
         assertEquals(addresses(editor), shown, "the editor's Addresses box is still ticked but its diagram lost its"
@@ -156,7 +155,7 @@ public class testShowAddressesWithAnEditorOpen
     @Test(timeOut = 200000)
     public void testTheMenuReachesTheWindowOfThePageBeingEdited() throws Exception
     {
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        LayoutPopupWindow window = PageWindow.open(ui);
 
         Components.settle();
         assertEquals(addresses(window), 0, "precondition: the page window shows addresses with the menu off");
@@ -189,19 +188,19 @@ public class testShowAddressesWithAnEditorOpen
         Settle.theDiagram(ui);
         Components.settle();
 
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        LayoutPopupWindow window = PageWindow.open(ui);
 
         Components.settle();
 
-        final int shown = addresses(window);
+        int shown = addresses(window);
 
         assertTrue(shown > 0, "precondition: the page window shows no addresses with the menu on");
 
-        final LayoutEditor editor = theEditorTheEditButtonOpens(true);
+        LayoutEditor editor = theEditorTheEditButtonOpens(true);
 
-        if (!Components.onTheEventThread(() -> editor.getAutonomyPanel().getShowLengths().isSelected()))
+        if (!Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor).getShowLengths().isSelected()))
         {
-            Components.press(editor.getAutonomyPanel().getShowLengths());
+            Components.press(AutonomyEditorPanel.of(editor).getShowLengths());
             Components.settle();
         }
 
@@ -229,7 +228,7 @@ public class testShowAddressesWithAnEditorOpen
         Components.select(pages(), PAGE);
         Settle.theDiagram(ui);
 
-        final LayoutPopupWindow fresh = AskingWindows.openThePage(ui);
+        LayoutPopupWindow fresh = PageWindow.open(ui);
 
         Components.settle();
         assertEquals(addresses(fresh), shown, "a page window opened after the autonomy editor closed shows no"
@@ -239,16 +238,16 @@ public class testShowAddressesWithAnEditorOpen
     /** The editor the Edit button opens on the page shown, the autonomy editor or the track editor as asked. */
     private static LayoutEditor theEditorTheEditButtonOpens(boolean autonomy) throws Exception
     {
-        TrainControlUI.getPrefs().putBoolean(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, autonomy);
+        TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, autonomy);
         assertTrue(Components.waitFor(() -> editButton().isEnabled(), 30000), "the Edit button never came back");
         Components.press(editButton());
         assertTrue(Components.waitFor(() -> editorOpen() != null && (autonomy
-            ? editorOpen().isAutonomyMode() && editorOpen().getAutonomyPanel() != null
+            ? editorOpen().isAutonomyMode() && AutonomyEditorPanel.of(editorOpen()) != null
             : Components.find(editorOpen(), LayoutLabel.class, l -> l.getComponent() != null) != null), 30000),
             "the Edit button opened no editor");
         Components.settle();
 
-        final LayoutEditor editor = editorOpen();
+        LayoutEditor editor = editorOpen();
 
         assertEquals(editor.isAutonomyMode(), autonomy, "the Edit button opened the other editor");
 
@@ -264,7 +263,7 @@ public class testShowAddressesWithAnEditorOpen
     @Test(timeOut = 200000)
     public void testALinkShowsNoAddress() throws Exception
     {
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        LayoutPopupWindow window = PageWindow.open(ui);
 
         Components.settle();
         Components.press(menu());
@@ -272,9 +271,9 @@ public class testShowAddressesWithAnEditorOpen
         Components.settle();
         Components.drain(10);
 
-        final int links = Components.onTheEventThread(() -> Components.all(window, LayoutLabel.class, each ->
+        int links = Components.onTheEventThread(() -> Components.all(window, LayoutLabel.class, each ->
             each.getComponent() != null && each.getComponent().isLink() && each.getComponent().isClickable()).size());
-        final int others = Components.onTheEventThread(() -> Components.all(window, LayoutLabel.class, each ->
+        int others = Components.onTheEventThread(() -> Components.all(window, LayoutLabel.class, each ->
             each.getComponent() != null && !each.getComponent().isLink() && !each.getComponent().isText()
             && each.getComponent().isClickable()).size());
 
@@ -292,19 +291,19 @@ public class testShowAddressesWithAnEditorOpen
         Components.settle();
     }
 
-    private static int addresses(java.awt.Window window)
+    private static int addresses(Window window)
     {
         return Components.all(window, AddressLabel.class, each -> each.isShowing()).size();
     }
 
     private static JComboBox<?> pages()
     {
-        return (JComboBox<?>) WindowField.of(ui, "LayoutList");
+        return MainWindow.part(ui, "LayoutList");
     }
 
     private static AbstractButton menu()
     {
-        return (AbstractButton) WindowField.of(ui, "menuItemShowLayoutAddresses");
+        return MainWindow.part(ui, "menuItemShowLayoutAddresses");
     }
 
     private static AbstractButton editButton()
@@ -312,16 +311,11 @@ public class testShowAddressesWithAnEditorOpen
         return Components.withText(ui, I18n.t("ui.main.editLayout"));
     }
 
+    /** The editor open, or null. */
     private static LayoutEditor editorOpen()
     {
-        return Components.onTheEventThread(() ->
-        {
-            for (Frame frame : Frame.getFrames())
-            {
-                if (frame instanceof LayoutEditor && frame.isDisplayable()) return (LayoutEditor) frame;
-            }
+        List<LayoutEditor> open = EditorWindow.editors();
 
-            return null;
-        });
+        return open.isEmpty() ? null : open.get(0);
     }
 }

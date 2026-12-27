@@ -593,7 +593,7 @@ public class AutonomyBuilder
         if (copy >= 0) return copy;
 
         // A square of one copy that records no facing is one place and holds a train facing either way
-        // (`AutonomySession.pointNamedNow`).
+        // (`SessionEdits.pointNamedNow`).
         if (nodes.size() == 1 && facingOf(nodes.get(0)) == null) return 0;
 
         // And where no copy faces it, none: standing the train on a copy facing the other way would let the next
@@ -1004,6 +1004,7 @@ public class AutonomyBuilder
                 String asked = place.getTile() == null || piecesToMeasure == null ? null : piecesToMeasure.get(place.getTile());
 
                 if (asked != null) at.put("toMeasure", asked);
+                if (reducer.isPermanentTurnout(place.getTile())) at.put("neverSet", true);
 
                 places.put(at);
             }

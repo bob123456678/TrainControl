@@ -3,9 +3,8 @@ package org.traincontrol.gui.locomotive;
 import java.awt.event.MouseEvent;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.PopupMenuTrigger;
+import org.traincontrol.gui.util.PopupMenuTrigger;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 
 /**
@@ -14,9 +13,9 @@ import org.traincontrol.util.I18n;
  */
 public class KeyboardPageContextMenu extends PopupMenuTrigger
 {    
-    protected TrainControlUI ui;
+    protected LocomotiveKeyboardPages.Keyboard ui;
     
-    public KeyboardPageContextMenu(TrainControlUI u)
+    public KeyboardPageContextMenu(LocomotiveKeyboardPages.Keyboard u)
     {
         this.ui = u;
     }
@@ -40,20 +39,22 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
         @Override
         public void show(java.awt.Component invoker, int x, int y)
         {
-            AutonomyEditorPanel.wrapTheTooltips(this);
+            TooltipText.wrapTheTooltips(this);
 
             super.show(invoker, x, y);
         }
 
         JMenuItem menuItem;
 
-        public RightClickMenu(TrainControlUI ui, MouseEvent e)
+        public RightClickMenu(LocomotiveKeyboardPages.Keyboard ui, MouseEvent e)
         {
             menuItem = new JMenuItem(
                 I18n.f("page.ui.menuRenamePage", ui.getLocMappingNumber())
             );
-            menuItem.addActionListener(event -> ui.locMappingPages().renameCurrentPage(ui));
+            menuItem.addActionListener(event -> ui.locMappingPages().renameCurrentPage(ui.frame()));
             add(menuItem);
+            addMove(ui, "page.ui.menuMovePageLeft", -1, "layout.ui.tooltipPageIsFirst");
+            addMove(ui, "page.ui.menuMovePageRight", 1, "layout.ui.tooltipPageIsLast");
 
             addSeparator();
 
@@ -66,18 +67,15 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
             menuItem = new JMenuItem(
                 I18n.t("page.ui.menuPasteMappings")
             );
-
             if (ui.locMappingPages().pageCopied())
             {
-                menuItem.addActionListener(event -> ui.locMappingPages().pasteCopiedPage(ui));
+                menuItem.addActionListener(event -> ui.locMappingPages().pasteCopiedPage(ui.frame()));
             }
             else
             {
                 menuItem.setEnabled(false);
             }
-
             add(menuItem);
-
             addSeparator();
 
             menuItem = new JMenuItem(
@@ -86,15 +84,13 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
             menuItem.addActionListener(event -> ui.locMappingPages().mapUnassignedLocomotives());
             menuItem.setToolTipText(I18n.t("page.ui.tooltip.fillHint"));
             add(menuItem);
-
             addSeparator();
 
             menuItem = new JMenuItem(
                 I18n.t("page.ui.menuResetCurrentMappings")
             );
-            menuItem.addActionListener(event -> ui.locMappingPages().clearCurrentPage(ui));
+            menuItem.addActionListener(event -> ui.locMappingPages().clearCurrentPage(ui.frame()));
             add(menuItem);
-
             addSeparator();
 
             // No number on this one, though Delete below has one: "Add Page 11" beside "Delete Page 4" invites working
@@ -106,16 +102,15 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
             // Grayed at the ceiling, with the reason on it, as Delete does below.
             if (ui.canAddLocMappingPage())
             {
-                menuItem.addActionListener(event -> ui.locMappingPages().addLocMappingPage(ui));
+                menuItem.addActionListener(event -> ui.locMappingPages().addLocMappingPage(ui.frame()));
                 menuItem.setToolTipText(I18n.t("page.ui.tooltipAddPage"));
             }
             else
             {
                 menuItem.setEnabled(false);
                 menuItem.setToolTipText(
-                    I18n.f("page.ui.errorTooManyPages", TrainControlUI.MAX_LOC_MAPPINGS));
+                    I18n.f("page.ui.errorTooManyPages", LocomotiveKeyboardPages.MAX_LOC_MAPPINGS));
             }
-
             add(menuItem);
 
             // Offered and refused rather than hidden, with the reason on it: an item that comes and goes reads as an
@@ -123,10 +118,9 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
             menuItem = new JMenuItem(
                 I18n.f("page.ui.menuDeletePage", ui.getLocMappingNumber())
             );
-
             if (ui.locMappingPages().canDeleteCurrentPage())
             {
-                menuItem.addActionListener(event -> ui.locMappingPages().deleteCurrentLocMappingPage(ui));
+                menuItem.addActionListener(event -> ui.locMappingPages().deleteCurrentLocMappingPage(ui.frame()));
             }
             else
             {
@@ -135,6 +129,21 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
 
             menuItem.setToolTipText(I18n.t("page.ui.tooltipDeletePage"));
             add(menuItem);
+        }
+
+        /** The item that moves the page showing by `by` places (FR-351), grayed with `atTheEnd` where there is none. */
+        private void addMove(LocomotiveKeyboardPages.Keyboard ui, String text, int by, String atTheEnd)
+        {
+            JMenuItem item = new JMenuItem(I18n.t(text));
+            item.addActionListener(event ->
+                ui.locMappingPages().movePage(ui.getLocMappingNumber(), ui.getLocMappingNumber() + by));
+
+            if (!ui.locMappingPages().canMovePage(ui.getLocMappingNumber(), ui.getLocMappingNumber() + by))
+            {
+                item.setEnabled(false);
+                item.setToolTipText(I18n.t(atTheEnd));
+            }
+            add(item);
         }
     }
 }

@@ -1,7 +1,7 @@
 package core;
 
+import java.util.Arrays;
 import java.util.LinkedList;
-import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -10,34 +10,20 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.CommandRow;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import org.traincontrol.marklin.MarklinRoute;
+import support.Settle;
+import support.TestStation;
 
 /**
  * A route built the way the new editor builds one, executed, and checked where it lands: the rails.
  *
- * Everything else about the new route editor is tested one layer up - a command survives being shown
- * as columns, a row rebuilds the command it came from. This asks the question those cannot: when the
- * route actually runs, does the right accessory move?
+ * The rest of the route editor is tested one layer up: a command survives being shown as columns, a row rebuilds the
+ * command it came from.  This asks whether, when the route runs, the right accessory moves, after the right pause.
  *
- * WHAT THIS DOES AND DOES NOT REST ON, stated precisely because the first version of this comment got
- * it wrong. `DEBUG_SIMULATE_PACKETS` is set, so outgoing CAN messages are echoed back as though a
- * station had answered - but the assertions do not depend on that echo. `setAccessoryState` calls
- * `MarklinAccessory.turn()`, which sets the local state directly, so the accessory database reflects
- * the command whether or not anything answers.
- *
- * What the assertions DO rest on is real, and is the point: `UIDfromAddress` puts MM2 and DCC in
- * separate spaces, so a protocol dropped on the way through makes the WRONG TWIN flip - which is
- * exactly what these tests read. The delays are timed rather than inspected. The loopback is
- * belt-and-braces: it makes the dispatch path run as it does in life instead of taking the
- * transmission-disabled branch.
- *
- * And none of it is a Central Station. It proves a command was formed and dispatched correctly, not
- * that hardware obeys.
- *
- * The two bugs this exists for both lived in `CommandRow`, and both were invisible until Save:
- * a DCC accessory silently became MM2, and every per-command delay was dropped. MM2 and DCC are
- * separate address spaces, so the first is not "the switch fails to move" - it is a DIFFERENT switch
- * moving. This is the test that would have caught it at the level a user would meet it.
+ * What it rests on: MM2 and DCC are separate address spaces (`UIDfromAddress`), so a protocol dropped by `CommandRow`
+ * on the way through moves the wrong twin, which is what is read here, and a dropped delay is timed.  It does not rest
+ * on the echo `DEBUG_SIMULATE_PACKETS` gives, since `MarklinAccessory.turn()` sets the state itself; the echo only makes
+ * a command take the way it takes with a station.  No hardware is proved to obey.
  */
 public class testRouteReachesTheRails
 {
@@ -49,11 +35,10 @@ public class testRouteReachesTheRails
     {
         wasSimulating = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
 
-        // Echo outgoing CAN messages back as received ones.  Needs debug mode, and needs the network
-        // OFF - the loopback lives in the branch exec() takes when it cannot transmit.
+        // Echo outgoing CAN messages back as received ones: needs debug mode, and the network off
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
 
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
 
         model.setNetworkCommState(false);
     }
@@ -61,35 +46,28 @@ public class testRouteReachesTheRails
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
-        // Restored, because it is process-global: leaving it set would make every later class in the
-        // same JVM think its commands were being answered.
+        // One flag for the whole process
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = wasSimulating;
+
+        if (model != null) model.stop();
     }
 
     /**
      * A DCC accessory commanded through a route moves the DCC one, not the MM2 one.
      *
-     * The bug this pins, stated as a user would meet it: a route containing "Switch 3 DCC, turn",
-     * opened in the new editor and saved unchanged, threw MM2 switch 3 instead - a different piece of
-     * railway, or a phantom one if no such accessory exists.
+     * Otherwise a route holding "Switch 3 DCC, turn", opened in the editor and saved unchanged, would throw MM2 switch 3.
      */
     @Test
     public void testADccRouteCommandMovesTheDccAccessory() throws Exception
     {
-        // Both protocols at the same numeric address, which is the case that tells them apart
-        model.newSwitch(240, Accessory.accessoryDecoderType.DCC, false);
-        model.newSwitch(240, Accessory.accessoryDecoderType.MM2, false);
+        straightTwinsAt(240);
 
         assertFalse(model.getAccessoryState(240, Accessory.accessoryDecoderType.DCC),
             "the DCC switch should start straight");
         assertFalse(model.getAccessoryState(240, Accessory.accessoryDecoderType.MM2),
             "and so should the MM2 one");
 
-        // Built as the editor builds it: a row, carrying its protocol, turned back into a command
-        CommandRow row = new CommandRow(CommandRow.Kind.ACCESSORY, "240", "turn",
-            Accessory.accessoryDecoderType.DCC, 0);
-
-        runAsRoute("DCC reaches the rails", row.toCommand());
+        runAsRoute("DCC reaches the rails", turned(240, Accessory.accessoryDecoderType.DCC, 0));
 
         assertTrue(model.getAccessoryState(240, Accessory.accessoryDecoderType.DCC),
             "the DCC switch at 240 was not thrown, so the route did not reach the accessory it names");
@@ -106,13 +84,9 @@ public class testRouteReachesTheRails
     @Test
     public void testAnMm2RouteCommandMovesTheMm2Accessory() throws Exception
     {
-        model.newSwitch(241, Accessory.accessoryDecoderType.DCC, false);
-        model.newSwitch(241, Accessory.accessoryDecoderType.MM2, false);
+        straightTwinsAt(241);
 
-        CommandRow row = new CommandRow(CommandRow.Kind.ACCESSORY, "241", "turn",
-            Accessory.accessoryDecoderType.MM2, 0);
-
-        runAsRoute("MM2 reaches the rails", row.toCommand());
+        runAsRoute("MM2 reaches the rails", turned(241, Accessory.accessoryDecoderType.MM2, 0));
 
         assertTrue(model.getAccessoryState(241, Accessory.accessoryDecoderType.MM2),
             "the MM2 switch at 241 was not thrown");
@@ -131,24 +105,11 @@ public class testRouteReachesTheRails
     @Test
     public void testAMixedProtocolRouteArrivesWhole() throws Exception
     {
-        for (int address = 242; address <= 245; address++)
-        {
-            model.newSwitch(address, Accessory.accessoryDecoderType.DCC, false);
-            model.newSwitch(address, Accessory.accessoryDecoderType.MM2, false);
-        }
+        for (int address = 242; address <= 245; address++) straightTwinsAt(address);
 
-        List<RouteCommand> commands = new LinkedList<>();
-
-        commands.add(new CommandRow(CommandRow.Kind.ACCESSORY, "242", "turn",
-            Accessory.accessoryDecoderType.DCC, 0).toCommand());
-        commands.add(new CommandRow(CommandRow.Kind.ACCESSORY, "243", "turn",
-            Accessory.accessoryDecoderType.MM2, 0).toCommand());
-        commands.add(new CommandRow(CommandRow.Kind.ACCESSORY, "244", "turn",
-            Accessory.accessoryDecoderType.DCC, 0).toCommand());
-        commands.add(new CommandRow(CommandRow.Kind.ACCESSORY, "245", "turn",
-            Accessory.accessoryDecoderType.MM2, 0).toCommand());
-
-        runAsRoute("mixed protocols", commands.toArray(new RouteCommand[0]));
+        runAsRoute("mixed protocols", turned(242, Accessory.accessoryDecoderType.DCC, 0),
+            turned(243, Accessory.accessoryDecoderType.MM2, 0), turned(244, Accessory.accessoryDecoderType.DCC, 0),
+            turned(245, Accessory.accessoryDecoderType.MM2, 0));
 
         assertTrue(model.getAccessoryState(242, Accessory.accessoryDecoderType.DCC), "242 DCC");
         assertTrue(model.getAccessoryState(243, Accessory.accessoryDecoderType.MM2), "243 MM2");
@@ -180,17 +141,10 @@ public class testRouteReachesTheRails
             model.newSwitch(address, Accessory.accessoryDecoderType.MM2, false);
         }
 
-        List<RouteCommand> commands = new LinkedList<>();
-
-        for (int address = 246; address <= 248; address++)
-        {
-            commands.add(new CommandRow(CommandRow.Kind.ACCESSORY, String.valueOf(address), "turn",
-                Accessory.accessoryDecoderType.MM2, 400).toCommand());
-        }
-
         long start = System.currentTimeMillis();
 
-        runAsRoute("delays are waited", commands.toArray(new RouteCommand[0]));
+        runAsRoute("delays are waited", turned(246, Accessory.accessoryDecoderType.MM2, 400),
+            turned(247, Accessory.accessoryDecoderType.MM2, 400), turned(248, Accessory.accessoryDecoderType.MM2, 400));
 
         long took = System.currentTimeMillis() - start;
 
@@ -206,46 +160,35 @@ public class testRouteReachesTheRails
         }
     }
 
-    /**
-     * Builds a route from commands, runs it, and waits for it to finish.
-     *
-     * execRoute runs on its own thread so the interface can update, so this polls rather than assuming
-     * the route is done when the call returns.
-     */
+    /** A DCC and an MM2 switch at this address, both straight: the case that tells the two apart. */
+    private static void straightTwinsAt(int address) throws Exception
+    {
+        model.newSwitch(address, Accessory.accessoryDecoderType.DCC, false);
+        model.newSwitch(address, Accessory.accessoryDecoderType.MM2, false);
+    }
+
+    /** The command to turn an accessory, as the editor builds it: a row, carrying its protocol, turned back into one. */
+    private static RouteCommand turned(int address, Accessory.accessoryDecoderType protocol, int delay)
+    {
+        return new CommandRow(CommandRow.Kind.ACCESSORY, String.valueOf(address), "turn", protocol, delay).toCommand();
+    }
+
+    /** Builds a route from commands, runs it, and waits for it to finish. */
     private static void runAsRoute(String name, RouteCommand... commands) throws Exception
     {
-        List<RouteCommand> list = new LinkedList<>();
-
-        for (RouteCommand rc : commands) list.add(rc);
-
         if (model.getRouteList().contains(name)) model.deleteRoute(name);
 
-        model.newRoute(name, list, 0, org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+        model.newRoute(name, new LinkedList<>(Arrays.asList(commands)), 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
             false, null);
 
         model.getRoute(name).execRoute(false);
 
-        // Wait for it to START before waiting for it to finish.
-        //
-        // execRoute spawns a thread and sets the flag inside it, so polling isExecuting() straight
-        // away sees false, and a wait that treats that as "already done" deletes the route out from
-        // under the thread that is about to run it.  That is what the first version of this did, and
-        // every assertion failed with the accessory untouched - which looks exactly like the product
-        // bug it is testing for.
-        long startBy = System.currentTimeMillis() + 5000;
-
-        while (!model.getRoute(name).isExecuting() && System.currentTimeMillis() < startBy)
-        {
-            Thread.sleep(10);
-        }
+        // First until it has started: execRoute raises the flag on a thread of its own, and a route deleted before
+        // that never runs.
+        Settle.until(() -> model.getRoute(name).isExecuting(), 5000);
 
         // Bounded: a route that never finishes must fail the assertions rather than hang the suite
-        long deadline = System.currentTimeMillis() + 30000;
-
-        while (model.getRoute(name).isExecuting() && System.currentTimeMillis() < deadline)
-        {
-            Thread.sleep(20);
-        }
+        Settle.until(() -> !model.getRoute(name).isExecuting(), 30000);
 
         model.deleteRoute(name);
     }

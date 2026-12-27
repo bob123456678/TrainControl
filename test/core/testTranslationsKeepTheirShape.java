@@ -17,6 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import support.LanguageFit;
 import support.SourceOf;
 
 /**
@@ -62,50 +63,51 @@ public class testTranslationsKeepTheirShape
      * caps, units, shared words.  A key is licensed only in the languages listed for it.
      */
     private static final Map<String, Set<String>> MEANT_AS_ENGLISH = meant(
-        "app.title = da de es fr it nl pl sv; autolayout.ui.reversible = es; "
-        + "autolayout.ui.tailCrossedVia = da it nl sv; autolayout.ui.whyColumnStation = da de nl sv; "
+        "app.title = cs da de es fr it nl pl sv; autolayout.ui.reversible = es; "
+        + "autolayout.ui.tailCrossedVia = da it nl sv; autolayout.ui.whyColumnStation = da nl sv; "
         + "autosetup.ui.compassE = es fr it pl; autosetup.ui.compassN = da de es fr it nl pl sv; "
         + "autosetup.ui.compassS = da de es fr it pl sv; autosetup.ui.compassW = de nl pl; "
         + "autosetup.ui.captionFilterFindings = da de nl sv; autosetup.ui.countErrorsOne = es; "
-        + "autosetup.ui.findingOnPage = fr; autosetup.ui.labelLocomotiveRoster = fr; "
+        + "autosetup.ui.findingOnPage = fr; "
         + "autosetup.ui.menuConfigurations = fr; autosetup.ui.presetStation = da nl sv; "
         + "autosetup.ui.presetTerminus = fr; autosetup.ui.sideW = nl; "
         + "autosetup.ui.stationAnswerNo = es it; autosetup.ui.stationInfoGeneral = es; "
         + "autosetup.ui.stationInfoTrains = fr; autosetup.ui.stationName = de; "
         + "autosetup.ui.stationPriority = fr; autosetup.ui.stationsPicked = nl; "
         + "autosetup.ui.testVia = da fr it nl sv; "
-        + "autosetup.ui.tooltipMaxTrainLengthKey = da de es fr it nl pl sv; autosetup.ui.trainTrain = fr; "
+        + "autosetup.ui.tooltipMaxTrainLengthKey = da es fr it nl pl sv; autosetup.ui.trainTrain = fr; "
         + "autosetup.ui.whyStationOnPage = fr; error.generic = es; layout.dimensions = da de; "
         + "layout.route = nl; layout.signal = da de fr sv; layout.signalAddr = da de fr sv; "
         + "layout.tunnel = da de fr nl sv; layout.ui.errorDownloadFailedWithMessage = es; "
         + "layout.ui.menuDiagram = da; layout.ui.sidebarPages = fr; loc.locomotives = fr; "
-        + "loc.multiUnitLinked = da de es fr it nl pl sv; loc.ui.cropZoom = da de es fr it nl sv; "
+        + "autosetup.ui.tooltipMaxTrainLengthKey = cs da es fr it nl pl sv; "
+        + "loc.multiUnit = da es fr; loc.multiUnitLinked = cs da de es fr it nl pl sv; loc.ui.cropZoom = da de es fr it nl sv; "
         + "loc.ui.errorLocomotiveEditException = es; "
-        + "loc.ui.settingsColumnFn = da de es fr it nl pl sv; loc.ui.settingsColumnTest = nl sv; "
+        + "loc.ui.settingsColumnFn = cs da de es fr it nl pl sv; loc.ui.settingsColumnTest = cs nl sv; "
         + "loc.ui.settingsColumnPreset = de; " // German says Preset throughout the Functions tab
-        + "loc.ui.settingsMetadata = da nl sv; loc.ui.settingsTabMultiUnit = da de es fr it nl pl; "
+        + "loc.ui.settingsMetadata = da nl sv; loc.ui.settingsTabMultiUnit = da es fr it nl pl; "
         + "loc.ui.settingsTabNotes = fr; log.cs3Firmware = da sv; page.ui.labelDefaultPageName = fr; "
         + "page.ui.pageNo = fr; page.ui.plainPageName = fr; route.kind.SIGNAL = da de fr sv; "
         + "route.reads.route = nl; route.reads.signal = da de fr sv; route.ui.frameColProtocol = nl; "
-        + "route.ui.frameName = de; route.ui.id = da de es fr it nl pl sv; route.ui.route = nl; "
+        + "route.ui.frameName = de; route.ui.id = cs da de es fr it nl pl sv; route.ui.route = nl; "
         + "stats.ui.columnLocomotive = fr; stats.ui.labelLocomotivePlural = fr; "
         + "stats.ui.labelLocomotiveSingular = fr; swing.fileChooser.details = de nl; "
         + "swing.fileChooser.detailsTip = de nl; swing.fileChooser.help = nl; "
         + "swing.fileChooser.homeFolder = it; swing.fileChooser.nameHeader = de; "
         + "swing.fileChooser.typeHeader = da fr nl; swing.optionPane.inputTitle = it; "
-        + "swing.optionPane.messageTitle = fr; sync.ui.centralStation = nl sv; sync.ui.name = de; "
+        + "swing.optionPane.messageTitle = fr; sync.ui.centralStation = cs nl sv; sync.ui.name = de; "
         + "timetable.ui.columnDestination = da fr; timetable.ui.columnIndex = de fr sv; "
-        + "timetable.ui.columnLocomotive = fr; timetable.ui.columnStart = da de sv; ui.debug = da de it; "
+        + "timetable.ui.columnLocomotive = fr; timetable.ui.columnStart = cs da de sv; ui.debug = da de it; "
         + "ui.details = de nl; ui.help = nl; ui.images = fr; ui.log.markError = es; "
-        + "ui.log.showInfo = da de es it nl pl sv; ui.main.enterButton = da nl pl sv; "
-        + "ui.main.layoutLabel = da de; ui.main.pageLabel = fr; ui.main.shiftButton = da nl pl sv; "
-        + "ui.main.sortByName = de; ui.main.station = da de es fr it nl pl sv; "
-        + "ui.main.toolbar.azertyKeyboard = da de es fr it nl pl sv; ui.main.toolbar.debug = de it; "
+        + "ui.log.showInfo = da de es it nl pl sv; ui.main.enterButton = cs da nl pl sv; "
+        + "ui.main.layoutLabel = fr; ui.main.pageLabel = fr; ui.main.shiftButton = cs da nl pl sv; "
+        + "ui.main.sortByName = de; ui.main.station = cs da de es fr it nl pl sv; "
+        + "ui.main.toolbar.azertyKeyboard = cs da de es fr it nl pl sv; ui.main.toolbar.debug = de it; "
         + "ui.main.toolbar.file = it; ui.main.toolbar.help = nl; ui.main.toolbar.layouts = da de; "
-        + "ui.main.toolbar.locomotives = fr; ui.main.toolbar.qwertyKeyboard = da de es fr it nl pl sv; "
-        + "ui.main.toolbar.qwertzKeyboard = da de es fr it nl pl sv; ui.main.toolbar.routes = nl; "
-        + "ui.main.tooltip.connection = da; ui.name = de; ui.no = es it; ui.ok = da de fr it nl pl sv; "
-        + "ui.tooltip.Layout = da de; ui.tooltip.Log = da de; ui.tooltip.Routes = nl; "
+        + "ui.main.toolbar.locomotives = fr; ui.main.toolbar.qwertyKeyboard = cs da de es fr it nl pl sv; "
+        + "ui.main.toolbar.qwertzKeyboard = cs da de es fr it nl pl sv; ui.main.toolbar.routes = nl; "
+        + "ui.main.tooltip.connection = da; ui.name = de; ui.no = es it; ui.ok = cs da de fr it nl pl sv; "
+        + "ui.tooltip.Log = da de; ui.tooltip.Routes = nl; "
         + "ui.update.download = da;"); // Danish says Download throughout the update dialog
 
     /**
@@ -122,6 +124,8 @@ public class testTranslationsKeepTheirShape
         "nl :: [Aa]utomatisering :: autonomy is autonomie, not automatisering :: ",
         "pl :: [Aa]utomatyk :: autonomy is autonomia, not automatyka :: ",
         "sv :: [Aa]utomatik :: autonomy is autonomi, not automatik :: ",
+        // Czech the other way round: "I like automatick\u00fd provoz"
+        "cs :: [Aa]utonom[in] :: autonomy is automatick\u00fd provoz, not autonomie :: ",
 
         // German: Sie, Fahrstra\u00dfe on the Routes tab, Synchronisierung, Schaltfl\u00e4che
         "de :: \\b(?:[Dd]u|[Dd]ich|[Dd]ir|[Dd]eine?[mnrs]?)\\b :: German says Sie, never du :: ",
@@ -138,6 +142,13 @@ public class testTranslationsKeepTheirShape
         "it :: (?:^|[.!?]\\s+)Clic per\\b :: Italian says Fai clic per, not Clic per :: ",
         "nl :: \\b[Hh]et Central Station :: Dutch says de Central Station :: ",
         "nl :: \\b(?:[Jj]e|[Jj]ouw|[Jj]ij|[Jj]ezelf|[Jj]ou)\\b :: Dutch says u, never je :: ",
+
+        // Czech: trasa on the Routes tab, cesta between stations; the Central Station by its name; p\u0159ipojen\u00ed to it
+        "cs :: (?<!\\p{L})(?<!\\bna )[Cc]est(?:a|y|\u011b|u|o|ou|\u00e1m|\u00e1ch|ami)?(?!\\p{L}) :: the Routes tab says trasa; cesta is"
+            + " autonomy's word ::  :: " + ROUTES_TAB,
+        "cs :: [Cc]entr[a\u00e1]ln\\p{L}* stanic :: the device is Central Station or centr\u00e1la; stanice is where trains stop :: ",
+        "cs :: (?:(?<!\\p{L})[Ss]|[Pp]ro)pojen\\p{L}*(?: \\p{Lu}+)? (?:s|k) Central :: the network is p\u0159ipojen\u00ed; propojen\u00ed links"
+            + " pages, spojen\u00ed joins two points :: ",
 
         // French puts a space before a colon; every language writes s88 as M\u00e4rklin does
         "fr :: [^\\s\\u00a0]:(?=\\s|\\\\n|$) :: French puts a space before a colon :: ",
@@ -305,11 +316,17 @@ public class testTranslationsKeepTheirShape
         for (String plant : ("es=Haz clic para elegir|es=Elige otro nombre.|es=Para obtenerlo, elige uno."
             + "|es=A\u00f1ade, renombra o elimina p\u00e1ginas.|es=\u00bfQuieres seguir?|es=Listo.  Espera a que termine."
             + "|nl=Weet je het zeker?|nl=Het Central Station wijkt af|de=Button dr\u00fccken|fr=Erreur: {0}|fr=Nom:"
-            + "|en=Sensor S88").split("\\|"))
+            + "|cs=Editor autonomie|cs=Autonomn\u00ed provoz|cs=Centr\u00e1ln\u00ed stanice neodpov\u00edd\u00e1"
+            + "|cs=Spojen\u00ed s Central Station|cs=Ztraceno spojen\u00ed TCP s Central Station|en=Sensor S88").split("\\|"))
         {
             String[] language = plant.split("=", 2);
             assertFalse(termProblems(properties("plant.words", language[1]), language[0]).isEmpty(), plant + " went unseen");
         }
+
+        assertFalse(termProblems(properties(ROUTES_TAB + "plant", "Odstranit cestu"), "cs").isEmpty());
+        assertTrue(termProblems(properties("autosetup.plant", "Vlak pojede jinou cestou"), "cs").isEmpty());
+        assertTrue(termProblems(properties(ROUTES_TAB + "plant", "Trasa cestuj\u00edc\u00edch, vlak je na cest\u011b, automatick\u00fd provoz: p\u0159ipojen\u00ed k"
+            + " Central Station, spojen\u00ed bod\u016f, propojen\u00ed str\u00e1nek, stanice"), "cs").isEmpty());
 
         assertTrue(termProblems(properties("plant.words", "Erreur : {0}, nom\u00a0: 10:30, http://x"), "fr").isEmpty());
         assertTrue(termProblems(properties("plant.words", "La autonom\u00eda nunca elige; la ruta vuelve a v\u00eda, espera a que"), "es")
@@ -384,7 +401,8 @@ public class testTranslationsKeepTheirShape
 
             while (sink.find())
             {
-                String args = topLevelOnly(text.substring(sink.end(), closing(text, sink.end())));
+                int end = SourceOf.closing(text, sink.end() - 1);
+                String args = topLevelOnly(text.substring(sink.end(), end < 0 ? text.length() : end + 1));
                 Matcher literal = LITERAL.matcher(args);
 
                 while (literal.find())
@@ -441,14 +459,14 @@ public class testTranslationsKeepTheirShape
     {
         Map<String, Properties> out = new TreeMap<>();
 
-        for (File bundle : testMessageBundles.bundles())
+        for (File bundle : SourceOf.bundles())
         {
             String name = bundle.getName();
             out.put(name.equals("messages.properties") ? "en" : name.substring(9, name.indexOf('.')),
-                testMessageBundles.valuesOf(bundle));
+                SourceOf.messagesOf(bundle));
         }
 
-        assertEquals(out.keySet(), new TreeSet<>(Arrays.asList(support.LanguageFit.BUNDLED)),
+        assertEquals(out.keySet(), new TreeSet<>(Arrays.asList(LanguageFit.BUNDLED)),
             "precondition: the bundles found");
 
         return out;
@@ -467,23 +485,6 @@ public class testTranslationsKeepTheirShape
         while (m.find()) out.add(m.group());
 
         return out;
-    }
-
-    /** Where the parenthesis opened just before `from` closes, skipping string literals. */
-    private static int closing(String text, int from)
-    {
-        int end = from;
-
-        for (int depth = 1; end < text.length() && depth > 0; end++)
-        {
-            char c = text.charAt(end);
-
-            if (c == '"') end = Math.max(text.indexOf('"', end + 1), end);
-            else if (c == '(') depth++;
-            else if (c == ')') depth--;
-        }
-
-        return end;
     }
 
     /** The arguments with everything inside a nested call blanked: a key there is handed to a helper that asks for it. */

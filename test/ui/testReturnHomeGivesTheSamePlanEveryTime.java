@@ -14,12 +14,14 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.app.LogPanel;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
-import support.Reflect;
+import support.MainWindow;
 import support.Restart;
+import support.Settle;
 
 /**
  * MT-911 (OB-413) in the window, on his frozen railway with its four trains and their homes as saved: the same
@@ -70,6 +72,11 @@ public class testReturnHomeGivesTheSamePlanEveryTime
         return restart.getModel();
     }
 
+    private static TrainControlUI ui()
+    {
+        return (TrainControlUI) model().getGUI();
+    }
+
     /** A log line's pattern, with every placeholder of its message free. */
     private static Pattern lineOf(String key)
     {
@@ -83,17 +90,7 @@ public class testReturnHomeGivesTheSamePlanEveryTime
     /** The window's log, oldest line first, each without its stamp. */
     private static List<String> log()
     {
-        String text;
-
-        try
-        {
-            text = Components.onTheEventThread(() -> ((org.traincontrol.gui.app.LogPanel) Reflect.get(TrainControlUI.class,
-                model().getGUI(), "logView")).text());
-        }
-        catch (Exception unread)
-        {
-            throw new IllegalStateException(unread);
-        }
+        String text = Components.onTheEventThread(() -> MainWindow.<LogPanel>part(ui(), "logView").text());
 
         List<String> lines = new ArrayList<>();
 
@@ -135,8 +132,7 @@ public class testReturnHomeGivesTheSamePlanEveryTime
         Layout railway = model().getAutoLayout();
 
         railway.setSimulate(true);
-        railway.setMinDelay(0);
-        railway.setMaxDelay(0);
+        Settle.simulate(railway);
 
         for (String[] train : arrangement)
         {
@@ -162,8 +158,7 @@ public class testReturnHomeGivesTheSamePlanEveryTime
 
         assertTrue(model().waitForPowerState(true, 10000), "precondition: the power is not on");
 
-        final AbstractButton returnHome = (AbstractButton) Reflect.get(TrainControlUI.class, model().getGUI(),
-            "returnHomeButton");
+        final AbstractButton returnHome = MainWindow.part(ui(), "returnHomeButton");
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(returnHome::isEnabled), 60000), "precondition:"
             + " Return Home is not offered: " + Components.onTheEventThread(returnHome::getToolTipText));
@@ -189,7 +184,7 @@ public class testReturnHomeGivesTheSamePlanEveryTime
             busy[0] = false;
 
             assertTrue(Components.waitFor(() -> railway.getActiveLocomotives().isEmpty()
-                && railway.triageReturnToHome() == HomeStaging.Outcome.ALREADY_HOME, support.Settle.PATIENCE_MS),
+                && railway.triageReturnToHome() == HomeStaging.Outcome.ALREADY_HOME, Settle.PATIENCE_MS),
                 "the trains did not all come home, facing as homed; the window said " + answering.asked());
         }
         finally
@@ -197,7 +192,7 @@ public class testReturnHomeGivesTheSamePlanEveryTime
             busy[0] = false;
         }
 
-        assertTrue(support.Settle.gracefully(railway, support.Settle.PATIENCE_MS), "the run home did not come to rest");
+        assertTrue(Settle.gracefully(railway, Settle.PATIENCE_MS), "the run home did not come to rest");
 
         List<String> log = log();
         List<String> plan = newestPlan(log);

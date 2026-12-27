@@ -7,7 +7,6 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,10 +30,8 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.file.CS2File;
 import static support.Diagrams.wireAccessories;
-import static support.Diagrams.accessory;
 
 /**
  * What the checker tells the user, against the railway the build actually emits.  The checker walks the REDUCED graph
@@ -91,7 +88,7 @@ public class testTheCheckerAgreesWithTheBuild
 
         assertNotNull(session.getReducer(), "the diagram did not reduce, so there is nothing to check");
 
-        findings = session.check();
+        findings = session.checks().check();
 
         model.parseAuto(session.buildConfiguration());
 
@@ -151,10 +148,10 @@ public class testTheCheckerAgreesWithTheBuild
             if (!session.getStore().isStation(square) || !arrivedAt.contains(point.getName())) continue;
 
             // not split at all, so there is no arrival for a train to be trapped by
-            if (session.arrivalSides(square).isEmpty()) continue;
+            if (session.stations().arrivalSides(square).isEmpty()) continue;
 
             // the turning copy is the answer to a dead end, not a report of one
-            if (session.isTurnAround(square)) continue;
+            if (session.stations().isTurnAround(square)) continue;
 
             // a station's copy that is no station is a side trains may not arrive by: no train is sent to it, and with no
             // way out none passes through
@@ -265,7 +262,7 @@ public class testTheCheckerAgreesWithTheBuild
      * round on.
      *
      * MUTATION: removing `if (isTurnAround(tile)) out.addAll(arrivalSides(tile));` from
-     * `AutonomySession.facingChoices` fails this test, along with the two beside it.
+     * `SetupTrains.facingChoices` fails this test, along with the two beside it.
      */
     @Test
     public void testATrainParkedWhereItTurnedRoundIsNotAnImpossibleFacing()
@@ -284,9 +281,9 @@ public class testTheCheckerAgreesWithTheBuild
         // to disagree with the menu on the way there.
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
-            if (!session.isTurnAround(tile)) continue;
+            if (!session.stations().isTurnAround(tile)) continue;
 
-            for (Side arrival : session.arrivalSides(tile))
+            for (Side arrival : session.stations().arrivalSides(tile))
             {
                 berth = tile;
                 turned = arrival;
@@ -301,11 +298,11 @@ public class testTheCheckerAgreesWithTheBuild
             "this fixture has no square a train can turn around on that anything arrives at - so the "
             + "case this is about cannot be built here, and this test would pass by testing nothing");
 
-        session.placeLocomotive(berth, firstLocomotive());
+        session.trains().placeLocomotive(berth, firstLocomotive());
 
-        session.setFacing(berth, turned);
+        session.trains().setFacing(berth, turned);
 
-        List<AutonomyChecks.Finding> after = session.check();
+        List<AutonomyChecks.Finding> after = session.checks().check();
 
         for (AutonomyChecks.Finding finding : after)
         {
@@ -315,7 +312,7 @@ public class testTheCheckerAgreesWithTheBuild
                 + "hold.  Square: " + berth + ", facing " + turned);
         }
 
-        session.placeLocomotive(berth, null);
+        session.trains().placeLocomotive(berth, null);
     }
 
     /** Any locomotive the database has, for a placement whose identity does not matter. */
@@ -342,8 +339,8 @@ public class testTheCheckerAgreesWithTheBuild
 
         for (TileKey square : index().squares())
         {
-            List<Side> offered = session.facingChoices(square);
-            List<Side> arrivals = session.arrivalSides(square);
+            List<Side> offered = session.trains().facingChoices(square);
+            List<Side> arrivals = session.stations().arrivalSides(square);
 
             for (Map.Entry<String, Side> copy : index().facingsAt(square).entrySet())
             {
@@ -406,7 +403,7 @@ public class testTheCheckerAgreesWithTheBuild
      * facings and the menu has to offer them.
      *
      * MUTATION: remove `if (isTurnAround(tile)) out.addAll(arrivalSides(tile));` from
-     * `AutonomySession.facingChoices` and this fails, naming the berths.
+     * `SetupTrains.facingChoices` and this fails, naming the berths.
      */
     @Test
     public void testTheMenuOffersEveryFacingATurnAroundSquareCanHold()
@@ -418,11 +415,11 @@ public class testTheCheckerAgreesWithTheBuild
 
         for (TileKey square : index().squares())
         {
-            if (!session.isTurnAround(square)) continue;
+            if (!session.stations().isTurnAround(square)) continue;
 
             berths++;
 
-            List<Side> offered = session.facingChoices(square);
+            List<Side> offered = session.trains().facingChoices(square);
 
             for (Map.Entry<String, Side> copy : index().facingsAt(square).entrySet())
             {
@@ -493,10 +490,10 @@ public class testTheCheckerAgreesWithTheBuild
 
             if (!walked.isEmpty()) split++;
 
-            if (!new ArrayList<>(walked).equals(session.arrivalSides(square)))
+            if (!new ArrayList<>(walked).equals(session.stations().arrivalSides(square)))
             {
                 wrong.append("\n  ").append(square).append(": the edges say ").append(walked)
-                     .append(", arrivalSides says ").append(session.arrivalSides(square));
+                     .append(", arrivalSides says ").append(session.stations().arrivalSides(square));
             }
         }
 
@@ -671,7 +668,7 @@ public class testTheCheckerAgreesWithTheBuild
 
                 for (TileKey station : stations)
                 {
-                    if (opened.shutTiles().contains(station)) continue;
+                    if (opened.guards().shutTiles().contains(station)) continue;
 
                     boolean leaves = false;
                     boolean reached = false;
@@ -691,7 +688,7 @@ public class testTheCheckerAgreesWithTheBuild
                 Set<TileKey> saidToLeaveNothing = new TreeSet<>(BY_KEY);
                 Set<TileKey> saidReachedByNothing = new TreeSet<>(BY_KEY);
 
-                for (AutonomyChecks.Finding finding : opened.check())
+                for (AutonomyChecks.Finding finding : opened.checks().check())
                 {
                     String key = finding.getMessageKey();
 
@@ -739,7 +736,7 @@ public class testTheCheckerAgreesWithTheBuild
 
         for (TileKey station : stations)
         {
-            if (session.shutTiles().contains(station)) out.add(station);
+            if (session.guards().shutTiles().contains(station)) out.add(station);
         }
 
         return out;

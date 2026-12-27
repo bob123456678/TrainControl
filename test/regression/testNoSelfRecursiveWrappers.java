@@ -80,6 +80,8 @@ public class testNoSelfRecursiveWrappers
 
     private static final String SESSION = "src/org/traincontrol/automationui/AutonomySession.java";
 
+    private static final String STORE = "src/org/traincontrol/automationui/AutonomyCompanionStore.java";
+
     private static final String EDITOR = "src/org/traincontrol/gui/layouteditor/LayoutEditor.java";
 
     private static final String AUTONOMY_EDITOR = "src/org/traincontrol/gui/autonomyeditor/AutonomyEditorPanel.java";
@@ -90,29 +92,29 @@ public class testNoSelfRecursiveWrappers
      * owner's file and class name, and the prefix the collaborator calls its owner by (`ui.`, `owner.`, `editor.`).
      */
     private static final String[][] COLLABORATORS = {
-        { "backupAction", "src/org/traincontrol/gui/widgets/BackupAction.java", "BackupAction", WINDOW, "TrainControlUI", "ui." },
-        { "updateFlow", "src/org/traincontrol/gui/widgets/UpdateFlow.java", "UpdateFlow", WINDOW, "TrainControlUI", "ui." },
-        { "locIconActions", "src/org/traincontrol/gui/LocomotiveIconActions.java", "LocomotiveIconActions", WINDOW, "TrainControlUI",
+        { "backupAction", "src/org/traincontrol/gui/app/BackupAction.java", "BackupAction", WINDOW, "TrainControlUI", "ui." },
+        { "updateFlow", "src/org/traincontrol/gui/app/UpdateFlow.java", "UpdateFlow", WINDOW, "TrainControlUI", "ui." },
+        { "locIconActions", "src/org/traincontrol/gui/locomotive/LocomotiveIconActions.java", "LocomotiveIconActions", WINDOW, "TrainControlUI",
             "ui." },
-        { "layoutFileActions", "src/org/traincontrol/gui/LayoutFileActions.java", "LayoutFileActions", WINDOW,
+        { "layoutFileActions", "src/org/traincontrol/gui/layout/LayoutFileActions.java", "LayoutFileActions", WINDOW,
             "TrainControlUI", "ui." },
-        { "routeListPanel", "src/org/traincontrol/gui/RouteListPanel.java", "RouteListPanel", WINDOW, "TrainControlUI",
+        { "routeListPanel", "src/org/traincontrol/gui/route/RouteListPanel.java", "RouteListPanel", WINDOW, "TrainControlUI",
             "ui." },
-        { "sessionImport", "src/org/traincontrol/automationui/SessionImport.java", "SessionImport", SESSION,
-            "AutonomySession", "owner." },
-        { "sessionRuns", "src/org/traincontrol/automationui/SessionRuns.java", "SessionRuns", SESSION,
-            "AutonomySession", "owner." },
+        { "k", "src/org/traincontrol/automationui/StoreCollections.java", "StoreCollections",
+            "src/org/traincontrol/automationui/AutonomyCompanionStore.java", "AutonomyCompanionStore", "owner." },
+        { "pageIndex", "src/org/traincontrol/automationui/PageIndex.java", "PageIndex",
+            "src/org/traincontrol/automationui/AutonomyCompanionStore.java", "AutonomyCompanionStore", "owner." },
         { "selectionOps", "src/org/traincontrol/gui/layouteditor/LayoutEditorSelection.java", "LayoutEditorSelection", EDITOR,
             "LayoutEditor", "editor." },
         { "reshapeOps", "src/org/traincontrol/gui/layouteditor/LayoutEditorReshape.java", "LayoutEditorReshape", EDITOR,
             "LayoutEditor", "editor." },
         { "undoOps", "src/org/traincontrol/gui/layouteditor/LayoutEditorUndo.java", "LayoutEditorUndo", EDITOR,
             "LayoutEditor", "editor." },
-        { "autonomySettingsTab", "src/org/traincontrol/gui/AutonomySettingsTab.java", "AutonomySettingsTab", WINDOW,
+        { "autonomySettingsTab", "src/org/traincontrol/gui/autonomy/AutonomySettingsTab.java", "AutonomySettingsTab", WINDOW,
             "TrainControlUI", "ui." },
-        { "locomotiveActions", "src/org/traincontrol/gui/LocomotiveActions.java", "LocomotiveActions", WINDOW,
+        { "locomotiveActions", "src/org/traincontrol/gui/locomotive/LocomotiveActions.java", "LocomotiveActions", WINDOW,
             "TrainControlUI", "ui." },
-        { "coveredTrackView", "src/org/traincontrol/gui/CoveredTrackView.java", "CoveredTrackView", WINDOW,
+        { "coveredTrackView", "src/org/traincontrol/gui/autonomy/CoveredTrackView.java", "CoveredTrackView", WINDOW,
             "TrainControlUI", "ui." },
         { "tileMenus", "src/org/traincontrol/gui/autonomyeditor/EditorTileMenus.java", "EditorTileMenus", AUTONOMY_EDITOR,
             "AutonomyEditorPanel", "editor." },
@@ -120,21 +122,41 @@ public class testNoSelfRecursiveWrappers
             "AutonomyEditorPanel", "editor." },
         { "signalPairing", "src/org/traincontrol/gui/autonomyeditor/EditorSignals.java", "EditorSignals", AUTONOMY_EDITOR,
             "AutonomyEditorPanel", "editor." },
-        { "whyAnswers", "src/org/traincontrol/gui/autonomyeditor/EditorWhy.java", "EditorWhy", AUTONOMY_EDITOR,
-            "AutonomyEditorPanel", "editor." },
+        { "bulk", "src/org/traincontrol/gui/autonomyeditor/EditorBulkTools.java", "EditorBulkTools", AUTONOMY_EDITOR,
+            "AutonomyEditorPanel", "panel." },
+        { "clicks", "src/org/traincontrol/gui/autonomyeditor/EditorClicks.java", "EditorClicks", AUTONOMY_EDITOR,
+            "AutonomyEditorPanel", "panel." },
+        { "annotations", "src/org/traincontrol/gui/autonomyeditor/EditorAnnotations.java", "EditorAnnotations",
+            AUTONOMY_EDITOR, "AutonomyEditorPanel", "panel." },
         { "RunGates", "src/org/traincontrol/gui/RunGates.java", "RunGates", WINDOW, "TrainControlUI", "ui." },
-        { "returnHomeController", "src/org/traincontrol/gui/ReturnHomeController.java", "ReturnHomeController", WINDOW,
+        { "returnHomeController", "src/org/traincontrol/gui/autonomy/ReturnHomeController.java", "ReturnHomeController", WINDOW,
             "TrainControlUI", "ui." },
-        { "runningLayoutSync", "src/org/traincontrol/gui/RunningLayoutSync.java", "RunningLayoutSync", WINDOW,
+        { "runningLayoutSync", "src/org/traincontrol/gui/autonomy/RunningLayoutSync.java", "RunningLayoutSync", WINDOW,
             "TrainControlUI", "ui." },
         { "editorWindows", "src/org/traincontrol/gui/EditorWindows.java", "EditorWindows", WINDOW,
             "TrainControlUI", "ui." },
-        { "autonomyLifecycle", "src/org/traincontrol/gui/AutonomyLifecycle.java", "AutonomyLifecycle", WINDOW,
+        { "autonomyLifecycle", "src/org/traincontrol/gui/autonomy/AutonomyLifecycle.java", "AutonomyLifecycle", WINDOW,
             "TrainControlUI", "ui." },
-        { "diagramLocGestures", "src/org/traincontrol/gui/DiagramTrainKeys.java", "DiagramTrainKeys", WINDOW,
+        { "diagramLocGestures", "src/org/traincontrol/gui/autonomy/DiagramTrainKeys.java", "DiagramTrainKeys", WINDOW,
             "TrainControlUI", "ui." },
         { "connectingNotice", "src/org/traincontrol/gui/ConnectingNotice.java", "ConnectingNotice", WINDOW,
             "TrainControlUI", "ui." },
+    };
+
+    /** The session's parts (FR-343), each "accessor class", the accessor call standing for its field. */
+    private static final String[][] SESSION_PARTS = java.util.stream.Stream.of("lengths() SetupLengths",
+        "checks() SetupChecks", "guards() SetupGuards", "covered() CoveredSquares", "directions() SetupDirections",
+        "captions() SetupCaptions", "migration() SetupMigration", "imports() SessionImport", "stations() SetupStations",
+        "trains() SetupTrains", "edits() SessionEdits", "fold() RailwayFold")
+        .map(part -> part.split(" ")).toArray(String[][]::new);
+
+    /** The store's parts (FR-343): the accessor, the class, and the field the store calls it through. */
+    private static final String[][] STORE_PARTS = {
+        { "pages()", "PageIndex", "pageIndex" },
+        { "bundles()", "SetupBundles", "bundles" },
+        { "repairs()", "SetupRepairs", "repairs" },
+        { "editNote()", "EditNote", "editNote" },
+        { "configurationFiles()", "ConfigurationFiles", "configurationFiles" },
     };
 
     /**
@@ -142,17 +164,43 @@ public class testNoSelfRecursiveWrappers
      * compiler accepts.  Methods are told apart by name AND number of arguments.
      *
      * MUTATION: in BackupAction, make `writeTheBackup` call `this.ui.backupData()`, and this fails; so does any other
-     * delegator calling its own name instead of its collaborator's (SessionRuns' `runs()`, LayoutEditorUndo's `undo()`,
+     * delegator calling its own name instead of its collaborator's (SessionImport's `importBundle()`, LayoutEditorUndo's `undo()`,
      * EditorTileMenus' `addFacingItems`, ...).
      */
     @Test
     public void testADelegatorAndItsCollaboratorDoNotCallEachOtherForEver() throws Exception
     {
-        for (String[] each : COLLABORATORS)
+        List<String[]> rows = new ArrayList<>(java.util.Arrays.asList(COLLABORATORS));
+
+        for (String[] part : SESSION_PARTS)
+        {
+            rows.add(new String[] { part[0], "src/org/traincontrol/automationui/" + part[1] + ".java", part[1], SESSION,
+                "AutonomySession", "owner.", "callers" });
+        }
+
+        // The session reaches a part only through its accessor, so the accessor rows see every hand-off (vas5 C1)
+        String session = new String(Files.readAllBytes(new File(SESSION).toPath()), StandardCharsets.UTF_8);
+
+        for (String[] part : SESSION_PARTS)
+        {
+            String field = Character.toLowerCase(part[1].charAt(0)) + part[1].substring(1);
+
+            assertTrue(session.contains("return " + field + ";") && !session.contains(field + "."),
+                "AutonomySession must reach " + field + " only in " + part[0] + ", or the loop rows miss a hand-off");
+        }
+
+        for (String[] each : rows)
         {
             assertTrue(new File(each[3]).isFile(), "cannot find " + new File(each[3]).getAbsolutePath());
 
             List<String> window = Files.readAllLines(new File(each[3]).toPath(), StandardCharsets.UTF_8);
+
+            // A part is handed to by whoever calls its accessor, the session or not (FR-343)
+            if (each.length > 6)
+                for (File caller : javaFilesUnder("src"))
+                    if (!caller.getName().equals(each[2] + ".java") && new String(Files.readAllBytes(caller.toPath()),
+                        StandardCharsets.UTF_8).contains("." + each[0] + "."))
+                        window.addAll(Files.readAllLines(caller.toPath(), StandardCharsets.UTF_8));
 
             File source = new File(each[1]);
 
@@ -166,18 +214,128 @@ public class testNoSelfRecursiveWrappers
     }
 
     /**
-     * Reads an owner's source and its collaborator's: no delegator hands to a method that calls back into it, and no
-     * owner method named like one of the collaborator's calls its own name instead.
+     * A part of the session never reaches itself through the session, and no calls between the session and its parts
+     * come back round for ever (FR-343): one call graph over them all, so a loop through three of them is seen too.
+     *
+     * MUTATION: make SetupLengths' `tilesWithALength` return `owner.lengths().tilesWithALength()`, and this fails; so
+     * does SetupChecks' `reachesNoStation` calling `owner.lengths().tilesWithALength()` while that calls
+     * `owner.directionMarks(..)`, which asks `checks().reachesNoStation(..)`; and so does SetupBundles' `exportBundle`
+     * returning `owner.bundles().exportBundle(name)` (the store's parts, the same way).  Through a private
+     * method too: ConfigurationFiles' `importConfiguration` calling `owner.bundles().importBundle(..)`.
      */
-    private static void assertNoLoopBetween(List<String> owner, List<String> helper, String field, String helperClass,
-        String ownerClass, String backPrefix)
+    @Test
+    public void testAPartDoesNotCallItselfOrAPartThatCallsItBack() throws Exception
     {
-        // What each side calls on the other
-        java.util.Map<String, java.util.Set<String>> ownerCalls = merged(
-            callsThrough(owner, field + "."), callsThrough(owner, helperClass + "."));
-        java.util.Map<String, java.util.Set<String>> helperCalls = merged(
-            callsThrough(helper, backPrefix), callsThrough(helper, ownerClass + "."));
+        // `Class.name/arguments` to the methods of the session or another part that it calls
+        java.util.Map<String, java.util.Set<String>> graph = new java.util.HashMap<>();
+        int betweenParts = addParts(graph, SESSION, "AutonomySession", SESSION_PARTS, 0);
 
+        assertTrue(SESSION_PARTS.length < 2 || betweenParts > 0, "no part asks another, so this checks no loop between them");
+
+        // The store's parts in the same graph: SetupBundles asks PageIndex, and both call the store back
+        assertTrue(addParts(graph, STORE, "AutonomyCompanionStore", STORE_PARTS, 2) > 0,
+            "no part of the store asks another, so this checks no loop between them");
+
+        java.util.Set<String> finished = new java.util.HashSet<>();
+
+        for (String from : graph.keySet())
+        {
+            List<String> loop = loopFrom(graph, from, finished, new ArrayList<>());
+
+            assertNull(loop, "calls between the session and its parts go round for ever: " + loop);
+        }
+    }
+
+    /**
+     * Adds an owner's calls into its parts, theirs back into it and between them to the graph, each part checked for
+     * reaching itself through the owner; returns the calls between parts.  The owner calls a part through
+     * `part[ownerCalls] + "."` or its accessor (vc4 C1).
+     */
+    private static int addParts(java.util.Map<String, java.util.Set<String>> graph, String ownerFile, String ownerClass,
+        String[][] parts, int ownerCalls) throws java.io.IOException
+    {
+        List<String> owner = Files.readAllLines(new File(ownerFile).toPath(), StandardCharsets.UTF_8);
+        int betweenParts = 0;
+        addCalls(graph, ownerClass, callsThrough(owner, ""), ownerClass);
+
+        for (String[] part : parts)
+        {
+            List<String> lines = partSource(part);
+
+            assertEquals(callsThrough(lines, "owner." + part[0] + ".").toString(), "{}",
+                part[1] + " reaches itself through owner." + part[0] + " instead of calling its own method");
+
+            addCalls(graph, ownerClass, callsThrough(owner, part[ownerCalls] + "."), part[1]);
+            if (ownerCalls != 0) addCalls(graph, ownerClass, callsThrough(owner, part[0] + "."), part[1]);
+            addCalls(graph, part[1], callsThrough(lines, "owner."), ownerClass);
+            addCalls(graph, part[1], callsThrough(lines, ""), part[1]);
+
+            for (String[] other : parts)
+            {
+                if (other != part) betweenParts += addCalls(graph, part[1], callsThrough(lines, "owner." + other[0] + "."), other[1]);
+            }
+        }
+
+        return betweenParts;
+    }
+
+    /** Adds one class's calls into another to the graph; returns how many it added. */
+    private static int addCalls(java.util.Map<String, java.util.Set<String>> graph, String fromClass,
+        java.util.Map<String, java.util.Set<String>> calls, String toClass)
+    {
+        int added = 0;
+
+        for (java.util.Map.Entry<String, java.util.Set<String>> each : calls.entrySet())
+        {
+            for (String called : each.getValue())
+            {
+                if (fromClass.equals(toClass) && each.getKey().equals(called)) continue;
+                graph.computeIfAbsent(fromClass + "." + each.getKey(), k -> new java.util.HashSet<>()).add(toClass + "." + called);
+                added++;
+            }
+        }
+
+        return added;
+    }
+
+    /** A path of calls from a method that comes back to a method already on it, or null (a depth-first walk). */
+    private static List<String> loopFrom(java.util.Map<String, java.util.Set<String>> graph, String at,
+        java.util.Set<String> finished, List<String> path)
+    {
+        if (path.contains(at))
+        {
+            List<String> loop = new ArrayList<>(path.subList(path.indexOf(at), path.size()));
+            loop.add(at);
+            return loop;
+        }
+
+        if (finished.contains(at)) return null;
+
+        path.add(at);
+
+        for (String next : graph.getOrDefault(at, java.util.Collections.emptySet()))
+        {
+            List<String> loop = loopFrom(graph, next, finished, path);
+
+            if (loop != null) return loop;
+        }
+
+        path.remove(path.size() - 1);
+        finished.add(at);
+        return null;
+    }
+
+    /** The source of one of the session's parts. */
+    private static List<String> partSource(String[] part) throws java.io.IOException
+    {
+        return Files.readAllLines(new File("src/org/traincontrol/automationui/" + part[1] + ".java").toPath(),
+            StandardCharsets.UTF_8);
+    }
+
+    /** Fails on a method of one class that hands to a method of another which calls it back; returns the calls read. */
+    private static int loopsBetween(java.util.Map<String, java.util.Set<String>> ownerCalls,
+        java.util.Map<String, java.util.Set<String>> helperCalls, String ownerClass, String helperClass)
+    {
         int checked = 0;
 
         for (java.util.Map.Entry<String, java.util.Set<String>> delegator : ownerCalls.entrySet())
@@ -194,6 +352,24 @@ public class testNoSelfRecursiveWrappers
             }
         }
 
+        return checked;
+    }
+
+    /**
+     * Reads an owner's source and its collaborator's: no delegator hands to a method that calls back into it, and no
+     * owner method named like one of the collaborator's calls its own name instead.
+     */
+    private static void assertNoLoopBetween(List<String> owner, List<String> helper, String field, String helperClass,
+        String ownerClass, String backPrefix)
+    {
+        // What each side calls on the other
+        java.util.Map<String, java.util.Set<String>> ownerCalls = merged(
+            callsThrough(owner, field + "."), callsThrough(owner, helperClass + "."));
+        java.util.Map<String, java.util.Set<String>> helperCalls = merged(
+            callsThrough(helper, backPrefix), callsThrough(helper, ownerClass + "."));
+
+        int checked = loopsBetween(ownerCalls, helperCalls, ownerClass, helperClass);
+
         assertTrue(checked > 0, ownerClass + " hands nothing to " + field + ", so this checks nothing");
 
         // And a delegator that calls its own name, bare or through `this.`, instead of the collaborator's.  Every method of
@@ -201,15 +377,14 @@ public class testNoSelfRecursiveWrappers
         // collaborator nowhere; the arity test in `callsItself` leaves another overload alone.
         java.util.Set<String> helperNames = declaredNames(helper);
 
-        int delegators = 0;
+        // A row whose forwarders are all gone checks no names until one comes back; its collaborator must still be read
+        assertFalse(helperNames.isEmpty(), helperClass + " declares no method this reads, so its names check nothing");
 
         for (int i = 0; i < owner.size(); i++)
         {
             String name = methodDeclaredAt(owner.get(i));
 
             if (name == null || !helperNames.contains(name)) continue;
-
-            delegators++;
 
             int arity = arityOfTheDeclarationAt(owner, i);
 
@@ -219,9 +394,6 @@ public class testNoSelfRecursiveWrappers
                     + field + "." + name + ".  Line: " + line.trim());
             }
         }
-
-        assertTrue(delegators > 0, "no method of " + ownerClass + " is named like one of " + helperClass + "'s, so this"
-            + " checks nothing");
     }
 
     /** The names of the methods a file declares at a class's top level. */
@@ -300,7 +472,7 @@ public class testNoSelfRecursiveWrappers
         java.util.Map<String, java.util.Set<String>> calls = new java.util.HashMap<>();
 
         java.util.regex.Pattern call = java.util.regex.Pattern.compile(
-            "(?<!\\w)" + java.util.regex.Pattern.quote(prefix) + "(\\w+)\\s*\\(");
+            (prefix.isEmpty() ? "(?<![\\w.])" : "(?<!\\w)") + java.util.regex.Pattern.quote(prefix) + "(\\w+)\\s*\\(");
 
         for (int i = 0; i < lines.size(); i++)
         {
@@ -370,10 +542,20 @@ public class testNoSelfRecursiveWrappers
     @Test
     public void testASessionDelegatorDoesNotCallItself() throws Exception
     {
-        List<String> lines = java.util.Arrays.asList(
-            support.SourceOf.declaration("public class AutonomySession\n").split("\n"));
+        List<String> lines = new ArrayList<>(java.util.Arrays.asList(
+            support.SourceOf.declaration("public class AutonomySession\n").split("\n")));
 
-        String[] collaborators = {"sessionImport.", "SessionImport.", "sessionRuns."};
+        // And the parts' (FR-343): an overload handing to another of its name, caught calling itself (not a pair's loop)
+        for (String[] part : SESSION_PARTS)
+        {
+            lines.addAll(java.util.Arrays.asList(
+                support.SourceOf.declaration("public final class " + part[1] + "\n").split("\n")));
+        }
+
+        List<String> collaborators = new ArrayList<>(java.util.Arrays.asList("sessionImport.", "SessionImport.", ""));
+
+        // A part (FR-343) took the bodies the session handed away: a one-statement call into one is a hand-off too
+        for (String[] part : SESSION_PARTS) collaborators.add(part[0] + ".");
 
         int checked = 0;
 
@@ -400,11 +582,16 @@ public class testNoSelfRecursiveWrappers
 
             for (String collaborator : collaborators)
             {
-                if (statement.contains(collaborator + name + "(")) checked++;
+                // The bare collaborator: an overload handing to another of its name, called with no receiver
+                if (collaborator.isEmpty() ? !statement.replaceFirst("^return\\s+", "").startsWith(name + "(")
+                    : !statement.contains(collaborator + (collaborator.endsWith("().") ? "" : name + "("))) continue;
+
+                checked++;
+                break;
             }
         }
 
-        assertTrue(checked >= 8, "only " + checked + " of the session's delegators were found, so this checked almost"
+        assertTrue(checked >= 18, "only " + checked + " of the session's delegators were found, so this checked almost"
             + " nothing - the shape it looks for has probably changed");
     }
 
@@ -413,9 +600,20 @@ public class testNoSelfRecursiveWrappers
      * name - for the static delegators, which reach it as `Class.method(`.
      */
     private static final String[][] LAYOUT_HELPERS = {
+        { "journeys", "src/org/traincontrol/automation/Journeys.java", "Journeys" },
+        { "timetableRun", "src/org/traincontrol/automation/TimetableRun.java", "TimetableRun" },
+        { "runControl", "src/org/traincontrol/automation/RunControl.java", "RunControl" },
+        { "pathLocks","src/org/traincontrol/automation/PathLocks.java",
+            org.traincontrol.automation.PathLocks.class.getSimpleName() },
         { "layoutExplanations", "src/org/traincontrol/automation/LayoutExplanations.java", "LayoutExplanations" },
         { "standingTrains", "src/org/traincontrol/automation/StandingTrains.java", "StandingTrains" },
-        // All static, so no field: the railway hands to it as `TrainFit.`
+        { "LayoutFile", "src/org/traincontrol/automation/LayoutFile.java", "LayoutFile" },
+        { "routeSearch", "src/org/traincontrol/automation/RouteSearch.java", "RouteSearch" },
+    };
+
+    /** Journeys' helpers: TrainFit, handed to as `owner.fit().` and, static, as `TrainFit.`; it calls back as `journeys().`. */
+    private static final String[][] JOURNEY_HELPERS = {
+        { "owner.fit()", "src/org/traincontrol/automation/TrainFit.java", "TrainFit" },
         { "TrainFit", "src/org/traincontrol/automation/TrainFit.java", "TrainFit" },
     };
 
@@ -425,7 +623,7 @@ public class testNoSelfRecursiveWrappers
      * hand-offs are all read.
      *
      * MUTATION: make LayoutExplanations.explainCannotStart(Locomotive) end `return owner.explainCannotStart(loc);`, or
-     * make Layout.whyNoRouteFitsTo call `whyNoRouteFitsTo(loc, start, end)`, and this fails.
+     * make Layout.explainCannotStart(Locomotive) call `explainCannotStart(loc)`, and this fails.
      */
     @Test
     public void testARailwayDelegatorAndItsHelperDoNotCallEachOtherForEver() throws Exception
@@ -467,6 +665,15 @@ public class testNoSelfRecursiveWrappers
 
             assertTrue(handOffs > 0, each[2] + " declares no methods, so this checks nothing");
         }
+
+        List<String> journeys = Files.readAllLines(
+            new File("src/org/traincontrol/automation/Journeys.java").toPath(), StandardCharsets.UTF_8);
+
+        for (String[] each : JOURNEY_HELPERS)
+        {
+            assertNoLoopBetween(journeys, Files.readAllLines(new File(each[1]).toPath(), StandardCharsets.UTF_8),
+                each[0], each[2], "Journeys", "journeys().");
+        }
     }
 
     /**
@@ -493,8 +700,9 @@ public class testNoSelfRecursiveWrappers
         {
             if (file.getName().equals("Layout.java")) continue;
 
-            String code = support.SourceOf.withoutComments(
-                new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+            // a holder clearing its own fields of the same name, as LayoutFile's ConfigurationFile does, is no write
+            String code = support.SourceOf.withoutComments(new String(Files.readAllBytes(file.toPath()),
+                StandardCharsets.UTF_8)).replaceAll("\\bthis\\.(?:edges|points)\\s*=\\s*null\\s*;", "");
 
             java.util.regex.Matcher found = write.matcher(code);
 
@@ -561,21 +769,21 @@ public class testNoSelfRecursiveWrappers
                 + " checks nothing");
         }
 
-        assertEquals(rows, 4, "the panel is expected to hand to four helpers");
+        assertEquals(rows, 6, "the panel is expected to hand to six helpers");
     }
 
     /**
-     * The autonomy editor panel, its five helpers (FR-136) and the two windows that stand in for its square menus, whose
+     * The autonomy editor panel, its helpers (FR-136) and the two windows that stand in for its square menus, whose
      * writes go through `StationWindowBase.act` and so the panel (FR-111): the only classes that may reach `session`,
      * `promptName(` or `applyLength(` through a panel.
      */
     private static final String[] EDITOR_FILES = {
         "AutonomyEditorPanel", "EditorTileMenus", "EditorPrompts", "EditorSignals", "EditorMassAssign", "EditorWhy",
-        "StationSettingsWindow", "TrainTab" };
+        "EditorBulkTools", "EditorClicks", "EditorAnnotations", "StationSettingsWindow", "StationSettingsForm", "TrainTab" };
 
     /**
      * What a file reaches into an AutonomyEditorPanel for: each `session`, `promptName(` or `applyLength(` taken from
-     * an expression of that type (a declared name, a `getAutonomyPanel()` or `liveSetupPanel()` call, or a cast).
+     * an expression of that type (a declared name, an `AutonomyEditorPanel.of(..)`, `autonomyMode()` or `liveSetupPanel()` call, or a cast).
      *
      * @param code a file's text without comments
      * @return one entry per hit, "member: the text around it"
@@ -583,7 +791,8 @@ public class testNoSelfRecursiveWrappers
     private static List<String> reachesIntoThePanel(String code)
     {
         StringBuilder expressions = new StringBuilder(
-            "getAutonomyPanel\\s*\\(\\s*\\)|liveSetupPanel\\s*\\(\\s*\\)|\\(\\s*AutonomyEditorPanel\\s*\\)\\s*\\w+\\s*\\)");
+            "AutonomyEditorPanel\\s*\\.\\s*of\\s*\\([^()]*\\)|autonomyMode\\s*\\(\\s*\\)|liveSetupPanel\\s*\\(\\s*\\)|\\(\\s*AutonomyEditorPanel\\s*\\)\\s*\\w+\\s*\\)"
+            + "|\\bwindow\\s*\\.\\s*editor\\b");
 
         for (String name : panelNames(code)) expressions.append("|(?<!\\w)").append(java.util.regex.Pattern.quote(name));
 
@@ -601,13 +810,13 @@ public class testNoSelfRecursiveWrappers
         return hits;
     }
 
-    /** The names a file declares with the type AutonomyEditorPanel: a field, a parameter or a local. */
+    /** Names a file declares as AutonomyEditorPanel or `LayoutEditor.AutonomyMode`: a field, a parameter or a local. */
     private static java.util.Set<String> panelNames(String code)
     {
         java.util.Set<String> names = new java.util.LinkedHashSet<>();
 
         java.util.regex.Matcher declared = java.util.regex.Pattern.compile(
-            "\\bAutonomyEditorPanel\\s+(\\w+)\\s*[;=,)]").matcher(code);
+            "\\b(?:AutonomyEditorPanel|AutonomyMode)\\s+(\\w+)\\s*[;=,)]").matcher(code);
 
         while (declared.find()) names.add(declared.group(1));
 
@@ -640,7 +849,8 @@ public class testNoSelfRecursiveWrappers
             String code = support.SourceOf.withoutComments(new String(Files.readAllBytes(helper.toPath()),
                 StandardCharsets.UTF_8));
 
-            assertTrue(panelNames(code).contains("editor"), name + " no longer declares its AutonomyEditorPanel as `editor`");
+            assertTrue(panelNames(code).contains("editor") || panelNames(code).contains("panel")
+                || code.contains("window.editor"), name + " no longer declares its AutonomyEditorPanel as `editor` or `panel`");
 
             for (String hit : reachesIntoThePanel(code)) seen.add(hit.substring(0, hit.indexOf(':')));
         }

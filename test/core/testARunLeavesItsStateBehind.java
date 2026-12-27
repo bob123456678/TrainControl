@@ -9,7 +9,6 @@ import java.util.Set;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -110,10 +109,10 @@ public class testARunLeavesItsStateBehind
     {
         AutonomySession session = scenario.getSession();
 
-        session.placeLocomotive(west(), TRAIN);
+        session.trains().placeLocomotive(west(), TRAIN);
 
         // AUTONOMY LEAVES THE BRANCH ALONE, so every journey over the switch sets it straight; it starts turned
-        session.setAutoDestination(branch(), false);
+        session.stations().setAutoDestination(branch(), false);
 
         autonomy = scenario.build();
 
@@ -159,21 +158,21 @@ public class testARunLeavesItsStateBehind
         switchTurnedAfterRun = scenario.getModel().getAccessoryByName(SWITCH).isTurned();
 
         // WHAT THE WINDOW DOES ON THE WAY OUT (`saveState`): the running layout folded into its configuration, and written
-        session.captureFromLayout(autonomy.toJSON());
+        session.fold().captureFromLayout(autonomy.toJSON());
         session.saveWithoutReconciling();
 
         AutonomySession reread = new AutonomySession(scenario.getFolder());
 
         reread.open(scenario.getPages());
 
-        savedPlacements = reread.placementsAutonomyWillWrite();
+        savedPlacements = reread.trains().placementsAutonomyWillWrite();
         savedFacing = reread.facingOf(TRAIN);
 
         Point stands = autonomy.getLocomotiveLocation(train);
 
         TileKey square = stands == null ? null : reread.getStationIndex().squareOf(stands.getName());
 
-        savedAt = square == null ? null : reread.getLocomotiveNameAt(square);
+        savedAt = square == null ? null : reread.trains().getLocomotiveNameAt(square);
 
         // AND BUILT AGAIN from what was read back, as the next start-up builds it
         scenario.getModel().parseAuto(reread.buildConfiguration());
@@ -188,9 +187,9 @@ public class testARunLeavesItsStateBehind
     {
         AutonomySession session = scenario.getSession();
 
-        session.placeLocomotive(west(), TRAIN);
-        session.setAutoDestination(branch(), true);
-        session.setHome(branch(), TRAIN);
+        session.trains().placeLocomotive(west(), TRAIN);
+        session.stations().setAutoDestination(branch(), true);
+        session.trains().setHome(branch(), TRAIN);
 
         homeRun = scenario.build();
 
@@ -233,14 +232,14 @@ public class testARunLeavesItsStateBehind
             homeRun.stopLocomotives();
         }
 
-        session.captureFromLayout(homeRun.toJSON());
+        session.fold().captureFromLayout(homeRun.toJSON());
         session.saveWithoutReconciling();
 
         AutonomySession reread = new AutonomySession(scenario.getFolder());
 
         reread.open(scenario.getPages());
 
-        savedAfterHome = reread.placementsAutonomyWillWrite();
+        savedAfterHome = reread.trains().placementsAutonomyWillWrite();
     }
 
     @AfterClass(alwaysRun = true)
@@ -317,8 +316,11 @@ public class testARunLeavesItsStateBehind
         assertEquals(holding, Collections.singletonList(end.getName()), "the train's last journey was "
             + Edge.pathToString(last) + ", and the Points holding it afterwards are " + holding);
 
-        assertEquals(edgeNames(end.getArrivedAlong()), edgeNames(last), "the Point it stands on does not record the road"
-            + " it arrived along, which the tail walk behind a standing train follows");
+        // The road of the journeys before it stands in front (OB-717)
+        List<Edge> road = end.getArrivedAlong();
+
+        assertEquals(edgeNames(road.subList(Math.max(0, road.size() - last.size()), road.size())), edgeNames(last), "the Point"
+            + " it stands on does not record the road it arrived along, which the tail walk behind a standing train follows");
     }
 
     /**
@@ -414,10 +416,10 @@ public class testARunLeavesItsStateBehind
 
         Set<String> missing = new LinkedHashSet<>(ended);
 
-        missing.removeAll(autonomy.getVisitHistory().keySet());
+        missing.removeAll(autonomy.routes().getVisitHistory().keySet());
 
         assertTrue(missing.isEmpty(), "journeys ended at " + ended + " and the visit history has no "
-            + missing + ": " + autonomy.getVisitHistory());
+            + missing + ": " + autonomy.routes().getVisitHistory());
     }
 
     /**

@@ -23,8 +23,8 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.LoadingSpinner;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
+import support.MainWindow;
 import support.Settle;
-import support.WindowField;
 
 /**
  * At start-up the hourglass stands in the track diagram's place until the diagram is first drawn, so a slow start does
@@ -103,7 +103,7 @@ public class testTheDiagramSaysItIsLoadingAtStart
     @Test(timeOut = 120000)
     public void testTheHourglassStandsUntilTheFirstDrawing() throws Exception
     {
-        final JPanel inner = WindowField.of(ui, "InnerLayoutPanel");
+        final JPanel inner = MainWindow.part(ui, "InnerLayoutPanel");
 
         List<Component> intoTheDiagram = new ArrayList<>();
 

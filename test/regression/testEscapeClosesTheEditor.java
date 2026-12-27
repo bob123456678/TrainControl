@@ -1,25 +1,19 @@
 package regression;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.awt.event.KeyEvent;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
-import support.Display;
-import support.Teardown;
 
 /**
  * FR-065: Escape closes the editor, after it has let go of whatever the editor was holding.  The order is the whole
  * design: made to close outright, Escape would take a half-finished gesture with it, through `mayLeave`, and a user who
- * armed "Test a path" by mistake would be asked whether to throw their edits away.
+ * armed "Test a Path" by mistake would be asked whether to throw their edits away.
  *
  * Behaviorally, at the key: every test dispatches a real `KEY_PRESSED` to the frame (not posted to the queue, which
  * routes by the OS's idea of the focus owner; see `testTheWindowTakesTheKeyboard`) and asks what happened to the
@@ -31,12 +25,8 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testEscapeClosesTheEditor
+public class testEscapeClosesTheEditor extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
     private static LayoutDiagram page;
 
     private static final String PAGE = "1 - Main";
@@ -44,23 +34,10 @@ public class testEscapeClosesTheEditor
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the editor's grid and its keyboard need a display");
-
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = frozen.sessionOrFail("no autonomy configuration, so there is no autonomy mode to open");
+        use(support.FrozenEditor.window("live-snapshot"),
+            "no autonomy configuration, so there is no autonomy mode to open");
 
         page = frozen.pageOrFail(PAGE);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        Teardown.close(sandbox, model, ui);
     }
 
     // ---------------------------------------------------------------- closing
@@ -85,7 +62,7 @@ public class testEscapeClosesTheEditor
         }
         finally
         {
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
         }
     }
 
@@ -112,7 +89,7 @@ public class testEscapeClosesTheEditor
         }
         finally
         {
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
         }
     }
 
@@ -131,12 +108,12 @@ public class testEscapeClosesTheEditor
         {
             arm(editor);
 
-            assertEquals(String.valueOf(editor.getAutonomyPanel().getTool()), "TEST",
+            assertEquals(String.valueOf(AutonomyEditorPanel.of(editor).getTool()), "TEST",
                 "the tool was not armed, so nothing below tests anything");
 
             escape(editor);
 
-            assertEquals(String.valueOf(editor.getAutonomyPanel().getTool()), "NONE",
+            assertEquals(String.valueOf(AutonomyEditorPanel.of(editor).getTool()), "NONE",
                 "Escape did not put the armed tool down (B5).  The next click on the diagram would be"
                 + " swallowed by the gesture, and a click that falls through to `cycle()` changes a"
                 + " square");
@@ -148,7 +125,7 @@ public class testEscapeClosesTheEditor
         }
         finally
         {
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
         }
     }
 
@@ -177,7 +154,7 @@ public class testEscapeClosesTheEditor
         }
         finally
         {
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
         }
     }
 
@@ -205,7 +182,7 @@ public class testEscapeClosesTheEditor
         }
         finally
         {
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
         }
     }
 
@@ -214,37 +191,28 @@ public class testEscapeClosesTheEditor
     /** A fresh editor on the frozen railway's first page, in autonomy mode or not. */
     private static LayoutEditor opened(final boolean autonomy) throws Exception
     {
-        final LayoutEditor[] built = new LayoutEditor[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            built[0] = new LayoutEditor(page, 30, ui, 0);
-
-            built[0].render();
-
-            if (autonomy) built[0].setAutonomyMode(session);
-        });
+        LayoutEditor built = frozen.render(page, autonomy);
 
         Components.drain(5);
 
-        return built[0];
+        return built;
     }
 
     /**
-     * Arms the "Test a path" tool the way a user does, through its button so the action listener that arms the tool
+     * Arms the "Test a Path" tool the way a user does, through its button so the action listener that arms the tool
      * runs; reached by reflection.
      */
     private static void arm(final LayoutEditor editor) throws Exception
     {
-        java.lang.reflect.Field button = editor.getAutonomyPanel().getClass()
+        java.lang.reflect.Field button = AutonomyEditorPanel.of(editor).getClass()
             .getDeclaredField("testButton");
 
         button.setAccessible(true);
 
         final javax.swing.JToggleButton arming =
-            (javax.swing.JToggleButton) button.get(editor.getAutonomyPanel());
+            (javax.swing.JToggleButton) button.get(AutonomyEditorPanel.of(editor));
 
-        assertNotNull(arming, "there is no Test a path button to arm");
+        assertNotNull(arming, "there is no Test a Path button to arm");
 
         SwingUtilities.invokeAndWait(() -> arming.doClick());
 
@@ -262,14 +230,6 @@ public class testEscapeClosesTheEditor
             KeyEvent.CHAR_UNDEFINED)));
 
         // `formKeyPressed` does all its work inside an `invokeLater`, and `confirmExit` posts again
-        Components.drain(5);
-    }
-
-    /** Disposes a window that may already have closed itself. */
-    private static void dispose(final LayoutEditor editor) throws Exception
-    {
-        SwingUtilities.invokeAndWait(() -> editor.dispose());
-
         Components.drain(5);
     }
 }

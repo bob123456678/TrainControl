@@ -69,7 +69,7 @@ public class AutonomyBanner extends JPanel
      * rather than naming a size of their own.
      */
     public static final Font MESSAGE_FONT =
-        org.traincontrol.gui.widgets.FallbackFonts.replacement(new Font("Segoe UI", Font.PLAIN, 14));
+        org.traincontrol.gui.util.FallbackFonts.replacement(new Font("Segoe UI", Font.PLAIN, 14));
 
     /**
      * The message itself: a JEditorPane in a scroll pane rather than a JLabel, since a label fits "this tile is now one

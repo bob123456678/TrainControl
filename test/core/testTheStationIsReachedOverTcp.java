@@ -1,9 +1,13 @@
 package core;
 
+import java.io.IOException;
+import java.lang.reflect.Field;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
+import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.NetworkInterface;
 import java.net.SocketTimeoutException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -12,15 +16,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
+import org.testng.SkipException;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -49,9 +57,9 @@ public class testTheStationIsReachedOverTcp
     private static final long WAIT_MS = 5000;
 
     /** A loopback address of this run's own, so two runs at once (two worktrees) cannot take each other's frames. */
-    private static final String STATION = "127." + (16 + java.util.concurrent.ThreadLocalRandom.current().nextInt(239)) + "."
-        + java.util.concurrent.ThreadLocalRandom.current().nextInt(256) + "."
-        + (1 + java.util.concurrent.ThreadLocalRandom.current().nextInt(254));
+    private static final String STATION = "127." + (16 + ThreadLocalRandom.current().nextInt(239)) + "."
+        + ThreadLocalRandom.current().nextInt(256) + "."
+        + (1 + ThreadLocalRandom.current().nextInt(254));
 
     private NetworkProxy proxy;
 
@@ -72,7 +80,7 @@ public class testTheStationIsReachedOverTcp
         @Override
         public void receiveMessage(CANMessage message)
         {
-            java.util.function.BooleanSupplier hold = this.holdFirst;
+            BooleanSupplier hold = this.holdFirst;
 
             if (hold != null)
             {
@@ -84,7 +92,7 @@ public class testTheStationIsReachedOverTcp
         }
 
         // The next frame handed over waits until this says yes
-        volatile java.util.function.BooleanSupplier holdFirst;
+        volatile BooleanSupplier holdFirst;
 
         @Override
         public byte[] initMessageBuffer()
@@ -157,7 +165,7 @@ public class testTheStationIsReachedOverTcp
         volatile String failOnce;
 
         // Each key's first number, summed over its lines
-        final Map<String, Integer> sums = new java.util.concurrent.ConcurrentHashMap<>();
+        final Map<String, Integer> sums = new ConcurrentHashMap<>();
 
         @Override
         public void log(String message)
@@ -285,10 +293,15 @@ public class testTheStationIsReachedOverTcp
         return Reflect.get(NetworkProxy.class, this.proxy, name);
     }
 
+    private int udpPort() throws Exception
+    {
+        return ((DatagramSocket) field("socket")).getLocalPort();
+    }
+
     /** Sends a datagram to the proxy's UDP socket, as the station's broadcast would arrive. */
     private void broadcast(byte[] frame) throws Exception
     {
-        int port = ((DatagramSocket) field("socket")).getLocalPort();
+        int port = udpPort();
 
         try (DatagramSocket out = new DatagramSocket())
         {
@@ -300,7 +313,7 @@ public class testTheStationIsReachedOverTcp
     private void broadcastSetAside(byte[] frame) throws Exception
     {
         Object lock = field("udpLock");
-        java.lang.reflect.Field count = Reflect.field(NetworkProxy.class, "udpSetAside");
+        Field count = Reflect.field(NetworkProxy.class, "udpSetAside");
         long before;
 
         synchronized (lock)
@@ -330,12 +343,38 @@ public class testTheStationIsReachedOverTcp
     private void occupiedAndHeard(int contact) throws Exception
     {
         this.station.sensor(contact, true);
-        assertTrue(Components.waitFor(() -> this.model.heardFrame(linkS88(contact, true)), WAIT_MS), "precondition");
+        assertHears(linkS88(contact, true), "precondition");
     }
 
     private boolean logged(String key, long ms)
     {
         return Components.waitFor(() -> this.model.count(key) > 0, ms);
+    }
+
+    private void assertHears(byte[] frame, String failure)
+    {
+        assertTrue(Components.waitFor(() -> this.model.heardFrame(frame), WAIT_MS), failure + ", "
+            + this.model.heard.size() + " heard: " + this.model.lines);
+    }
+
+    private void assertLossFound()
+    {
+        assertTrue(logged("network.tcpLostReconnecting", WAIT_MS), "the loss was not found: " + this.model.lines);
+    }
+
+    private void assertReconnected()
+    {
+        assertTrue(logged("network.tcpReconnected", 15000), "no new connection: " + this.model.lines);
+    }
+
+    private void assertUdpListens()
+    {
+        assertTrue(logged("network.canListenerRunning", WAIT_MS), "no UDP listener started: " + this.model.lines);
+    }
+
+    private boolean send(byte[] frame)
+    {
+        return this.proxy.sendMessage(new CS2Message(frame));
     }
 
     private void connectedAndAnswered() throws Exception
@@ -351,8 +390,7 @@ public class testTheStationIsReachedOverTcp
 
         CS2Message ping = new CS2Message(CS2Message.CAN_CMD_PING, new byte[0]);
         assertTrue(this.proxy.sendMessage(ping), "the ping was not sent");
-        assertTrue(Components.waitFor(() -> this.model.heardFrame(answerTo(ping.getRawMessage())), WAIT_MS),
-            "the station's answer to a ping never reached the model: " + this.model.lines);
+        assertHears(answerTo(ping.getRawMessage()), "the station's answer to a ping never reached the model");
     }
 
     /** Connected to a station that never answers, over a connection that has carried a frame, so a loss is retried. */
@@ -375,7 +413,7 @@ public class testTheStationIsReachedOverTcp
     {
         connectedAndCarried();
 
-        for (byte[] frame : frames) this.proxy.sendMessage(new CS2Message(frame));
+        for (byte[] frame : frames) send(frame);
 
         assertTrue(Components.waitFor(() -> this.station.received().size() == frames.length, WAIT_MS),
             "precondition: not sent");
@@ -464,8 +502,7 @@ public class testTheStationIsReachedOverTcp
             this.station.send(Arrays.copyOfRange(stream, cuts[i], cuts[i + 1]));
 
             byte[] whole = frames[completes[i]];
-            assertTrue(Components.waitFor(() -> this.model.heardFrame(whole), WAIT_MS),
-                "frame " + (completes[i] + 1) + " never reached the model whole: " + this.model.heard.size() + " heard");
+            assertHears(whole, "frame " + (completes[i] + 1) + " never reached the model whole");
         }
 
         // Every byte written is now read: nothing more can come
@@ -515,13 +552,12 @@ public class testTheStationIsReachedOverTcp
     /** A UDP listener runs, and a frame the station broadcasts reaches the model. */
     private void assertReachedOverUdp() throws Exception
     {
-        assertTrue(logged("network.canListenerRunning", WAIT_MS), "no UDP listener started: " + this.model.lines);
+        assertUdpListens();
 
         byte[] frame = sensor(1003, true);
         broadcast(frame);
 
-        assertTrue(Components.waitFor(() -> this.model.heardFrame(frame), WAIT_MS),
-            "a frame the station broadcast over UDP never reached the model: deaf");
+        assertHears(frame, "a frame the station broadcast over UDP never reached the model: deaf");
     }
 
     /**
@@ -541,7 +577,7 @@ public class testTheStationIsReachedOverTcp
         broadcastSetAside(udpOnly);
         this.station.send(both);
 
-        assertTrue(Components.waitFor(() -> this.model.heardFrame(both), WAIT_MS), "the frame over TCP never arrived");
+        assertHears(both, "the frame over TCP never arrived");
         assertEquals(this.model.times(both), 1, "a frame sent both ways reached the model twice");
         assertFalse(this.model.heardFrame(udpOnly), "over TCP a UDP frame reached the model as well");
     }
@@ -559,19 +595,18 @@ public class testTheStationIsReachedOverTcp
 
         this.station.drop();
 
-        assertTrue(logged("network.tcpReconnected", 15000), "no new connection: " + this.model.lines);
+        assertReconnected();
         assertEquals(this.model.count("network.tcpLostReconnecting"), 1, "the loss is not logged: " + this.model.lines);
         // A client's connect returns before the station side has counted the accept
         assertTrue(Components.waitFor(() -> this.station.connections() == 2, WAIT_MS),
             "the station was not connected to again");
 
         byte[] frame = ping(2);
-        this.proxy.sendMessage(new CS2Message(frame));
+        send(frame);
 
         assertTrue(Components.waitFor(() -> this.station.receivedOn(2).size() >= 1, WAIT_MS),
             "a send after the reconnect never reached the station");
-        assertTrue(Components.waitFor(() -> this.model.heardFrame(answerTo(frame)), WAIT_MS),
-            "the answer on the new connection never reached the model");
+        assertHears(answerTo(frame), "the answer on the new connection never reached the model");
     }
 
     /**
@@ -606,7 +641,7 @@ public class testTheStationIsReachedOverTcp
 
         this.proxy = new NetworkProxy(InetAddress.getByName(own));
         this.proxy.setModel(this.model);
-        assertTrue(logged("network.canListenerRunning", WAIT_MS), "no UDP listener started: " + this.model.lines);
+        assertUdpListens();
 
         int port = TcpStation.closedPort(own);
         Thread connecting = new Thread(() -> this.proxy.connectOverTcp(port), "tcp-claim-connect");
@@ -640,23 +675,23 @@ public class testTheStationIsReachedOverTcp
      */
     private static String ownAddress() throws Exception
     {
-        for (java.net.NetworkInterface each : Collections.list(java.net.NetworkInterface.getNetworkInterfaces()))
+        for (NetworkInterface each : Collections.list(NetworkInterface.getNetworkInterfaces()))
         {
             if (!each.isUp() || each.isLoopback()) continue;
 
             for (InetAddress address : Collections.list(each.getInetAddresses()))
             {
-                if (address instanceof java.net.Inet4Address && !address.isLinkLocalAddress())
+                if (address instanceof Inet4Address && !address.isLinkLocalAddress())
                     return address.getHostAddress();
             }
         }
 
-        throw new org.testng.SkipException("this machine has no network address but loopback, where a connect to a"
+        throw new SkipException("this machine has no network address but loopback, where a connect to a"
             + " closed port is refused at once on Java 9 and later instead of hanging as a station's does");
     }
 
     /** Broadcasts a sensor frame every 20 ms, from `contact` up, while `going` holds; returns them. */
-    private List<byte[]> broadcastWhile(int contact, java.util.function.BooleanSupplier going) throws Exception
+    private List<byte[]> broadcastWhile(int contact, BooleanSupplier going) throws Exception
     {
         List<byte[]> sent = new ArrayList<>();
 
@@ -745,10 +780,10 @@ public class testTheStationIsReachedOverTcp
     /** A new connection is made, carries a later frame, and carried none of `frames` before it. */
     private void assertNotOnTheNewConnection(byte[]... frames)
     {
-        assertTrue(logged("network.tcpReconnected", 15000), "no new connection: " + this.model.lines);
+        assertReconnected();
 
         byte[] later = ping(9);
-        this.proxy.sendMessage(new CS2Message(later));
+        send(later);
         assertTrue(Components.waitFor(() -> this.station.receivedOn(2).stream().anyMatch(f -> Arrays.equals(f, later)),
             WAIT_MS), "a send after the reconnect never reached the station: " + this.model.lines);
 
@@ -772,7 +807,7 @@ public class testTheStationIsReachedOverTcp
     {
         connectedAndCarried();
 
-        this.proxy.sendMessage(new CS2Message(ping(1)));
+        send(ping(1));
 
         assertTrue(logged("network.tcpReconnected", 8000), "no new connection within 8 s: " + this.model.lines);
         assertTrue(this.model.lines.stream().anyMatch(l -> l.contains(I18n.f("network.tcpNoAnswer", 3))),
@@ -792,8 +827,8 @@ public class testTheStationIsReachedOverTcp
     {
         connectedAndCarried(new TcpStation(STATION).reading(false));
 
-        this.proxy.sendMessage(new CS2Message(speed(5)));
-        this.proxy.sendMessage(new CS2Message(ping(1)));
+        send(speed(5));
+        send(ping(1));
 
         assertTrue(logged("network.tcpLostReconnecting", 30000), "the hang was not found: " + this.model.lines);
         this.station.reading(true);
@@ -815,7 +850,7 @@ public class testTheStationIsReachedOverTcp
         connectedAndAnswered();
 
         this.station.answering(false);
-        this.proxy.sendMessage(new CS2Message(ping(1)));
+        send(ping(1));
 
         assertTrue(logged("network.tcpLostReconnecting", 25000),
             "a hang after the connection had answered was not found: " + this.model.lines);
@@ -850,7 +885,7 @@ public class testTheStationIsReachedOverTcp
         for (int i = 1; i <= 4; i++)
         {
             byte[] frame = ping(20 + i);
-            this.proxy.sendMessage(new CS2Message(frame));
+            send(frame);
 
             // The wait is the answer's delay, and the connection must not be given up during it
             assertFalse(logged("network.tcpLostReconnecting", 2000), "a connection answered within the limit was"
@@ -881,7 +916,7 @@ public class testTheStationIsReachedOverTcp
     {
         connectedAndCarried(answeringPingsOnly());
 
-        this.proxy.sendMessage(new CS2Message(speed(10)));
+        send(speed(10));
 
         assertFalse(logged("network.tcpLostReconnecting", 6000), "a connection whose station answers pings was given up"
             + " over one frame it leaves unanswered: " + this.model.lines);
@@ -900,9 +935,9 @@ public class testTheStationIsReachedOverTcp
         connectedAndCarried(answeringPingsOnly());
 
         this.station.drop();
-        assertTrue(logged("network.tcpReconnected", 15000), "no new connection: " + this.model.lines);
+        assertReconnected();
 
-        this.proxy.sendMessage(new CS2Message(speed(11)));
+        send(speed(11));
 
         assertFalse(logged("network.tcpLostUsingUdp", 6000), "a fresh connection whose station answers pings was left"
             + " for UDP over one frame it leaves unanswered: " + this.model.lines);
@@ -940,7 +975,7 @@ public class testTheStationIsReachedOverTcp
     private long closedAndAskedOverUdp(DatagramSocket wire, int contact) throws Exception
     {
         this.station.close();
-        assertTrue(logged("network.tcpLostReconnecting", WAIT_MS), "the loss was not found: " + this.model.lines);
+        assertLossFound();
         long lossSeen = System.nanoTime();
         askedAndAnsweredOverUdp(wire, contact, 1000);
         return lossSeen;
@@ -968,12 +1003,12 @@ public class testTheStationIsReachedOverTcp
         {
             this.station.drop();
         }
-        catch (java.io.IOException e)
+        catch (IOException e)
         {
             throw new IllegalStateException(e);
         }
 
-        assertTrue(logged("network.tcpReconnected", 15000), "no new connection: " + this.model.lines);
+        assertReconnected();
         assertTrue(loggedAfter("network.tcpReconnected", I18n.f("network.sensorsResynced", asked, answered, skipped)),
             "the new connection's resync did not log " + asked + " asked, " + answered + " answered, " + skipped
             + " skipped: " + this.model.lines);
@@ -994,7 +1029,7 @@ public class testTheStationIsReachedOverTcp
         this.station.drop();
         this.station.sensorUnseen(1202, false);
 
-        assertTrue(logged("network.tcpReconnected", 15000), "no new connection: " + this.model.lines);
+        assertReconnected();
         assertTrue(Components.waitFor(() -> Boolean.FALSE.equals(this.model.lastState(1202)), WAIT_MS),
             "the sensor did not end at the station's state: " + this.model.states(1202) + " " + this.model.lines);
     }
@@ -1025,7 +1060,7 @@ public class testTheStationIsReachedOverTcp
 
         droppedAndResynced(3, 1, 2);
 
-        assertTrue(Components.waitFor(() -> this.model.heardFrame(answer(TcpStation.LINK_S88, 1301, true)), WAIT_MS),
+        assertHears(answer(TcpStation.LINK_S88, 1301, true),
             "the Link S88's contact was not asked over the new connection");
         assertEquals(asked(), "[[0, 1302], [1, 1303], [2, 1301]]", "the queries are not each contact at its device");
     }
@@ -1062,7 +1097,7 @@ public class testTheStationIsReachedOverTcp
 
         byte[] event = linkS88(contact, true);
         broadcast(event);
-        assertTrue(Components.waitFor(() -> this.model.heardFrame(event), WAIT_MS), "precondition: not heard");
+        assertHears(event, "precondition: not heard");
 
         Thread syncing = new Thread(this.proxy::syncSensors, "tcp-claim-sync");
         syncing.start();
@@ -1076,7 +1111,7 @@ public class testTheStationIsReachedOverTcp
     {
         byte[] marker = linkS88(1999, true);
         broadcast(marker);
-        assertTrue(Components.waitFor(() -> this.model.heardFrame(marker), WAIT_MS), "the marker was not heard");
+        assertHears(marker, "the marker was not heard");
     }
 
     /**
@@ -1143,8 +1178,7 @@ public class testTheStationIsReachedOverTcp
         {
             syncingOverUdp(wire, 1904).join(WAIT_MS);
             broadcast(linkS88(1904, false));
-            assertTrue(Components.waitFor(() -> this.model.heardFrame(linkS88(1904, false)), WAIT_MS),
-                "precondition: the event was not heard");
+            assertHears(linkS88(1904, false), "precondition: the event was not heard");
 
             // Waiting is the point: the mark lapses RESYNC_WAIT_NS after the event
             Components.waitFor(() -> false, 1200);
@@ -1224,7 +1258,7 @@ public class testTheStationIsReachedOverTcp
         this.proxy = new NetworkProxy(InetAddress.getByName(STATION));
         this.proxy.connectOverTcp(this.station.port());
         List<byte[]> sent = new ArrayList<>();
-        int port = ((DatagramSocket) field("socket")).getLocalPort();
+        int port = udpPort();
 
         try (DatagramSocket out = new DatagramSocket())
         {
@@ -1262,7 +1296,7 @@ public class testTheStationIsReachedOverTcp
         connectedToASilentStation();
         occupiedAndHeard(1905);
 
-        java.lang.reflect.Field replacing = Reflect.field(NetworkProxy.class, "replacing");
+        Field replacing = Reflect.field(NetworkProxy.class, "replacing");
         replacing.setBoolean(this.proxy, true);
 
         try
@@ -1349,8 +1383,7 @@ public class testTheStationIsReachedOverTcp
     {
         connectedToASilentStation();
         this.station.send(TcpStation.event(3, 1401, true));
-        assertTrue(Components.waitFor(() -> this.model.heardFrame(TcpStation.event(3, 1401, true)), WAIT_MS),
-            "precondition: not carried");
+        assertHears(TcpStation.event(3, 1401, true), "precondition: not carried");
 
         droppedAndResynced(1, 0, 0);
         this.station.drop();
@@ -1382,18 +1415,18 @@ public class testTheStationIsReachedOverTcp
             for (boolean state : tcp[c]) this.station.sensor(contacts[c], state);
 
             byte[] last = linkS88(contacts[c], tcp[c][tcp[c].length - 1]);
-            assertTrue(Components.waitFor(() -> this.model.heardFrame(last), WAIT_MS), "precondition: TCP did not carry");
+            assertHears(last, "precondition: TCP did not carry");
 
             for (boolean state : udp[c]) broadcastSetAside(linkS88(contacts[c], state));
         }
 
         this.station.drop();
-        assertTrue(logged("network.tcpReconnected", 15000), "no new connection: " + this.model.lines);
+        assertReconnected();
 
         for (int c = 0; c < contacts.length; c++)
         {
             byte[] truth = answer(TcpStation.LINK_S88, contacts[c], this.station.occupied(contacts[c]));
-            assertTrue(Components.waitFor(() -> this.model.heardFrame(truth), WAIT_MS), "no resync of " + contacts[c]);
+            assertHears(truth, "no resync of " + contacts[c]);
             assertEquals(this.model.states(contacts[c]), Arrays.asList(tcp[c][0], tcp[c][1]),
                 "contact " + contacts[c] + " was handed a stale state");
         }
@@ -1411,15 +1444,15 @@ public class testTheStationIsReachedOverTcp
         connectedToASilentStation();
         this.station.sensor(1600, true);
         this.station.sensor(1600, false);
-        assertTrue(Components.waitFor(() -> this.model.heardFrame(linkS88(1600, false)), WAIT_MS), "precondition");
+        assertHears(linkS88(1600, false), "precondition");
 
         this.station.drop();
-        assertTrue(logged("network.tcpLostReconnecting", WAIT_MS), "the loss was not found: " + this.model.lines);
+        assertLossFound();
         broadcast(linkS88(1600, true));
         assertTrue(Components.waitFor(() -> this.model.times(linkS88(1600, true)) == 2, WAIT_MS),
             "precondition: the late copy was not delivered");
 
-        assertTrue(logged("network.tcpReconnected", 15000), "no new connection: " + this.model.lines);
+        assertReconnected();
         assertTrue(Components.waitFor(() -> Boolean.FALSE.equals(this.model.lastState(1600)), WAIT_MS),
             "the sensor ended at the late copy's stale state: " + this.model.states(1600));
     }
@@ -1529,7 +1562,7 @@ public class testTheStationIsReachedOverTcp
 
         byte[] event = linkS88(1801, true);
         broadcast(event);
-        assertTrue(Components.waitFor(() -> this.model.heardFrame(event), WAIT_MS), "the event was not heard");
+        assertHears(event, "the event was not heard");
         assertTrue(((Map<?, ?>) field("sensorDevice")).isEmpty(), "a proxy in UDP mode learned a sensor's device");
     }
 
@@ -1543,19 +1576,19 @@ public class testTheStationIsReachedOverTcp
     {
         connectedAndAnswered();
 
-        for (int n = 0; n < 100; n++) this.proxy.sendMessage(new CS2Message(numbered(1, n)));
+        for (int n = 0; n < 100; n++) send(numbered(1, n));
 
         byte[] last = answerTo(numbered(1, 99));
-        assertTrue(Components.waitFor(() -> this.model.heardFrame(last), WAIT_MS), "the frames were not answered");
+        assertHears(last, "the frames were not answered");
 
         // Waiting is the point: a frame heard past the margin after the frames makes them count as received
         Components.waitFor(() -> false, 400);
         this.station.send(sensor(1009, true));
-        assertTrue(Components.waitFor(() -> this.model.heardFrame(sensor(1009, true)), WAIT_MS), "precondition: not heard");
+        assertHears(sensor(1009, true), "precondition: not heard");
 
         this.station.drop();
 
-        assertTrue(logged("network.tcpReconnected", 15000), "no new connection: " + this.model.lines);
+        assertReconnected();
         assertEquals(this.model.count("network.framesMayNotHaveArrived"), 0,
             "answered frames were counted as ones that may not have arrived: " + this.model.lines);
     }
@@ -1575,14 +1608,14 @@ public class testTheStationIsReachedOverTcp
 
             byte[] stop = Packets.powerStop().getRawMessage();
             long unanswered = System.nanoTime();
-            this.proxy.sendMessage(new CS2Message(ping(1)));
+            send(ping(1));
             byte[] overUdp = null;
             int stops = 0;
 
             // A Stop every 100 ms until one comes over UDP
             while (overUdp == null && System.nanoTime() - unanswered < 5000000000L)
             {
-                this.proxy.sendMessage(new CS2Message(stop));
+                send(stop);
                 stops++;
                 overUdp = nextOn(wire, 100);
             }
@@ -1612,16 +1645,16 @@ public class testTheStationIsReachedOverTcp
 
             byte[] stopTrain = speed(0), run = speed(50);
             long unanswered = System.nanoTime();
-            this.proxy.sendMessage(new CS2Message(ping(1)));
-            this.proxy.sendMessage(new CS2Message(stopTrain));
+            send(ping(1));
+            send(stopTrain);
             assertEquals(nextOn(wire, 300), null, "a speed 0 went over UDP before a second without an answer");
 
             // Past the second, well before the connection is given up; a 1.2 s timed wait the sleep pins cannot see
             Components.waitFor(() -> System.nanoTime() - unanswered > 1200000000L, 2000);
 
-            this.proxy.sendMessage(new CS2Message(run));
+            send(run);
             assertEquals(nextOn(wire, 300), null, "a nonzero speed went over UDP");
-            this.proxy.sendMessage(new CS2Message(stopTrain));
+            send(stopTrain);
             assertTrue(Arrays.equals(nextOn(wire, 500), stopTrain), "the speed 0 did not go over UDP: "
                 + this.model.lines);
             assertTrue(Components.waitFor(() -> this.station.received().stream().filter(f -> Arrays.equals(f.bytes,
@@ -1647,12 +1680,12 @@ public class testTheStationIsReachedOverTcp
         {
             connectedAndCarried();
             this.station.drop();
-            assertTrue(logged("network.tcpLostReconnecting", WAIT_MS), "the loss was not found: " + this.model.lines);
+            assertLossFound();
 
             byte[] stopTrain = speed(0);
             byte[] go = Packets.powerGo().getRawMessage();
-            this.proxy.sendMessage(new CS2Message(stopTrain));
-            this.proxy.sendMessage(new CS2Message(go));
+            send(stopTrain);
+            send(go);
 
             assertTrue(Arrays.equals(nextOn(wire, 1000), stopTrain), "the speed 0 did not go over UDP at once");
             assertTrue(Arrays.equals(nextOn(wire, 1000), go), "the Go did not follow it over UDP");
@@ -1701,14 +1734,13 @@ public class testTheStationIsReachedOverTcp
 
             sent.add(Packets.powerGo().getRawMessage());
 
-            for (byte[] frame : sent) this.proxy.sendMessage(new CS2Message(frame));
+            for (byte[] frame : sent) send(frame);
 
             assertTrue(logged("network.tcpLostUsingUdp", 25000), "no fallback to UDP: " + this.model.lines);
 
             byte[] occupied = sensor(1010, true);
             broadcast(occupied);
-            assertTrue(Components.waitFor(() -> this.model.heardFrame(occupied), WAIT_MS),
-                "a frame broadcast after the fallback never reached the model");
+            assertHears(occupied, "a frame broadcast after the fallback never reached the model");
 
             // Waiting is the point: nothing may go over UDP
             assertEquals(nextOn(wire, 1000), null, "a frame sent over TCP was sent over UDP too");
@@ -1771,7 +1803,7 @@ public class testTheStationIsReachedOverTcp
                     for (int n = 0; sending.get(); n++)
                     {
                         long start = System.nanoTime();
-                        this.proxy.sendMessage(new CS2Message(numbered(sender, n)));
+                        send(numbered(sender, n));
                         longestSend.accumulateAndGet(System.nanoTime() - start, Math::max);
                         sentBy[sender] = n + 1;
 
@@ -1820,7 +1852,7 @@ public class testTheStationIsReachedOverTcp
 
             for (TcpStation.Frame f : all)
             {
-                int id = f.bytes[5] << 16 | ((f.bytes[6] & 0xff) << 8) | (f.bytes[7] & 0xff);
+                int id = numberOf(f.bytes);
                 seen.merge(id, 1, Integer::sum);
                 Integer before = lastOn.get(f.connection * 8 + f.bytes[5]);
 
@@ -1829,7 +1861,7 @@ public class testTheStationIsReachedOverTcp
                 lastOn.put(f.connection * 8 + f.bytes[5], id);
             }
 
-            for (byte[] f : overUdp) seen.merge(f[5] << 16 | ((f[6] & 0xff) << 8) | (f[7] & 0xff), 1, Integer::sum);
+            for (byte[] f : overUdp) seen.merge(numberOf(f), 1, Integer::sum);
 
             int twice = 0;
             int missing = 0;
@@ -1869,6 +1901,12 @@ public class testTheStationIsReachedOverTcp
         return f;
     }
 
+    /** The sender and number of such a frame as one number, the sender's from bit 16 up. */
+    private static int numberOf(byte[] f)
+    {
+        return f[5] << 16 | ((f[6] & 0xff) << 8) | (f[7] & 0xff);
+    }
+
     /**
      * The log says once, at the loss, how many frames written to the connection may not have arrived (FR-186).
      *
@@ -1880,7 +1918,7 @@ public class testTheStationIsReachedOverTcp
         connectedAndWritten(ping(1), ping(2), ping(3));
         this.station.drop();
 
-        assertTrue(logged("network.tcpReconnected", 15000), "no new connection: " + this.model.lines);
+        assertReconnected();
 
         List<String> keys = new ArrayList<>(this.model.keys);
         assertEquals(keys.indexOf("network.framesMayNotHaveArrived"), keys.indexOf("network.tcpLostReconnecting") + 1,

@@ -14,7 +14,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 /**
  * A station switched out of service is one autonomy will not choose, and the editor has to say so.
  *
- * `AutonomySession.stationsAutonomyWillNotChoose` is the editor's statement of the runtime's rule,
+ * `SetupStations.stationsAutonomyWillNotChoose` is the editor's statement of the runtime's rule,
  * `Layout.isSendableDestination` (`isDestination() && isActive() && isAutoDestination() && !isReversing()`).
  * `!isReversing()` genuinely cannot be asked of a square (it is a property of a COPY), but `isActive` is a square-level
  * property, so a station the operator has shut must not be reported as one autonomy WILL choose, in the panel he opens
@@ -25,7 +25,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
  * omitted the same clause.  This is the deterministic case, since whether the operator's railway has a shut station is
  * not something a guard should depend on; the shutting is done in code on the `single-switch` fixture.
  *
- * MUTATION: dropping the `isActive` term from `AutonomySession.stationsAutonomyWillNotChoose` fails
+ * MUTATION: dropping the `isActive` term from `SetupStations.stationsAutonomyWillNotChoose` fails
  * `testAShutStationIsReported` and leaves the control green.
  *
  * @author Adam
@@ -54,7 +54,7 @@ public class testAShutStationIsOneAutonomyWillNotChoose
         {
             try
             {
-                scenario.getSession().setPointProperty(scenario.tile(X, Y), "active", null);
+                scenario.getSession().stations().setPointProperty(scenario.tile(X, Y), "active", null);
             }
             catch (Exception alreadyGone)
             {
@@ -73,7 +73,7 @@ public class testAShutStationIsOneAutonomyWillNotChoose
     {
         inService();
 
-        assertFalse(scenario.getSession().stationsAutonomyWillNotChoose().contains(scenario.tile(X, Y)),
+        assertFalse(scenario.getSession().stations().stationsAutonomyWillNotChoose().contains(scenario.tile(X, Y)),
             "MainPlatform is reported as one autonomy leaves alone while it is in service and marked"
             + " as one autonomy may choose, so this class's fixture says nothing");
 
@@ -120,7 +120,7 @@ public class testAShutStationIsOneAutonomyWillNotChoose
 
         try
         {
-            Set<TileKey> left = scenario.getSession().stationsAutonomyWillNotChoose();
+            Set<TileKey> left = scenario.getSession().stations().stationsAutonomyWillNotChoose();
 
             assertTrue(left.contains(scenario.tile(X, Y)),
                 "a station switched OUT OF SERVICE is not reported as one autonomy will never choose,"
@@ -137,15 +137,15 @@ public class testAShutStationIsOneAutonomyWillNotChoose
     /** Marks the square as a station autonomy may choose, and in service. */
     private void inService()
     {
-        scenario.getSession().setAutoDestination(scenario.tile(X, Y), true);
-        scenario.getSession().setPointProperty(scenario.tile(X, Y), "active", null);
+        scenario.getSession().stations().setAutoDestination(scenario.tile(X, Y), true);
+        scenario.getSession().stations().setPointProperty(scenario.tile(X, Y), "active", null);
     }
 
     /** Switches the square out of service, the way the right-click menu does. */
     private void shut()
     {
-        scenario.getSession().setAutoDestination(scenario.tile(X, Y), true);
-        scenario.getSession().setPointProperty(scenario.tile(X, Y), "active", Boolean.FALSE);
+        scenario.getSession().stations().setAutoDestination(scenario.tile(X, Y), true);
+        scenario.getSession().stations().setPointProperty(scenario.tile(X, Y), "active", Boolean.FALSE);
     }
 
     /** The running layout, rebuilt from the setup as it stands. */

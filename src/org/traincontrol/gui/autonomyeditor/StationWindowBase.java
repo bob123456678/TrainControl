@@ -16,9 +16,11 @@ import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
+import java.util.function.UnaryOperator;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -33,9 +35,11 @@ import javax.swing.Timer;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.InfoMark;
-import org.traincontrol.gui.RunGates;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.ControlHints;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.ApplicationLook;
+import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.util.I18n;
 
 /**
@@ -48,7 +52,7 @@ abstract class StationWindowBase extends JDialog
     // A static block, not the constructor: JDialog's constructor creates the root pane before any constructor body here.
     static
     {
-        if (!java.awt.GraphicsEnvironment.isHeadless()) TrainControlUI.installLookAndFeel();
+        if (!java.awt.GraphicsEnvironment.isHeadless()) ApplicationLook.installLookAndFeel();
     }
 
     /** The margin round the content: the route editor's. */
@@ -101,7 +105,7 @@ abstract class StationWindowBase extends JDialog
 
         this.editor = editor;
 
-        TrainControlUI.applyWindowIcon(this);
+        ApplicationLook.applyWindowIcon(this);
 
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
 
@@ -314,13 +318,13 @@ abstract class StationWindowBase extends JDialog
     /** @return why nothing may be changed now, or null */
     final String whyHeld()
     {
-        TrainControlUI main = editor.parentWindow();
+        AutonomyEditorPanel.Main main = editor.parentWindow();
 
         if (main == null) return null;
 
-        if (editor.menuOnly && main.editorWindows().isLayoutEditorOpen()) return I18n.t("autosetup.ui.menuEditorOpen");
+        if (editor.menuOnly && main.isLayoutEditorOpen()) return I18n.t("autosetup.ui.menuEditorOpen");
 
-        return main.aRunHoldsTheSetup() ? I18n.t(RunGates.NO_EDITS_WHILE_RUNNING) : null;
+        return main.aRunHoldsTheSetup() ? I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING) : null;
     }
 
     private void readHeld()
@@ -346,7 +350,7 @@ abstract class StationWindowBase extends JDialog
     /** Names the stations picked together in the green banner at the top, `tip` on hover; null takes it down. */
     final void sayWhichArePicked(String said, String tip)
     {
-        picked.setText(said == null ? "" : AutonomyEditorPanel.wrappedAt(said, stripWrapsAt));
+        picked.setText(said == null ? "" : TooltipText.wrappedAt(said, stripWrapsAt));
         picked.setToolTipText(tip);
 
         if (picked.isVisible() != (said != null))
@@ -361,7 +365,7 @@ abstract class StationWindowBase extends JDialog
     {
         String shown = held != null ? held : note;
 
-        strip.setText(shown == null ? "" : AutonomyEditorPanel.wrappedAt(shown, stripWrapsAt));
+        strip.setText(shown == null ? "" : TooltipText.wrappedAt(shown, stripWrapsAt));
 
         if (strip.isVisible() != (shown != null))
         {
@@ -412,8 +416,6 @@ abstract class StationWindowBase extends JDialog
             {
                 editor.reportFailedDoor(ex);
             }
-
-            if (changed[0]) editor.placementChanged(null);
         });
 
         if (putBack || changed[0]) reload();
@@ -442,7 +444,7 @@ abstract class StationWindowBase extends JDialog
             return true;
         }
 
-        TrainControlUI main = editor.parentWindow();
+        AutonomyEditorPanel.Main main = editor.parentWindow();
 
         return editor.menuOnly && main != null && main.refuseWhileEditorOpen(this) || editor.refusedWhileRunning();
     }
@@ -574,6 +576,26 @@ abstract class StationWindowBase extends JDialog
         return asked;
     }
 
+    /** Ends a list with Another Locomotive... (D415 B) where its picker has rows. */
+    static void endWithAnother(List<String> names, List<String> offered)
+    {
+        if (!offered.isEmpty()) names.add(I18n.t("autosetup.ui.trainsForAnother"));
+    }
+
+    /** Whether that list shows its last row, Another Locomotive... */
+    static boolean anotherShown(JComboBox<?> list, List<String> offered)
+    {
+        return !offered.isEmpty() && list.getSelectedIndex() == list.getItemCount() - 1;
+    }
+
+    /** Its picker over this window, with Find and what `more` adds; null on Cancel or a refusal. */
+    final String pickAnother(String prefix, List<String> offered, UnaryOperator<LocomotivePicker> more)
+    {
+        List<String> picked = more.apply(new LocomotivePicker(prefix, true).group(null, offered).sortedAsRead())
+            .caretInFind().askOver(this, I18n.t("autosetup.ui.trainsForAnotherTitle"));
+        return picked == null || picked.isEmpty() || refused() ? null : picked.get(0);
+    }
+
     /**
      * A list that acts on a choice made, as a typed field does: a pick from the open list, Enter, or leaving the list
      * within the window (`commitFields`).  A typed letter or an arrow alone only shows the choice; Escape, or another
@@ -595,6 +617,7 @@ abstract class StationWindowBase extends JDialog
 
             this.door = door;
             this.held = getSelectedItem();
+            UiStyle.plain((JComponent) super.getRenderer());
 
             addPopupMenuListener(new PopupMenuListener()
             {

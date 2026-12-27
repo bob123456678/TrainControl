@@ -21,7 +21,7 @@ import org.traincontrol.util.I18n;
  * `ArrivalSidePrompt` asks which side the tail lies on one question earlier; on a may-reverse square neither follows
  * from the other.
  *
- * The headings offered are the ones the square can hold (`AutonomySession.facingsFor`), not the four compass points;
+ * The headings offered are the ones the square can hold (`SetupStations.facingsFor`), not the four compass points;
  * where only one is possible nothing is shown.
  *
  * A dismissed question moves nothing (Adam, on the arrival-side prompt: "Simply don't place the train, leave it on the
@@ -65,7 +65,7 @@ public class FacingPrompt
     /**
      * Asks which way a train being put down should face, where that is a real question.
      *
-     * @param canHold the headings this square can hold, from `AutonomySession.facingsFor`
+     * @param canHold the headings this square can hold, from `SetupStations.facingsFor`
      * @param suggested the walk's own answer, offered as the default, or null
      * @param station what to call the square in the question
      * @param parent what to center the dialog on

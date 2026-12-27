@@ -51,9 +51,9 @@ public class BuildAGraph
 
         Layout layout = new Layout(station);
 
-        // The pace of operation: a train waits between 1 and 3 seconds at each step, and a locomotive that has no
-        // preferred speed of its own is given a speed of 40 (percent).  A graph that is saved needs both.  Set the
-        // longest wait first, because the least may not be above it.
+        // The pace of operation: a train waits between 1 and 3 seconds at each step.  Set the longest wait first,
+        // because the least may not be above it.  When a saved graph is loaded, a locomotive with no preferred speed
+        // is given a speed of 40 (percent).
         layout.setMaxDelay(3);
         layout.setMinDelay(1);
         layout.setDefaultLocSpeed(40);

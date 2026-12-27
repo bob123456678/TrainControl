@@ -1,14 +1,7 @@
 package core;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -22,6 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import support.SourceOf;
 
 /**
  * Messages stay short: the number of English messages over the cap for their kind is pinned, and may only go down.
@@ -32,7 +26,7 @@ import org.testng.annotations.Test;
  * <li>tooltip 15: the key's text is set by `setToolTipText(`.</li>
  * <li>banner 20: an editor banner, said through `say(` or `waitFor(`.</li>
  * <li>exception 25: the text of a `new ...Exception(` or `...Error(`, which can reach a popup.</li>
- * <li>popup 30: inside a `JOptionPane.show...` call, a confirmation included.</li>
+ * <li>popup 30: inside a `JOptionPane.show...` or `Dialogs.` call, a confirmation included.</li>
  * <li>finding 30: a constant of AutonomyChecks, TileGraph or GraphReducer (a setup-check finding).</li>
  * <li>why 30: a line of the Why Not report, from LayoutExplanations or the `autolayout.why.` family.</li>
  * <li>menu 8: a menu item's or a window's name.</li>
@@ -68,18 +62,16 @@ public class testMessagesStayShort
     /** Keys over each kind's cap, as they stand.  Lower a number whenever keys come under the cap; never raise one. */
     private static final String[] OVER_BY_KIND = {
         "menu: 1",
-        "tooltip: 4",
+        "tooltip: 3",
         "banner: 1",
         "exception: 0",
         "popup: 0",
-        "finding: 35",
-        "why: 6",
-        "other: 7",
+        "finding: 15",
+        "why: 4",
+        "other: 0",
     };
 
     private static final Set<String> EXEMPT = new HashSet<>(Arrays.asList("route.ui.frameHelp", "ui.aboutText"));
-
-    private static final File BUNDLE = new File("src/org/traincontrol/resources/messages.properties");
 
     /** The classes whose string constants are setup-check findings. */
     private static final Set<String> FINDING_CLASSES = new HashSet<>(Arrays.asList("AutonomyChecks.java",
@@ -163,17 +155,9 @@ public class testMessagesStayShort
     /**
      * @return for each kind, its keys over the cap, as "key (words/cap) at where", in key order
      */
-    static Map<Kind, List<String>> overTheirCaps() throws IOException
+    private static Map<Kind, List<String>> overTheirCaps() throws Exception
     {
-        Properties english = new Properties();
-
-        assertTrue(BUNDLE.isFile(), "cannot find " + BUNDLE.getAbsolutePath() + " - this test reads the source, so it has"
-            + " to run from the project root");
-
-        try (InputStream in = new FileInputStream(BUNDLE))
-        {
-            english.load(in);
-        }
+        Properties english = SourceOf.english();
 
         Map<String, Kind> placed = new HashMap<>();
 
@@ -299,26 +283,16 @@ public class testMessagesStayShort
 
         String name()
         {
-            return path.substring(path.lastIndexOf('/') + 1);
+            return SourceOf.nameOf(path);
         }
     }
 
     /** Places every key that `src/` names, by the strictest kind among the statements that name it. */
-    private static void place(Set<String> keys, Map<String, Kind> placed, Map<String, String> where) throws IOException
+    private static void place(Set<String> keys, Map<String, Kind> placed, Map<String, String> where)
     {
         List<Source> sources = new ArrayList<>();
 
-        List<File> files = new ArrayList<>();
-
-        collect(new File("src"), files);
-
-        Collections.sort(files);
-
-        for (File file : files)
-        {
-            sources.add(new Source(file.getPath().replace(File.separatorChar, '/'),
-                new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).replace("\r\n", "\n")));
-        }
+        SourceOf.textsUnder("src", ".java").forEach((path, text) -> sources.add(new Source(path, text)));
 
         // A key held in a string constant is placed where the constant is used
         Map<String, String> constants = new TreeMap<>();
@@ -462,6 +436,7 @@ public class testMessagesStayShort
         if (name.equals("say") || name.equals("waitFor")) return Kind.BANNER;
         if (callee.startsWith("new ") && (name.endsWith("Exception") || name.endsWith("Error"))) return Kind.EXCEPTION;
         if (callee.endsWith("JOptionPane." + name) && name.startsWith("show")) return Kind.POPUP;
+        if (callee.matches("(.*\\.)?Dialogs\\.\\w+")) return Kind.POPUP;
         if (MENU.matcher(callee).matches() || name.equals("setTitle")) return Kind.MENU;
         if (name.equals("log") || name.equals("logf")) return Kind.LOG;
 
@@ -480,18 +455,5 @@ public class testMessagesStayShort
 
         placed.put(key, kind);
         where.put(key, line);
-    }
-
-    private static void collect(File from, List<File> into)
-    {
-        File[] children = from.listFiles();
-
-        if (children == null) return;
-
-        for (File child : children)
-        {
-            if (child.isDirectory()) collect(child, into);
-            else if (child.getName().endsWith(".java")) into.add(child);
-        }
     }
 }

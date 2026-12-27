@@ -1,8 +1,5 @@
 package ui;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Paths;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
@@ -43,7 +40,7 @@ public class testDismissingTheReversalPromptKeepsTheDirection
     {
         if (!java.awt.GraphicsEnvironment.isHeadless())
         {
-            org.traincontrol.gui.TrainControlUI.installLookAndFeel();
+            org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
         }
     }
     /**
@@ -82,7 +79,7 @@ public class testDismissingTheReversalPromptKeepsTheDirection
 
             assertFalse(org.traincontrol.gui.autonomy.ManualReversalPrompt.reverseFor(chose),
                 "an answer of " + chose + " reverses a train. Only No does, and No is index 1 in"
-                + " TrainControlUI.YES_NO_OPTS - every other value is either a dialog that was not"
+                + " WrappingOptionPaneUI.YES_NO_OPTS - every other value is either a dialog that was not"
                 + " answered or one nobody has thought about, and neither is a request to turn.");
         }
     }

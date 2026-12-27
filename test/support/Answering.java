@@ -9,6 +9,8 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import javax.swing.AbstractButton;
@@ -20,6 +22,8 @@ import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
+import static org.testng.Assert.assertTrue;
+import org.traincontrol.gui.TrainControlUI;
 
 /**
  * Answers the program's real dialogs as the user would: it presses their buttons, types into their fields and picks a
@@ -345,7 +349,8 @@ public final class Answering implements AutoCloseable
     }
 
     /**
-     * Stops answering.  A dialog still open afterwards stays open.
+     * Stops answering, once the answers given have been taken: a question answered but still standing would be read as
+     * the next `Answering`'s, and that one's own left without an answer.  A dialog still open afterwards stays open.
      */
     @Override
     public void close()
@@ -354,7 +359,18 @@ public final class Answering implements AutoCloseable
 
         try
         {
-            watching.join(1000);
+            final boolean held = SwingUtilities.isEventDispatchThread();
+
+            // A slow `looking` ends before its answer is posted; on the event thread the watcher may be waiting for us
+            watching.join(held ? 1000 : 15000);
+
+            if (held) return;
+
+            // Behind every answer the watcher posted
+            final CountDownLatch taken = new CountDownLatch(1);
+
+            SwingUtilities.invokeLater(taken::countDown);
+            taken.await(15, TimeUnit.SECONDS);
         }
         catch (InterruptedException e)
         {
@@ -362,9 +378,15 @@ public final class Answering implements AutoCloseable
         }
     }
 
-    /** What a question says: its message, or the text of the labels and fields it is built from. */
+    /** What a question says: its message, or the text of the parts, labels and fields it is built from. */
     private static String textOf(Object message)
     {
+        if (message instanceof Object[])
+        {
+            return java.util.Arrays.stream((Object[]) message).map(Answering::textOf).filter(part -> !part.isEmpty())
+                .collect(java.util.stream.Collectors.joining("\n"));
+        }
+
         if (!(message instanceof Component)) return String.valueOf(message);
 
         StringBuilder said = new StringBuilder();
@@ -582,5 +604,119 @@ public final class Answering implements AutoCloseable
         }
 
         return found;
+    }
+
+    public static List<String> answeringYes(Runnable onTheEventThread) throws Exception
+    {
+        final List<String> asked = Collections.synchronizedList(new ArrayList<>());
+        final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
+
+        Thread answering = startAnsweringYes(asked, going);
+
+        final CountDownLatch done = new CountDownLatch(1);
+
+        try
+        {
+            SwingUtilities.invokeLater(() ->
+            {
+                try
+                {
+                    onTheEventThread.run();
+                }
+                finally
+                {
+                    done.countDown();
+                }
+            });
+
+            assertTrue(done.await(180, TimeUnit.SECONDS), "the load did not finish; asked: " + asked);
+
+            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
+
+            return new ArrayList<>(asked);
+        }
+        finally
+        {
+            going.set(false);
+
+            answering.join(1000);
+        }
+    }
+
+    public static Thread startAnsweringYes(final List<String> asked, final java.util.concurrent.atomic.AtomicBoolean going)
+    {
+        Thread answering = new Thread(() ->
+        {
+            Set<Object> handled = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+            // Told to stop during the sleep, one more scan would answer the next door's dialog.
+            DialogWatch.untilStillGoing(going::get, 150, dialog ->
+            {
+                final JOptionPane pane = Questions.pane(dialog);
+
+                if (pane == null || !handled.add(pane)) return;
+
+                asked.add(String.valueOf(pane.getMessage()));
+
+                final Object[] options = pane.getOptions();
+
+                SwingUtilities.invokeLater(() -> pane.setValue(options != null && options.length > 0
+                    ? options[0] : Integer.valueOf(JOptionPane.OK_OPTION)));
+            });
+        }, "answering yes");
+
+        answering.setDaemon(true);
+        answering.start();
+
+        return answering;
+    }
+
+    /** Answers yes to every dialog until `going` is lowered, the conditional routes' warning counted as shown. */
+    public static List<String> answeringAll(TrainControlUI ui, java.util.concurrent.atomic.AtomicBoolean going)
+    {
+        final List<String> asked = Collections.synchronizedList(new ArrayList<>());
+
+        MainWindow.set(ui, "conditionalRouteWarningShown", true);
+        startAnsweringYes(asked, going);
+        return asked;
+    }
+
+    /**
+     * Closes every question and every file chooser until `going` is lowered: a question's words into `asked`, a
+     * chooser canceled and its title into `choosers`.
+     */
+    public static void closingEveryQuestion(final List<String> asked, final List<String> choosers,
+        final java.util.concurrent.atomic.AtomicBoolean going)
+    {
+        Thread answering = new Thread(() ->
+        {
+            java.util.Set<Object> handled = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+            DialogWatch.until(going::get, 150, dialog ->
+            {
+                for (Component c : dialog.getContentPane().getComponents())
+                {
+                    if (c instanceof javax.swing.JOptionPane && handled.add(c))
+                    {
+                        final javax.swing.JOptionPane pane = (javax.swing.JOptionPane) c;
+
+                        asked.add(String.valueOf(pane.getMessage()));
+
+                        SwingUtilities.invokeLater(() -> pane.setValue(Integer.valueOf(javax.swing.JOptionPane.NO_OPTION)));
+                    }
+                    else if (c instanceof javax.swing.JFileChooser && handled.add(c))
+                    {
+                        final javax.swing.JFileChooser chooser = (javax.swing.JFileChooser) c;
+
+                        choosers.add(String.valueOf(dialog.getTitle()));
+
+                        SwingUtilities.invokeLater(chooser::cancelSelection);
+                    }
+                }
+            });
+        }, "closing every question");
+
+        answering.setDaemon(true);
+        answering.start();
     }
 }

@@ -25,10 +25,11 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Accessory;
-import org.traincontrol.gui.InfoMark;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.widgets.ApplicationLook;
+import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.util.I18n;
-import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.util.UiStyle;
 
 /**
  * The autonomy editor's pairing of a station with its signals: the exit guard that is red while the platform is
@@ -56,7 +57,7 @@ final class EditorSignals
      */
     private List<GuardSignal> signalsOf(AutonomyEditorPanel.Guard guard, TileKey station)
     {
-        return editor.session.getGuards(station, guard == AutonomyEditorPanel.Guard.ENTRY);
+        return editor.session.guards().getGuards(station, guard == AutonomyEditorPanel.Guard.ENTRY);
     }
 
     /**
@@ -102,7 +103,7 @@ final class EditorSignals
             I18n.t(guard.title),
             java.awt.Dialog.ModalityType.APPLICATION_MODAL);
 
-        TrainControlUI.applyWindowIcon(dialog);
+        ApplicationLook.applyWindowIcon(dialog);
 
         final DefaultListModel<String> model = new DefaultListModel<>();
         final RemovableList list = new RemovableList(model);
@@ -124,7 +125,7 @@ final class EditorSignals
             List<GuardSignal> paired = signalsOf(guard, station);
 
             editor.highlightedSignals.clear();
-            editor.highlightedSignals.addAll(editor.session.squaresOfAll(paired));
+            editor.highlightedSignals.addAll(editor.session.guards().squaresOfAll(paired));
             editor.refresh();
 
             model.clear();
@@ -133,7 +134,7 @@ final class EditorSignals
 
             if (paired.isEmpty()) model.addElement(I18n.t("autosetup.ui.signalListEmpty"));
 
-            heading.setText(AutonomyEditorPanel.wrappedAt(paired.isEmpty()
+            heading.setText(TooltipText.wrappedAt(paired.isEmpty()
                 ? I18n.f(guard.how, editor.describeTile(station))
                 : I18n.f(guard.paired, editor.describeTile(station)), headingWidth[0]));
 
@@ -151,7 +152,7 @@ final class EditorSignals
 
             // Asked again at the press: a run may have begun while the window was open
             if (at >= paired.size() || editor.refusedWhileRunning(dialog)) return;
-            removeGuardSignal(guard, station, paired.get(at));
+            editor.gesture(() -> removeGuardSignal(guard, station, paired.get(at)));
             show.run();
         });
 
@@ -181,7 +182,7 @@ final class EditorSignals
 
         for (String sentence : sentences)
         {
-            heading.setText(AutonomyEditorPanel.wrappedAt(sentence, headingWidth[0]));
+            heading.setText(TooltipText.wrappedAt(sentence, headingWidth[0]));
 
             tallest = Math.max(tallest, heading.getPreferredSize().height);
         }
@@ -312,7 +313,7 @@ final class EditorSignals
                 @Override
                 public void mouseMoved(MouseEvent e)
                 {
-                    setCursor(crossAt(e.getPoint()) >= 0 ? org.traincontrol.gui.widgets.HandPointer.cursor() : null);
+                    setCursor(crossAt(e.getPoint()) >= 0 ? org.traincontrol.gui.util.HandPointer.cursor() : null);
                 }
                 @Override
                 public void mousePressed(MouseEvent e)
@@ -379,7 +380,8 @@ final class EditorSignals
 
     /**
      * Adds guards by the addresses typed (FR-326), several separated by commas or spaces, a protocol after an address
-     * ("88 DCC").  Any address is taken, on the diagram or not; a switch's with a warning, as it will be thrown.
+     * ("88 DCC").  Any address a decoder can have is taken, on the diagram or not; a switch's with a warning, as it will
+     * be thrown.
      *
      * @param station the station's square
      * @param window the guard window, which its question and answer hang off
@@ -392,6 +394,7 @@ final class EditorSignals
         if (typed == null || editor.refusedWhileRunning(window)) return;
 
         List<String> notNumbers = new ArrayList<>();
+        List<String> outOfRange = new ArrayList<>();
         List<Integer> addresses = new ArrayList<>();
         List<Accessory.accessoryDecoderType> protocols = new ArrayList<>();
 
@@ -408,12 +411,14 @@ final class EditorSignals
             {
                 if (Integer.parseInt(piece) <= 0) throw new NumberFormatException();
                 addresses.add(Integer.parseInt(piece));
-                protocols.add(null);
             }
             catch (NumberFormatException e)
             {
-                if (!piece.isEmpty()) notNumbers.add(piece);
+                if (!piece.isEmpty()) (piece.matches("[-+]?\\d+") ? outOfRange : notNumbers).add(piece);
+                // Keeps its place, or its protocol would go to the address before it
+                addresses.add(null);
             }
+            protocols.add(null);
         }
 
         // Said once, however many went wrong, and after the good ones have been taken: a dialog per bad address would be
@@ -423,12 +428,21 @@ final class EditorSignals
         boolean any = false;
         for (int i = 0; i < addresses.size(); i++)
         {
-            GuardSignal signal = editor.session.typedGuard(addresses.get(i), protocols.get(i));
+            if (addresses.get(i) == null) continue;
+            GuardSignal signal = editor.session.guards().typedGuard(addresses.get(i), protocols.get(i));
+            // One on the diagram brings its own protocol; without one or the other an address is MM2 (OB-650)
+            if (signal.square == null && !Accessory.isValidLogicalAddress(signal.address, protocols.get(i)))
+            {
+                outOfRange.add(signal.label());
+                continue;
+            }
             String why = addGuardSignal(guard, station, signal, false);
             any |= why == null;
             if (why != null) trouble.add(why);
-            else if (editor.session.isSwitchAddress(signal)) trouble.add(I18n.f("autosetup.ui.warnGuardIsASwitch", signal.label()));
+            else if (editor.session.guards().isSwitchAddress(signal)) trouble.add(I18n.f("autosetup.ui.warnGuardIsASwitch", signal.label()));
         }
+        if (!outOfRange.isEmpty()) trouble.add(I18n.f("autosetup.ui.errorSignalAddressOutOfRange", joined(outOfRange),
+            Accessory.MAX_MM2_ADDRESS + 1, Accessory.MAX_DCC_ADDRESS + 1));
         if (any) editor.refresh();
         if (!trouble.isEmpty()) popUpOver(window, String.join("\n", trouble));
     }
@@ -444,14 +458,14 @@ final class EditorSignals
      */
     String addGuardSignal(AutonomyEditorPanel.Guard guard, TileKey station, TileKey signal, boolean redraw)
     {
-        GuardSignal picked = editor.session.guardAt(signal);
+        GuardSignal picked = editor.session.guards().guardAt(signal);
         return addGuardSignal(guard, station, picked == null ? new GuardSignal(0, null, signal) : picked, redraw);
     }
 
     /** The same by address (FR-326), where the guard may be on no page. */
     private String addGuardSignal(AutonomyEditorPanel.Guard guard, TileKey station, GuardSignal signal, boolean redraw)
     {
-        String refused = editor.session.addGuard(station, guard == AutonomyEditorPanel.Guard.ENTRY, signal);
+        String refused = editor.session.guards().addGuard(station, guard == AutonomyEditorPanel.Guard.ENTRY, signal);
         if (refused != null) return refused;
         String also = alsoGuards(signal, station);
         String name = named(signal, station);
@@ -471,13 +485,10 @@ final class EditorSignals
      */
     private void removeGuardSignal(AutonomyEditorPanel.Guard guard, TileKey station, GuardSignal signal)
     {
-        if (!editor.session.removeGuard(station, guard == AutonomyEditorPanel.Guard.ENTRY, signal)) return;
+        if (!editor.session.guards().removeGuard(station, guard == AutonomyEditorPanel.Guard.ENTRY, signal)) return;
         sayAbout(station, signalsOf(guard, station).isEmpty()
             ? I18n.f(guard.cleared, editor.describeTile(station))
             : opening(I18n.f(guard.removed, named(signal, station), editor.describeTile(station)), named(signal, station)));
-        editor.refresh();
-        // The running layout is what throws a protecting signal.
-        editor.setupChanged();
     }
 
     /** On the editor's line, and on the strip of the station's Station Settings, which covers that line (D399). */
@@ -492,7 +503,7 @@ final class EditorSignals
     private String alsoGuards(GuardSignal signal, TileKey station)
     {
         List<String> others = new ArrayList<>();
-        for (TileKey other : editor.session.stationsGuardedBy(signal))
+        for (TileKey other : editor.session.guards().stationsGuardedBy(signal))
         {
             if (!other.equals(station)) others.add(editor.describeTile(other));
         }
@@ -517,7 +528,7 @@ final class EditorSignals
     {
         Map<String, List<String>> pages = new java.util.LinkedHashMap<>();
         pages.put(station.getPage(), new ArrayList<>());
-        List<TileKey> all = editor.session.squaresOf(signal);
+        List<TileKey> all = editor.session.guards().squaresOf(signal);
         // Pages left out of autonomy are neither named nor counted (MT-1156)
         all.removeIf(one -> editor.session.getStore().getExcludedPages().contains(one.getPage()));
         for (TileKey one : all) pages.computeIfAbsent(one.getPage(), page -> new ArrayList<>()).add(editor.describeTile(one));

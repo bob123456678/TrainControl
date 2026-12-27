@@ -4,15 +4,13 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import org.testng.annotations.Test;
 import static org.testng.Assert.*;
 
 /**
  * Which way a standing train's road goes back, and which side of its square a train leaves by (FR-298), on Points and
- * Edges alone: `StandingTrains.cameFromAlong` and `whatItHasDriven`, `LayoutStandingRules.sideLeftBy` and `leavesBy`,
+ * Edges alone: `StandingTrains.cameInAt` and `whatItHasDriven`, `LayoutStandingRules.sideLeftBy` and `leavesBy`,
  * all private, read through reflection.  `core.testStandingRulesAnswerAsTheDoorsDo` and the tail tests are their
  * integration tests.
  */
@@ -37,17 +35,19 @@ public class testStandingRoads
         return method.invoke(target, args);
     }
 
-    private static Point cameFromAlong(List<Edge> road, Point here, String... walked) throws Exception
+    private static Point cameInAt(Edge rail, Point here, String side, Edge walkedLast) throws Exception
     {
-        return (Point) call(new StandingTrains(null), StandingTrains.class, "cameFromAlong",
-            new Class<?>[] {List.class, Point.class, Set.class}, road, here, new HashSet<>(Arrays.asList(walked)));
+        return (Point) call(new StandingTrains(null), StandingTrains.class, "cameInAt",
+            new Class<?>[] {Edge.class, Point.class, String.class, Edge.class}, rail, here, side, walkedLast);
     }
 
     @SuppressWarnings("unchecked")
-    private static List<Edge> driven(List<Edge> path, Point head) throws Exception
+    private static List<Edge> driven(List<Edge> path, Point head, Point... milestones) throws Exception
     {
-        return (List<Edge>) call(new StandingTrains(null), StandingTrains.class, "whatItHasDriven",
-            new Class<?>[] {List.class, Point.class}, path, head);
+        Class<?>[] types = {List.class, Point.class, List.class};
+
+        return (List<Edge>) call(new StandingTrains(null), StandingTrains.class, "whatItHasDriven", types, path, head,
+            Arrays.asList(milestones));
     }
 
     private static String sideLeftBy(String square, String... places) throws Exception
@@ -76,11 +76,10 @@ public class testStandingRoads
     }
 
     /**
-     * A tail goes back along the edge that ENDED at its square, the later arrival where a road passes it twice, and
-     * along an edge that STARTS there only where none ended there (a road the operator gave, laid the other way).
+     * A tail goes back over a rail of its road that ENDS at its square, whatever copy of it, or STARTS there (a road the
+     * operator gave, laid the other way): at rest by the side recorded, behind that straight on, not past a turn.
      *
-     * MUTATION: in `cameFromAlong`, loop over `{true}` instead of `{true, false}`, and a road laid the other way names no
-     * square to go back to.
+     * MUTATION: in `cameInAt` take `rail.getEnd()` alone, or drop the side or `goesOn`, and this fails.
      */
     @Test
     public void testATailGoesBackAlongTheRoad() throws Exception
@@ -90,46 +89,46 @@ public class testStandingRoads
         Point c = at("C", null);
         Point d = at("D", null);
 
-        assertSame(cameFromAlong(Arrays.asList(edge(a, b), edge(b, c)), c), b, "the edge ending at C leads back to B");
-        assertSame(cameFromAlong(Arrays.asList(edge(a, b), edge(d, b)), b), d, "a road passing B twice: the later arrival");
-        assertSame(cameFromAlong(Arrays.asList(edge(b, a)), b), a, "a road laid the other way goes back to where it starts");
-        assertSame(cameFromAlong(Arrays.asList(edge(b, a), edge(c, b)), b), c, "an edge ending here beats one starting here");
+        Edge in = edge(a, b);
+        in.setEntrySide("W");
         Point twin = at("B1", "twins");
 
-        assertSame(cameFromAlong(Arrays.asList(edge(a, twin)), at("B2", "twins")), a, "a copy of the square counts as the square");
-        assertNull(cameFromAlong(Arrays.asList(edge(a, twin)), at("B2", "twins"), "A"), "a square already walked is not gone back to");
-        assertNull(cameFromAlong(null, b), "no road says nothing");
-        assertNull(cameFromAlong(Arrays.asList(edge(a, b), edge(c, null)), d), "a road that never reaches here says nothing");
+        assertSame(cameInAt(in, b, null, null), b, "the edge ending at B, no side recorded");
+        assertSame(cameInAt(in, b, "w", null), b, "the edge ending at B, by the side recorded");
+        assertNull(cameInAt(in, b, "E", null), "the side was changed since the road was driven");
+        assertSame(cameInAt(edge(b, a), b, null, null), b, "a road laid the other way comes in where it starts");
+        assertSame(cameInAt(edge(a, twin), at("B2", "twins"), null, null), twin, "a copy of the square counts as the square");
+        assertNull(cameInAt(edge(a, c), b, null, null), "a road that never reaches here says nothing");
+
+        assertSame(cameInAt(in, b, "E", edge(b, d)), b, "straight on, and the side is of the square it stands on alone");
+        assertNull(cameInAt(in, b, null, edge(b, a)), "it turned there, and its cars lie ahead");
     }
 
     /**
-     * What a running train has driven ends at the LATER copy of the square it reports, by place, when no copy of it is
-     * the very Point reported, and is nothing where the square is not on the path or the head is the path's start.
+     * What a running train has driven ends at the visit it is on of the point it is at, though the path passes that point
+     * before or after, or sets off from it (OB-651), and is nothing at the start or where the milestones are another
+     * path's.
      *
-     * MUTATION: in `whatItHasDriven`, keep the FIRST place match (add `&& byPlace.isEmpty()`) and the earlier pass of a
-     * square drops the rest of what was driven.
+     * MUTATION: in `StandingTrains.whatItHasDriven`, take `indexOf` for `lastIndexOf`, and the way since the first visit
+     * is dropped; or drop the test of `getEnd() != head`, and another path's milestones name a road.
      */
     @Test
     public void testWhatATrainHasDrivenEndsWhereItIs() throws Exception
     {
-        Point a = at("A", null);
-        Point b = at("B", "shared");
-        Point b2 = at("B2", "shared");
-        Point b3 = at("B3", "shared");
-        Point c = at("C", null);
-        Edge first = edge(a, b);
-        Edge second = edge(b, c);
-        Edge third = edge(c, b2);
-        List<Edge> path = Arrays.asList(first, second, third);
+        Point a = at("A", null), b = at("B", null), c = at("C", null);
+        Point[] milestones = {a, b, c, b, a, c};
+        List<Edge> path = new ArrayList<>();
 
-        assertEquals(driven(path, b3), path, "a copy not on the path: the later pass of its square");
-        assertEquals(driven(path, b2), path, "the very Point is found by identity");
-        assertEquals(driven(path, b), Arrays.asList(first), "the earlier copy stops at the earlier leg");
-        assertTrue(driven(path, at("Z", null)).isEmpty(), "a square off the path is nothing driven");
-        assertTrue(driven(path, a).isEmpty(), "the start of the path is nothing driven");
-        assertTrue(driven(path, null).isEmpty(), "no head, nothing driven");
-        assertEquals(driven(Arrays.asList(first, edge(b, null), third), b3), Arrays.asList(first),
-            "the walk stops at an edge with no end");
+        for (int i = 1; i < milestones.length; i++) path.add(edge(milestones[i - 1], milestones[i]));
+
+        for (int driven = 0; driven <= path.size(); driven++)
+        {
+            assertEquals(driven(path, milestones[driven], Arrays.copyOf(milestones, driven + 1)), path.subList(0, driven),
+                "edges driven: " + driven);
+        }
+
+        assertTrue(driven(path, c, a, c).isEmpty(), "the milestones of another path are nothing driven");
+        assertTrue(driven(path, a, c, b, c, b, c, b, a).isEmpty(), "nor are more of them than the path has edges");
     }
 
     /**

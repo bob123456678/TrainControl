@@ -19,9 +19,8 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TailCrossedPrompt;
+import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * A train at BottomSecondary whose tail has passed switch 51 without reaching a sensor is asked which way it lies, and
@@ -88,7 +87,7 @@ public class testATailPastASwitchIsAskedAbout
         // THE DISTANCES THESE CLAIMS ARE ABOUT, SET HERE (FR-136): his measurements on the two rails into
         // BottomSecondary from the east and the two into Tunnel from the north, nothing answered 0.  The railway's own
         // RampDown rail is 6 since, no longer the four-against-five every claim below turns on.
-        session.setTileLengths(DISTANCES);
+        session.lengths().setTileLengths(DISTANCES);
 
         model.parseAuto(session.buildConfiguration());
 
@@ -450,7 +449,7 @@ public class testATailPastASwitchIsAskedAbout
 
         for (Edge rail : layout.getIncomingEdges(platform))
         {
-            if (rail.getEnd() == platform && rail.getStart() != null && "E".equalsIgnoreCase(layout.entrySideOf(rail, platform)))
+            if (rail.getEnd() == platform && rail.getStart() != null && "E".equalsIgnoreCase(layout.standingTrains().entrySideOf(rail, platform)))
             {
                 rails.add(rail);
             }

@@ -21,8 +21,8 @@ final class StationFlyovers
     /** "Now" and "If you change it", as one tooltip. */
     static String nowThenChange(String now, String change)
     {
-        return "<html><body style='width: 300px'><b>" + I18n.t("autosetup.ui.flyNow") + "</b> " + AutonomyEditorPanel.escape(now)
-            + "<br><b>" + I18n.t("autosetup.ui.flyChange") + "</b> " + AutonomyEditorPanel.escape(change) + "</body></html>";
+        return "<html><body style='width: 300px'><b>" + I18n.t("autosetup.ui.flyNow") + "</b> " + EditorWhy.escape(now)
+            + "<br><b>" + I18n.t("autosetup.ui.flyChange") + "</b> " + EditorWhy.escape(change) + "</body></html>";
     }
 
     static String stops(boolean on)
@@ -156,7 +156,7 @@ final class StationFlyovers
             StationBoxes boxes = StationBoxes.of(session, each);
 
             lines.add(I18n.t(!session.getStore().isStation(each) ? "autosetup.ui.flyWhichTrack"
-                : boxes.stops && boxes.runsThrough && !session.isMustTurnAround(each) ? "autosetup.ui.flyWhichStation"
+                : boxes.stops && boxes.runsThrough && !session.stations().isMustTurnAround(each) ? "autosetup.ui.flyWhichStation"
                 : "autosetup.ui.flyWhichStop"));
         }
 
@@ -193,8 +193,8 @@ final class StationFlyovers
     /** A train row's (i) where the row has no answer: what the row is, then why it is empty now (OB-429). */
     static String unanswered(String means, String now)
     {
-        return "<html><body style='width: 300px'>" + AutonomyEditorPanel.escape(means) + "<br><b>"
-            + I18n.t("autosetup.ui.flyNow") + "</b> " + AutonomyEditorPanel.escape(now) + "</body></html>";
+        return "<html><body style='width: 300px'>" + EditorWhy.escape(means) + "<br><b>"
+            + I18n.t("autosetup.ui.flyNow") + "</b> " + EditorWhy.escape(now) + "</body></html>";
     }
 
     /** The same where no train stands here. */

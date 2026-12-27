@@ -16,7 +16,6 @@ import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Path2D;
-import java.util.IdentityHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import javax.swing.DefaultListModel;
@@ -26,13 +25,15 @@ import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.gui.AutonomyConfigurationsPanel;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.HandPointer;
+import javax.swing.ToolTipManager;
+import org.traincontrol.gui.util.FallbackFonts;
+import org.traincontrol.gui.util.HandPointer;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Util;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.gui.util.UiStyle;
 
 /**
  * Displays the status of a locomotive in autonomous operation
@@ -43,21 +44,35 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
     private List<List<Edge>> paths;
     private Layout layout;
     private final ViewListener control;
-    private final TrainControlUI parent;
+    private final Main parent;
+    /** The Auto tab's scroll pane, which takes the wheel the card's own list does not need. */
+    private final JScrollPane autoLocScroll;
+
+    /** What a locomotive's card asks of the main window; each member is documented where the window implements it. */
+    public interface Main
+    {
+        AutonomySession autonomySession();
+        Locomotive getActiveLoc();
+        ViewListener getModel();
+        void mapLocToCurrentButton(String s);
+        void pauseTrainAlone(Locomotive train, boolean paused);
+        void sendATrainByHand(Layout railway, List<Edge> path, Locomotive train);
+    }
     
     /**
      * A card drawn without its routes: the caller runs findPaths off the event thread and hands the answer back through
      * updateState, as the card never searches on the event thread (OB-572).
      */
-    public AutonomyLocomotiveStatus(Locomotive loc, TrainControlUI parent)
+    public AutonomyLocomotiveStatus(Locomotive loc, Main parent, JScrollPane autoLocScroll)
     {
         this.parent = parent;
+        this.autoLocScroll = autoLocScroll;
         this.control = parent.getModel();
         this.layout = this.control.getAutoLayout();
         this.locomotive = loc;
         initComponents();
         
-        this.locName.setText(locomotive.getName());
+        UiStyle.plain(this.locName).setText(locomotive.getName());
         
         colorBadge(TAB_BLUE);
 
@@ -65,7 +80,9 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
 
         updateState(loc, null);
         
-        Font font = new Font("Arial Unicode MS", Font.PLAIN, 12); 
+        // Java opens every font file to look for a missing one (OB-791)
+        String name = "Arial Unicode MS";
+        Font font = new Font(FallbackFonts.installed(name) ? name : Font.DIALOG, Font.PLAIN, 12);
         if (font.canDisplay('\u23F8'))
         {
             pauseButton.setFont(font); 
@@ -88,14 +105,14 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
             if (!availablePathScroll.getVerticalScrollBar().isVisible())
             {
                 // Forward event to parent scroll pane
-                parent.getAutoLocScroll().dispatchEvent(SwingUtilities.convertMouseEvent(
-                    availablePathScroll, e, parent.getAutoLocScroll()));
+                autoLocScroll.dispatchEvent(SwingUtilities.convertMouseEvent(
+                    availablePathScroll, e, autoLocScroll));
             }
         });
     }
 
-    /** The "there is a reason, hover me" mark (OB-063), shared as {@link org.traincontrol.gui.InfoMark}. */
-    private static final javax.swing.ImageIcon INFO_ICON = org.traincontrol.gui.InfoMark.icon();
+    /** The "there is a reason, hover me" mark (OB-063), shared as {@link org.traincontrol.gui.widgets.InfoMark}. */
+    private static final javax.swing.ImageIcon INFO_ICON = org.traincontrol.gui.widgets.InfoMark.icon();
 
     /**
      * This tab's blue, for a card's station badge and its text: the darker blue the window's own labels are written in.
@@ -116,7 +133,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
      * A TERMINUS THIS TRAIN CANNOT BACK INTO IS THE THIRD REASON (the rule lives in `pickPath`,
      * `hasAutonomousDestination` and `barredFromAutonomy`).
      *
-     * Why this is a copy at all: `Layout.barredFromAutonomy` is the rule, but every public way in is `synchronized` on
+     * Why this is a copy at all: `LayoutExplanations.barredFromAutonomy` is the rule, but every public way in is `synchronized` on
      * the Layout and this runs on the event thread, three times per repaint, so the copy is deliberate and lock-free;
      * `testTheDashAgreesWithTheRule` keeps it honest.
      */
@@ -331,15 +348,9 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
                 
                 this.locStation.setToolTipText(I18n.t("autolayout.ui.tooltip.currentLocation"));
                 
-                // Sort the list
-                IdentityHashMap<List<Edge>, String> key = new IdentityHashMap<>();
-
-                for (List<Edge> path : this.paths)
-                {
-                    key.put(path, Edge.pathToString(path));
-                }
-
-                this.paths.sort(java.util.Comparator.comparing(key::get));
+                // By the name shown, as the diagram's menu does
+                this.paths.sort(java.util.Comparator.comparing((List<Edge> path) ->
+                    stationName(path.get(path.size() - 1).getEnd()), Util::compareAsRead).thenComparing(Edge::pathToString));
                 
                 for (List<Edge> path : this.paths)
                 {
@@ -360,7 +371,9 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
             this.locAvailPaths.setModel(pathList);
 
             // A pointer already resting on the line is treated as one entering it: the hand or the arrow, and the
-            // reasons worked out again, since the tooltip was cleared above
+            // reasons worked out again, since the tooltip was cleared above.  Laid out first: the line shrank to a space
+            // while it waited for the search, away from the pointer (OB-621).
+            this.validate();
             if (this.locDest.isShowing() && this.locDest.getMousePosition() != null) pointerOnTheLine();
         }
     }
@@ -572,6 +585,9 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
     /** Whether this panel shows "no available paths" and so has something to explain (event thread only). */
     private boolean noPathsNow;
 
+    /** Whether the pointer came onto the line and neither an answer nor a click has settled it (event thread only). */
+    private boolean tipOwed;
+
     /**
      * The whole list of stations and why each one is unavailable, in a window (FR-017).  Worked out OFF the event
      * thread (`explainDestinations` takes the Layout's monitor, which a dispatch holds across its per-command
@@ -684,12 +700,15 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
             @Override
             public void mouseClicked(MouseEvent e)
             {
+                // The window says it all; a late answer must not lay the tooltip over it
+                tipOwed = false;
                 if (noPathsNow) showWhyNot();
             }
 
             @Override
             public void mouseEntered(MouseEvent e)
             {
+                tipOwed = true;
                 pointerOnTheLine();
             }
         });
@@ -726,7 +745,16 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
                 // Still in the STATE the answer was about: noPathsNow changes when a train is dispatched while the
                 // reasons are worked out, and a tooltip explaining why there are no paths does not belong on a label
                 // showing one.
-                if (noPathsNow) locDest.setToolTipText(why);
+                if (!noPathsNow) return;
+                locDest.setToolTipText(why);
+                // Swing waits for a move to show a tooltip, and the pointer may have stopped before this one was there
+                java.awt.Point at = tipOwed && why != null ? locDest.getMousePosition() : null;
+                if (at == null) return;
+                tipOwed = false;
+                MouseEvent resting = new MouseEvent(locDest, MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0,
+                    at.x, at.y, 0, false);
+                ToolTipManager.sharedInstance().mouseEntered(resting);
+                ToolTipManager.sharedInstance().mouseMoved(resting);
             });
         }).start();
     }
@@ -759,7 +787,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
             DestinationTable table = destinationTable();
 
             // WRAPPED: the sentences with a remedy run to two hundred characters, on one line otherwise.
-            if (table.cannotStart != null) return AutonomyEditorPanel.wrapped(table.cannotStart);
+            if (table.cannotStart != null) return TooltipText.wrapped(table.cannotStart);
 
             return table.rows().isEmpty() ? null : "<html>" + table.html(12) + "</html>";
         }

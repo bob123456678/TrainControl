@@ -1,6 +1,5 @@
 package core;
 
-import java.io.File;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -19,11 +18,9 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
 import support.SourceOf;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * A locomotive put down on a station keeps the direction it was put down facing.
@@ -131,7 +128,7 @@ public class testAPastedTrainKeepsItsDirection
 
             if (square == null) continue;
 
-            Map<String, Side> held = session.facingsFor(square);
+            Map<String, Side> held = session.stations().facingsFor(square);
 
             if (held.isEmpty()) continue;
 
@@ -169,7 +166,7 @@ public class testAPastedTrainKeepsItsDirection
 
             if (square == null) continue;
 
-            Map<String, Side> held = session.facingsFor(square);
+            Map<String, Side> held = session.stations().facingsFor(square);
 
             if (held.isEmpty()) continue;
 
@@ -262,9 +259,9 @@ public class testAPastedTrainKeepsItsDirection
     @Test
     public void testTheDoorWalksToTheLandingBeforeItMovesTheTrain() throws Exception
     {
-        String door = SourceOf.declaration("    boolean place(");
+        String door = SourceOf.declaration("    public boolean place(");
 
-        int walk = door.indexOf("ui.facingAtTheLanding = ui.getAutonomySession() == null");
+        int walk = door.indexOf("this.facingAtTheLanding = ui.getAutonomySession() == null");
 
         assertTrue(walk > 0,
             "the door no longer works out where the train will be facing. Without it the paste has no"
@@ -304,13 +301,13 @@ public class testAPastedTrainKeepsItsDirection
         java.util.List<String> choosable = new LinkedList<>();
         java.util.List<String> wrong = new LinkedList<>();
 
-        java.util.Set<TileKey> editorSays = session.manualOnlyStations();
+        java.util.Set<TileKey> editorSays = session.stations().manualOnlyStations();
 
         for (TileKey square : session.getReducer().getPoints().keySet())
         {
-            if (!session.isMustTurnAround(square)) continue;
+            if (!session.stations().isMustTurnAround(square)) continue;
 
-            boolean parking = session.isParking(square);
+            boolean parking = session.stations().isParking(square);
 
             for (String name : session.getStationIndex().pointNamesAt(square))
             {
@@ -366,11 +363,11 @@ public class testAPastedTrainKeepsItsDirection
         // A change of the kind Adam made - it touches no placement, and it rebuilds.
         TileKey somewhere = first.keySet().iterator().next();
 
-        Object wasHome = session.getPointProperty(somewhere, "home");
+        Object wasHome = session.stations().getPointProperty(somewhere, "home");
 
         try
         {
-            session.setHome(somewhere, train);
+            session.trains().setHome(somewhere, train);
 
             java.util.Map<TileKey, java.util.List<String>> second = copiesBySquare();
 
@@ -395,7 +392,7 @@ public class testAPastedTrainKeepsItsDirection
         }
         finally
         {
-            session.setHome(somewhere, wasHome == null ? null : String.valueOf(wasHome));
+            session.trains().setHome(somewhere, wasHome == null ? null : String.valueOf(wasHome));
         }
     }
 
@@ -452,7 +449,7 @@ public class testAPastedTrainKeepsItsDirection
 
             if (square == null) continue;
 
-            Map<String, Side> copies = session.facingsFor(square);
+            Map<String, Side> copies = session.stations().facingsFor(square);
 
             if (copies.isEmpty()) continue;
 
@@ -489,7 +486,7 @@ public class testAPastedTrainKeepsItsDirection
 
             if (key == null) continue;
 
-            Map<String, Side> held = session.facingsFor(key);
+            Map<String, Side> held = session.stations().facingsFor(key);
 
             // A square whose copies face DIFFERENT ways.  Four copies that between them hold only two
             // headings still offer two answers, and picking by facing cannot distinguish the two that
@@ -569,7 +566,7 @@ public class testAPastedTrainKeepsItsDirection
 
             if (key == null || candidate.isTerminus() || startsAt.contains(key)) continue;
 
-            Side facing = session.facingsFor(key).get(candidate.getName());
+            Side facing = session.stations().facingsFor(key).get(candidate.getName());
 
             if (facing == null) continue;
 
@@ -586,7 +583,7 @@ public class testAPastedTrainKeepsItsDirection
 
         for (TileKey named : session.getStore().getNamedTiles())
         {
-            if (session.facingsFor(named).size() > 1) splits.add(named);
+            if (session.stations().facingsFor(named).size() > 1) splits.add(named);
         }
 
         assertTrue(splits.size() > 1,
@@ -622,7 +619,7 @@ public class testAPastedTrainKeepsItsDirection
                 {
                     if (target.equals(startsAt.get(i))) continue;
 
-                    Map<String, Side> copies = session.facingsFor(target);
+                    Map<String, Side> copies = session.stations().facingsFor(target);
 
                     Side expected = nearestStandingFacing(walked, away, copies);
 
@@ -673,13 +670,13 @@ public class testAPastedTrainKeepsItsDirection
         {
             TileKey key = session.getStationIndex().squareOf(any.getName());
 
-            if (key == null || session.facingsFor(key).size() != 1) continue;
+            if (key == null || session.stations().facingsFor(key).size() != 1) continue;
 
             // ONE COPY IS ONE ANSWER, walk or no walk - and at a terminus that answer is the
             // reversal.  A train that is not on the railway at all cannot be walked from, so this
             // also covers the "no path" arm reaching its fallback.
             assertEquals(session.facingByPath(built, "no such locomotive anywhere", key),
-                session.facingsFor(key).values().iterator().next(),
+                session.stations().facingsFor(key).values().iterator().next(),
                 any.getName() + " has one copy, so there is one direction a train can be put down"
                 + " facing - whatever the walk did or did not find");
 
@@ -697,16 +694,16 @@ public class testAPastedTrainKeepsItsDirection
 
             if (key == null || candidate.isTerminus()) continue;
 
-            session.setPointProperty(key, "canReverse", true);
+            session.stations().setPointProperty(key, "canReverse", true);
 
-            if (session.facingsFor(key).size() > 1)
+            if (session.stations().facingsFor(key).size() > 1)
             {
                 station = candidate;
 
                 break;
             }
 
-            session.setPointProperty(key, "canReverse", null);
+            session.stations().setPointProperty(key, "canReverse", null);
         }
 
         if (station != null)
@@ -715,10 +712,10 @@ public class testAPastedTrainKeepsItsDirection
 
             model.parseAuto(session.buildConfiguration());
 
-            assertTrue(session.facingsFor(square).size() > 1,
+            assertTrue(session.stations().facingsFor(square).size() > 1,
                 "the split did not survive the rebuild, so there is nothing to choose between");
 
-            session.setPointProperty(square, "canReverse", null);
+            session.stations().setPointProperty(square, "canReverse", null);
         }
     }
 
@@ -882,8 +879,8 @@ public class testAPastedTrainKeepsItsDirection
         putDown(square, pointName, null);
 
         session.setArrivedFrom(square, side);
-        session.setPointProperty(square, "maxTrainLength", 7);
-        session.setPointProperty(square, "priority", 3);
+        session.stations().setPointProperty(square, "maxTrainLength", 7);
+        session.stations().setPointProperty(square, "priority", 3);
 
         // RECORDED -> BUILT -> READ OFF THE RAILWAY.
         model.parseAuto(session.buildConfiguration());
@@ -1010,13 +1007,13 @@ public class testAPastedTrainKeepsItsDirection
             String loc = point.getCurrentLocomotive() == null ? "-"
                 : point.getCurrentLocomotive().getName();
 
-            if ("-".equals(loc) && session.getFacing(square) == null
+            if ("-".equals(loc) && session.trains().getFacing(square) == null
                 && session.getArrivedFrom(square) == null)
             {
                 continue;
             }
 
-            out.put(point.getName(), loc + "/" + session.getFacing(square) + "/"
+            out.put(point.getName(), loc + "/" + session.trains().getFacing(square) + "/"
                 + session.getArrivedFrom(square));
         }
 
@@ -1052,34 +1049,14 @@ public class testAPastedTrainKeepsItsDirection
     {
         model.getAutoLayout().moveLocomotive(train, pointName, false);
 
-        session.placeLocomotive(square, train);
+        session.trains().placeLocomotive(square, train);
 
-        if (side != null) session.setFacing(square, side);
+        if (side != null) session.trains().setFacing(square, side);
     }
 
     private void lift(TileKey square) throws Exception
     {
-        session.placeLocomotive(square, null);
-    }
-
-    private String whereTheTrainIsAfterARebuild() throws Exception
-    {
-        model.parseAuto(session.buildConfiguration());
-
-        Layout built = model.getAutoLayout();
-
-        if (built == null) fail("the configuration did not build");
-
-        for (Point point : built.getPoints())
-        {
-            if (point.getCurrentLocomotive() != null
-                && train.equals(point.getCurrentLocomotive().getName()))
-            {
-                return point.getName();
-            }
-        }
-
-        return null;
+        session.trains().placeLocomotive(square, null);
     }
 
     private List<Point> stations() throws Exception

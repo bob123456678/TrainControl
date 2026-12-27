@@ -171,7 +171,7 @@ public class testThreeTrainsWantTheSameTrack
                     {
                         Point at = layout.getLocomotiveLocation(loc);
 
-                        if (at != null && at.getName().startsWith("Start") && !layout.isAlreadyUnderway(loc))
+                        if (at != null && at.getName().startsWith("Start") && !layout.runs().isAlreadyUnderway(loc))
                         {
                             pollsWithAWaiter[0]++;
 

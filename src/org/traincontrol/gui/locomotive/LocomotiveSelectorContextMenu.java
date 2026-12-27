@@ -5,7 +5,7 @@ import java.awt.event.MouseEvent;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 
 /**
@@ -16,7 +16,7 @@ public class LocomotiveSelectorContextMenu extends JPopupMenu
 {
     JMenuItem menuItem;
 
-    public LocomotiveSelectorContextMenu(TrainControlUI ui, MouseEvent e, Locomotive loc)
+    public LocomotiveSelectorContextMenu(LocomotiveSelector.Main ui, MouseEvent e, Locomotive loc)
     {
         menuItem = new JMenuItem(loc.getName());
         menuItem.setEnabled(false);
@@ -47,6 +47,8 @@ public class LocomotiveSelectorContextMenu extends JPopupMenu
         addSeparator();
 
         add(LocomotiveMenuItems.deleteFromDatabase(ui, loc, e));
+
+        TooltipText.wrapTheTooltips(this);
 
         if (e != null) ui.itemsPressFromWindow(this, javax.swing.SwingUtilities.getWindowAncestor(e.getComponent()));
     }

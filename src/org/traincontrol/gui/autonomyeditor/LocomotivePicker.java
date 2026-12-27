@@ -34,10 +34,10 @@ import javax.swing.JScrollPane;
 import javax.swing.JSeparator;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
-import org.traincontrol.gui.OnMouse;
-import org.traincontrol.gui.OnTextEdit;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.UiStyle;
+import org.traincontrol.gui.util.OnMouse;
+import org.traincontrol.gui.util.OnTextEdit;
+import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 
@@ -64,6 +64,9 @@ final class LocomotivePicker extends JPanel
     private String prompt;
     private AbstractButton none;
     private JButton extra;
+    private JButton ok;
+    private JButton cancel;
+    private int threeRows;
     private boolean caretInFind;
     private JDialog dialog;
     private List<String> answer;
@@ -195,16 +198,22 @@ final class LocomotivePicker extends JPanel
         for (JComponent part : parts)
         {
             part.setAlignmentX(LEFT_ALIGNMENT);
+            // The list alone takes the height a larger window gives
+            if (part != scroll) part.setMaximumSize(new Dimension(part.getMaximumSize().width,
+                part.getPreferredSize().height));
             add(part);
         }
         fill();
         return this;
     }
 
-    /** The strip the shortcut buttons sit on, whose spacing a test measures. */
+    /** The strip the shortcut buttons sit on, whose spacing a test measures; the first in line with the list (MT-1213). */
     static JPanel shortcutRow()
     {
-        return new JPanel(new FlowLayout(FlowLayout.LEFT, SHORTCUT_GAP, 0));
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, SHORTCUT_GAP, 0));
+        // FlowLayout puts its gap before the first button too
+        row.setBorder(BorderFactory.createEmptyBorder(0, -SHORTCUT_GAP, 0, 0));
+        return row;
     }
 
     private static JPanel findRow(JTextField field, Runnable typed)
@@ -223,7 +232,8 @@ final class LocomotivePicker extends JPanel
 
     private AbstractButton row(String name, String text, boolean on)
     {
-        AbstractButton out = single ? new JRadioButton(text, on) : new JCheckBox(text, on);
+        AbstractButton out = UiStyle.plain(single ? new JRadioButton("", on) : new JCheckBox("", on));
+        out.setText(text);
         out.setName(name);
         out.setFont(UiStyle.TEXT_FONT);
         out.setOpaque(false);
@@ -253,6 +263,8 @@ final class LocomotivePicker extends JPanel
     {
         if (none != null) none.setSelected(ticked.isEmpty());
         for (AbstractButton row : rows()) row.setSelected(ticked.contains(nameOf(row)));
+        // Gray while a single choice is out of sight, as OK would then answer nothing
+        if (ok != null) ok.setEnabled(!nothingChosen() && (!single || chosenShown()));
     }
 
     /** The rows Find shows, in order. */
@@ -276,19 +288,32 @@ final class LocomotivePicker extends JPanel
         int count = Math.max(1, whole.getComponentCount());
         int tall = Math.min(whole.getPreferredSize().height * Math.min(count, MOST_ROWS) / count,
             java.awt.Toolkit.getDefaultToolkit().getScreenSize().height / 2);
+        threeRows = Math.min(tall, whole.getPreferredSize().height * Math.min(count, 3) / count) + 4;
         for (Component row : rows(find.getText()).getComponents()) list.add(row);
         List<AbstractButton> shown = rows();
-        // A choice Find hides goes to the first row shown, None first, as in a filtered list with None at its top
-        if (single && !chosenShown())
+        // A choice Find hides goes to the first row shown, None first, as in a filtered list with None at its top; with
+        // nothing chosen and no None, the first match once something is typed (OB-599)
+        if (single && !chosenShown() && !(nothingChosen() && find.getText().trim().isEmpty()))
         {
             if (noneShown()) tick(null, true);
             else if (!shown.isEmpty()) tick(nameOf(shown.get(0)), true);
         }
         showTicks();
         scroll.setPreferredSize(new Dimension(10, tall + 4));
-        scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, tall + 4));
         list.revalidate();
         list.repaint();
+        // The choice stays in sight as Find changes
+        showChosen();
+    }
+
+    /** Scrolls a single choice's row into sight. */
+    private void showChosen()
+    {
+        if (single) for (AbstractButton row : rows()) if (row.isSelected())
+        {
+            scroll.validate();
+            list.scrollRectToVisible(row.getBounds());
+        }
     }
 
     private JPanel rows(String typed)
@@ -319,7 +344,8 @@ final class LocomotivePicker extends JPanel
                 // Tab leaves the list rather than walking its rows; Space ticks the row with the keyboard
                 row.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, Collections.emptySet());
                 row.setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, Collections.emptySet());
-                bind(row, "TAB", () -> focus.accept(afterTheList));
+                bind(row, "TAB", () -> focus.accept(afterTheList == null || afterTheList.isEnabled() ? afterTheList
+                    : cancel));
                 bind(row, "shift TAB", () -> focus.accept(find));
                 if (!single) bind(row, "ctrl A", () ->
                 {
@@ -399,6 +425,12 @@ final class LocomotivePicker extends JPanel
         return single && !chosenShown() ? null : chosen();
     }
 
+    /** A single choice with no row chosen and no None row to stand for it: OK stays gray (OB-599). */
+    private boolean nothingChosen()
+    {
+        return single && none == null && ticked.isEmpty();
+    }
+
     /** Whether None's text holds what is typed in Find, as a filtered list would show it. */
     private boolean noneShown()
     {
@@ -423,21 +455,27 @@ final class LocomotivePicker extends JPanel
         laidOut();
         fitTitle(title);
         dialog = new JDialog(owner, title, blocks);
-        TrainControlUI.applyWindowIcon(dialog);
+        ApplicationLook.applyWindowIcon(dialog);
         dialog.getContentPane().add(this, BorderLayout.CENTER);
         JPanel south = buttons(dialog, prefix, () -> answer(okAnswer()), extra);
-        // Tab from the list reaches the first shortcut, else the extra button, else OK
+        // Tab from the list reaches the first shortcut, else the extra button, else OK, or Cancel while OK is gray
         JPanel okCancel = (JPanel) ((BorderLayout) south.getLayout()).getLayoutComponent(BorderLayout.EAST);
-        if (afterTheList == null) afterTheList = extra != null ? extra : (JComponent) okCancel.getComponent(0);
+        ok = (JButton) okCancel.getComponent(0);
+        cancel = (JButton) okCancel.getComponent(1);
+        if (afterTheList == null) afterTheList = extra != null ? extra : ok;
+        showTicks();
         dialog.getContentPane().add(south, BorderLayout.SOUTH);
-        if (caretInFind) dialog.addWindowListener(new java.awt.event.WindowAdapter()
+        dialog.addWindowListener(new java.awt.event.WindowAdapter()
         {
             @Override
             public void windowOpened(java.awt.event.WindowEvent e)
             {
-                find.requestFocusInWindow();
+                if (caretInFind) find.requestFocusInWindow();
+                // Not before: with no window yet, `fill` could not scroll
+                showChosen();
             }
         });
+        holdAtLeast(dialog, scroll.getPreferredSize().height - threeRows);
         show(dialog, where);
         dialog = null;
         return answer == null ? null : new ArrayList<>(answer);
@@ -473,13 +511,14 @@ final class LocomotivePicker extends JPanel
     static List<String> several(Window owner, String prefix, String title, String explain, List<String> offered)
     {
         JDialog dialog = new JDialog(owner, title, JDialog.ModalityType.DOCUMENT_MODAL);
-        TrainControlUI.applyWindowIcon(dialog);
+        ApplicationLook.applyWindowIcon(dialog);
         DefaultListModel<String> model = new DefaultListModel<>();
         JList<String> names = new JList<>(model);
         JTextField typed = new JTextField(12);
         names.setName(prefix + ".anotherList");
         names.setVisibleRowCount(8);
         names.setFont(UiStyle.TEXT_FONT);
+        UiStyle.plain((JComponent) names.getCellRenderer());
         typed.setName(prefix + ".anotherFind");
         Set<String> kept = new LinkedHashSet<>();
         Runnable keep = () ->
@@ -499,14 +538,18 @@ final class LocomotivePicker extends JPanel
         box.setBorder(BorderFactory.createLineBorder(new Color(204, 204, 204)));
         JLabel explanation = new JLabel(explain);
         explanation.setFont(UiStyle.TEXT_FONT);
+        JPanel top = new JPanel(new BorderLayout(0, 6));
+        top.add(explanation, BorderLayout.NORTH);
+        top.add(findRow(typed, filter), BorderLayout.CENTER);
+        // The list takes what the window gives or takes, so the words and Find stay whole
         JPanel body = new JPanel(new BorderLayout(0, 6));
         body.setBorder(BorderFactory.createEmptyBorder(12, 14, 10, 14));
-        body.add(explanation, BorderLayout.NORTH);
-        body.add(findRow(typed, filter), BorderLayout.CENTER);
-        body.add(box, BorderLayout.SOUTH);
+        body.add(top, BorderLayout.NORTH);
+        body.add(box, BorderLayout.CENTER);
         boolean[] ok = {false};
         dialog.getContentPane().add(body, BorderLayout.CENTER);
         dialog.getContentPane().add(buttons(dialog, prefix, () -> ok[0] = true, null), BorderLayout.SOUTH);
+        holdAtLeast(dialog, names.getPreferredScrollableViewportSize().height * 5 / 8);
         show(dialog, size -> new Point(owner.getX() + 40, owner.getY() + 60));
         List<String> out = new ArrayList<>();
         if (ok[0])
@@ -558,6 +601,13 @@ final class LocomotivePicker extends JPanel
         if (left != null) out.add(left, BorderLayout.WEST);
         out.add(okCancel, BorderLayout.EAST);
         return out;
+    }
+
+    /** Held at its packed size less `spare` of its list's height, so words and buttons stay whole (OB-600). */
+    private static void holdAtLeast(JDialog dialog, int spare)
+    {
+        dialog.pack();
+        dialog.setMinimumSize(new Dimension(dialog.getWidth(), dialog.getHeight() - spare));
     }
 
     /** Sizes, places and shows a modal window. */

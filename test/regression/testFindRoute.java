@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.route.RouteListPanel;
 import support.SourceOf;
 
 /**
@@ -22,66 +22,40 @@ public class testFindRoute
     @Test
     public void testAnExactNameIsFound()
     {
-        assertEquals(TrainControlUI.routeNamedIn(ROUTES, "Main Line"), "Main Line",
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "Main Line"), Arrays.asList("Main Line"),
             "a route named exactly was not found");
 
-        assertEquals(TrainControlUI.routeNamedIn(ROUTES, "main line"), "Main Line",
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "main line"), Arrays.asList("Main Line"),
             "matching is case sensitive, so a route has to be typed the way it was spelt - which is "
             + "not what somebody looking for it knows");
 
-        assertEquals(TrainControlUI.routeNamedIn(ROUTES, "DEPOT EXIT"), "depot exit",
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "DEPOT EXIT"), Arrays.asList("depot exit"),
             "the stored name's own case was not matched against");
     }
 
-    /**
-     * An exact name wins even when it is also part of another route's name: the case the order of the two loops exists
-     * for.  "Yard" is both a route and a substring of "Yard Bypass"; substrings first would find two matches, call it
-     * ambiguous, and refuse a route whose name the user had typed in full.
-     *
-     * MUTATION: move the exact-match loop below the contains loop in `routeNamedIn` and this fails.
-     */
+    /** A fragment that fits one route finds that route alone. */
     @Test
-    public void testAnExactNameBeatsBeingPartOfAnother()
+    public void testAFragmentFindsTheOneRouteItFits()
     {
-        assertEquals(TrainControlUI.routeNamedIn(ROUTES, "Yard"), "Yard",
-            "typing a route's full name found nothing, because that name is also part of another "
-            + "route's name and the search treated it as ambiguous");
-    }
-
-    /**
-     * A fragment that fits one route finds it; one that fits several finds none: landing silently on one of two
-     * candidates is worse than saying no, because nothing on screen says it is not the route they asked for.
-     */
-    @Test
-    public void testAFragmentIsFoundOnlyWhenItIsUnique()
-    {
-        assertEquals(TrainControlUI.routeNamedIn(ROUTES, "Bypass"), "Yard Bypass",
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "Bypass"), Arrays.asList("Yard Bypass"),
             "a fragment matching exactly one route did not find it");
 
-        assertEquals(TrainControlUI.routeNamedIn(ROUTES, "Main"), "Main Line",
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "Main"), Arrays.asList("Main Line"),
             "a fragment matching exactly one route did not find it");
-
-        assertNull(TrainControlUI.routeNamedIn(ROUTES, "depot"),
-            "the word 'depot' is part of two route names, so there is no single answer - Find Route "
-            + "offers the choice instead, and landing on one of them silently would put the user in "
-            + "front of a route they did not ask for");
     }
 
-    /** Nothing matching, and nothing to match against, both answer null rather than throwing. */
+    /** Nothing to match against answers no match rather than throwing. */
     @Test
     public void testNothingMatchingIsNotAnError()
     {
-        assertNull(TrainControlUI.routeNamedIn(ROUTES, "Sidings"),
-            "a name no route carries should come back as not found, which is what raises the notice");
-
-        assertNull(TrainControlUI.routeNamedIn(Collections.<String>emptyList(), "Yard"),
+        assertTrue(RouteListPanel.routesMatchingIn(Collections.<String>emptyList(), "Yard").isEmpty(),
             "searching a layout with no routes threw or matched something");
 
-        assertNull(TrainControlUI.routeNamedIn(null, "Yard"),
+        assertTrue(RouteListPanel.routesMatchingIn(null, "Yard").isEmpty(),
             "a null list should be no match rather than an exception - the route list is rebuilt "
             + "constantly and this is called from a menu");
 
-        assertNull(TrainControlUI.routeNamedIn(ROUTES, null),
+        assertTrue(RouteListPanel.routesMatchingIn(ROUTES, null).isEmpty(),
             "a null search should be no match rather than an exception");
     }
 
@@ -92,7 +66,7 @@ public class testFindRoute
     @Test
     public void testEveryCandidateComesBackWhenThereIsMoreThanOne()
     {
-        List<String> both = TrainControlUI.routesMatchingIn(ROUTES, "depot");
+        List<String> both = RouteListPanel.routesMatchingIn(ROUTES, "depot");
 
         assertEquals(both.size(), 2,
             "a fragment fitting two routes came back as " + both + " - Find Route cannot offer a "
@@ -111,14 +85,14 @@ public class testFindRoute
     @Test
     public void testAnExactNameComesBackAlone()
     {
-        assertEquals(TrainControlUI.routesMatchingIn(ROUTES, "Yard"), Arrays.asList("Yard"),
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "Yard"), Arrays.asList("Yard"),
             "typing a route's full name offered a choice, because that name is also part of another "
             + "route's name - so the most definite thing a user can do is answered with a question");
 
-        assertEquals(TrainControlUI.routesMatchingIn(ROUTES, "sidings").size(), 0,
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "sidings").size(), 0,
             "a name no route carries produced candidates");
 
-        assertEquals(TrainControlUI.routesMatchingIn(ROUTES, "  ").size(), 0,
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "  ").size(), 0,
             "a blank search produced candidates - every route contains the empty string, so without "
             + "this the whole list would be offered to somebody who typed nothing");
     }
@@ -137,17 +111,16 @@ public class testFindRoute
             "mountFindRoute is never called, so the menu item is built and never mounted");
 
         // The file holding the field is the point: the question is where in it the field stands.
-        String ui = SourceOf.fileDeclaring("    javax.swing.JMenuItem findRouteMenuItem;");
+        String ui = SourceOf.fileDeclaring("    private JMenuItem findRouteMenuItem;");
 
-        int declared = ui.indexOf("    javax.swing.JMenuItem findRouteMenuItem;");
+        int declared = ui.indexOf("    private JMenuItem findRouteMenuItem;");
 
         assertTrue(declared > 0, "findRouteMenuItem is no longer declared where this test can see it");
 
+        // AutonomyLifecycle holds it and has no form; a file with a generated variables block must declare it above
         int variables = ui.indexOf("// Variables declaration - do not modify");
 
-        assertTrue(variables > 0, "the generated variables block has moved - this scan needs updating");
-
-        assertTrue(declared < variables,
+        assertTrue(variables < 0 || declared < variables,
             "findRouteMenuItem is declared inside the generated variables block. The NetBeans designer "
             + "deletes anything there that is not one of its own components the next time the form is "
             + "regenerated - which is how cropOverlay disappeared twice - and Find Route would go with "

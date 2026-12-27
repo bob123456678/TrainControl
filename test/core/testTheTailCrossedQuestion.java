@@ -12,7 +12,7 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TailCrossedPrompt;
+import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.marklin.MarklinControlStation;
 
 /**
@@ -600,13 +600,13 @@ public class testTheTailCrossedQuestion
 
         org.traincontrol.automationui.TileGraph.TileKey r = new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1);
 
-        session.setStation(r, true);
-        session.setStation(new org.traincontrol.automationui.TileGraph.TileKey("main", 5, 1), true);
-        session.setStation(new org.traincontrol.automationui.TileGraph.TileKey("main", 7, 1), true);
-        session.setStation(new org.traincontrol.automationui.TileGraph.TileKey("main", 1, 1), true);
-        session.setPointProperty(r, "canReverse", true);
+        session.stations().setStation(r, true);
+        session.stations().setStation(new org.traincontrol.automationui.TileGraph.TileKey("main", 5, 1), true);
+        session.stations().setStation(new org.traincontrol.automationui.TileGraph.TileKey("main", 7, 1), true);
+        session.stations().setStation(new org.traincontrol.automationui.TileGraph.TileKey("main", 1, 1), true);
+        session.stations().setPointProperty(r, "canReverse", true);
 
-        for (int x = 1; x <= 7; x++) session.setTileLength(new org.traincontrol.automationui.TileGraph.TileKey("main", x, 1), 1);
+        for (int x = 1; x <= 7; x++) session.lengths().setTileLength(new org.traincontrol.automationui.TileGraph.TileKey("main", x, 1), 1);
 
         session.rebuild();
 

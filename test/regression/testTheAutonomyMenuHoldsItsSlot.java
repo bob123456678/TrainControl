@@ -38,17 +38,7 @@ public class testTheAutonomyMenuHoldsItsSlot
         // The window follows a saved preference and would otherwise open the operator's own railway.
         sandbox = support.LayoutSandbox.open();
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                ui = new TrainControlUI();
-            }
-            catch (Exception cannotStart)
-            {
-                throw new RuntimeException(cannotStart);
-            }
-        });
+        support.Components.run(() -> ui = new TrainControlUI());
     }
 
     @AfterClass(alwaysRun = true)
@@ -127,7 +117,7 @@ public class testTheAutonomyMenuHoldsItsSlot
 
         // AND IT IS THE REAL ONE, not the placeholder with a new name.
         javax.swing.SwingUtilities.invokeAndWait(() ->
-            before[0] = autonomyMenuInTheBar() instanceof org.traincontrol.gui.AutonomyMenu ? 1 : 0);
+            before[0] = autonomyMenuInTheBar() instanceof org.traincontrol.gui.autonomy.AutonomyMenu ? 1 : 0);
 
         assertEquals(before[0], 1,
             "the menu in the autonomy slot is still the placeholder after mounting, so nothing was"

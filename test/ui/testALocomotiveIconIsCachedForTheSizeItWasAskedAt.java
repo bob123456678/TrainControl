@@ -1,5 +1,6 @@
 package ui;
 
+import support.Reflect;
 import java.awt.Image;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -52,28 +53,28 @@ public class testALocomotiveIconIsCachedForTheSizeItWasAskedAt
             String plainFirst = picture(folder, "plainfirst.png");
             String limitedFirst = picture(folder, "limitedfirst.png");
 
-            Image plain = ui.getLocImage(plainFirst, WIDTH);
-            Image limited = ui.getLocImageMaxHeight(plainFirst, WIDTH, LIMIT);
+            Image plain = Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImage", plainFirst, WIDTH);
+            Image limited = Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImageMaxHeight", plainFirst, WIDTH, LIMIT);
 
             assertSize(plain, WIDTH, 136, "the plain request");
             assertSize(limited, 17, 68, "the height-limited request after a plain one at the same width");
 
-            Image limitedThenPlain = ui.getLocImageMaxHeight(limitedFirst, WIDTH, LIMIT);
-            Image plainThenLimited = ui.getLocImage(limitedFirst, WIDTH);
+            Image limitedThenPlain = Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImageMaxHeight", limitedFirst, WIDTH, LIMIT);
+            Image plainThenLimited = Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImage", limitedFirst, WIDTH);
 
             assertSize(limitedThenPlain, 17, 68, "the height-limited request");
             assertSize(plainThenLimited, WIDTH, 136, "the plain request after a limited one at the same width");
 
             // Each is cached for the next ask: the same picture comes back, not a second read and scale.
-            assertSame(ui.getLocImage(plainFirst, WIDTH), plain, "the plain picture was not cached");
-            assertSame(ui.getLocImageMaxHeight(plainFirst, WIDTH, LIMIT), limited, "the limited picture was not cached");
+            assertSame(Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImage", plainFirst, WIDTH), plain, "the plain picture was not cached");
+            assertSame(Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImageMaxHeight", plainFirst, WIDTH, LIMIT), limited, "the limited picture was not cached");
 
             // A plain request is a request with no limit at all.
-            assertSame(ui.getLocImageMaxHeight(plainFirst, WIDTH, Integer.MAX_VALUE), plain,
+            assertSame(Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImageMaxHeight", plainFirst, WIDTH, Integer.MAX_VALUE), plain,
                 "a request with no limit is not the plain one");
 
             // A limit the picture is under changes nothing about its size.
-            assertSize(ui.getLocImageMaxHeight(plainFirst, WIDTH, 1000), WIDTH, 136, "a limit above the picture");
+            assertSize(Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImageMaxHeight", plainFirst, WIDTH, 1000), WIDTH, 136, "a limit above the picture");
         }
         finally
         {

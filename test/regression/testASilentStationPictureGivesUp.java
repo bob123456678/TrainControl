@@ -1,5 +1,6 @@
 package regression;
 
+import support.Reflect;
 import java.awt.Image;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -52,7 +53,7 @@ public class testASilentStationPictureGivesUp
         try (ServerSocket silent = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")))
         {
             String url = "http://127.0.0.1:" + silent.getLocalPort() + "/app/assets/lok/silent.png";
-            FutureTask<Image> read = new FutureTask<>(() -> window.getLocImageMaxHeight(url, 100, 100));
+            FutureTask<Image> read = new FutureTask<>(() -> Reflect.<java.awt.Image>call(TrainControlUI.class, window, "getLocImageMaxHeight", url, 100, 100));
             Thread reader = new Thread(read, "silent station picture");
 
             reader.setDaemon(true);

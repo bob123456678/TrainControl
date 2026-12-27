@@ -3,9 +3,9 @@ package core;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -27,10 +27,14 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TileGraph.Problem;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.base.Accessory;
+import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.file.CS2File;
-import support.Reflect;
+import support.DiskState;
+import support.LayoutSandbox;
+import support.TestStation;
 import static support.Fixtures.underTurkish;
 import static support.Diagrams.wireAccessories;
 import static support.Diagrams.accessory;
@@ -48,6 +52,10 @@ import static support.Diagrams.accessory;
 public class testAutonomyDiagramSampleLayout
 {
     private static final String LAYOUT = "test/test_layout";
+
+    /** The squares whose two roads never meet. */
+    private static final Set<componentType> TWO_ROADS = EnumSet.of(componentType.OVERPASS, componentType.DOUBLE_CURVE,
+        componentType.FEEDBACK_DOUBLE_CURVE);
 
     /**
      * The two ends of the one doorway between the pages autonomy is looking at.  Found once in the setup and kept, not
@@ -82,7 +90,7 @@ public class testAutonomyDiagramSampleLayout
 
     private void build() throws Exception
     {
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
 
         File folder = findLayoutFolder();
 
@@ -96,7 +104,7 @@ public class testAutonomyDiagramSampleLayout
 
         // This layout has no magnetartikel.cs2 - it ships only the diagram and its autonomy file - and
         // the accessory list is used solely to pick a decoder protocol, so an empty one is correct here.
-        pages = support.LayoutSandbox.wired(model, parser);
+        pages = LayoutSandbox.wired(model, parser);
 
         wireAccessories(pages);
 
@@ -105,19 +113,17 @@ public class testAutonomyDiagramSampleLayout
         //   "5 - Test" carries a scissors tile, which disqualifies any page it appears on;
         //   "3 - Top Parking" is a convenience view whose sensors are all drawn on Main or Bottom, so excluding it
         //   removes the one genuine pairing ambiguity.
-        Set<String> excluded = excludedPages;
-
         for (LayoutDiagram page : pages)
         {
             String name = page.getName().toLowerCase();
 
             if (name.contains("combined") || name.contains("test") || name.contains("parking"))
             {
-                excluded.add(page.getName());
+                excludedPages.add(page.getName());
             }
         }
 
-        graph = new TileGraph(pages, excluded);
+        graph = new TileGraph(pages, excludedPages);
 
         // FOUND rather than written down (see `mainLink`).  A link tile records its destination PAGE and nothing more,
         // so the pairing has to be authored.  With Top Parking excluded there is exactly ONE arrow on Main pointing at
@@ -142,8 +148,7 @@ public class testAutonomyDiagramSampleLayout
         assertTrue(legacyFile.isFile(), "hand-built autonomy config not found at "
             + legacyFile.getAbsolutePath());
 
-        legacy = new JSONObject(new String(
-            Files.readAllBytes(legacyFile.toPath()), StandardCharsets.UTF_8));
+        legacy = DiskState.json(legacyFile);
 
         // Nothing is authored on a freshly read diagram, which would leave every derived Point a non-station, and a
         // train can never stop at one.  The station designations come from the hand-built file, which this comparison
@@ -151,7 +156,7 @@ public class testAutonomyDiagramSampleLayout
         reducer = new GraphReducer(graph, stationsFromLegacy());
         reducer.reduce();
 
-        System.out.println(report(excluded));
+        System.out.println(report());
     }
 
     /**
@@ -176,7 +181,7 @@ public class testAutonomyDiagramSampleLayout
             {
                 for (int y = 0; y < page.getSy(); y++)
                 {
-                    org.traincontrol.base.LayoutDiagramComponent c = page.getComponent(x, y);
+                    LayoutDiagramComponent c = page.getComponent(x, y);
 
                     if (c == null || !c.isLink()) continue;
 
@@ -212,7 +217,7 @@ public class testAutonomyDiagramSampleLayout
         // sensors out of scope along with it.
         for (TileKey tile : graph.getFeedbackTiles())
         {
-            org.traincontrol.base.LayoutDiagramComponent c = graph.getTiles().get(tile);
+            LayoutDiagramComponent c = graph.getTiles().get(tile);
 
             // Same convention GraphReducer.buildPoints() uses: feedback is keyed on the raw address.
             if (c != null) out.add(c.getRawAddress());
@@ -359,16 +364,14 @@ public class testAutonomyDiagramSampleLayout
 
             // A move through a link has no side on the grid, so it cannot be told apart from any other
             // arrival and is left out rather than guessed at
-            if (edge.getExitSide() != null) named(departures, ends[0]).add(edge.getExitSide());
-            if (edge.getEntrySide() != null) named(arrivals, ends[1]).add(edge.getEntrySide());
+            if (edge.getExitSide() != null) departures.computeIfAbsent(ends[0], point -> new LinkedHashSet<>()).add(edge.getExitSide());
+            if (edge.getEntrySide() != null) arrivals.computeIfAbsent(ends[1], point -> new LinkedHashSet<>()).add(edge.getEntrySide());
         }
 
         Set<String> turnsHere = new LinkedHashSet<>();
 
-        for (Object o : new JSONObject(builder.build()).getJSONArray("points"))
+        for (JSONObject point : rowsOf(new JSONObject(builder.build()), "points"))
         {
-            JSONObject point = (JSONObject) o;
-
             if (point.optBoolean("terminus") || point.optBoolean("reversing"))
             {
                 turnsHere.add(point.getString("name"));
@@ -381,9 +384,9 @@ public class testAutonomyDiagramSampleLayout
         {
             if (turnsHere.contains(name)) continue;
 
-            for (Side side : named(arrivals, name))
+            for (Side side : arrivals.get(name))
             {
-                if (!named(departures, name).contains(side)) continue;
+                if (!departures.getOrDefault(name, Collections.emptySet()).contains(side)) continue;
 
                 turns.add("   [" + label + "] " + name + ": arrives " + side
                     + ", and may leave " + side + " again");
@@ -401,19 +404,6 @@ public class testAutonomyDiagramSampleLayout
         for (String line : turns) System.out.println(line);
 
         return turns;
-    }
-
-    private Set<Side> named(Map<String, Set<Side>> map, String name)
-    {
-        Set<Side> sides = map.get(name);
-
-        if (sides == null)
-        {
-            sides = new LinkedHashSet<>();
-            map.put(name, sides);
-        }
-
-        return sides;
     }
 
     /**
@@ -532,12 +522,7 @@ public class testAutonomyDiagramSampleLayout
     @Test
     public void testEverySensorTheLegacyConfigUsesIsDerived()
     {
-        Set<Integer> derived = new HashSet<>();
-
-        for (ReducedPoint p : reducer.getPoints().values())
-        {
-            derived.add(p.getS88());
-        }
+        Set<Integer> derived = sensorsOf(reducer);
 
         // Sensors that are DRAWN on a page autonomy is looking at.  A legacy point whose sensor is
         // not among them is out of scope by choice rather than missing by defect - which is the rule
@@ -547,11 +532,9 @@ public class testAutonomyDiagramSampleLayout
         List<String> missing = new ArrayList<>();
         List<String> outOfScope = new ArrayList<>();
 
-        for (Object o : legacy.getJSONArray("points"))
+        for (JSONObject point : rowsOf(legacy, "points"))
         {
-            JSONObject point = (JSONObject) o;
-
-            if (!point.has("s88") || point.isNull("s88")) continue;
+            if (!hasSensor(point)) continue;
 
             int s88 = point.getInt("s88");
 
@@ -579,28 +562,8 @@ public class testAutonomyDiagramSampleLayout
     @Test
     public void testEveryLegacyConnectionIsStillReachable()
     {
-        Map<Integer, Set<Integer>> adjacency = derivedAdjacency();
-        Set<Integer> derivable = derivableSensors();
-
-        List<String> unreachable = new ArrayList<>();
-
-        for (Object o : legacy.getJSONArray("edges"))
-        {
-            JSONObject edge = (JSONObject) o;
-
-            Integer from = sensorOf(edge.getString("start"));
-            Integer to = sensorOf(edge.getString("end"));
-
-            if (from == null || to == null || from.equals(to)) continue;
-
-            // a connection to a sensor autonomy is not looking at is out of scope, not unreachable
-            if (!derivable.contains(from) || !derivable.contains(to)) continue;
-
-            if (!reachable(adjacency, from, to))
-            {
-                unreachable.add(edge.getString("start") + " -> " + edge.getString("end"));
-            }
-        }
+        // A connection to a sensor autonomy is not looking at is out of scope, not unreachable
+        List<String> unreachable = unreachableIn(reducer, derivableSensors());
 
         // Now the same question with every switch branch opened both ways.
         //
@@ -687,10 +650,8 @@ public class testAutonomyDiagramSampleLayout
         Map<String, JSONObject> legacyEdges = new LinkedHashMap<>();
         int ambiguous = 0;
 
-        for (Object o : legacy.getJSONArray("edges"))
+        for (JSONObject edge : rowsOf(legacy, "edges"))
         {
-            JSONObject edge = (JSONObject) o;
-
             Integer from = sensorOf(edge.getString("start"));
             Integer to = sensorOf(edge.getString("end"));
 
@@ -709,7 +670,7 @@ public class testAutonomyDiagramSampleLayout
                 continue;
             }
 
-            String id = edge.getString("start") + " -> " + edge.getString("end");
+            String id = endsOf(edge);
             legacyExtent.put(id, tiles);
             legacyEdges.put(id, edge);
         }
@@ -807,17 +768,13 @@ public class testAutonomyDiagramSampleLayout
             {
                 if (!stepA.getTile().equals(stepB.getTile())) continue;
 
-                org.traincontrol.base.LayoutDiagramComponent c = graph.getTiles().get(stepA.getTile());
+                LayoutDiagramComponent c = graph.getTiles().get(stepA.getTile());
 
                 // TWO ROADS THAT NEVER MEET ARE NOT SHARED TRACK, whichever square carries them: the overpass, and a
                 // double curve, which `TilePorts` gives `route(N, W)` and `route(E, S)`, two curves in opposite corners
                 // with no rail between them.  The reduction keys both per route, so a pair crossing one on different
                 // roads is not locked.
-                boolean twoRoads = c != null
-                    && (c.getType() == org.traincontrol.base.LayoutDiagramComponent.componentType.OVERPASS
-                        || c.getType() == org.traincontrol.base.LayoutDiagramComponent.componentType.DOUBLE_CURVE
-                        || c.getType()
-                            == org.traincontrol.base.LayoutDiagramComponent.componentType.FEEDBACK_DOUBLE_CURVE);
+                boolean twoRoads = c != null && TWO_ROADS.contains(c.getType());
 
                 if (twoRoads && !stepA.getRouteId().equals(stepB.getRouteId())) continue;
 
@@ -860,57 +817,6 @@ public class testAutonomyDiagramSampleLayout
         return tiles == null || tiles.isEmpty() ? null : tiles;
     }
 
-    private Set<TileKey> tilesAlong(GraphReducer from, int startS88, int endS88)
-    {
-        Map<Integer, ReducedEdge> arrivedBy = new LinkedHashMap<>();
-        Map<Integer, Integer> cameFrom = new LinkedHashMap<>();
-        Set<Integer> seen = new HashSet<>();
-        LinkedList<Integer> queue = new LinkedList<>();
-
-        queue.add(startS88);
-        seen.add(startS88);
-
-        while (!queue.isEmpty())
-        {
-            Integer current = queue.removeFirst();
-
-            if (current == endS88) break;
-
-            for (ReducedEdge edge : from.getEdges())
-            {
-                ReducedPoint start = from.getPoints().get(edge.getStart());
-                ReducedPoint end = from.getPoints().get(edge.getEnd());
-
-                if (start == null || end == null || start.getS88() != current) continue;
-
-                if (seen.add(end.getS88()))
-                {
-                    arrivedBy.put(end.getS88(), edge);
-                    cameFrom.put(end.getS88(), current);
-                    queue.add(end.getS88());
-                }
-            }
-        }
-
-        Set<TileKey> tiles = new LinkedHashSet<>();
-
-        Integer at = endS88;
-
-        while (arrivedBy.containsKey(at))
-        {
-            for (GraphReducer.TileStep step : arrivedBy.get(at).getPath())
-            {
-                tiles.add(step.getTile());
-            }
-
-            at = cameFrom.get(at);
-
-            if (at == null || at == startS88) break;
-        }
-
-        return tiles;
-    }
-
     /**
      * Whether the hand-built configuration treats these two edges as mutually exclusive - either by
      * naming one in the other's lock list, or by their being the same edge.
@@ -944,10 +850,8 @@ public class testAutonomyDiagramSampleLayout
 
         if (!holder.has("lockedges")) return false;
 
-        for (Object o : holder.getJSONArray("lockedges"))
+        for (JSONObject lock : rowsOf(holder, "lockedges"))
         {
-            JSONObject lock = (JSONObject) o;
-
             if (lock.getString("start").equals(target.getString("start"))
                 && lock.getString("end").equals(target.getString("end")))
             {
@@ -989,9 +893,8 @@ public class testAutonomyDiagramSampleLayout
         assertTrue(parsed.getJSONArray("edges").length() > 0, "no edges in generated output to check");
 
         // and every edge must reference Points that exist
-        for (Object o : parsed.getJSONArray("edges"))
+        for (JSONObject edge : rowsOf(parsed, "edges"))
         {
-            JSONObject edge = (JSONObject) o;
             assertTrue(names.contains(edge.getString("start")), "edge from unknown Point");
             assertTrue(names.contains(edge.getString("end")), "edge to unknown Point");
         }
@@ -1017,7 +920,7 @@ public class testAutonomyDiagramSampleLayout
                 for (int i = 0; commands != null && i < commands.length(); i++)
                 {
                     String state = commands.getJSONObject(i).getString("state");
-                    assertNotNull(org.traincontrol.base.Accessory.stringToAccessorySetting(state), state);
+                    assertNotNull(Accessory.stringToAccessorySetting(state), state);
                     states.add(state);
                 }
             }
@@ -1122,36 +1025,6 @@ public class testAutonomyDiagramSampleLayout
     }
 
     /**
-     * The wide-open graph as sensor-to-sensor adjacency.
-     */
-    private Map<Integer, Set<Integer>> wideOpenAdjacency()
-    {
-        GraphReducer wideOpen = reduceWithEveryBranchOpen();
-
-        Map<Integer, Set<Integer>> adjacency = new LinkedHashMap<>();
-
-        for (ReducedEdge edge : wideOpen.getEdges())
-        {
-            ReducedPoint start = wideOpen.getPoints().get(edge.getStart());
-            ReducedPoint end = wideOpen.getPoints().get(edge.getEnd());
-
-            if (start == null || end == null) continue;
-
-            Set<Integer> next = adjacency.get(start.getS88());
-
-            if (next == null)
-            {
-                next = new LinkedHashSet<>();
-                adjacency.put(start.getS88(), next);
-            }
-
-            next.add(end.getS88());
-        }
-
-        return adjacency;
-    }
-
-    /**
      * The same diagram reduced again with every switch branch traversable both ways.
      */
     private GraphReducer reduceWithEveryBranchOpen()
@@ -1178,6 +1051,27 @@ public class testAutonomyDiagramSampleLayout
         return wideOpen;
     }
 
+    /** The hand-built connections between two of these sensors that this graph has no way over. */
+    private List<String> unreachableIn(GraphReducer from, Set<Integer> sensors)
+    {
+        Map<Integer, Set<Integer>> adjacency = adjacencyOf(from);
+
+        List<String> out = new ArrayList<>();
+
+        for (JSONObject edge : rowsOf(legacy, "edges"))
+        {
+            Integer start = sensorOf(edge.getString("start"));
+            Integer end = sensorOf(edge.getString("end"));
+
+            if (start == null || end == null || start.equals(end)) continue;
+            if (!sensors.contains(start) || !sensors.contains(end)) continue;
+
+            if (!reachable(adjacency, start, end)) out.add(endsOf(edge));
+        }
+
+        return out;
+    }
+
     /**
      * Reduces the same diagram again with every switch branch traversable both ways, and reports which hand-built
      * connections are still unreachable: those the geometry cannot express (a real defect), as against a trailing move
@@ -1187,32 +1081,7 @@ public class testAutonomyDiagramSampleLayout
     {
         GraphReducer wideOpen = reduceWithEveryBranchOpen();
 
-        Map<Integer, Set<Integer>> adjacency = wideOpenAdjacency();
-
-        Set<Integer> derivable = new LinkedHashSet<>();
-
-        for (ReducedPoint p : wideOpen.getPoints().values())
-        {
-            derivable.add(p.getS88());
-        }
-
-        List<String> out = new ArrayList<>();
-
-        for (Object o : legacy.getJSONArray("edges"))
-        {
-            JSONObject edge = (JSONObject) o;
-
-            Integer from = sensorOf(edge.getString("start"));
-            Integer to = sensorOf(edge.getString("end"));
-
-            if (from == null || to == null || from.equals(to)) continue;
-            if (!derivable.contains(from) || !derivable.contains(to)) continue;
-
-            if (!reachable(adjacency, from, to))
-            {
-                out.add(edge.getString("start") + " -> " + edge.getString("end"));
-            }
-        }
+        List<String> out = unreachableIn(wideOpen, sensorsOf(wideOpen));
 
         System.out.println("(with every branch open: " + wideOpen.getPoints().size() + " points, "
             + wideOpen.getEdges().size() + " edges)");
@@ -1245,11 +1114,9 @@ public class testAutonomyDiagramSampleLayout
     {
         final Set<Integer> stationSensors = new LinkedHashSet<>();
 
-        for (Object o : legacy.getJSONArray("points"))
+        for (JSONObject point : rowsOf(legacy, "points"))
         {
-            JSONObject point = (JSONObject) o;
-
-            if (point.optBoolean("station", false) && point.has("s88") && !point.isNull("s88"))
+            if (point.optBoolean("station", false) && hasSensor(point))
             {
                 stationSensors.add(point.getInt("s88"));
             }
@@ -1266,7 +1133,7 @@ public class testAutonomyDiagramSampleLayout
             @Override
             public boolean isStation(TileKey tile)
             {
-                org.traincontrol.base.LayoutDiagramComponent c = graph.getTiles().get(tile);
+                LayoutDiagramComponent c = graph.getTiles().get(tile);
 
                 return c != null && stationSensors.contains(c.getRawAddress());
             }
@@ -1286,8 +1153,6 @@ public class testAutonomyDiagramSampleLayout
     @Test
     public void testStationsCanStillReachOneAnother()
     {
-        Map<Integer, Set<Integer>> adjacency = derivedAdjacency();
-
         Set<Integer> stations = new LinkedHashSet<>();
 
         for (ReducedPoint p : reducer.getPoints().values())
@@ -1295,37 +1160,11 @@ public class testAutonomyDiagramSampleLayout
             if (p.isStation()) stations.add(p.getS88());
         }
 
-        List<String> stranded = new ArrayList<>();
-
-        for (Integer station : stations)
-        {
-            int reachable = 0;
-
-            for (Integer other : stations)
-            {
-                if (!other.equals(station) && reachable(adjacency, station, other)) reachable++;
-            }
-
-            if (reachable == 0) stranded.add(String.valueOf(station));
-        }
+        List<String> stranded = strandedIn(reducer, stations);
 
         // The same count with every branch open: as authored it says only that trailing moves are closed (the default
         // doing its job), so both numbers are printed and the gap between them is the authoring still to do.
-        Map<Integer, Set<Integer>> wideOpen = wideOpenAdjacency();
-
-        List<String> strandedWideOpen = new ArrayList<>();
-
-        for (Integer station : stations)
-        {
-            int reachable = 0;
-
-            for (Integer other : stations)
-            {
-                if (!other.equals(station) && reachable(wideOpen, station, other)) reachable++;
-            }
-
-            if (reachable == 0) strandedWideOpen.add(String.valueOf(station));
-        }
+        List<String> strandedWideOpen = strandedIn(reduceWithEveryBranchOpen(), stations);
 
         System.out.println("\nstations derived: " + stations.size());
         System.out.println("   reaching no other station, as authored:      " + stranded.size()
@@ -1340,6 +1179,24 @@ public class testAutonomyDiagramSampleLayout
         assertFalse(stations.isEmpty(), "no stations were derived at all");
         assertTrue(strandedWideOpen.isEmpty(),
             "with every branch open these stations can still reach nowhere: " + strandedWideOpen);
+    }
+
+    /** The stations from which no other can be reached. */
+    private static List<String> strandedIn(GraphReducer from, Set<Integer> stations)
+    {
+        Map<Integer, Set<Integer>> adjacency = adjacencyOf(from);
+
+        List<String> out = new ArrayList<>();
+
+        for (Integer station : stations)
+        {
+            if (stations.stream().noneMatch(other -> !other.equals(station) && reachable(adjacency, station, other)))
+            {
+                out.add(String.valueOf(station));
+            }
+        }
+
+        return out;
     }
 
     /**
@@ -1385,55 +1242,68 @@ public class testAutonomyDiagramSampleLayout
     {
         if (key == null) return null;
 
-        org.traincontrol.base.LayoutDiagramComponent c = g.getTiles().get(key);
+        LayoutDiagramComponent c = g.getTiles().get(key);
 
         return c != null && c.isLink() ? key : null;
     }
 
-    /**
-     * The derived graph as sensor-to-sensor adjacency, which is the level the hand-built file speaks at.
-     */
-    private Map<Integer, Set<Integer>> derivedAdjacency()
+    /** Which sensors each sensor's track leads to next. */
+    private static Map<Integer, Set<Integer>> adjacencyOf(GraphReducer from)
     {
         Map<Integer, Set<Integer>> out = new LinkedHashMap<>();
 
-        for (ReducedEdge edge : reducer.getEdges())
+        for (ReducedEdge edge : from.getEdges())
         {
-            ReducedPoint start = reducer.getPoints().get(edge.getStart());
-            ReducedPoint end = reducer.getPoints().get(edge.getEnd());
+            ReducedPoint start = from.getPoints().get(edge.getStart());
+            ReducedPoint end = from.getPoints().get(edge.getEnd());
 
             if (start == null || end == null) continue;
 
-            Set<Integer> next = out.get(start.getS88());
-
-            if (next == null)
-            {
-                next = new LinkedHashSet<>();
-                out.put(start.getS88(), next);
-            }
-
-            next.add(end.getS88());
+            out.computeIfAbsent(start.getS88(), sensor -> new LinkedHashSet<>()).add(end.getS88());
         }
 
         return out;
     }
 
+    /** The sensors that became Points. */
+    private static Set<Integer> sensorsOf(GraphReducer from)
+    {
+        Set<Integer> out = new LinkedHashSet<>();
+
+        for (ReducedPoint point : from.getPoints().values()) out.add(point.getS88());
+
+        return out;
+    }
+
+    /** The objects of one list of a configuration. */
+    private static List<JSONObject> rowsOf(JSONObject of, String list)
+    {
+        List<JSONObject> out = new ArrayList<>();
+
+        for (Object row : of.getJSONArray(list)) out.add((JSONObject) row);
+
+        return out;
+    }
+
+    private static boolean hasSensor(JSONObject point)
+    {
+        return point.has("s88") && !point.isNull("s88");
+    }
+
     private Integer sensorOf(String legacyPointName)
     {
-        for (Object o : legacy.getJSONArray("points"))
+        for (JSONObject point : rowsOf(legacy, "points"))
         {
-            JSONObject point = (JSONObject) o;
-
             if (legacyPointName.equals(point.getString("name")))
             {
-                return point.has("s88") && !point.isNull("s88") ? point.getInt("s88") : null;
+                return hasSensor(point) ? point.getInt("s88") : null;
             }
         }
 
         return null;
     }
 
-    private boolean reachable(Map<Integer, Set<Integer>> adjacency, int from, int to)
+    private static boolean reachable(Map<Integer, Set<Integer>> adjacency, int from, int to)
     {
         Set<Integer> seen = new HashSet<>();
         LinkedList<Integer> queue = new LinkedList<>();
@@ -1467,14 +1337,14 @@ public class testAutonomyDiagramSampleLayout
      * file is a defect, what is only generated is expected in bulk, and disagreements about accessory
      * commands on a matched edge point at the port map.
      */
-    private String report(Set<String> excluded)
+    private String report()
     {
         StringBuilder out = new StringBuilder();
 
         out.append("\n================ GROUND TRUTH COMPARISON ================\n");
         out.append("layout:   ").append(LAYOUT).append("\n");
         out.append("pages:    ").append(pages.size())
-           .append(" (excluded: ").append(excluded).append(")\n");
+           .append(" (excluded: ").append(excludedPages).append(")\n");
 
         out.append("\n--- diagram problems ---\n");
 
@@ -1519,23 +1389,16 @@ public class testAutonomyDiagramSampleLayout
         Set<Integer> legacySensors = new LinkedHashSet<>();
         Map<Integer, String> legacyNames = new LinkedHashMap<>();
 
-        for (Object o : legacy.getJSONArray("points"))
+        for (JSONObject point : rowsOf(legacy, "points"))
         {
-            JSONObject point = (JSONObject) o;
-
-            if (point.has("s88") && !point.isNull("s88"))
+            if (hasSensor(point))
             {
                 legacySensors.add(point.getInt("s88"));
                 legacyNames.put(point.getInt("s88"), point.getString("name"));
             }
         }
 
-        Set<Integer> derivedSensors = new LinkedHashSet<>();
-
-        for (ReducedPoint p : reducer.getPoints().values())
-        {
-            derivedSensors.add(p.getS88());
-        }
+        Set<Integer> derivedSensors = sensorsOf(reducer);
 
         Set<Integer> onlyLegacy = new LinkedHashSet<>(legacySensors);
         onlyLegacy.removeAll(derivedSensors);
@@ -1557,35 +1420,16 @@ public class testAutonomyDiagramSampleLayout
            .append("   <- expected: every sensor becomes a Point\n");
 
         // --- edges, compared by the sensor pair they join ---
-        Set<String> legacyPairs = new LinkedHashSet<>();
         Map<String, JSONObject> legacyByPair = new LinkedHashMap<>();
-        Map<String, Integer> nameToS88 = new LinkedHashMap<>();
 
-        for (Object o : legacy.getJSONArray("points"))
+        for (JSONObject edge : rowsOf(legacy, "edges"))
         {
-            JSONObject point = (JSONObject) o;
+            Integer a = sensorOf(edge.getString("start"));
+            Integer b = sensorOf(edge.getString("end"));
 
-            if (point.has("s88") && !point.isNull("s88"))
-            {
-                nameToS88.put(point.getString("name"), point.getInt("s88"));
-            }
+            if (a != null && b != null) legacyByPair.put(a + "->" + b, edge);
         }
 
-        for (Object o : legacy.getJSONArray("edges"))
-        {
-            JSONObject edge = (JSONObject) o;
-
-            Integer a = nameToS88.get(edge.getString("start"));
-            Integer b = nameToS88.get(edge.getString("end"));
-
-            if (a == null || b == null) continue;
-
-            String pair = a + "->" + b;
-            legacyPairs.add(pair);
-            legacyByPair.put(pair, edge);
-        }
-
-        Set<String> derivedPairs = new LinkedHashSet<>();
         Map<String, ReducedEdge> derivedByPair = new LinkedHashMap<>();
 
         for (ReducedEdge edge : reducer.getEdges())
@@ -1593,13 +1437,11 @@ public class testAutonomyDiagramSampleLayout
             ReducedPoint start = reducer.getPoints().get(edge.getStart());
             ReducedPoint end = reducer.getPoints().get(edge.getEnd());
 
-            if (start == null || end == null) continue;
-
-            String pair = start.getS88() + "->" + end.getS88();
-            derivedPairs.add(pair);
-
-            if (!derivedByPair.containsKey(pair)) derivedByPair.put(pair, edge);
+            if (start != null && end != null) derivedByPair.putIfAbsent(start.getS88() + "->" + end.getS88(), edge);
         }
+
+        Set<String> legacyPairs = legacyByPair.keySet();
+        Set<String> derivedPairs = derivedByPair.keySet();
 
         Set<String> edgesOnlyLegacy = new LinkedHashSet<>(legacyPairs);
         edgesOnlyLegacy.removeAll(derivedPairs);
@@ -1612,20 +1454,11 @@ public class testAutonomyDiagramSampleLayout
         out.append("ONLY IN LEGACY:     ").append(edgesOnlyLegacy.size())
            .append("   <- a defect, OR a trailing move not yet enabled\n");
 
-        int shown = 0;
+        List<String> onlyInTheFile = new ArrayList<>();
 
-        for (String pair : edgesOnlyLegacy)
-        {
-            if (shown++ >= 25)
-            {
-                out.append("   ... and ").append(edgesOnlyLegacy.size() - 25).append(" more\n");
-                break;
-            }
+        for (String pair : edgesOnlyLegacy) onlyInTheFile.add(pair + "  " + endsOf(legacyByPair.get(pair)));
 
-            JSONObject edge = legacyByPair.get(pair);
-            out.append("   ").append(pair).append("  ")
-               .append(edge.getString("start")).append(" -> ").append(edge.getString("end")).append("\n");
-        }
+        appendTheFirst(out, "   ", onlyInTheFile);
 
         out.append("only derived:       ").append(edgesOnlyDerived.size())
            .append("   <- expected in bulk\n");
@@ -1638,17 +1471,13 @@ public class testAutonomyDiagramSampleLayout
 
         for (String pair : edgesOnlyLegacy)
         {
-            String[] ends = pair.split("->");
-            String reversed = ends[1] + "->" + ends[0];
-
-            if (derivedPairs.contains(reversed))
+            if (derivedPairs.contains(reverseOf(pair)))
             {
                 reverseExists++;
             }
             else
             {
-                neitherDirection.add(pair + "  " + legacyByPair.get(pair).getString("start")
-                    + " -> " + legacyByPair.get(pair).getString("end"));
+                neitherDirection.add(pair + "  " + endsOf(legacyByPair.get(pair)));
             }
         }
 
@@ -1657,18 +1486,7 @@ public class testAutonomyDiagramSampleLayout
         out.append("   NEITHER direction derived:    ").append(neitherDirection.size())
            .append("   <- the real list to work through\n");
 
-        int neither = 0;
-
-        for (String line : neitherDirection)
-        {
-            if (neither++ >= 25)
-            {
-                out.append("      ... and ").append(neitherDirection.size() - 25).append(" more\n");
-                break;
-            }
-
-            out.append("      ").append(line).append("\n");
-        }
+        appendTheFirst(out, "      ", neitherDirection);
 
         // --- accessory commands on matched edges: the highest value signal ---
         out.append("\n--- config commands on matched edges ---\n");
@@ -1687,16 +1505,15 @@ public class testAutonomyDiagramSampleLayout
 
             if (legacyEdge.has("commands"))
             {
-                for (Object c : legacyEdge.getJSONArray("commands"))
+                for (JSONObject command : rowsOf(legacyEdge, "commands"))
                 {
-                    JSONObject command = (JSONObject) c;
                     legacyCommands.put(command.getString("acc"), command.getString("state"));
                 }
             }
 
             Map<String, String> derivedCommands = new LinkedHashMap<>();
 
-            for (Map.Entry<String, org.traincontrol.base.Accessory.accessorySetting> e
+            for (Map.Entry<String, Accessory.accessorySetting> e
                 : derivedEdge.getCommands().entrySet())
             {
                 derivedCommands.put(e.getKey(), e.getValue().toString().toLowerCase());
@@ -1732,10 +1549,8 @@ public class testAutonomyDiagramSampleLayout
 
         int legacyLockRefs = 0;
 
-        for (Object o : legacy.getJSONArray("edges"))
+        for (JSONObject edge : rowsOf(legacy, "edges"))
         {
-            JSONObject edge = (JSONObject) o;
-
             if (edge.has("lockedges")) legacyLockRefs += edge.getJSONArray("lockedges").length();
         }
 
@@ -1744,23 +1559,8 @@ public class testAutonomyDiagramSampleLayout
         // graph is MORE permissive about direction even while less permissive about switches.  The gap is the one-way
         // running still to be marked, the safety-relevant half of the authoring work: it stops autonomy sending a train
         // the wrong way up a line never meant to be bidirectional.
-        int legacyBoth = 0;
-
-        for (String pair : legacyPairs)
-        {
-            String[] ends = pair.split("->");
-
-            if (legacyPairs.contains(ends[1] + "->" + ends[0])) legacyBoth++;
-        }
-
-        int derivedBoth = 0;
-
-        for (String pair : derivedPairs)
-        {
-            String[] ends = pair.split("->");
-
-            if (derivedPairs.contains(ends[1] + "->" + ends[0])) derivedBoth++;
-        }
+        long legacyBoth = legacyPairs.stream().filter(pair -> legacyPairs.contains(reverseOf(pair))).count();
+        long derivedBoth = derivedPairs.stream().filter(pair -> derivedPairs.contains(reverseOf(pair))).count();
 
         out.append("\n--- how much runs both ways ---\n");
         out.append(String.format("%-36s %4d of %4d%n", "hand-built, reversible connections",
@@ -1779,6 +1579,26 @@ public class testAutonomyDiagramSampleLayout
 
         return out.toString();
     }
+
+    /** Up to 25 of the lines, and how many more there are. */
+    private static void appendTheFirst(StringBuilder out, String indent, List<String> lines)
+    {
+        for (String line : lines.subList(0, Math.min(25, lines.size()))) out.append(indent).append(line).append("\n");
+
+        if (lines.size() > 25) out.append(indent).append("... and ").append(lines.size() - 25).append(" more\n");
+    }
+
+    private static String endsOf(JSONObject edge)
+    {
+        return edge.getString("start") + " -> " + edge.getString("end");
+    }
+
+    private static String reverseOf(String pair)
+    {
+        String[] ends = pair.split("->");
+
+        return ends[1] + "->" + ends[0];
+    }
     /**
      * A doorway switched off at one end is shut at both (OB-041).  Setups saved before the writer was made mutual hold
      * one-ended disables (a pairing with only one end in the disabled set), and the graph has to treat them as shut.
@@ -1792,45 +1612,21 @@ public class testAutonomyDiagramSampleLayout
         assertNotNull(here, "the setup found no link on Main pointing at Bottom");
         assertNotNull(there, "the setup found no link on Bottom pointing at Main");
 
-        // pairPortals/disablePortal mutate the @BeforeClass-built `graph`, shared by every test in this class, and
-        // TileGraph has no public way to undo either; TestNG's arbitrary method order could otherwise run another test
-        // against a graph this one has re-paired.  Both fields are private and final, so they are snapshotted and
-        // restored by reflection.
-        java.lang.reflect.Field disabledField = TileGraph.class.getDeclaredField("disabledPortals");
-        disabledField.setAccessible(true);
+        // A graph of its own: the class's is shared, and neither call can be undone
+        TileGraph own = new TileGraph(pages, excludedPages);
 
-        @SuppressWarnings("unchecked")
-        Map<TileKey, TileKey> portals = (Map<TileKey, TileKey>) Reflect.get(TileGraph.class, graph, "portals");
-        @SuppressWarnings("unchecked")
-        Set<TileKey> disabled = (Set<TileKey>) disabledField.get(graph);
+        own.pairPortals(here, there);
 
-        Map<TileKey, TileKey> hadPortals = new LinkedHashMap<>(portals);
-        Set<TileKey> hadDisabled = new LinkedHashSet<>(disabled);
+        // Only ONE end, which is what an older file contains
+        own.disablePortal(here);
 
-        try
-        {
-            graph.pairPortals(here, there);
+        assertTrue(own.isPortalDisabled(here), "the end that was switched off is not off");
 
-            // Only ONE end, which is what an older file contains
-            graph.disablePortal(here);
-
-            assertTrue(graph.isPortalDisabled(here), "the end that was switched off is not off");
-
-            assertTrue(graph.isPortalDisabled(there),
-                "the far end of a switched-off pairing is still open. A pair of links is one doorway with "
-                + "an end in two places and autonomy walks through it both ways, so this is a route that "
-                + "exists going one way and not the other - and it is the state every setup saved before "
-                + "2026-08-23 is in (TD-2)");
-        }
-        finally
-        {
-            portals.clear();
-            portals.putAll(hadPortals);
-
-            disabled.clear();
-            disabled.addAll(hadDisabled);
-        }
+        assertTrue(own.isPortalDisabled(there),
+            "the far end of a switched-off pairing is still open. A pair of links is one doorway with "
+            + "an end in two places and autonomy walks through it both ways, so this is a route that "
+            + "exists going one way and not the other - and it is the state every setup saved before "
+            + "2026-08-23 is in (TD-2)");
     }
-
 
 }

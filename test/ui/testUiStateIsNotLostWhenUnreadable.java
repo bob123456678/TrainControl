@@ -1,11 +1,9 @@
 package ui;
 
 import org.traincontrol.util.Util;
-import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.concurrent.CountDownLatch;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
@@ -13,7 +11,6 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Display;
 import support.Reflect;
 
@@ -39,7 +36,7 @@ public class testUiStateIsNotLostWhenUnreadable
     {
         try
         {
-            return (String) Reflect.get(TrainControlUI.class, null, "DATA_FILE_NAME");
+            return (String) Reflect.get(org.traincontrol.gui.app.BackupAction.class, null, "DATA_FILE_NAME");
         }
         catch (ReflectiveOperationException e)
         {
@@ -129,10 +126,10 @@ public class testUiStateIsNotLostWhenUnreadable
             SwingUtilities.invokeAndWait(() -> window[0] = new TrainControlUI());
 
             // Which reads the state file, fails, and remembers that it failed
-            window[0].setViewListener(model, new CountDownLatch(1));
+            support.SandboxedWindow.wire(window[0], model);
 
             // And this is the write that would otherwise destroy it
-            SwingUtilities.invokeAndWait(() -> window[0].saveState(false));
+            SwingUtilities.invokeAndWait(() -> Reflect.<String>call(TrainControlUI.class, window[0], "saveState", false));
 
             java.util.Set<String> after = listBackups();
 

@@ -1,24 +1,16 @@
 package regression;
 
-
-
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import support.Display;
 import support.Reflect;
-import support.Teardown;
 
 /**
  * Deleting a square from the diagram forgets everything the setup wrote about it, the captions too: a repair that
@@ -30,13 +22,8 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testDeleteForgetsTheWholeSquare
+public class testDeleteForgetsTheWholeSquare extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
-    private static LayoutEditor editor;
     private static LayoutDiagram page;
 
     private static final String PAGE = "1 - Main";
@@ -44,25 +31,11 @@ public class testDeleteForgetsTheWholeSquare
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the layout editor needs a display");
-
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = frozen.sessionOrFail("no autonomy configuration, so there is no setup to forget");
+        use(support.FrozenEditor.window("live-snapshot"), "no autonomy configuration, so there is no setup to forget");
 
         page = frozen.pageOrFail(PAGE);
 
         editor = frozen.render(page, true);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        Teardown.close(sandbox, null, editor, ui);
     }
 
     /**
@@ -77,15 +50,15 @@ public class testDeleteForgetsTheWholeSquare
         // square is only usable here if the editor's two directions agree about it.
         java.lang.reflect.Field gridField = Reflect.field(LayoutEditor.class, "grid");
 
-        final org.traincontrol.gui.LayoutLabel[] found = new org.traincontrol.gui.LayoutLabel[1];
+        final org.traincontrol.gui.layout.LayoutLabel[] found = new org.traincontrol.gui.layout.LayoutLabel[1];
         final TileKey[] chosen = new TileKey[1];
 
         SwingUtilities.invokeAndWait(() ->
         {
             try
             {
-                org.traincontrol.gui.LayoutGrid grid =
-                    (org.traincontrol.gui.LayoutGrid) gridField.get(editor);
+                org.traincontrol.gui.layout.LayoutGrid grid =
+                    (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
 
                 if (grid == null) return;
 
@@ -95,7 +68,7 @@ public class testDeleteForgetsTheWholeSquare
                     {
                         if (page.getComponent(x, y) == null) continue;
 
-                        org.traincontrol.gui.LayoutLabel label = grid.getValueAt(x, y);
+                        org.traincontrol.gui.layout.LayoutLabel label = grid.getValueAt(x, y);
 
                         if (label == null) continue;
 
@@ -135,19 +108,12 @@ public class testDeleteForgetsTheWholeSquare
 
         // The label is re-fetched here, not reused: `render()` and every repaint rebuild the grid, so a label held
         // across two EDT blocks is one the editor no longer recognizes and `delete` quietly does nothing.
-        SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
-            {
-                org.traincontrol.gui.LayoutGrid grid =
-                    (org.traincontrol.gui.LayoutGrid) gridField.get(editor);
+            org.traincontrol.gui.layout.LayoutGrid grid =
+                (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
 
-                editor.delete(grid.getValueAt(square.getX(), square.getY()));
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new RuntimeException(e);
-            }
+            editor.delete(grid.getValueAt(square.getX(), square.getY()));
         });
 
         assertTrue(page.getComponent(square.getX(), square.getY()) == null,
@@ -201,6 +167,5 @@ public class testDeleteForgetsTheWholeSquare
         assertEquals(session.getStore().getTileLength(written), 0,
             "and it did not actually forget the length");
     }
-
 
 }

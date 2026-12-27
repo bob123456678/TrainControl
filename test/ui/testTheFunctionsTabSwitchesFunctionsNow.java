@@ -11,11 +11,12 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.LocomotiveSettingsWindow;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.gui.widgets.RowIcons;
 import support.Components;
+import support.MainWindow;
 import support.SettingsWindow;
 import support.WireRecorder;
 
@@ -69,7 +70,7 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
     {
         JTable table = table();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Rectangle r = table.getCellRect(row, TEST, false);
             int x = r.x + r.width / 2;
@@ -80,8 +81,6 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
             {
                 table.dispatchEvent(new MouseEvent(table, id, t, 0, x, y, 1, false, MouseEvent.BUTTON1));
             }
-
-            return null;
         });
 
         Components.settle();
@@ -152,7 +151,7 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
 
         int mark = wire.mark();
 
-        Components.press(SettingsWindow.functionButton(ui, F));
+        Components.press(MainWindow.functionButton(ui, F));
 
         assertTrue(Components.waitFor(() -> wire.functionCommandsSince(mark, loc.getIntUID()).size() >= 2, WAIT),
             "the main window's button sent " + sent(mark));
@@ -201,13 +200,13 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
 
         final JTable table = table();
         final java.awt.Container tab = javax.swing.SwingUtilities.getAncestorOfClass(
-            Class.forName("org.traincontrol.gui.LocomotiveFunctionsTab"), table);
+            Class.forName("org.traincontrol.gui.locomotive.LocomotiveFunctionsTab"), table);
         final javax.swing.Timer spinner = (javax.swing.Timer) support.Reflect.get(tab.getClass(), tab, "spinner");
 
         try
         {
             // The press and the close in one event, well inside the press's 300 ms
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 Rectangle r = table.getCellRect(F, TEST, false);
                 long t = System.currentTimeMillis();
@@ -219,8 +218,6 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
                 }
 
                 SettingsWindow.showing().dispose();
-
-                return null;
             });
 
             assertTrue(Components.waitFor(() -> loc.getF(F), WAIT), "precondition: the press did not switch F" + F);
@@ -274,12 +271,7 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
         assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.FUNCTIONS, null));
         assertTrue(SettingsWindow.awaited() != null);
 
-        Components.onTheEventThread(() ->
-        {
-            table().setValueAt(Boolean.TRUE, F + 1, 3);
-
-            return null;
-        });
+        Components.run(() -> table().setValueAt(Boolean.TRUE, F + 1, 3));
 
         Components.settle();
         SettingsWindow.press(SettingsWindow.save());
@@ -296,7 +288,7 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
     @Test
     public void testALockedWindowCannotSwitchAFunction() throws Exception
     {
-        SettingsWindow.power(ui, fixture.model, true);
+        MainWindow.power(ui, fixture.model, true);
         loc.setSpeed(40);
 
         assertTrue(Components.waitFor(() -> state(F) == RowIcons.PlayState.DISABLED, WAIT),
@@ -325,7 +317,7 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
     @Test
     public void testATrainThatJustStartedCannotFireAFunction() throws Exception
     {
-        SettingsWindow.power(ui, fixture.model, true);
+        MainWindow.power(ui, fixture.model, true);
         loc.setSpeed(40);
 
         assertTrue(state(F) != RowIcons.PlayState.DISABLED, "the lock had already refreshed, so this proves nothing");

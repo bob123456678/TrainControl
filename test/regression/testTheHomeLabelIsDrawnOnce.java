@@ -1,24 +1,25 @@
 package regression;
 
-import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import static org.testng.Assert.*;
+import javax.swing.JComboBox;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automationui.AutonomySession;
+import static org.testng.Assert.*;
+import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.LayoutGrid;
-import org.traincontrol.gui.widgets.StationCaption;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import support.Display;
-import support.Teardown;
+import support.Components;
+import support.FrozenEditor;
+import support.FrozenWindowTest;
 
 /**
  * MT-337, second half: a station named twice draws its home locomotive twice.  The home appears once, on the caption
@@ -26,21 +27,15 @@ import support.Teardown;
  * something else already names that station.  Only two captions beside a station on one page are an ERROR (OB-341).
  * Asserted by DRAWING it: the editor is built, its captions are read off the container, and the home name is counted.
  *
- * MUTATION: drop the `captionsFor` loop from `AutonomySession.isCaptionDrawn` and
+ * MUTATION: drop the `captionsFor` loop from `SetupCaptions.isCaptionDrawn` and
  * `testAStationNamedTwiceDrawsItsHomeOnce` fails with "drawn 2 times". Suppress the self-caption
  * unconditionally and `testAStationNamedOnlyOnItsOwnSquareKeepsIt` fails; suppress the offset one
  * instead and `testAStationNamedOnlyBesideItselfKeepsIt` fails.
  *
  * @author Adam
  */
-public class testTheHomeLabelIsDrawnOnce
+public class testTheHomeLabelIsDrawnOnce extends FrozenWindowTest
 {
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static support.LayoutSandbox sandbox;
-    private static AutonomySession session;
-    private static LayoutEditor editor;
-
     /** The page everything below is arranged on */
     private static final String PAGE = "1 - Main";
 
@@ -98,17 +93,9 @@ public class testTheHomeLabelIsDrawnOnce
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("reading what the editor drew needs a display");
-
         // The operator's own railway, COPIED: the frozen `live-snapshot` (OB-111), never written in place.  It carries
         // a doubly captioned station, and reading the live folder made a sibling class red when his trains moved.
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = ui.getAutonomySession();
+        use(FrozenEditor.window("live-snapshot"));
 
         if (session == null || session.getStore().getActiveConfiguration() == null)
         {
@@ -128,7 +115,7 @@ public class testTheHomeLabelIsDrawnOnce
         // caption is on breaks the next time Adam moves a label.
         List<TileKey> selfCaptioned = new ArrayList<>();
 
-        for (Map.Entry<TileKey, TileKey> caption : session.getCaptions().entrySet())
+        for (Map.Entry<TileKey, TileKey> caption : session.captions().getCaptions().entrySet())
         {
             if (!PAGE.equals(caption.getKey().getPage())) continue;
 
@@ -136,7 +123,7 @@ public class testTheHomeLabelIsDrawnOnce
             if (OB193.equals(caption.getKey())) continue;
 
             if (caption.getKey().equals(caption.getValue())
-                && freeNeighbour(page, caption.getKey()) != null)
+                && freeNeighbor(page, caption.getKey()) != null)
             {
                 selfCaptioned.add(caption.getKey());
             }
@@ -161,23 +148,23 @@ public class testTheHomeLabelIsDrawnOnce
         selfOnly = selfCaptioned.get(1);
         offsetOnly = selfCaptioned.get(2);
 
-        doubledOffset = freeNeighbour(page, doubled);
-        offsetOnlyCaption = freeNeighbour(page, offsetOnly);
+        doubledOffset = freeNeighbor(page, doubled);
+        offsetOnlyCaption = freeNeighbor(page, offsetOnly);
 
         // A SECOND caption through the raw store door, which is how the state arises: nothing on the session's own
         // setCaption can produce it.
         session.getStore().setCaption(doubledOffset, doubled);
 
         // And the third station's caption MOVED, which does sweep, so it is captioned only beside itself.
-        session.moveCaption(offsetOnly, offsetOnlyCaption);
+        session.captions().moveCaption(offsetOnly, offsetOnlyCaption);
 
         doubledHome = locomotives.get(0);
         selfHome = locomotives.get(1);
         offsetHome = locomotives.get(2);
 
-        session.setHome(doubled, doubledHome);
-        session.setHome(selfOnly, selfHome);
-        session.setHome(offsetOnly, offsetHome);
+        session.trains().setHome(doubled, doubledHome);
+        session.trains().setHome(selfOnly, selfHome);
+        session.trains().setHome(offsetOnly, offsetHome);
 
         // A FOURTH, if the railway has one, captioned on two neighbors: moved off its own square (which sweeps), and a
         // second put beside it through the raw store door.  Everything above is arranged first, so the squares it takes
@@ -187,12 +174,12 @@ public class testTheHomeLabelIsDrawnOnce
             TileKey candidate = selfCaptioned.get(at);
 
             // One beside it, and one on any other blank square of the page: a caption may sit on blank space anywhere
-            TileKey first = freeNeighbour(page, candidate);
+            TileKey first = freeNeighbor(page, candidate);
             TileKey second = first == null ? null : aBlankSquare(page, first);
 
             if (second == null) continue;
 
-            session.moveCaption(candidate, first);
+            session.captions().moveCaption(candidate, first);
             session.getStore().setCaption(second, candidate);
 
             twoBeside = candidate;
@@ -200,35 +187,30 @@ public class testTheHomeLabelIsDrawnOnce
             twoBesideSecond = second;
             twoBesideHome = locomotives.get(3);
 
-            session.setHome(twoBeside, twoBesideHome);
+            session.trains().setHome(twoBeside, twoBesideHome);
         }
 
-        final LayoutEditor[] built = new LayoutEditor[1];
+        editor = frozen.render(page, true);
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            built[0] = new LayoutEditor(page, 30, ui, 0);
-            built[0].render();
-            built[0].setAutonomyMode(session);
-            captionWas = captions(built[0], org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.CAPTIONS_HOMES);
-            built[0].getAutonomyPanel().getShowHomeLocomotives().setSelected(true);
+            captionWas = captions(editor, AutonomyEditorPanel.CAPTIONS_HOMES);
+            AutonomyEditorPanel.of(editor).getShowHomeLocomotives().setSelected(true);
         });
 
-        editor = built[0];
+        settleTheTiles();
 
-        settle();
-
+        // StationCaption only: the window's other labels are ordinary JLabels, and counting those would test the sidebar
         drawn = new ArrayList<>();
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> collect(editor.getContentPane(), drawn));
+        for (StationCaption caption : Components.all(editor.getContentPane(), StationCaption.class,
+            c -> c.getText() != null && !c.getText().trim().isEmpty())) drawn.add(caption.getText());
     }
 
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
+    public void putTheCaptionsBack() throws Exception
     {
-        if (editor != null) javax.swing.SwingUtilities.invokeAndWait(() -> captions(editor, captionWas));
-
-        Teardown.close(sandbox, model, editor, ui);
+        if (editor != null) Components.run(() -> captions(editor, captionWas));
     }
 
     /** The defect: one station, two captions, one home written on the diagram twice. */
@@ -237,9 +219,9 @@ public class testTheHomeLabelIsDrawnOnce
     {
         assertBuilt();
 
-        assertEquals(session.captionsFor(doubled).size(), 2,
+        assertEquals(session.captions().captionsFor(doubled).size(), 2,
             "precondition: " + doubled + " is meant to be captioned on its own square and beside it, "
-            + "and it is captioned on " + session.captionsFor(doubled));
+            + "and it is captioned on " + session.captions().captionsFor(doubled));
 
         assertEquals(times(caption(doubledHome)), 1,
             "the home locomotive of " + doubled + " is drawn " + times(caption(doubledHome))
@@ -271,8 +253,8 @@ public class testTheHomeLabelIsDrawnOnce
     {
         assertBuilt();
 
-        assertEquals(session.captionsFor(selfOnly).size(), 1,
-            "precondition: " + selfOnly + " is captioned on " + session.captionsFor(selfOnly));
+        assertEquals(session.captions().captionsFor(selfOnly).size(), 1,
+            "precondition: " + selfOnly + " is captioned on " + session.captions().captionsFor(selfOnly));
 
         assertEquals(ui.stationCaptions().autonomyCaptionAt(selfOnly), selfOnly,
             "a station captioned only on its own square lost its caption");
@@ -292,8 +274,8 @@ public class testTheHomeLabelIsDrawnOnce
     {
         assertBuilt();
 
-        assertEquals(session.captionsFor(offsetOnly).size(), 1,
-            "precondition: " + offsetOnly + " is captioned on " + session.captionsFor(offsetOnly));
+        assertEquals(session.captions().captionsFor(offsetOnly).size(), 1,
+            "precondition: " + offsetOnly + " is captioned on " + session.captions().captionsFor(offsetOnly));
 
         assertEquals(ui.stationCaptions().autonomyCaptionAt(offsetOnlyCaption), offsetOnly,
             "the offset label stopped naming its station");
@@ -321,10 +303,10 @@ public class testTheHomeLabelIsDrawnOnce
             + " rather than TopMainR2, so the square OB-193 was reported about is somewhere else and"
             + " this claim is about the wrong one");
 
-        assertEquals(session.captionsFor(OB193).size(), 2,
+        assertEquals(session.captions().captionsFor(OB193).size(), 2,
             "precondition: TopMainR2 is meant to be captioned on its own square AND beside it - that"
             + " doubling is what Adam was looking at - and this snapshot captions it on "
-            + session.captionsFor(OB193) + ". Nothing below is being tested");
+            + session.captions().captionsFor(OB193) + ". Nothing below is being tested");
 
         assertNull(ui.stationCaptions().autonomyCaptionAt(OB193),
             "TopMainR2 is still drawing a caption on its own square while 1 - Main:6,5 is already"
@@ -360,33 +342,27 @@ public class testTheHomeLabelIsDrawnOnce
         assertEquals(times(caption(selfHome)), 1, "the station on its own square only is not drawn once");
         assertEquals(times(caption(offsetHome)), 1, "the station beside itself only is not drawn once");
         assertEquals(times(caption(twoBesideHome)), 2, "the station beside itself in two places is not drawn twice: "
-            + session.captionsFor(twoBeside));
+            + session.captions().captionsFor(twoBeside));
 
         // WHAT THE CHECK SAYS: the station drawn twice, once, and nothing else
-        List<org.traincontrol.automationui.AutonomyChecks.Finding> reported = new ArrayList<>();
+        List<AutonomyChecks.Finding> reported = new ArrayList<>(session.checks().check());
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
-        {
-            if (org.traincontrol.automationui.AutonomyChecks.STATION_NAMED_TWICE.equals(finding.getMessageKey()))
-            {
-                reported.add(finding);
-            }
-        }
+        reported.removeIf(finding -> !AutonomyChecks.STATION_NAMED_TWICE.equals(finding.getMessageKey()));
 
         assertEquals(reported.size(), 1, "the railway has one station drawn twice, and the check reports: " + reported);
 
         assertEquals(reported.get(0).getAbout(), twoBeside, "the check reports the wrong station");
         assertEquals(reported.get(0).getCount(), 2, "the check does not count two places");
 
-        assertEquals(new java.util.LinkedHashSet<>(reported.get(0).getRelated()),
-            new java.util.LinkedHashSet<>(java.util.Arrays.asList(twoBesideFirst, twoBesideSecond)),
+        assertEquals(new LinkedHashSet<>(reported.get(0).getRelated()),
+            new LinkedHashSet<>(Arrays.asList(twoBesideFirst, twoBesideSecond)),
             "the check does not name the two squares the name is drawn on");
 
         // and what the setup says is drawn is what the check counted, for the stations drawn once
         for (TileKey station : new TileKey[] {doubled, selfOnly, offsetOnly, OB193})
         {
-            assertEquals(session.drawnCaptionsFor(station).size(), 1,
-                station + " is drawn " + session.drawnCaptionsFor(station) + ", and it should be drawn once");
+            assertEquals(session.captions().drawnCaptionsFor(station).size(), 1,
+                station + " is drawn " + session.captions().drawnCaptionsFor(station) + ", and it should be drawn once");
         }
     }
 
@@ -412,31 +388,6 @@ public class testTheHomeLabelIsDrawnOnce
         return found;
     }
 
-    /** A square beside this one that is inside the page, carries nothing, and has no caption on it, or null. */
-    private static TileKey freeNeighbour(LayoutDiagram page, TileKey tile)
-    {
-        int[][] around = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-
-        for (int[] step : around)
-        {
-            int x = tile.getX() + step[0];
-            int y = tile.getY() + step[1];
-
-            if (x < page.getMinx() || x > page.getMaxx()) continue;
-            if (y < page.getMiny() || y > page.getMaxy()) continue;
-
-            if (page.getComponent(x, y) != null) continue;
-
-            TileKey at = new TileKey(tile.getPage(), x, y);
-
-            if (session.getCaptionTarget(at) != null) continue;
-
-            return at;
-        }
-
-        return null;
-    }
-
     /** The first square of the page, in reading order, that carries nothing and has no caption on it, or null. */
     private static TileKey aBlankSquare(LayoutDiagram page, TileKey not)
     {
@@ -448,43 +399,13 @@ public class testTheHomeLabelIsDrawnOnce
 
                 TileKey at = new TileKey(not.getPage(), x, y);
 
-                if (at.equals(not) || session.getCaptionTarget(at) != null) continue;
+                if (at.equals(not) || session.captions().getCaptionTarget(at) != null) continue;
 
                 return at;
             }
         }
 
         return null;
-    }
-
-    /** Every caption the container holds, in the order they were built. */
-    private static void collect(java.awt.Container container, List<String> into)
-    {
-        for (java.awt.Component child : container.getComponents())
-        {
-            // StationCaption only: the window's other labels are ordinary JLabels, and counting those would test the
-            // sidebar.
-            if (child instanceof StationCaption)
-            {
-                String text = ((StationCaption) child).getText();
-
-                if (text != null && !text.trim().isEmpty()) into.add(text);
-            }
-
-            if (child instanceof java.awt.Container) collect((java.awt.Container) child, into);
-        }
-    }
-
-    private static void settle() throws Exception
-    {
-        final java.util.concurrent.CountDownLatch settled =
-            new java.util.concurrent.CountDownLatch(1);
-
-        ui.whenTilesSettled(() -> settled.countDown());
-
-        settled.await(30, java.util.concurrent.TimeUnit.SECONDS);
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
     }
 
     /** The caption choice before this class picked Homes, put back after */
@@ -498,7 +419,7 @@ public class testTheHomeLabelIsDrawnOnce
      */
     private static int captions(LayoutEditor on, int mode)
     {
-        javax.swing.JComboBox<String> choice = on.getAutonomyPanel().getCaptionChoice();
+        JComboBox<String> choice = AutonomyEditorPanel.of(on).getCaptionChoice();
         int was = choice.getSelectedIndex();
         choice.setSelectedIndex(mode);
         return was;

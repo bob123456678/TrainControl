@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.util.Preference;
 import com.sun.net.httpserver.HttpServer;
 import java.io.File;
 import java.net.InetSocketAddress;
@@ -22,6 +23,7 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.app.UpdateFlow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.SelfUpdate;
@@ -97,12 +99,12 @@ public class testDownloadUpdateFetchesTheNewVersion
         server.start();
 
         // NO CHECK AGAINST THE INTERNET: off before the window is built, in this run's preferences, and put back
-        checkedWas = TrainControlUI.getPrefs().getBoolean(TrainControlUI.CHECK_FOR_UPDATES, true);
+        checkedWas = TrainControlUI.getPrefs().getBoolean(Preference.CHECK_FOR_UPDATES.key, true);
 
-        TrainControlUI.getPrefs().putBoolean(TrainControlUI.CHECK_FOR_UPDATES, false);
+        TrainControlUI.getPrefs().putBoolean(Preference.CHECK_FOR_UPDATES.key, false);
 
-        latestWas = TrainControlUI.LATEST_VERSION;
-        urlWas = TrainControlUI.LATEST_DOWNLOAD_URL;
+        latestWas = UpdateFlow.LATEST_VERSION;
+        urlWas = UpdateFlow.LATEST_DOWNLOAD_URL;
 
         model = support.TestStation.simulatedWithWindow();
 
@@ -113,8 +115,8 @@ public class testDownloadUpdateFetchesTheNewVersion
         Components.settle();
 
         // What the update check sets when a newer release is found
-        TrainControlUI.LATEST_VERSION = VERSION;
-        TrainControlUI.LATEST_DOWNLOAD_URL = "http://127.0.0.1:" + server.getAddress().getPort() + "/TrainControl.jar";
+        UpdateFlow.LATEST_VERSION = VERSION;
+        UpdateFlow.LATEST_DOWNLOAD_URL = "http://127.0.0.1:" + server.getAddress().getPort() + "/TrainControl.jar";
     }
 
     @AfterClass(alwaysRun = true)
@@ -122,10 +124,10 @@ public class testDownloadUpdateFetchesTheNewVersion
     {
         try
         {
-            TrainControlUI.LATEST_VERSION = latestWas;
-            TrainControlUI.LATEST_DOWNLOAD_URL = urlWas;
+            UpdateFlow.LATEST_VERSION = latestWas;
+            UpdateFlow.LATEST_DOWNLOAD_URL = urlWas;
 
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.CHECK_FOR_UPDATES, checkedWas);
+            TrainControlUI.getPrefs().putBoolean(Preference.CHECK_FOR_UPDATES.key, checkedWas);
 
             if (ui != null)
             {

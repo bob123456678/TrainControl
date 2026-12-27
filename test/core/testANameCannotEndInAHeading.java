@@ -10,6 +10,7 @@ import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SetupStations;
 import org.traincontrol.automationui.StationIndex;
 import org.traincontrol.automationui.TileGraph.TileKey;
 
@@ -42,7 +43,7 @@ public class testANameCannotEndInAHeading
                 "\"" + name + "\" ends the way the builder names one direction of a square and was not"
                 + " refused - it would read as another square wherever a message names squares (TDR-C11)");
 
-            assertNotNull(AutonomySession.whyNotAPointName(name),
+            assertNotNull(SetupStations.whyNotAPointName(name),
                 "the session would take \"" + name + "\" although the rule refuses it");
         }
     }
@@ -59,7 +60,7 @@ public class testANameCannotEndInAHeading
                 "\"" + name + "\" was refused, but it is not the builder's form - only a lowercase heading in"
                 + " brackets at the end is. Adam: \"make sure the words are uncommon\"");
 
-            assertNull(AutonomySession.whyNotAPointName(name),
+            assertNull(SetupStations.whyNotAPointName(name),
                 "the session refuses \"" + name + "\"");
         }
     }
@@ -78,7 +79,7 @@ public class testANameCannotEndInAHeading
 
             try
             {
-                session.setPointName(square, "Main (eastbound)");
+                session.stations().setPointName(square, "Main (eastbound)");
 
                 fail("the session stored \"Main (eastbound)\" - a door that forgets to ask would let it through (TDR-C11)");
             }

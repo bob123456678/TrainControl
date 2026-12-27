@@ -56,7 +56,7 @@ public class testTheGreyNamesTheRoadOnADoubleCurve
 
         session.open(support.LayoutSandbox.wiredPages(model));
 
-        for (TileKey tile : new TileKey[] {BERTH, CURVE, BELOW}) session.setTileLength(tile, 1);
+        for (TileKey tile : new TileKey[] {BERTH, CURVE, BELOW}) session.lengths().setTileLength(tile, 1);
 
         session.rebuild();
 
@@ -105,7 +105,7 @@ public class testTheGreyNamesTheRoadOnADoubleCurve
 
         berth.setArrivedFrom("W");
 
-        Map<TileKey, Set<RouteId>> greyed = session.routesBlockedByStandingTrains(layout);
+        Map<TileKey, Set<RouteId>> greyed = session.covered().routesBlockedByStandingTrains(layout);
 
         assertTrue(greyed.containsKey(CURVE), "precondition: a two-unit train in ParkingTrack7 does not reach the double"
             + " curve at " + CURVE + " - greyed: " + greyed.keySet());

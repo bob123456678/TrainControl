@@ -25,7 +25,7 @@ import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
 
 /**
- * Station Settings' matrix (FR-111) against the real doors: every cell `Layout.standingRulesAt` gives, for every
+ * Station Settings' matrix (FR-111) against the real doors: every cell `LayoutExplanations.standingRulesAt` gives, for every
  * combination of the settings that decide it, compared with what the railway does with two trains, one that can reverse
  * and one that cannot.  On `single-switch`: `Approach` lies between `WestEnd` and the switch to the platforms, so a train
  * from WestEnd arrives by its west side and one from `MainPlatform` by its east.
@@ -56,7 +56,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
 
         oneWay.setReversible(false);
 
-        pristine = session.snapshotSetup();
+        pristine = session.edits().snapshotSetup();
     }
 
     @AfterClass(alwaysRun = true)
@@ -68,7 +68,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
     @BeforeMethod
     public void aFreshSetup() throws Exception
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
     }
 
     private static List<Point> copiesOf(Layout railway)
@@ -85,7 +85,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
 
     private static StandingRules rules(Layout railway)
     {
-        return railway.standingRulesAt(session.getStationIndex().pointNamesAt(approach));
+        return railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach));
     }
 
     private static void clearTrains(Layout railway)
@@ -226,7 +226,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
 
             // Autonomy's own trip, from a square it starts the train from
             boolean chosen = reaches(railway, reversible, from, over.and(chosenBy(railway, reversible)))
-                && railway.explainCannotStart(reversible, false) == null;
+                && railway.explanations().explainCannotStart(reversible, false) == null;
 
             assertEquals(rules.cells(Row.SENT_THROUGH, false).get(side).getAnswer() == Answer.YES, chosen,
                 say + ": Sent through by autonomy from " + trip[0]);
@@ -253,7 +253,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
                 anyHand |= sends;
 
                 // Autonomy's own question of the square it starts from, and somewhere to go
-                anyAuto |= sends && railway.explainCannotStart(reversible, false) == null;
+                anyAuto |= sends && railway.explanations().explainCannotStart(reversible, false) == null;
             }
 
             assertEquals(hand.get(side).getAnswer() == Answer.YES, anyHand, say + ": Sent from by hand to " + side);
@@ -329,16 +329,16 @@ public class testStandingRulesAnswerAsTheDoorsDo
                     {
                         for (Direction way : ways)
                         {
-                            session.restoreSetup(new JSONObject(pristine.toString()));
+                            session.edits().restoreSetup(new JSONObject(pristine.toString()));
 
-                            session.setStopsAndRunsThrough(approach, box[0], box[1]);
-                            session.setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, turn[0] && !turn[1]);
-                            session.setPointProperty(approach, AutonomyBuilder.MUST_REVERSE, turn[1] ? Boolean.TRUE : null);
-                            session.setAutoDestination(approach, auto);
+                            session.stations().setStopsAndRunsThrough(approach, box[0], box[1]);
+                            session.stations().setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, turn[0] && !turn[1]);
+                            session.stations().setPointProperty(approach, AutonomyBuilder.MUST_REVERSE, turn[1] ? Boolean.TRUE : null);
+                            session.stations().setAutoDestination(approach, auto);
 
-                            if (bar != null) session.setBarredArrivals(approach, java.util.Collections.singleton(bar));
+                            if (bar != null) session.stations().setBarredArrivals(approach, java.util.Collections.singleton(bar));
 
-                            session.setRunDirection(approach, THE_ROAD, way);
+                            session.directions().setRunDirection(approach, THE_ROAD, way);
 
                             Layout railway = scenario.build();
 
@@ -386,8 +386,8 @@ public class testStandingRulesAnswerAsTheDoorsDo
 
             for (TileKey square : setup.getStationIndex().squares())
             {
-                setup.setWhichTrains(square, AutonomySession.WhichTrains.ALL);
-                setup.setPointProperty(square, "maxTrainLength", 0);
+                setup.stations().setWhichTrains(square, AutonomySession.WhichTrains.ALL);
+                setup.stations().setPointProperty(square, "maxTrainLength", 0);
             }
 
             Locomotive[] trains = {live.newTrain("Live reversible", 2311), live.newTrain("Live one way", 2312)};
@@ -418,7 +418,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
                     Predicate<List<Edge>> offered = offeredTo(railway, train);
                     Predicate<List<Edge>> chosen = chosenBy(railway, train);
 
-                    boolean starts = railway.explainCannotStart(train, false) == null;
+                    boolean starts = railway.explanations().explainCannotStart(train, false) == null;
 
                     note(seen, "from " + start.getName(), "hand" + who);
 
@@ -463,7 +463,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
             {
                 List<String> copies = index.pointNamesAt(square);
 
-                StandingRules rules = railway.standingRulesAt(copies);
+                StandingRules rules = railway.explanations().standingRulesAt(copies);
 
                 if (rules == null) continue;
 
@@ -550,7 +550,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
             {
                 if (!setup.getStore().isStation(square)) continue;
 
-                StandingRules rules = railway.standingRulesAt(new ArrayList<>(setup.getStationIndex().pointNamesAt(square)));
+                StandingRules rules = railway.explanations().standingRulesAt(new ArrayList<>(setup.getStationIndex().pointNamesAt(square)));
                 java.util.Set<String> sent = new java.util.TreeSet<>();
 
                 for (Map.Entry<String, StandingRules.Cell> cell : rules.cells(Row.SENT_FROM, true).entrySet())
@@ -562,7 +562,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
 
                 if (!sent.equals(new java.util.TreeSet<>(rules.waysOut())))
                 {
-                    wrong.add(setup.describeTile(square) + " says " + sent + ", trains leave by " + rules.waysOut());
+                    wrong.add(setup.stations().describeTile(square) + " says " + sent + ", trains leave by " + rules.waysOut());
                 }
             }
 
@@ -621,20 +621,20 @@ public class testStandingRulesAnswerAsTheDoorsDo
     {
         for (int limit = 0; limit < 3; limit++)
         {
-            session.restoreSetup(new JSONObject(pristine.toString()));
+            session.edits().restoreSetup(new JSONObject(pristine.toString()));
 
             String named;
 
             if (limit == 0)
             {
-                session.setPointProperty(approach, "maxTrainLength", 3);
+                session.stations().setPointProperty(approach, "maxTrainLength", 3);
                 named = org.traincontrol.util.I18n.f("autolayout.rules.limitLength", 3);
             }
             else
             {
                 AutonomySession.WhichTrains which = limit == 1 ? AutonomySession.WhichTrains.BLACKLIST : AutonomySession.WhichTrains.WHITELIST;
 
-                session.setWhichTrains(approach, which, java.util.Collections.singletonList(oneWay.getName()));
+                session.stations().setWhichTrains(approach, which, java.util.Collections.singletonList(oneWay.getName()));
                 named = org.traincontrol.util.I18n.f(limit == 1 ? "autolayout.rules.limitBlacklist" : "autolayout.rules.limitWhitelist", oneWay.getName());
             }
 
@@ -668,7 +668,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
     @Test
     public void testAnEmptyWhitelistSaysNoTrainEndsHere() throws Exception
     {
-        session.setWhichTrains(approach, AutonomySession.WhichTrains.WHITELIST, java.util.Collections.<String>emptyList());
+        session.stations().setWhichTrains(approach, AutonomySession.WhichTrains.WHITELIST, java.util.Collections.<String>emptyList());
 
         Layout railway = scenario.build();
 
@@ -711,7 +711,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
     public void testAListOnASquareThatIsNoStationLimitsRunningThroughAndStarting() throws Exception
     {
         // Before any list: the Sent from cells that say Yes, which the list must limit
-        session.setStopsAndRunsThrough(approach, false, true);
+        session.stations().setStopsAndRunsThrough(approach, false, true);
 
         Map<String, StandingRules.Cell> before = rules(scenario.build()).cells(Row.SENT_FROM, true);
 
@@ -719,9 +719,9 @@ public class testStandingRulesAnswerAsTheDoorsDo
 
         for (boolean empty : new boolean[] {false, true})
         {
-            session.restoreSetup(new JSONObject(pristine.toString()));
-            session.setStopsAndRunsThrough(approach, false, true);
-            session.setWhichTrains(approach, empty ? AutonomySession.WhichTrains.WHITELIST : AutonomySession.WhichTrains.BLACKLIST,
+            session.edits().restoreSetup(new JSONObject(pristine.toString()));
+            session.stations().setStopsAndRunsThrough(approach, false, true);
+            session.stations().setWhichTrains(approach, empty ? AutonomySession.WhichTrains.WHITELIST : AutonomySession.WhichTrains.BLACKLIST,
                 empty ? java.util.Collections.<String>emptyList() : java.util.Collections.singletonList(oneWay.getName()));
 
             Layout railway = scenario.build();
@@ -786,9 +786,9 @@ public class testStandingRulesAnswerAsTheDoorsDo
     @SafeVarargs
     private static void assertRoomFor(Layout railway, List<String> copies, String where, List<Locomotive>... sets)
     {
-        Map<Row, Integer> kept = railway.standingLinesAt(copies);
-        List<StandingRules> asked = new ArrayList<>(java.util.Collections.singletonList(railway.standingRulesAt(copies)));
-        for (List<Locomotive> trains : sets) asked.add(railway.standingRulesAt(copies, trains));
+        Map<Row, Integer> kept = railway.explanations().standingLinesAt(copies);
+        List<StandingRules> asked = new ArrayList<>(java.util.Collections.singletonList(railway.explanations().standingRulesAt(copies)));
+        for (List<Locomotive> trains : sets) asked.add(railway.explanations().standingRulesAt(copies, trains));
         for (StandingRules rules : asked)
         {
             for (Row row : Row.values())
@@ -910,7 +910,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
      * switch-setting preview, another thread takes the railway's monitor, the one `configureAndLockPath` locks a route
      * under.  The search runs over every station, so a hold for all of it stops every train at its next milestone.
      *
-     * MUTATION: put `synchronized` back on `Layout.standingRulesAt`, and this fails.
+     * MUTATION: put `synchronized` back on `LayoutExplanations.standingRulesAt`, and this fails.
      */
     @Test(timeOut = 60000)
     public void testATrainClaimingItsRouteDoesNotWaitForTheSearch() throws Exception

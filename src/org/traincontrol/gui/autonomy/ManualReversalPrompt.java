@@ -9,7 +9,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
 /**
@@ -49,7 +49,7 @@ public final class ManualReversalPrompt
 
         // A JOURNEY THAT ENDS AT A TERMINUS IS NOT ASKED ABOUT AT ALL.
         //
-        // `Layout.shouldReverseAt` answers a journey to a terminus from the flag and ignores any policy: the reversal
+        // `Journeys.shouldReverseAt` answers a journey to a terminus from the flag and ignores any policy: the reversal
         // on the way is how a train backs into a terminus (MT-245).
         if (path != null && !path.isEmpty())
         {
@@ -75,7 +75,7 @@ public final class ManualReversalPrompt
 
         // AND A TRAIN THAT CANNOT REVERSE IS NOT ASKED (MT-368): a may-turn square is a preference, and a locomotive
         // that may not run backwards has none.  The setup's `mayTurnTiles()` fires here, the graph's `hasAWayThrough`
-        // on arrival (`Layout.turnsOnArrival`).
+        // on arrival (`Journeys.turnsOnArrival`).
         if (first != null && loc != null && !loc.isReversible()) return KEEP_DIRECTION;
 
         // Nothing on this journey turns anybody, so nothing is asked and nothing is carried.
@@ -97,7 +97,7 @@ public final class ManualReversalPrompt
             @Override
             public boolean asksAbout(Point at)
             {
-                // The destination only: `Layout.shouldReverseAt` reads this to tell a turn the operator has a say over
+                // The destination only: `Journeys.shouldReverseAt` reads this to tell a turn the operator has a say over
                 // from one the route requires.
                 //
                 // Which squares the operator has a say over, not what the answer acts on: folding the answer in
@@ -127,8 +127,8 @@ public final class ManualReversalPrompt
         if (arrival == null || !asking.asksAbout(arrival)) return null;
 
         // NOT WHERE THE ANSWER COULD NOT BE HONORED: no copy of the square faces on from the way the train comes, so
-        // the arrival turns it whatever is said (`Layout.turnsOnArrival`).
-        if (railway != null && railway.noCopyFacesOnFrom(arrival, path.get(path.size() - 1).getStart())) return null;
+        // the arrival turns it whatever is said (`Journeys.turnsOnArrival`).
+        if (railway != null && railway.journeys().noCopyFacesOnFrom(arrival, path.get(path.size() - 1).getStart())) return null;
 
         return arrival;
     }
@@ -189,13 +189,13 @@ public final class ManualReversalPrompt
                     session.getStationIndex() == null ? null
                         : session.getStationIndex().squareOf(at.getName());
 
-                return square != null && session.isMayTurn(square);
+                return square != null && session.stations().isMayTurn(square);
             }
         };
     }
 
     /**
-     * The index of "No" in `TrainControlUI.YES_NO_OPTS`, which is the only answer that turns a train.
+     * The index of "No" in `WrappingOptionPaneUI.YES_NO_OPTS`, which is the only answer that turns a train.
      *
      * Named rather than written as 1 at the point of use, because what went wrong here was a bare
      * integer comparison quietly changing meaning when the question was reworded.
@@ -244,11 +244,12 @@ public final class ManualReversalPrompt
                 // showOptionDialog with the application's own words, not showConfirmDialog, whose buttons follow the
                 // SYSTEM language (`testMessageBundles`).  It returns an INDEX, not YES_OPTION.
                 int chose = JOptionPane.showOptionDialog(
-                    parent instanceof TrainControlUI ? ((TrainControlUI) parent).dialogParent() : parent,
+                    parent instanceof TailCrossedPrompt.Main ? ((TailCrossedPrompt.Main) parent).dialogParent()
+                        : parent,
                     I18n.f("autolayout.ui.confirmManualReversal", train.getName(), where.getName()),
                     I18n.t("autolayout.ui.confirmManualReversalTitle"),
                     JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-                    TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[0]);
+                    WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[0]);
 
                 // "KEEP DIRECTION?": YES means do NOT reverse; index 0 is Yes and the default, so a keyboard dismissal
                 // is safe.

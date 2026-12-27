@@ -101,7 +101,7 @@ public class testACoveredSwitchClosesTheOtherRoad
 
         for (int[] square : BETWEEN)
         {
-            scenario.getSession().setTileLength(scenario.tile(square[0], square[1]), 1);
+            scenario.getSession().lengths().setTileLength(scenario.tile(square[0], square[1]), 1);
         }
 
         scenario.getModel().newMM2Locomotive(STANDING, STANDING_ADDRESS);

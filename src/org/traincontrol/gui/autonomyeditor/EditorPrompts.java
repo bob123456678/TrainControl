@@ -17,8 +17,11 @@ import javax.swing.UIManager;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.TypedText;
+import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
 /**
@@ -38,7 +41,7 @@ final class EditorPrompts
     /** Asks for a number, storing nothing when it is left at the value that means "no setting". */
     void promptNumber(TileKey tile, String key, String promptKey, int unset)
     {
-        Object current = editor.session.getPointProperty(tile, key);
+        Object current = editor.session.stations().getPointProperty(tile, key);
 
         // An input dialog whose field takes at most 5 digits or Any, so a "-" or a letter cannot be typed (MT-1178).
         // I18n.f, not t: two of these prompts name the point they are about, and I18n.t does no substitution.
@@ -46,8 +49,8 @@ final class EditorPrompts
             JOptionPane.OK_CANCEL_OPTION);
         pane.setWantsInput(true);
         JTextField field = fieldOf(pane);
-        field.setDocument(AutonomyEditorPanel.digitsOnlyDocument(I18n.t(ANY)));
-        AutonomyEditorPanel.showAsIs(field, current instanceof Number ? String.valueOf(current) : String.valueOf(unset));
+        field.setDocument(TypedText.digitsOnlyDocument(I18n.t(ANY), I18n.root(ANY)));
+        TypedText.showAsIs(field, current instanceof Number ? String.valueOf(current) : String.valueOf(unset));
         pane.selectInitialValue();
         JDialog dialog = pane.createDialog(editor.owner(), UIManager.getString("OptionPane.inputDialogTitle"));
         dialog.setVisible(true);
@@ -82,19 +85,15 @@ final class EditorPrompts
             int value = Integer.parseInt(("maxTrainLength".equals(key) ? lengthTyped(entered) : entered).trim());
 
             // Refused before it is written, rather than by the layer that loads it.
-            String refused = editor.session.setPointNumber(tile, key, value, unset);
+            String refused = editor.session.stations().setPointNumber(tile, key, value, unset);
 
             if (refused != null) return refused;
         }
         catch (NumberFormatException e)
         {
             // About numbers, not about lengths: this is also used for a station's priority, where negatives are valid.
-            // Nothing was written, so nothing to announce.
             return I18n.f("autosetup.ui.errorNotANumber", entered);
         }
-
-        // Persisted, and the running layout told (MT-246).
-        editor.setupChanged();
 
         return null;
     }
@@ -145,7 +144,7 @@ final class EditorPrompts
             // caption square is often real track (`mayCarryACaption` allows one on a feedback square, and importLegacy
             // captions every imported station WITH ITSELF).  Unless already stored: the filters are about what may be
             // CHOSEN, and hiding an earlier choice makes it permanent.
-            if (station.equals(editor.session.getCaptionTarget(tile)) && !already.contains(tile)) continue;
+            if (station.equals(editor.session.captions().getCaptionTarget(tile)) && !already.contains(tile)) continue;
 
             choices.add(tile);
         }
@@ -159,14 +158,7 @@ final class EditorPrompts
 
         // Alphabetical, by what is actually shown (FR-074: "sort unavailable while occupied list alphabetically."), on
         // `describeTile`: an entry that has lost its name renders as its sensor or its coordinates.
-        java.util.Collections.sort(choices, new java.util.Comparator<TileKey>()
-        {
-            @Override
-            public int compare(TileKey a, TileKey b)
-            {
-                return String.CASE_INSENSITIVE_ORDER.compare(editor.describeTile(a), editor.describeTile(b));
-            }
-        });
+        choices.sort(java.util.Comparator.comparing(editor::describeTile, org.traincontrol.util.Util::compareAsRead));
 
         // Nothing to offer means nothing is stored: the loop above lists every stored entry.
         if (choices.isEmpty())
@@ -195,7 +187,7 @@ final class EditorPrompts
 
         // Wrapped, because the message names a station and ran off the side of a dialog sized for
         // check boxes (OB-083).
-        panel.add(new javax.swing.JLabel(AutonomyEditorPanel.wrapped(
+        panel.add(new javax.swing.JLabel(TooltipText.wrapped(
             I18n.f("autosetup.ui.promptBlockedByPoints", editor.describeTile(station)))));
 
         panel.add(javax.swing.Box.createVerticalStrut(LayoutEditor.HEADING_GAP));
@@ -205,13 +197,13 @@ final class EditorPrompts
         // Which of these autonomy would never choose (FR-074: "lightly grey out stations that can't be chosen in full
         // autonomy.").  Read once, outside the loop, because the rule walks the reduction;
         // `stationsAutonomyWillNotChoose` is the runtime's own rule, the same the diagram's captions ask.
-        Set<TileKey> notChosen = editor.session.stationsAutonomyWillNotChoose();
+        Set<TileKey> notChosen = editor.session.stations().stationsAutonomyWillNotChoose();
 
         for (TileKey tile : choices)
         {
             // describeTile, not getPointName: an entry that lost its name would render with no text at all;
             // testEditorSurfaceRules pins the caption rule here as there.
-            JCheckBox box = new JCheckBox(editor.describeTile(tile), already.contains(tile));
+            JCheckBox box = UiStyle.plain(new JCheckBox(editor.describeTile(tile), already.contains(tile)));
 
             box.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
 
@@ -279,22 +271,21 @@ final class EditorPrompts
             if (boxes.get(at).isSelected()) chosen.add(choices.get(at));
         }
 
-        editor.session.getStore().setBlockingPoints(station, chosen);
+        editor.session.stations().setBlockingPoints(station, chosen);
 
         // Pick on the diagram: the ticks above are applied FIRST, then the next click is waited for; arming without
         // applying would quietly undo the operator's work in this dialog.  From the track diagram the editor takes the
         // pick and shows first: the redraws below are posted past its build, its show and the pick it hands over.
         if (chose == 1 && editor.menuOnly)
         {
+            // Said by those redraws, not by the gesture this ends
+            editor.changesSaid.set(editor.session.changesSoFar());
             editor.armBlockerPick(station);
             SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() ->
                 SwingUtilities.invokeLater(() -> editor.placementChanged(null))));
             return;
         }
 
-        // The restriction is built into the configuration as lock edges, so the running layout has to
-        // be regenerated for it to mean anything - the same seam every other setup edit uses.
-        editor.placementChanged(null);
         if (chose == 1) editor.armBlockerPick(station);
     }
 
@@ -335,8 +326,8 @@ final class EditorPrompts
         placed.retainAll(names);
         List<String> rest = new ArrayList<>(names);
         rest.removeAll(placed);
-        List<String> chosen = new ArrayList<>(side == null ? editor.session.getTrainList(tile)
-            : editor.session.getTrainList(tile, side, through));
+        List<String> chosen = new ArrayList<>(side == null ? editor.session.stations().getTrainList(tile)
+            : editor.session.stations().getTrainList(tile, side, through));
         chosen.retainAll(names);
 
         // Titled by what the list does: the trains it keeps out, or the only ones it lets in
@@ -358,11 +349,8 @@ final class EditorPrompts
 
         if (!through && !homeMayBeBroken(tile, picked, which) || editor.refusedWhileRunning()) return false;
 
-        if (side == null) editor.session.setWhichTrains(tile, which, picked);
-        else editor.session.setWhichTrains(tile, side, through, which, picked);
-
-        // Persisted, and the running layout told (MT-246).
-        editor.setupChanged();
+        if (side == null) editor.session.stations().setWhichTrains(tile, which, picked);
+        else editor.session.stations().setWhichTrains(tile, side, through, which, picked);
 
         return true;
     }
@@ -376,14 +364,14 @@ final class EditorPrompts
     boolean homeMayBeBroken(TileKey tile, List<String> chosen,
         AutonomySession.WhichTrains which)
     {
-        String broken = AutonomyEditorPanel.homeBrokenBy(editor.session.getHome(tile), chosen,
+        String broken = AutonomyEditorPanel.homeBrokenBy(editor.session.stations().getHome(tile), chosen,
             which == AutonomySession.WhichTrains.WHITELIST);
 
         return broken == null || JOptionPane.showOptionDialog(editor.owner(),
             I18n.f("autolayout.ui.confirmExcludingHome", broken, editor.describeTile(tile)),
             I18n.t("autosetup.ui.labelExcludedLocs"),
             JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE, null,
-            TrainControlUI.YES_NO_OPTS, TrainControlUI.YES_NO_OPTS[1]) == JOptionPane.YES_OPTION;
+            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == JOptionPane.YES_OPTION;
     }
 
     /**
@@ -409,8 +397,5 @@ final class EditorPrompts
         if (name == null) return;
 
         editor.session.setLinkName(tile, name);
-
-        // The running layout carries link names too.
-        editor.setupChanged();
     }
 }
