@@ -731,11 +731,11 @@ public class testLocIconCrop
     /**
      * While the Central Station holds a picture back, the windows stay in use beside the busy sign (the stop keys:
      * `testTheKeyMapReachesTheWholeWindow.testAStopKeyWorksBesideABusySign`).  Its Cancel takes the sign down at once,
-     * and closing Locomotive Settings gives the picture up too: nothing opens or is said when it comes after all, and a
-     * canceled one is not kept (OB-812).
+     * and closing Locomotive Settings, or its going on to another locomotive, gives the picture up too: nothing opens or
+     * is said when it comes after all, and a canceled one is not kept (OB-812).
      *
      * MUTATION: run the fetch through `BusyDialog.run` again; drop `runBeside`'s `windowClosed`; offer no
-     * cancel in `cropTheCentralStationPicture`, or drop its `isCancelled` test.
+     * cancel in `cropTheCentralStationPicture`, or drop its `isCancelled` or its `shown` test.
      */
     @Test
     public void testFetchingAPictureHoldsNoWindowAndCanBeCanceled() throws Exception
@@ -760,7 +760,9 @@ public class testLocIconCrop
 
                 try
                 {
-                    assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "the settings window did not open");
+                    // On another locomotive, as its own watch would fetch the picture too
+                    assertTrue(SettingsWindow.open(ui, aLocomotive(model, 73, "OB-812 no picture"),
+                        LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "the settings window did not open");
 
                     final LocomotiveSettingsWindow window = SettingsWindow.awaited();
                     final Runnable press = () -> ui.locIconActions().recropLocIcon(loc, window);
@@ -785,10 +787,21 @@ public class testLocIconCrop
                     assertNull(Questions.titled(crop), "a canceled picture was opened or reported all the same");
                     assertFalse(kept.exists(), "a canceled picture was kept");
 
-                    // CLOSING THE WINDOW THAT ASKED
+                    // THE WINDOW GOES ON TO ANOTHER LOCOMOTIVE
                     SwingUtilities.invokeLater(press);
                     assertTrue(Settle.until(() -> asked.get() == 2, 10000), "a press after a Cancel fetched nothing");
-                    assertNotNull(await(() -> busySign(), 10000), "no busy sign for the second fetch");
+                    assertTrue(SettingsWindow.open(ui, aLocomotive(model, 74, "OB-812 another"),
+                        LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "the settings window did not open again");
+                    assertSame(SettingsWindow.awaited(), window, "precondition: a second settings window");
+                    letGo.release();
+                    assertTrue(Components.waitFor(() -> busySign() == null, 20000), "the picture never came");
+                    Components.settle();
+                    assertNull(Questions.titled(crop), "the crop window opened over another locomotive's settings");
+
+                    // CLOSING THE WINDOW THAT ASKED
+                    SwingUtilities.invokeLater(press);
+                    assertTrue(Settle.until(() -> asked.get() == 3, 10000), "a press after a picture given up fetched nothing");
+                    assertNotNull(await(() -> busySign(), 10000), "no busy sign for the third fetch");
                     SettingsWindow.closeIfOpen();
                     assertTrue(Components.waitForThreadsNamed("BusyDialog worker", 5000), "the fetch holds the crop mark after its window"
                         + " was closed");
