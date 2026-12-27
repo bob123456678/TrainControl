@@ -10,9 +10,14 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
         - Autonomy
             - Fixed a bug where a first autonomy setup that could not be saved was lost when the layout was read again.
             - Fixed a bug where a train paused in `Locomotive Settings` was active again, and the routing rule and a cleared timetable went back, when TrainControl was not closed properly while an editor was open.
+            - Fixed a bug where a train's old length, functions and speed came back when an older autonomy setup was loaded after replacing the locomotive in a CSV import.
         - Track Diagram
             - Fixed a bug where a route square pasted in the track diagram editor kept the route's old ID when the ID was changed between the cut and the paste.
             - Fixed a bug where a piece of track that was cut could no longer be pasted when another square was deleted in between in the track diagram editor.
+            - Fixed a bug where `Create New Layout` failed when TrainControl was started from a read-only folder.
+        - Interface
+            - Fixed a bug where saved locomotives, window settings or a layout page could be missing at the next start when TrainControl was ended in the middle of a save.
+            - Fixed a bug where a name of exactly 30 characters was refused when adding a locomotive.
 * v3.1.8
     - New Features
         - Autonomy
