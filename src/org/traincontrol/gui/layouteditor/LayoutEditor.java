@@ -470,7 +470,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     private boolean settledByDiscarding;
 
     /**
-     * Follows a route's new id into the snapshots Cancel and Ctrl+Z put back (OB-577).
+     * Follows a route's new id into the snapshots Cancel and Ctrl+Z put back (OB-577), and what is held for a paste.
      * @param from the old id
      * @param to the new id
      */
@@ -482,7 +482,12 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             List<LayoutEditorUndo.Step> steps = new ArrayList<>(this.previousLayoutComponents);
             steps.addAll(this.previousLayoutComponentsRedo);
             if (undoPoint.pageAsOpened != null) steps.add(undoPoint.pageAsOpened);
-            for (LayoutEditorUndo.Step was : steps) LayoutDiagram.renumber(was.page, from, to);
+            List<LayoutDiagramComponent> squares = new ArrayList<>();
+            for (LayoutEditorUndo.Step was : steps) squares.addAll(was.page);
+            // Not the palette's own piece, whose address is no route's
+            if (this.lastX != -1) squares.add(this.lastComponent);
+            if (this.groupClipboard != null) this.groupClipboard.tiles.forEach(tile -> squares.add(tile.component));
+            LayoutDiagram.renumber(squares, from, to);
         }
         catch (Exception e)
         {
