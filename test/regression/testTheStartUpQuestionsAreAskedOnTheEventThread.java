@@ -244,8 +244,8 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
      * The question under the user's hands (FR-348): it opens in the field, where Enter is OK; Tab goes on to the link,
      * which shows it, and which a click, Enter and Space press.
      *
-     * MUTATION: in `Startup.theAddress`, `ChoiceTable.link` without its Enter; or the link's border without `hasFocus`;
-     * or the link as a fourth option.
+     * MUTATION: in `Startup.theAddress`, a link that does nothing; or its border without `hasFocus`; or a fourth option;
+     * or no `requestFocusInWindow`; or in `ChoiceTable.link`, Enter bound to "none".
      */
     @Test(timeOut = 120000)
     public void testTheLinkUnderTheAddressWorksByMouseAndKeys() throws Exception

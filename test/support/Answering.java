@@ -487,11 +487,16 @@ public final class Answering implements AutoCloseable
     /** The button an answer presses; one in the message, such as a link, only by its text. */
     private static AbstractButton pressed(JOptionPane pane, Answer answer)
     {
-        AbstractButton named = answer == null || answer.button == null ? null
-            : Components.withText(pane, answer.button);
-        if (named != null) return named;
+        List<JButton> buttons = buttonsOf(pane);
 
-        return pressed(buttonsOf(pane), answer, textOf(pane.getMessage()));
+        if (answer != null && answer.button != null && buttons.stream().noneMatch(b -> answer.button.equals(b.getText())))
+        {
+            AbstractButton inTheMessage = Components.withText(pane, answer.button);
+
+            if (inTheMessage != null) return inTheMessage;
+        }
+
+        return pressed(buttons, answer, textOf(pane.getMessage()));
     }
 
     private static AbstractButton pressed(List<JButton> buttons, Answer answer, String question)
