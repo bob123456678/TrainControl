@@ -290,7 +290,7 @@ public class testTheSessionsEndSavesWhatAClosingDoes
 
             assertNotNull(wrote.get(), "precondition: the import did not say what it did: " + answering.asked());
             assertTrue(Collections.disjoint(wrote.get(), names(PLACES, SETUP)), "the session's end wrote " + wrote.get());
-            assertFalse(ui().getAutonomyViewerPanel().isImporting(), "an import still under way after its load");
+            assertFalse(ui().autonomyLifecycle().run().isImporting(), "an import still under way after its load");
         }
     }
 

@@ -75,14 +75,6 @@ public class AutonomyConfigurationsPanel
 
     private final AutonomySession initialSession;
 
-    private volatile boolean importing;
-
-    /** Whether an import is between its first change and its load; a fold would undo it at the session's end (OB-843). */
-    public boolean isImporting()
-    {
-        return importing;
-    }
-
     /** The main window; its frame is the parent of every dialog raised here. */
     private final Main ui;
 
@@ -635,7 +627,7 @@ public class AutonomyConfigurationsPanel
             if (replace != 0) return;
         }
 
-        importing = true;
+        ui.autonomyLifecycle().run().importing = true;
 
         try
         {
@@ -687,7 +679,7 @@ public class AutonomyConfigurationsPanel
         }
         finally
         {
-            importing = false;
+            ui.autonomyLifecycle().run().importing = false;
         }
     }
 
