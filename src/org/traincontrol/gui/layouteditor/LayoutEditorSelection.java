@@ -727,6 +727,8 @@ final class LayoutEditorSelection
             {
                 if (!this.editor.pauseRepaint) this.editor.snapshotLayout();
 
+                // Once pasted it is a copy, and let go of as one
+                boolean waits = !emptyCutOrigins().isEmpty();
                 this.editor.layout.addComponent(null, this.editor.getX(label), this.editor.getY(label));
 
                 // What autonomy had written about the square goes with it, and so does any caption elsewhere naming it:
@@ -743,7 +745,7 @@ final class LayoutEditorSelection
 
                 // What is cut stays held for its paste (OB-829), but for a single piece that this was
                 LayoutEditor.HeldGroup held = this.editor.groupClipboard;
-                if (held != null ? !held.cut : this.editor.toolFlag != LayoutEditor.tool.MOVE
+                if (held != null ? !waits : this.editor.toolFlag != LayoutEditor.tool.MOVE
                     || this.editor.layout.getComponent(this.editor.lastX, this.editor.lastY) == null) this.editor.resetClipboard();
             }
             catch (IOException ex)
