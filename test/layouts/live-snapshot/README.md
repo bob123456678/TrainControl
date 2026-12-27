@@ -201,3 +201,4 @@ not fix it. Name the square.
 - `ui.testTheDiagramMenuOpensAtOnce`
 - `ui.testAHeldFileKeepsThePagesSettings`
 - `ui.testTheSessionsEndSavesWhatAClosingDoes`
+- `ui.testTheDiagramDoesItsWorkOnce`

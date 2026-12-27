@@ -19,6 +19,7 @@ Three things are printed as information and do not fail:
   When both files say "planner budget: route work", the moves are compared like every other file and a difference fails.
 """
 import difflib
+import itertools
 import json
 import os
 import re
@@ -86,7 +87,8 @@ def main():
                 plans_apart.append("%s: older %s; this build %s" % (rel, plan_sizes(a[rel]), plan_sizes(b[rel])))
             continue
         if rel.endswith("/" + WORDING) and rel in a and rel in b:
-            apart = [(x, y) for x, y in zip(read(a[rel]).splitlines(), read(b[rel]).splitlines()) if x != y]
+            apart = [(x, y) for x, y in itertools.zip_longest(read(a[rel]).splitlines(), read(b[rel]).splitlines(),
+                                                              fillvalue=b"") if x != y]
             if apart:
                 worded.append((rel, len(apart), apart[0]))
             continue
