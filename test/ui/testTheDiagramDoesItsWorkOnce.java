@@ -16,14 +16,18 @@ import static org.testng.Assert.*;
 import org.testng.SkipException;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
 import support.LogTap;
+import support.MainWindow;
 import support.Railway;
 import support.Reflect;
 import support.Rendered;
@@ -97,6 +101,72 @@ public class testTheDiagramDoesItsWorkOnce extends WindowPerClaimTest
         Map<?, ?> captions = (Map<?, ?>) Reflect.get(LayoutGrid.class, grid, "captionsAsBuilt");
 
         return (int) captions.values().stream().filter(java.util.Objects::nonNull).count();
+    }
+
+    /**
+     * Closing every page window redraws the devices' squares once, after the last one has gone (OB-822); one window
+     * closed on its own does so as before.
+     *
+     * MUTATION: in `TrainControlUI.forgetClosedWindows`, leave out the test of `closingPageWindows`; or in
+     * `closePageWindows`, the call after the last.
+     */
+    @Test(timeOut = 120000)
+    public void testSeveralPageWindowsCloseWithOneRedraw() throws Exception
+    {
+        final AtomicInteger redraws = new AtomicInteger();
+
+        for (LayoutDiagramComponent each : model.getLayout(PAGE).getAll())
+        {
+            if (each.getFeedback() == null) continue;
+
+            each.getFeedback().addTile(new DeviceTile()
+            {
+                @Override
+                public void updateImage(boolean highlight)
+                {
+                    redraws.incrementAndGet();
+                }
+
+                @Override
+                public boolean isParentVisible()
+                {
+                    return true;
+                }
+
+                @Override
+                public boolean replaces(DeviceTile older)
+                {
+                    return false;
+                }
+            });
+
+            break;
+        }
+
+        final List<LayoutPopupWindow> open = MainWindow.part(ui, "popups");
+
+        Components.run(() ->
+        {
+            for (int size : new int[] {30, 60, 30, 30}) Reflect.call(TrainControlUI.class, ui, "showLayoutPopup", PAGE, size);
+        });
+        assertTrue(Components.waitFor(() -> open.size() == 4, PATIENCE_MS), "precondition: open windows: " + open.size());
+        Components.settle();
+
+        final int[] after = new int[2];
+
+        Components.run(() ->
+        {
+            redraws.set(0);
+            open.get(0).dispose();
+            after[0] = redraws.getAndSet(0);
+
+            Reflect.call(TrainControlUI.class, ui, "closeThePageWindows", false);
+            after[1] = redraws.get();
+        });
+
+        assertEquals(after[0], 1, "redraws of a sensor's squares as one page window closed");
+        assertEquals(after[1], 1, "redraws of a sensor's squares as the other three closed together");
+        assertTrue(open.isEmpty(), "closed page windows are still held: " + open.size());
     }
 
     /**

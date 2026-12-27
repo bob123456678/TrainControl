@@ -2193,16 +2193,37 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Closes the page windows whose page the layout no longer has (OB-466). */
     private void closePopupsWhosePagesAreGone()
     {
-        for (LayoutPopupWindow popup : this.popups)
+        closePageWindows(popup -> popup.isVisible() && popup.showsAPageThatIsGone());
+    }
+
+    /** Whether several page windows are being closed, which redraws every device's squares once, after the last. */
+    private boolean closingPageWindows;
+
+    private void closePageWindows(java.util.function.Predicate<LayoutPopupWindow> which)
+    {
+        final List<LayoutPopupWindow> closing = new ArrayList<>(this.popups);
+
+        closing.removeIf(which.negate());
+
+        if (closing.isEmpty()) return;
+
+        this.closingPageWindows = true;
+
+        try
         {
-            if (popup.isVisible() && popup.showsAPageThatIsGone()) popup.dispose();
+            closing.forEach(LayoutPopupWindow::dispose);
+        }
+        finally
+        {
+            this.closingPageWindows = false;
+            forgetClosedWindows();
         }
     }
 
     /** Closes every page window; `forget` also forgets those remembered for the next start, at a switch (OB-466). */
     private void closeThePageWindows(boolean forget)
     {
-        for (LayoutPopupWindow popup : this.popups) popup.dispose();
+        closePageWindows(popup -> true);
 
         if (forget) for (Integer size : layoutSizes.values()) getPrefs().remove(LAYOUT_TITLES_PREF + "_" + size);
     }
@@ -2226,6 +2247,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     @Override
     public void forgetClosedWindows()
     {
+        if (this.closingPageWindows) return;
+
         this.popups.removeIf(popup -> !popup.isDisplayable());
         this.model.updateDiagramTiles();
         this.diagramTileRegistry.forgetClosedWindows();
