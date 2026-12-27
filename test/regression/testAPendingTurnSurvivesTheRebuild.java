@@ -300,7 +300,7 @@ public class testAPendingTurnSurvivesTheRebuild
     {
         for (TileKey square : session.getGraph().getTiles().keySet())
         {
-            TileKey station = on.test(square) ? ui.stationCaptions().autonomyCaptionAt(square) : null;
+            TileKey station = on.test(square) ? ui.stationCaptions().autonomyCaptions().apply(square) : null;
 
             if (station != null && session.getStore().getPointName(station) != null) return station;
         }
@@ -1264,7 +1264,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
         for (TileKey square : session.getGraph().getTiles().keySet())
         {
-            if (!page.equals(square.getPage()) || ui.stationCaptions().autonomyCaptionAt(square) != null) continue;
+            if (!page.equals(square.getPage()) || ui.stationCaptions().autonomyCaptions().apply(square) != null) continue;
 
             Map<RouteId, ?> roads = session.getGraph().getRoutes(square);
 

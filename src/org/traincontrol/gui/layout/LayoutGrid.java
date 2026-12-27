@@ -645,6 +645,9 @@ public class LayoutGrid
             master instanceof DiagramEditing && ((DiagramEditing) master).isAutonomyMode(),
             ui != null && ui.isPageExcludedFromAutonomy(layout.getName()));
 
+        final java.util.function.UnaryOperator<org.traincontrol.automationui.TileGraph.TileKey> captions =
+            hidesCaptions || ui == null ? square -> null : ui.autonomyCaptions();
+
         boolean autonomyEditor = master instanceof DiagramEditing
             && ((DiagramEditing) master).isAutonomyMode();
 
@@ -788,8 +791,7 @@ public class LayoutGrid
                     new org.traincontrol.automationui.TileGraph.TileKey(
                         layout.getName(), x + offsetX, y + offsetY);
 
-                final org.traincontrol.automationui.TileGraph.TileKey captioned =
-                    hidesCaptions ? null : (ui == null ? null : ui.autonomyCaptionAt(square));
+                final org.traincontrol.automationui.TileGraph.TileKey captioned = captions.apply(square);
 
                 captionsAsBuilt.put(square, captioned);
 
@@ -1365,10 +1367,13 @@ public class LayoutGrid
             builtMaster instanceof DiagramEditing && ((DiagramEditing) builtMaster).isAutonomyMode(),
             window.isPageExcludedFromAutonomy(builtPage));
 
+        final java.util.function.UnaryOperator<org.traincontrol.automationui.TileGraph.TileKey> captions =
+            hides ? square -> null : window.autonomyCaptions();
+
         for (java.util.Map.Entry<org.traincontrol.automationui.TileGraph.TileKey,
             org.traincontrol.automationui.TileGraph.TileKey> cell : captionsAsBuilt.entrySet())
         {
-            org.traincontrol.automationui.TileGraph.TileKey now = hides ? null : window.autonomyCaptionAt(cell.getKey());
+            org.traincontrol.automationui.TileGraph.TileKey now = captions.apply(cell.getKey());
 
             if (!java.util.Objects.equals(now, cell.getValue())) return false;
 

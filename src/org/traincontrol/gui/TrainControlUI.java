@@ -2895,9 +2895,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.stationCaptions;
     }
 
-    public TileGraph.TileKey autonomyCaptionAt(TileGraph.TileKey where)
+    public java.util.function.UnaryOperator<TileGraph.TileKey> autonomyCaptions()
     {
-        return this.stationCaptions.autonomyCaptionAt(where);
+        return this.stationCaptions.autonomyCaptions();
     }
 
     public String autonomyStationNameAt(TileGraph.TileKey station)

@@ -52,7 +52,7 @@ public interface DiagramHost extends org.traincontrol.gui.util.FeatureMain
     boolean diagramClickTaken(LayoutLabel label, int clickCount);
     void hoveredTile(String page, int x, int y);
     TileGraph.TileKey autonomyStationAt(String onPage, int x, int y);
-    TileGraph.TileKey autonomyCaptionAt(TileGraph.TileKey where);
+    java.util.function.UnaryOperator<TileGraph.TileKey> autonomyCaptions();
     String autonomyStationNameAt(TileGraph.TileKey station);
     Point getAutonomyPointForTile(TileGraph.TileKey station);
     String autonomyHomeAt(TileGraph.TileKey station);
