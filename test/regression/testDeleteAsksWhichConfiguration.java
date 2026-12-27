@@ -167,8 +167,8 @@ public class testDeleteAsksWhichConfiguration
      * A load that fails after the parse but before the window has done the rest (the Auto tabs, the monitor) leaves the
      * window's record on the configuration the railway runs (OB-510): exit captures the trains into that one.
      *
-     * MUTATION: in `TrainControlUI.autonomyLoadedFromDiagram`, set `activeDiagramConfiguration` after
-     * `refreshAutonomyFindings` again, and the record stays on the configuration left.
+     * MUTATION: in `AutonomyConfigurationsPanel.loadPrepared`, set the active configuration after
+     * `autonomyLoadedFromDiagram`, and the record stays on the configuration left.
      */
     @Test
     public void testALoadFailingBeforeTheTabsLeavesTheWindowsRecordOnIt() throws Exception

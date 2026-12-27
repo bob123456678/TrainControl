@@ -408,6 +408,10 @@ public class AutonomyConfigurationsPanel
         {
             ui.getModel().parseAuto(session().buildConfiguration());
 
+            // Whose state this railway's is from now on, for the folds: before the save, whose message may stand while
+            // Windows ends the session (OB-843), and whatever below throws (OB-510)
+            ui.autonomyLifecycle().run().setActiveConfiguration(name);
+
             // The program's writes are built now, and a save the fold was refused with is too
             session().programsWritesBuilt();
             if (folding && ui.isSetupNewerThanTheRunningLayout()) ui.setupNewerThanTheRailway(false);

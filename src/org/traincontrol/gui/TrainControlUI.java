@@ -2447,10 +2447,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     public void autonomyLoadedFromDiagram(String name, boolean resumed)
     {
-        // Which configuration the running railway's state belongs to, for exit and the findings; first, as the railway
-        // already runs it whatever below throws (OB-510).
-        autonomyLifecycle.run().setActiveConfiguration(name);
-
         this.routeListPanel.refreshRouteList();
 
         // Interactive loads only: the stop is for choosing a different railway, not for an edit to the running setup,

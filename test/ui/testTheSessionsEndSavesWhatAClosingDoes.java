@@ -29,6 +29,9 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.AutonomyCompanionStore;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.app.BackupAction;
@@ -215,6 +218,97 @@ public class testTheSessionsEndSavesWhatAClosingDoes
             railway.stopEveryTrainWhereItIs();
             Settle.idle(railway, 30000);
         }
+    }
+
+    /**
+     * Another configuration chosen while a program holds the setup file: ended under the message that says so, each
+     * configuration's file keeps its own trains.
+     *
+     * MUTATION: in `AutonomyConfigurationsPanel.loadPrepared`, set the active configuration after the save, and Main's
+     * file has Other's trains.
+     */
+    @Test
+    public void testUnderALoadsMessageEachConfigurationKeepsItsTrains() throws Exception
+    {
+        if (!System.getProperty("os.name", "").startsWith("Windows")) throw new SkipException("only Windows holds a file");
+
+        final AutonomySession session = ui().getAutonomySession();
+
+        Components.run(() ->
+        {
+            ui().captureRunningLayout();
+            session.getStore().configurationFiles().createConfiguration("Other", "Main");
+            session.save();
+        });
+
+        final Map<String, String> inOther = trains();
+
+        StandingTrain.aTrainAwayFromHome(ui());
+
+        final Map<String, String> inMain = trains();
+
+        try (RandomAccessFile holding = new RandomAccessFile(at(SETUP), "r"))
+        {
+            SwingUtilities.invokeLater(() -> ui().getAutonomyViewerPanel().load("Other", true));
+
+            final JOptionPane said = Questions.awaitPane(null, 30000);
+
+            assertTrue(said != null && String.valueOf(said.getMessage()).contains(SETUP), "precondition: no message about "
+                + SETUP + ": " + (said == null ? null : said.getMessage()));
+        }
+
+        hook.run();
+
+        assertEquals(trainsOnDisk(PLACES), inMain, "the trains' places in Main's file");
+        assertEquals(trainsOnDisk("configuration-Other.json"), inOther, "the trains' places in Other's file");
+    }
+
+    /**
+     * While the pages are read again after an edit, the railway is the one from before it: the setup is left as it is.
+     *
+     * MUTATION: in `saveAsTheSessionEnds`, leave out the question about `refreshesUnderWay`.
+     */
+    @Test
+    public void testTheSetupIsLeftWhileTheDiagramIsReadAgain() throws Exception
+    {
+        final Map<String, String> before = files();
+
+        changeEverything();
+        Components.run(() -> ui().countRefresh(1));
+
+        try
+        {
+            assertEquals(theSessionEnds(), Collections.emptyList(), "asked at the session's end");
+            assertEquals(changed(before, files()), names(DATABASE, WINDOW), "the files the session's end wrote");
+        }
+        finally
+        {
+            Components.run(() -> ui().countRefresh(-1));
+        }
+    }
+
+    /**
+     * A program's priority not saved yet, with a page of the setup not loaded: saved and built, and what that load would
+     * show as a message goes to the log.
+     *
+     * MUTATION: in `saveAsTheSessionEnds`, leave out `setSavingOnTheWayOut(true)`, and it is shown.
+     */
+    @Test
+    public void testAProgramsUnsavedWriteIsSavedWithoutAMessage() throws Exception
+    {
+        final AutonomySetup.Station station = model().getAutonomySetup().station("BottomMainC");
+        final int raised = station.getPriority() + 6;
+        @SuppressWarnings("unchecked")
+        final Map<String, String> pages = (Map<String, String>) Reflect.get(AutonomyCompanionStore.class,
+            ui().getAutonomySession().getStore(), "pageNamesWhenWritten");
+
+        pages.put("OB843", "OB843 page not loaded");
+        station.setPriority(raised);
+        LogTap.listen();
+
+        assertEquals(theSessionEnds(), Collections.emptyList(), "shown at the session's end");
+        assertTrue(LogTap.logged().contains("OB843 page not loaded"), "the log does not name the page: " + LogTap.logged());
+        assertTrue(DiskState.text(at(PLACES)).replace(" ", "").contains("\"priority\":" + raised), "the priority is not saved");
     }
 
     @DataProvider
@@ -432,7 +526,12 @@ public class testTheSessionsEndSavesWhatAClosingDoes
 
     private Map<String, String> trainsOnDisk() throws Exception
     {
-        final JSONObject points = DiskState.json(at(PLACES)).getJSONObject("points");
+        return trainsOnDisk(PLACES);
+    }
+
+    private Map<String, String> trainsOnDisk(String file) throws Exception
+    {
+        final JSONObject points = DiskState.json(at(file)).getJSONObject("points");
         final Map<String, String> trains = new TreeMap<>();
 
         for (String square : points.keySet())
