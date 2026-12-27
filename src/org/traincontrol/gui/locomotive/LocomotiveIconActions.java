@@ -731,6 +731,8 @@ public final class LocomotiveIconActions
     {
         final String url = l.getImageURL();
         final File[] kept = {null};
+        final Locomotive shown = parent instanceof LocomotiveSettingsWindow
+            ? ((LocomotiveSettingsWindow) parent).getLocomotive() : null;
 
         if (fetchingAPicture) return;
         fetchingAPicture = true;
@@ -744,6 +746,9 @@ public final class LocomotiveIconActions
                 fetchingAPicture = false;
 
                 if (picture.isCancelled()) return;
+
+                // Locomotive Settings has gone on to another locomotive, or closed
+                if (shown != null && ((LocomotiveSettingsWindow) parent).getLocomotive() != shown) return;
 
                 if (kept[0] == null)
                 {
