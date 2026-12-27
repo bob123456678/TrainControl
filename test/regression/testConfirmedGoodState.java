@@ -14,7 +14,6 @@ import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
 
 /**
  * A state Adam has CONFIRMED is right, and everything that should still follow from it.
@@ -146,12 +145,7 @@ public class testConfirmedGoodState
             copy(new File(from, "config"), new File(LAYOUT, "config"));
         }
 
-        String path = "file:///" + LAYOUT.getAbsolutePath().replace(File.separatorChar, '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
+        List<LayoutDiagram> pages = support.LayoutSandbox.pagesIn(model, LAYOUT);
 
         return support.LayoutSandbox.sessionOn(LAYOUT, pages);
     }

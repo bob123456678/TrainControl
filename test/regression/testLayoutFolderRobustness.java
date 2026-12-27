@@ -103,12 +103,7 @@ public class testLayoutFolderRobustness
 
             model.stop();
 
-            String path = "file:///" + folder.getAbsolutePath().replace('\\', '/') + "/";
-
-            CS2File parser = new CS2File(path, model);
-            parser.setLayoutDataLoc(path);
-
-            List<LayoutDiagram> loaded = support.LayoutSandbox.wired(model, parser);
+            List<LayoutDiagram> loaded = support.LayoutSandbox.pagesIn(model, folder);
 
             assertNotNull(loaded, "a missing page took the whole layout down");
 

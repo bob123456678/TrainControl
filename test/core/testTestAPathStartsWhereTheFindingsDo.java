@@ -342,13 +342,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
 
             model = support.TestStation.simulated();
 
-            String path = "file:///"
-                + sandbox.getFolder().getAbsolutePath().replace(java.io.File.separatorChar, '/') + "/";
-
-            org.traincontrol.marklin.file.CS2File parser = new org.traincontrol.marklin.file.CS2File(path, model);
-            parser.setLayoutDataLoc(path);
-
-            session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wired(model, parser));
+            session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.pagesIn(model, sandbox.getFolder()));
 
             java.util.Map<String, TileKey> squareOf = session.builder(null).tilesByName();
             org.traincontrol.automationui.BuiltReach reach = org.traincontrol.automationui.BuiltReach.of(

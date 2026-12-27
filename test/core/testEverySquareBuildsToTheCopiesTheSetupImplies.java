@@ -1,6 +1,5 @@
 package core;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -21,7 +20,6 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
 
 /**
  * How many Points each of Adam's squares becomes: the guard the two-copies decision rests on
@@ -74,16 +72,10 @@ public class testEverySquareBuildsToTheCopiesTheSetupImplies
 
         model = support.TestStation.simulated();
 
-        String path = "file:///"
-            + sandbox.getFolder().getAbsolutePath().replace(File.separatorChar, '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
         // WIRED, not merely parsed: `LayoutSandbox.wired` runs the application's `wireComponents` loop, which puts an
         // Accessory behind each switch.  A bare `parseLayout` leaves them null, TileGraph refuses to trace through, the
         // reduction falls from 128 edges to 18 and the census reports one split square.
-        List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
+        List<LayoutDiagram> pages = support.LayoutSandbox.pagesIn(model, sandbox.getFolder());
 
         session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 

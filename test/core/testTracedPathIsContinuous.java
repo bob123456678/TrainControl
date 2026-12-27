@@ -12,7 +12,6 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
 
 /**
  * A route drawn on the diagram is one line, with nothing missing out of the middle of it.  The gaps were seen in the
@@ -39,12 +38,7 @@ public class testTracedPathIsContinuous
 
         assertTrue(folder.isDirectory(), "sample layout not found at " + folder.getAbsolutePath());
 
-        String path = "file:///" + folder.getAbsolutePath().replace(File.separatorChar, '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
+        List<LayoutDiagram> pages = support.LayoutSandbox.pagesIn(model, folder);
 
         session = support.LayoutSandbox.sessionOn(folder, pages);
 

@@ -1,6 +1,5 @@
 package core;
 
-import java.io.File;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -15,7 +14,6 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
 
 /**
  * What TrainControl treats as a parking berth, now that it is two facts rather than a flag (FR-060): `autoDestination`
@@ -53,13 +51,7 @@ public class testWhatCountsAsAParkingSquare
 
         model = support.TestStation.simulated();
 
-        String path = "file:///"
-            + sandbox.getFolder().getAbsolutePath().replace(File.separatorChar, '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
+        List<LayoutDiagram> pages = support.LayoutSandbox.pagesIn(model, sandbox.getFolder());
 
         session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 

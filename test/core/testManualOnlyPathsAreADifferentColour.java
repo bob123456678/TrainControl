@@ -22,7 +22,6 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.AutonomyPanel;
@@ -80,12 +79,7 @@ public class testManualOnlyPathsAreADifferentColour
 
         assertTrue(folder.isDirectory(), "sample layout not found at " + folder.getAbsolutePath());
 
-        String path = "file:///" + folder.getAbsolutePath().replace(File.separatorChar, '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        List<LayoutDiagram> pages = LayoutSandbox.wired(model, parser);
+        List<LayoutDiagram> pages = LayoutSandbox.pagesIn(model, folder);
 
         session = LayoutSandbox.sessionOn(folder, pages);
 

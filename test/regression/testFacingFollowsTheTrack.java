@@ -14,7 +14,6 @@ import org.traincontrol.automationui.TilePorts.Route;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
 
 /**
  * Which way a train can be pointing is a fact about the TRACK it is standing on (MT-125): the rule is "the other end
@@ -41,12 +40,7 @@ public class testFacingFollowsTheTrack
 
         assertTrue(folder.isDirectory(), "sample layout not found at " + folder.getAbsolutePath());
 
-        String path = "file:///" + folder.getAbsolutePath().replace(File.separatorChar, '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
+        List<LayoutDiagram> pages = support.LayoutSandbox.pagesIn(model, folder);
 
         // A throwaway copy, not the tracked fixture itself: `session.open` runs `migrateStationLabels`, which saves the
         // moment a `Point:` label turns up in a page, and `test/test_layout` is shared with every other class.

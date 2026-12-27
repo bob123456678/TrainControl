@@ -1,6 +1,5 @@
 package regression;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import static org.testng.Assert.*;
@@ -14,7 +13,6 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
-import org.traincontrol.marklin.file.CS2File;
 
 /**
  * Why the mid-journey turn is not narrowed by geometry: the measurement that stopped it.
@@ -53,13 +51,7 @@ public class testTheTurnRuleDoesNotChangeTheRealRailway
         model = support.TestStation.simulated();
         model.stop();
 
-        String path = "file:///"
-            + sandbox.getFolder().getAbsolutePath().replace(File.separatorChar, '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
+        List<LayoutDiagram> pages = support.LayoutSandbox.pagesIn(model, sandbox.getFolder());
 
         session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
