@@ -4843,6 +4843,65 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Show window - this is now called externally once this call returns        
     }
     
+    /** The size of all but the title bar and its menus where it does not scroll (OB-801). */
+    private Dimension wholeContent;
+
+    /**
+     * Puts the content, all but the title bar and its menus, behind scroll bars on a screen too small for the window,
+     * and takes them away on one that holds it (OB-801).  The bars take no focus and no key: the arrows drive trains.
+     */
+    private void fitTheScreen()
+    {
+        if (!isShowing() || (getExtendedState() & ICONIFIED) != 0) return;
+
+        final Container shown = getContentPane();
+        if (wholeContent == null) wholeContent = shown.getSize();
+
+        final Rectangle screen = usableScreen();
+        final int width = getWidth() - shown.getWidth() + wholeContent.width;
+        final int height = getHeight() - shown.getHeight() + wholeContent.height;
+        // The frame's borders may lie off the screen: Windows shows nothing there
+        final boolean wide = width - getInsets().left - getInsets().right > screen.width;
+        final boolean high = height - getInsets().bottom > screen.height;
+        final boolean scrolls = shown instanceof JScrollPane;
+
+        // Each bar takes its width from the other direction
+        final int bar = UIManager.getInt("ScrollBar.width");
+        final Dimension size = !wide && !high ? new Dimension(width, height)
+            : new Dimension(Math.min(width + (high ? bar : 0), screen.width),
+                Math.min(height + (wide ? bar : 0), screen.height));
+        if (size.equals(getSize())) return;
+
+        final Component focused = getFocusOwner();
+
+        if (scrolls && !wide && !high) setContentPane((Container) ((JScrollPane) shown).getViewport().getView());
+        else if (!scrolls && (wide || high)) setContentPane(scrolling(shown));
+
+        setMinimumSize(size);
+        setPreferredSize(size);
+        setSize(size);
+        keepOnTheScreen();
+        validate();
+        if (focused != null) focused.requestFocusInWindow();
+    }
+
+    private JScrollPane scrolling(Container content)
+    {
+        content.setPreferredSize(wholeContent);
+
+        final JScrollPane scrolling = new JScrollPane(content);
+        scrolling.setBorder(null);
+        scrolling.setInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, null);
+
+        for (JScrollBar bar : new JScrollBar[] {scrolling.getVerticalScrollBar(), scrolling.getHorizontalScrollBar()})
+        {
+            bar.setFocusable(false);
+            bar.setUnitIncrement(20);
+        }
+
+        return scrolling;
+    }
+
     /** Nowhere remembered, as on a first run, the window opens in the middle of the screen, not its corner. */
     @Override
     protected void loadWindowBounds()
@@ -4881,6 +4940,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Dynamically set this to prevent bug where the UI shrinks after computer sleeps
         setMinimumSize(new Dimension(this.getSize().width, this.getSize().height));
         setPreferredSize(new Dimension(this.getSize().width, this.getSize().height));
+        fitTheScreen();
         
         // What start-up did, not the preference as later changed: the picture's tools read it (powerIsOn)
         poweredOnAtStartUp = this.powerOnStartup.isSelected();
@@ -4914,6 +4974,18 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         letTheWholeWindowDriveTrains();
 
         saveIfTheSessionEnds(true);
+
+        // Asked again once a move has rested, as it may have ended on another screen
+        final javax.swing.Timer rested = new javax.swing.Timer(500, moved -> fitTheScreen());
+        rested.setRepeats(false);
+        addComponentListener(new java.awt.event.ComponentAdapter()
+        {
+            @Override
+            public void componentMoved(java.awt.event.ComponentEvent e)
+            {
+                rested.restart();
+            }
+        });
     }
 
     /** What saves if Windows ends the session, a shutdown hook, or null: a simulation's window, a closed one, a restore. */
