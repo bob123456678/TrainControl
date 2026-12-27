@@ -147,13 +147,10 @@ public class testTheAutoTabKeepsItsCards extends WindowPerClaimTest
     public void testHiddenCardsAreDrawnAsTheirTabOpens() throws Exception
     {
         final javax.swing.JTabbedPane tabs = MainWindow.keyboard(ui);
-        final javax.swing.JTabbedPane inner = MainWindow.part(ui, "locCommandPanels");
-        final java.awt.Component auto = MainWindow.part(ui, "autoPanel"), commands = MainWindow.part(ui, "locCommandTab");
         final AtomicInteger drawn = new AtomicInteger();
 
         Components.run(() ->
         {
-            inner.setSelectedComponent(commands);
             tabs.setSelectedIndex(0);
 
             for (AutonomyLocomotiveStatus card : cards())
@@ -182,7 +179,7 @@ public class testTheAutoTabKeepsItsCards extends WindowPerClaimTest
             // In the event that opens the tab, as the paint comes after it
             Components.run(() ->
             {
-                tabs.setSelectedComponent(auto);
+                MainWindow.showTheCards(ui);
                 assertEquals(drawn.getAndSet(0), 2, "cards drawn as the tab opened");
                 assertNotEquals(look(card(beta)), was, "precondition: the card would not have changed");
 
@@ -205,7 +202,7 @@ public class testTheAutoTabKeepsItsCards extends WindowPerClaimTest
             autonomyRuns(false);
         }
 
-        Components.run(() -> tabs.setSelectedComponent(auto));
+        MainWindow.showTheCards(ui);
         Settle.theCards(ui);
         assertEveryCardIsAsNew();
     }

@@ -1743,11 +1743,8 @@ public class testLeavingWithUnsavedWork extends EditedPages
             else changeTheSquares(editor, way.split(", ")[1]);
 
             final Set<String> before = discarded ? opened : setupAndTrains();
-            final List<File> files = Arrays.asList(new File(sandbox.getFolder(), "config/autonomy").listFiles(
-                file -> file.getName().equals("setup.json") || file.getName().startsWith("configuration-")));
+            final List<File> files = datedSetupFiles();
             final boolean[] written = {true};
-
-            for (File file : files) assertTrue(file.setLastModified(1000000), "precondition: " + file + " would not be dated");
 
             try (Answering answering = answering(way.split(", ")[0]))
             {

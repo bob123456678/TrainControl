@@ -49,6 +49,12 @@ public class testTheHomeLabelIsDrawnOnce extends FrozenWindowTest
     /** Captioned on its own square AND on a neighbor - the defect */
     private static TileKey doubled;
 
+    /** The station whose caption is drawn on this square, or null. */
+    private static TileKey captionAt(TileKey square)
+    {
+        return ui.stationCaptions().autonomyCaptions().apply(square);
+    }
+
     /** The neighbor that names `doubled` */
     private static TileKey doubledOffset;
 
@@ -235,11 +241,11 @@ public class testTheHomeLabelIsDrawnOnce extends FrozenWindowTest
     {
         assertBuilt();
 
-        assertEquals(ui.stationCaptions().autonomyCaptions().apply(doubledOffset), doubled,
+        assertEquals(captionAt(doubledOffset), doubled,
             "the offset label stopped naming its station, so the caption moved onto the track "
             + "instead of staying where it was put");
 
-        assertNull(ui.stationCaptions().autonomyCaptions().apply(doubled),
+        assertNull(captionAt(doubled),
             "the station's own square is still drawing a caption of its own while another square is "
             + "already naming it");
     }
@@ -256,7 +262,7 @@ public class testTheHomeLabelIsDrawnOnce extends FrozenWindowTest
         assertEquals(session.captions().captionsFor(selfOnly).size(), 1,
             "precondition: " + selfOnly + " is captioned on " + session.captions().captionsFor(selfOnly));
 
-        assertEquals(ui.stationCaptions().autonomyCaptions().apply(selfOnly), selfOnly,
+        assertEquals(captionAt(selfOnly), selfOnly,
             "a station captioned only on its own square lost its caption");
 
         assertEquals(times(caption(selfHome)), 1,
@@ -277,10 +283,10 @@ public class testTheHomeLabelIsDrawnOnce extends FrozenWindowTest
         assertEquals(session.captions().captionsFor(offsetOnly).size(), 1,
             "precondition: " + offsetOnly + " is captioned on " + session.captions().captionsFor(offsetOnly));
 
-        assertEquals(ui.stationCaptions().autonomyCaptions().apply(offsetOnlyCaption), offsetOnly,
+        assertEquals(captionAt(offsetOnlyCaption), offsetOnly,
             "the offset label stopped naming its station");
 
-        assertNull(ui.stationCaptions().autonomyCaptions().apply(offsetOnly),
+        assertNull(captionAt(offsetOnly),
             "the station's own square started drawing a caption nobody asked it for");
 
         assertEquals(times(caption(offsetHome)), 1,
@@ -308,11 +314,11 @@ public class testTheHomeLabelIsDrawnOnce extends FrozenWindowTest
             + " doubling is what Adam was looking at - and this snapshot captions it on "
             + session.captions().captionsFor(OB193) + ". Nothing below is being tested");
 
-        assertNull(ui.stationCaptions().autonomyCaptions().apply(OB193),
+        assertNull(captionAt(OB193),
             "TopMainR2 is still drawing a caption on its own square while 1 - Main:6,5 is already"
             + " naming it, so the two labels Adam reported are both there (OB-193)");
 
-        assertEquals(ui.stationCaptions().autonomyCaptions().apply(new TileKey(PAGE, 6, 5)), OB193,
+        assertEquals(captionAt(new TileKey(PAGE, 6, 5)), OB193,
             "the label beside TopMainR2 stopped naming it, so the ONE label that survives is not the"
             + " one somebody placed - and with the self-caption suppressed as well the station would"
             + " have no name at all");

@@ -421,6 +421,16 @@ public final class MainWindow
         return null;
     }
 
+    /** Shows the Auto tab's cards: in a run they are drawn only on screen. */
+    public static void showTheCards(TrainControlUI ui)
+    {
+        Components.run(() ->
+        {
+            MainWindow.<JTabbedPane>part(ui, "locCommandPanels").setSelectedComponent(part(ui, "locCommandTab"));
+            keyboard(ui).setSelectedComponent(part(ui, "autoPanel"));
+        });
+    }
+
     /** The keyboard, whose key map a key pressed on it reaches. */
     public static JTabbedPane keyboard(TrainControlUI ui)
     {
