@@ -183,6 +183,30 @@ public final class StandingTrain
         return null;
     }
 
+    /** A clear path a standing train may be sent along by hand with nothing asked: its end turns no train round. */
+    public static List<org.traincontrol.automation.Edge> aPathThatAsksNothing(TrainControlUI ui)
+    {
+        final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+        final AutonomySession session = ui.getAutonomySession();
+
+        for (org.traincontrol.automation.Point from : railway.getPoints())
+        {
+            final org.traincontrol.base.Locomotive train = from.getCurrentLocomotive();
+
+            if (train == null) continue;
+
+            for (List<org.traincontrol.automation.Edge> path : railway.getPossiblePaths(train, false))
+            {
+                org.traincontrol.automation.Point end = path.get(path.size() - 1).getEnd();
+
+                if (!end.isTerminus() && !end.isReversing() && railway.isPathClear(path, train, false)
+                    && !session.stations().isMayTurn(session.stations().tileForPointName(end.getName()))) return path;
+            }
+        }
+
+        throw new AssertionError("precondition: no train can be sent anywhere without a question");
+    }
+
     /** How many points of the railway hold this train. */
     public static int pointsHeldBy(org.traincontrol.automation.Layout railway, org.traincontrol.base.Locomotive train)
     {
