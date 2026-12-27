@@ -137,7 +137,8 @@ final class KeyboardPageDrag extends MouseAdapter implements KeyEventDispatcher
     {
         int to = placeAt(pointer);
         mark.setVisible(to != from);
-        tabs.setCursor(to == from ? null : Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+        // Each time: the pointer may be back from beside the tabs, with the arrow
+        tabs.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
         if (to == from || mark.getParent() == null) return;
 
         Rectangle tab = tabs.getBoundsAt(to - 1);
