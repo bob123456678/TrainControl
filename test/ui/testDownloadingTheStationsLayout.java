@@ -959,6 +959,58 @@ public class testDownloadingTheStationsLayout
         }
     }
 
+    /**
+     * Two pages of the station whose names come to one file here show one page in the copy: the download's notice and the
+     * log say which two (OB-826).  A backup says it in the log only and is complete, as an update stops on one that is
+     * not.  A download without such pages says only that it is complete (every other claim here).
+     *
+     * MUTATION: drop the call of `CS2File.pagesInOneFile` in LayoutFileActions or CS2File.downloadCS2Layout, or add its
+     * lines to what BackupAction could not copy.
+     */
+    @Test(timeOut = 240000)
+    public void testTwoPagesThatComeToOneFileAreSaid() throws Exception
+    {
+        final String said = I18n.f("layout.warningPagesInOneFile", "Yard/1", "Yard_1");
+        final File into = aFolder("copy");
+
+        rig.station.instead.put(INDEX, bytes(INDEX_HEAD + page(1, "Yard/1") + page(2, "Main") + page(3, "Yard_1")));
+
+        for (String name : new String[] {"Yard/1", "Yard_1"})
+        {
+            rig.station.instead.put(PAGES + name + ".cs2", StandInStation.file("test/cs3_v261/config/gleisbilder/Something.cs2"));
+        }
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            pressSync(answering, 1);
+            assertEquals(rig.model.getLayoutList(), Arrays.asList("Yard/1", "Main", "Yard_1"), "precondition: the pages");
+
+            // A backup offers the station's layout only outside a simulation
+            StationRig.simulating(rig.model, false);
+            rig.takeLog();
+
+            try
+            {
+                Components.press(MainWindow.menuItem(ui, "ui.main.toolbar.file", "ui.main.toolbar.backupData"));
+                assertTrue(answering.awaitAsked(3, 60000), "the backup did not finish: " + answering.asked());
+            }
+            finally
+            {
+                StationRig.simulating(rig.model, true);
+            }
+
+            assertTrue(answering.asked().get(2).startsWith(I18n.f("ui.infoBackupCompleteSavedTo", "")),
+                "the backup is not complete: " + answering.asked());
+            assertTrue(rig.takeLog().contains(said), "the log does not say it");
+        }
+
+        try (Answering answering = pressDownload(into, message -> Answering.pressAt(0)))
+        {
+            assertTrue(Components.waitFor(() -> answering.asked().contains(completeFor(into) + "\n\n" + said), 60000),
+                "the download does not say it: " + answering.asked());
+        }
+    }
+
     // ---------------------------------------------------------------- what the station holds
 
     private static byte[] bytes(String text)

@@ -48,12 +48,13 @@ public class testEditNote
     }
 
     /**
-     * The note written before an edit reads back until the edit ends properly, and then it is gone.
+     * The note written before an edit reads back until the edit ends properly, and then it is gone, also one that a save
+     * cut off had left beside its place (OB-811).
      *
-     * MUTATION: make `EditNote.forgetTheNote` answer GONE without deleting the file, and this fails.
+     * MUTATION: make `EditNote.forgetTheNote` answer GONE without deleting the file, or drop its sweep, and this fails.
      */
     @Test
-    public void testTheNoteLastsUntilTheEditEnds()
+    public void testTheNoteLastsUntilTheEditEnds() throws Exception
     {
         assertNull(store.editNote().unfinishedEdit());
         assertTrue(store.editNote().rememberBeforeEdit(store.snapshotSetup()));
@@ -63,6 +64,14 @@ public class testEditNote
         assertTrue(store.editNote().forgetBeforeEdit());
         assertFalse(store.editNote().hasUnfinishedEditNote(), "the note outlived a proper end of the edit");
         assertEquals(store.editNote().forgetTheNote(), EditNote.Note.GONE);
+
+        assertTrue(store.editNote().rememberBeforeEdit(store.snapshotSetup()));
+        File note = store.editNote().beforeEditFile();
+        Files.copy(note.toPath(), new File(note.getPath() + ".tmp811.part").toPath());
+        Files.move(note.toPath(), new File(note.getPath() + ".tmp811.part.old").toPath());
+        assertTrue(store.editNote().forgetBeforeEdit());
+        org.traincontrol.util.Util.sweepStaleStaging(note.getParentFile());
+        assertFalse(store.editNote().hasUnfinishedEditNote(), "the next layout read would undo the saved edit");
     }
 
     /**

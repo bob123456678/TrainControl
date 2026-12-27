@@ -142,13 +142,15 @@ public final class EditNote
         return forgetTheNote() == Note.GONE;
     }
 
-    /** What is left: nothing, a copy of the setup, or the old note. */
+    /** What is left: nothing, a copy of the setup, the old note. */
     public enum Note { GONE, REWRITTEN, STALE }
 
     /** `forgetBeforeEdit`, saying which outcome. */
     public Note forgetTheNote()
     {
         File was = beforeEditFile();
+        // What a cut-off save left goes too
+        Util.sweepStaleStaging(was.getParentFile());
         if (!was.isFile() || was.delete()) return Note.GONE;
         // Left, it would undo the saved work: rewritten in place, as writeAtomically's move needs the failed DELETE
         try (FileOutputStream out = new FileOutputStream(was))

@@ -25,38 +25,28 @@ public class testDiagramTrainKeys
         return field.get(keys);
     }
 
-    private static void set(DiagramTrainKeys keys, String name, Object value) throws Exception
-    {
-        Field field = DiagramTrainKeys.class.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(keys, value);
-    }
-
     /**
      * Deleting the cut train empties the clipboard, its point and its heading together; deleting another keeps all three.
      *
-     * MUTATION: leave `cutFacing = null` out of `forgetCut`, and a later cut of another train inherits the heading.
+     * MUTATION: in `forgetCut`, let go of nothing, or whatever the locomotive is.
      */
     @Test
     public void testDeletingTheCutTrainEmptiesTheClipboard() throws Exception
     {
         DiagramTrainKeys keys = new DiagramTrainKeys(null);
 
-        set(keys, "cutLocomotive", CUT);
-        set(keys, "cutFrom", "Station A");
-        set(keys, "cutFacing", TilePorts.Side.W);
+        Object held = new DiagramTrainKeys.CutTrain(CUT, "Station A", TilePorts.Side.W);
+        Field field = DiagramTrainKeys.class.getDeclaredField("held");
+        field.setAccessible(true);
+        field.set(keys, held);
 
         keys.forgetCut(OTHER);
 
-        assertSame(get(keys, "cutLocomotive"), CUT, "deleting another locomotive emptied the clipboard");
-        assertEquals(get(keys, "cutFrom"), "Station A");
-        assertEquals(get(keys, "cutFacing"), TilePorts.Side.W);
+        assertSame(get(keys, "held"), held, "deleting another locomotive emptied the clipboard");
 
         keys.forgetCut(CUT);
 
-        assertNull(get(keys, "cutLocomotive"), "a deleted locomotive is still on the clipboard");
-        assertNull(get(keys, "cutFrom"), "the deleted train's point is still on the clipboard");
-        assertNull(get(keys, "cutFacing"), "the deleted train's heading is still on the clipboard");
+        assertNull(get(keys, "held"), "a deleted locomotive is still on the clipboard");
     }
 
     /**

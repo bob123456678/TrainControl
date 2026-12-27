@@ -48,6 +48,7 @@ public final class LocomotiveCsvImport
         boolean isShowing();
         int getWidth();
         void forgetUnrepaired();
+        void recordInTheSetup(Locomotive l, Map<String, Object> values);
         void greyWhatARunRefuses();
         boolean setupTakesLocomotiveEdits(Component c, boolean sync);
         void sayAfterRenames(Component c, String said, List<String> lines, String title, int type);
@@ -192,6 +193,21 @@ public final class LocomotiveCsvImport
 
         ui.forgetUnrepaired();
         MarklinLocomotiveCsv.Result result = csv.apply(model, plan, picks);
+
+        // A Replace took these from the file, so an old setup's own copies of them go, or a load would bring them back
+        Map<String, Object> cleared = new HashMap<>();
+        for (String key : new String[] {"trainLength", "reversible", "departureFunc", "arrivalFunc", "speed"})
+        {
+            cleared.put(key, null);
+        }
+
+        picks.forEach((row, pick) ->
+        {
+            if (pick == Choice.REPLACE && result.renamed.contains(row.name))
+            {
+                ui.recordInTheSetup(model.getLocByName(row.name), cleared);
+            }
+        });
 
         Preference.node().put(Preference.LAST_USED_FOLDER.key, chosen.getParent());
 

@@ -1363,7 +1363,9 @@ public class testTheTrackEditorByHand
      * MUTATION: `LayoutEditorSelection.follow` does nothing, and every case fails but the groups' that undo last; `moved`
      * keeps no place for a square built over, and those built over fail; `follow` keeps the piece as picked up, and its turn
      * undone fails; one place per square, and the one built over
-     * twice does.
+     * twice does.  In `LayoutEditorSelection.delete`, always let go, and those deleting another fail (OB-829); never, and
+     * "itself deleted" and "a copy" do; keep a group whether or not it was cut, and "a group copied" does; keep
+     * one whose cut was pasted, and "a group cut and pasted" does.
      */
     @Test(dataProvider = "putDownAfterTheTrackMoved")
     public void testAPieceHeldWhileTheTrackMovesIsTheOneThatMoves(String held, int x, int y, String steps)
@@ -1383,8 +1385,8 @@ public class testTheTrackEditorByHand
 
             play(editor, Arrays.copyOf(each, each.length - 1));
 
-            // A shift up or left takes away what stood on the line it was asked on
-            if (steps.startsWith("cut 7,3, shiftLeft")) all = pieces(editor);
+            // A shift up or left takes away what stood on the line it was asked on, a delete elsewhere its piece
+            if (steps.startsWith("cut 7,3, shiftLeft") || steps.contains("delete 0,3") || steps.contains("pick 0,3")) all = pieces(editor);
 
             play(editor, each[each.length - 1]);
 
@@ -1435,6 +1437,18 @@ public class testTheTrackEditorByHand
             rows.add(new Object[] {"built over: " + over, 12, 9, "pick 7,3, pick 8,3, cut, " + over + ", paste 12,9"});
         }
 
+        // A Delete elsewhere (OB-829)
+        for (String[] row : new String[][] {{"another deleted", "cut 7,3, delete 0,3, paste 12,9"},
+            {"another deleted, undone and redone", "cut 7,3, delete 0,3, undo, redo, paste 12,9"},
+            {"others picked and deleted", "cut 7,3, pick 0,3, pick 5,3, delete, paste 12,9"},
+            {"a copy, another deleted: let go", "cut 7,3, paste 12,9, copy 5,3, delete 0,3, paste 10,9"},
+            {"a group copied and deleted: let go", "cut 7,3, paste 12,9, pick 5,3, pick 6,3, copy, delete 0,3, paste 10,9"},
+            {"a group cut and pasted, another deleted: let go", "pick 7,3, pick 8,3, cut, paste 12,9, pick 12,9, pick 13,9, delete 0,3, paste 10,8"}})
+        {
+            rows.add(new Object[] {row[0], 12, 9, row[1]});
+        }
+        rows.add(new Object[] {"itself deleted, undone: let go", 7, 3, "cut 7,3, delete 7,3, undo, paste 13,10"});
+
         return rows.toArray(new Object[0][]);
     }
 
@@ -1445,7 +1459,9 @@ public class testTheTrackEditorByHand
      * all of it the end (OB-665).
      *
      * MUTATION: in `LayoutEditorUndo.moveTiles`, put nothing off the page in the setup, and all fail; keep the `waiting` of
-     * an undone step in `show`, and the rows that undo do; leave `deletePage` out of `tellTheSetup`, and all do.
+     * an undone step in `show`, and the rows that undo do; leave `deletePage` out of `tellTheSetup`, and all do.  In
+     * `LayoutEditorSelection`, let go of a cut in `delete`, and the rows deleting 5,3 or 5,2 fail (OB-829); forget a cut's empty
+     * squares in `deleteSelection`, and the one that picks 7,3 does.
      */
     @Test(dataProvider = "cutGroupsTheTrackMovesOver")
     public void testACutGroupBuiltOverIsPastedWithItsSetup(String pastedFirst, String steps) throws Exception
@@ -1516,10 +1532,14 @@ public class testTheTrackEditorByHand
             {up + ", shiftDown 0,1, shiftRight 1,6", "shiftUp 0,2, shiftDown 0,1, shiftRight 1,6, paste 11,9"},
             {"paste 12,9, escape, pick 6,3, drag 6,3 7,3", "pick 6,3, drag 6,3 7,3, paste 12,9"},
             {up, "shiftUp 0,2, undo, redo, paste 10,8, undo, undo, redo, paste 10,8"},
+            {"paste 12,9, escape, delete 5,3", "delete 5,3, paste 12,9"},
             {up, "shiftUp 0,2, paste 12,6, undo, paste 10,8, undo, redo"},
+            {"paste 12,9, escape, delete 5,3", "delete 5,3, undo, redo, paste 12,9"},
             {up + ", paste 12,5", "shiftUp 0,2, paste 10,8, paste 12,5"},
+            {"paste 12,9, escape, delete 5,3", "pick 5,3, pick 7,3, delete, paste 12,9"},
             {up + ", pick 4,2, drag 4,2 9,0", "shiftUp 0,2, pick 4,2, drag 4,2 9,0, paste 10,8"},
             {up + ", pick 10,8, delete", "shiftUp 0,2, pick 4,5, paste 10,8, escape, pick 10,8, delete"},
+            {up + ", escape, delete 5,2", "shiftUp 0,2, delete 5,2, paste 10,8"},
         };
     }
 

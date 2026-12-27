@@ -207,19 +207,19 @@ public final class LayoutFileActions
         try
         {
             String from = RESOURCE_PATH + DEMO_LAYOUT_ZIP;
-            File to = new File(DEMO_LAYOUT_ZIP);
-
-            copyResource(from, to);
-
-            this.ui.getModel().logf(
-                "layout.ui.infoAttemptingExtractDemoLayout",
-                to.getAbsolutePath()
-            );
-
+            // Not in the working folder, which may be read-only
+            File to = File.createTempFile("sample_layout", ".zip");
             File outputFolder = new File(folderName);
 
             try
             {
+                copyResource(from, to);
+
+                this.ui.getModel().logf(
+                    "layout.ui.infoAttemptingExtractDemoLayout",
+                    to.getAbsolutePath()
+                );
+
                 this.unzipFile(Paths.get(to.getPath()), outputFolder.getAbsolutePath());
             }
             finally
@@ -1047,10 +1047,11 @@ public final class LayoutFileActions
                 {
                     this.ui.showLayoutTab();
 
-                    JOptionPane.showMessageDialog(
-                        this.ui.frame(),
-                        I18n.f("layout.ui.infoDownloadCompleteLayoutSavedIn", path.getAbsolutePath())
-                    );
+                    // With the pages that became one, which only their names on the station can put right (OB-826)
+                    List<String> said = CS2File.pagesInOneFile(path, this.ui.getModel().getLayoutList());
+                    said.add(0, I18n.f("layout.ui.infoDownloadCompleteLayoutSavedIn", path.getAbsolutePath()));
+
+                    JOptionPane.showMessageDialog(this.ui.frame(), String.join("\n\n", said));
                 }
             }
         });

@@ -11,9 +11,9 @@ import org.traincontrol.gui.util.TrackPower;
 import org.traincontrol.model.ViewListener;
 
 /**
- * `TrackPower.turnOn` and `turnOnToSwitch` over a station that only notes what it is asked.  The question, `ask`, is
- * claimed at its doors: `ui.testStartingWithThePowerOff`, `ui.testADiagramClickAsksFirst` and
- * `ui.testDrivingFromTheKeyboard`.
+ * `TrackPower.turnOn` and `turnOnToSwitch` over a station that only notes what it is asked.  The questions, `ask` and
+ * `askDuringARun`, are claimed at their doors: `ui.testStartingWithThePowerOff`, `ui.testADiagramClickAsksFirst`,
+ * `ui.testDrivingFromTheKeyboard` and `ui.testTheKeyboardAsksDuringAnAutonomyRun`.
  */
 public class testTrackPower
 {
