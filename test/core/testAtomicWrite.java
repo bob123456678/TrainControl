@@ -699,14 +699,12 @@ public class testAtomicWrite
         leave(0, "state.dat.tmp1.part", "new", 40);
         assertSwept("new", "state.dat");
 
-        // Replaced, then deleted on purpose; the second leftover too fresh to go
+        // Replaced, then deleted on purpose
         leave(0, "state.dat.tmp2.part.old", "old", 50);
-        leave(0, "state.dat.tmp3.part.old", "old", 0);
         // And a save killed before its moves, perhaps half written
         leave(0, "state.dat.tmp4.part", "ha", 50);
         Util.sweepStaleStaging(dir.toFile());
-        assertEquals(Arrays.asList(dir.toFile().list()), Arrays.asList("state.dat.tmp3.part.old"), "a file deleted on purpose");
-        Files.delete(new File(dir.toFile(), "state.dat.tmp3.part.old").toPath());
+        assertEquals(Arrays.asList(dir.toFile().list()), Arrays.asList("state.dat.tmp2.part.old"), "a file deleted on purpose");
 
         // Two killed saves
         leave(0, "state.dat.tmp3.part.old", "oldest", 60);

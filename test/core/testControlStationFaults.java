@@ -603,7 +603,11 @@ public class testControlStationFaults
             model.deleteLoc(name);
             if (!window.exists()) Files.write(window.toPath(), new byte[] {1});
 
-            for (File file : saved) Files.move(file.toPath(), new File(file.getPath() + ".tmp811.part.old").toPath());
+            for (File file : saved)
+            {
+                Files.copy(file.toPath(), new File(file.getPath() + ".tmp811.part").toPath());
+                Files.move(file.toPath(), new File(file.getPath() + ".tmp811.part.old").toPath());
+            }
 
             MarklinControlStation started = TestStation.simulated();
 
@@ -616,6 +620,7 @@ public class testControlStationFaults
         {
             if (sandbox != null) sandbox.close();
             found.putBack();
+            for (File file : new File[] {locomotives, window}) new File(file.getPath() + ".tmp811.part.old").delete();
         }
     }
 

@@ -520,8 +520,7 @@ public class Util
         {
             try
             {
-                // Kept beside the old contents where neither could be put in place, for `putBack`
-                if (target.exists() || !new File(staging.getPath() + ".old").exists()) staging.delete();
+                staging.delete();
             }
             catch (RuntimeException cannotTidy)
             {
@@ -647,8 +646,9 @@ public class Util
         File target = new File(staging.replaceFirst("\\.tmp\\d+\\.part$", ""));
 
         // Both are there after a kill between the moves, the new contents whole.  Old ones alone were replaced, but could
-        // not be deleted: their target was then deleted on purpose.
-        if (target.exists() || !new File(staging).exists() || !new File(staging + ".old").exists()) return false;
+        // not be deleted, and their target was then deleted on purpose: they stay, in case it was not.
+        if (target.exists() || !new File(staging + ".old").exists()) return false;
+        if (!new File(staging).exists()) return true;
 
         try
         {
