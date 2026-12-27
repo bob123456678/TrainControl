@@ -2369,8 +2369,12 @@ public class testATrainIsDispatchedOnce
     @DataProvider
     public static Object[][] doorsAndStops()
     {
-        return new Object[][] {{"a send by hand", 1}, {"a send by hand", 2}, {"a send by hand", 4}, {"a send by hand", 7},
-            {"a send by hand", 8}, {"full autonomy", 4}, {"the timetable", 4}, {"Return Home", 4}};
+        List<Object[]> rows = new ArrayList<>();
+
+        for (int during : new int[] {1, 2, 4, 7, 8}) rows.add(new Object[] {"a send by hand", during});
+        for (String door : Arrays.asList("full autonomy", "the timetable", "Return Home")) rows.add(new Object[] {door, 4});
+
+        return rows.toArray(new Object[0][]);
     }
 
     /**

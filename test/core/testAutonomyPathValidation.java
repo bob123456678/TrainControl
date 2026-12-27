@@ -537,8 +537,13 @@ public class testAutonomyPathValidation
 
         assertEndedUncounted(tp, behindABusyStation(tp, 235, 200, tp.layout::stopEveryTrainWhereItIs));
 
-        // The next path: the same switch alone, the station answering nothing, then answering
-        tp.path.get(0).clearConfigCommand(tp.acc2.getName());
+        assertTheNextPathWaitsForItsOwnEcho(tp, tp.path.get(0));
+    }
+
+    /** The next path sets the first switch alone, the second taken off its edge: the station answers nothing, then answers. */
+    private void assertTheNextPathWaitsForItsOwnEcho(TestPath tp, Edge ofTheSecond) throws Exception
+    {
+        ofTheSecond.clearConfigCommand(tp.acc2.getName());
         silence();
         assertFalse(tp.layout.configureAndLockPath(tp.path, dummyLoc()),
             "The next path started on the switch's old echo while the given-back command could still be queued");
@@ -567,12 +572,7 @@ public class testAutonomyPathValidation
         }
         assertFalse(tp.acc2.isSwitched(), "the switch past the stop was thrown");
 
-        tp.path.get(1).clearConfigCommand(tp.acc2.getName());
-        silence();
-        assertFalse(tp.layout.configureAndLockPath(tp.path, dummyLoc()), "The next path started on the switch's old echo");
-
-        answerAgain();
-        assertTrue(tp.layout.configureAndLockPath(tp.path, dummyLoc()), "The next path must start on its own echo");
+        assertTheNextPathWaitsForItsOwnEcho(tp, tp.path.get(1));
     }
 
     /**
