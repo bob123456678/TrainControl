@@ -960,12 +960,12 @@ public class testDownloadingTheStationsLayout
     }
 
     /**
-     * Two pages of the station whose names come to one file here show one page in the copy: a backup of the station's
-     * layout, the download's notice and the log each say which two (OB-826).  A download without such pages says only that
-     * it is complete (every other claim here).
+     * Two pages of the station whose names come to one file here show one page in the copy: the download's notice and the
+     * log say which two (OB-826).  A backup says it in the log only and is complete, as an update stops on one that is
+     * not.  A download without such pages says only that it is complete (every other claim here).
      *
-     * MUTATION: drop the call of `CS2File.pagesInOneFile` in one of BackupAction, LayoutFileActions or
-     * CS2File.downloadCS2Layout.
+     * MUTATION: drop the call of `CS2File.pagesInOneFile` in LayoutFileActions or CS2File.downloadCS2Layout, or add its
+     * lines to what BackupAction could not copy.
      */
     @Test(timeOut = 240000)
     public void testTwoPagesThatComeToOneFileAreSaid() throws Exception
@@ -999,7 +999,8 @@ public class testDownloadingTheStationsLayout
                 StationRig.simulating(rig.model, true);
             }
 
-            assertTrue(answering.asked().get(2).contains(said), "the backup does not say it: " + answering.asked());
+            assertTrue(answering.asked().get(2).startsWith(I18n.f("ui.infoBackupCompleteSavedTo", "")),
+                "the backup is not complete: " + answering.asked());
             assertTrue(rig.takeLog().contains(said), "the log does not say it");
         }
 

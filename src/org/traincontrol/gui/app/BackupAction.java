@@ -8,7 +8,6 @@ import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
@@ -207,7 +206,6 @@ public final class BackupAction
                     centralStationCopy = Files.createTempDirectory("tc-cs-backup").toFile();
 
                     this.ui.getModel().downloadLayout(centralStationCopy);
-                    unsaved.addAll(CS2File.pagesInOneFile(centralStationCopy, this.ui.getModel().getLayoutList()));
 
                     state.put("central-station-layout", centralStationCopy);
                 }
