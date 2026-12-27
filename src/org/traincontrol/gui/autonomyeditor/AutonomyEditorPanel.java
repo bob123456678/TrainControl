@@ -1674,13 +1674,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             }
             catch (RuntimeException ex)
             {
-                // Said as item() says it, class included.
-                String said = ex.getMessage() == null || ex.getMessage().trim().isEmpty()
-                    ? ex.getClass().getSimpleName() : ex.getMessage();
-
-                JOptionPane.showMessageDialog(owner(), I18n.f("error.generic", said));
-
-                say(hint, said);
+                reportFailedDoor(ex);
             }
 
             // placementChanged, not refresh: these write the setup, some from the track diagram's menu, and an arrival

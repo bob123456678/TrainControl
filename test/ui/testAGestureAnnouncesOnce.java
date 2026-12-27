@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import javax.swing.AbstractButton;
 import javax.swing.DefaultListModel;
@@ -34,6 +35,7 @@ import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
@@ -67,6 +69,9 @@ public class testAGestureAnnouncesOnce
     /** Whether a square was outlined, at each redraw. */
     private final List<Boolean> outlined = new ArrayList<>();
 
+    /** The fake window's model, for a claim that reads the log. */
+    private ViewListener model;
+
     /** What the fake window's rebuild does. */
     private Runnable rebuild;
 
@@ -85,6 +90,7 @@ public class testAGestureAnnouncesOnce
         session.captions().setCaption(new TileKey("line", 3, 0), WEST);
         session.save();
         rebuild = () -> { };
+        model = null;
 
         panel = Components.onTheEventThread(() ->
         {
@@ -115,6 +121,8 @@ public class testAGestureAnnouncesOnce
                 if ("pressFromWindow".equals(method.getName())) ((Runnable) args[1]).run();
 
                 if ("getAutonomySession".equals(method.getName())) return session;
+
+                if ("getModel".equals(method.getName())) return model;
 
                 if ("trainLengths".equals(method.getName())) return Collections.emptyMap();
 
@@ -180,6 +188,47 @@ public class testAGestureAnnouncesOnce
     private void press(Runnable door)
     {
         inThePanel("pressedFrom", null, door);
+    }
+
+    /**
+     * A failure under a menu item and under a ticked one is said in the same words and logged with its stack; the ticked
+     * one's never reached the log (OB-851).
+     *
+     * MUTATION: take `reportFailedDoor` out of `item` or `toggle`, or the log line out of it, and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testAFailedMenuItemIsSaidAndLogged()
+    {
+        final List<Object> logged = new ArrayList<>();
+        final RuntimeException broken = new IllegalStateException("broken"), silent = new NullPointerException();
+
+        model = (ViewListener) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {ViewListener.class},
+            (proxy, method, args) ->
+            {
+                if ("log".equals(method.getName())) logged.add(args[0]);
+                return method.getReturnType() == boolean.class ? (Object) false : null;
+            });
+
+        for (RuntimeException each : new RuntimeException[] {broken, silent})
+        {
+            final Runnable door = () -> { throw each; };
+            final AbstractButton item = inThePanel("item", "door", door),
+                ticked = inThePanel("toggle", "door", null, false, (Consumer<Boolean>) on -> door.run());
+
+            for (AbstractButton button : new AbstractButton[] {item, ticked})
+            {
+                logged.clear();
+
+                try (Answering answering = Answering.start(OK))
+                {
+                    onTheEditor(button::doClick);
+                    assertEquals(answering.asked(), Collections.singletonList(
+                        I18n.f("error.generic", each == broken ? "broken" : "NullPointerException")));
+                }
+
+                assertEquals(logged, Collections.singletonList(each), "the log, " + button.getClass().getSimpleName());
+            }
+        }
     }
 
     /** An edit no door says anything of. */

@@ -6822,6 +6822,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 {
                   try
                   {
+                    // At the start: the key's own choice draws it
+                    if (this.currentButton == null) return;
+
                     if (this.activeLoc != null 
                             && this.model.getLocByName(this.activeLoc.getName()) != null // If this loc no longer exists, don't display it
                     )
