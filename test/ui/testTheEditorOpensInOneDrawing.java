@@ -23,6 +23,7 @@ import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import support.Components;
 import support.FrozenEditor;
+import support.Prefs;
 import support.Reflect;
 
 /**
@@ -120,8 +121,7 @@ public class testTheEditorOpensInOneDrawing
         {
             if (editor[0] != null) FrozenEditor.dispose(editor[0]);
 
-            if (lengthsWere == null) prefs.remove("autonomyEditorLengths");
-            else prefs.put("autonomyEditorLengths", lengthsWere);
+            Prefs.putBack("autonomyEditorLengths", lengthsWere);
 
             Components.run(() -> diagram.setShowAddress(addressesWere));
         }

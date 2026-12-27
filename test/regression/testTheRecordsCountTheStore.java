@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
+import support.DiskState;
 
 /**
  * Every count the reference documents quote is the count the store holds: each one is read out of the document and
@@ -211,8 +212,8 @@ public class testTheRecordsCountTheStore
             }
 
             return new Ran(process.exitValue(),
-                new String(Files.readAllBytes(out.toPath()), StandardCharsets.UTF_8).replace("\r\n", "\n"),
-                new String(Files.readAllBytes(err.toPath()), StandardCharsets.UTF_8).replace("\r\n", "\n"));
+                DiskState.text(out).replace("\r\n", "\n"),
+                DiskState.text(err).replace("\r\n", "\n"));
         }
         finally
         {
@@ -636,7 +637,7 @@ public class testTheRecordsCountTheStore
     /** A file, whole, with the line endings normalized so a regex need not care. */
     private static String read(String path) throws Exception
     {
-        return new String(Files.readAllBytes(new File(path).toPath()), StandardCharsets.UTF_8)
+        return DiskState.text(new File(path))
             .replace("\r\n", "\n");
     }
 }

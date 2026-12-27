@@ -36,6 +36,7 @@ import support.DiskState;
 import support.Display;
 import support.LayoutSandbox;
 import support.MainWindow;
+import support.Prefs;
 import support.ProgramConstants;
 import support.Questions;
 import support.Reflect;
@@ -481,7 +482,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
 
         try
         {
-            if (legacy == null) prefs.remove(LEGACY); else prefs.put(LEGACY, legacy);
+            Prefs.putBack(LEGACY, legacy);
 
             // Before the model, not just before the window (OB-111).
             window.hold(LayoutSandbox.open());
@@ -492,7 +493,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
         }
         finally
         {
-            if (was == null) prefs.remove(LEGACY); else prefs.put(LEGACY, was);
+            Prefs.putBack(LEGACY, was);
 
             window.close();
         }

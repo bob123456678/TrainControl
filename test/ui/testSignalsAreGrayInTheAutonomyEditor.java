@@ -41,6 +41,7 @@ import support.Components;
 import support.EditorWindow;
 import support.FrozenEditor;
 import support.Pixels;
+import support.Prefs;
 import support.Questions;
 import support.Reflect;
 import support.Rendered;
@@ -616,8 +617,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
         {
             FrozenEditor.dispose(editor);
 
-            if (was == null) prefs.remove(PREF_IGNORED);
-            else prefs.put(PREF_IGNORED, was);
+            Prefs.putBack(PREF_IGNORED, was);
         }
     }
 

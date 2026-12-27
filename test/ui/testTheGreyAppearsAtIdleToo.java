@@ -37,6 +37,7 @@ import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
+import support.Prefs;
 import support.Reflect;
 import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 import org.traincontrol.util.I18n;
@@ -296,15 +297,9 @@ public class testTheGreyAppearsAtIdleToo
         {
             if (railway != null) railway.close();
 
-            putBack(Preference.RESTRICTION_ARROWS, restrictionsWere);
-            putBack(Preference.ALLOWED_DIRECTIONS, allowedWere);
+            Prefs.putBack(Preference.RESTRICTION_ARROWS.key, restrictionsWere);
+            Prefs.putBack(Preference.ALLOWED_DIRECTIONS.key, allowedWere);
         }
-    }
-
-    private static void putBack(Preference setting, String was)
-    {
-        if (was == null) TrainControlUI.getPrefs().remove(setting.key);
-        else TrainControlUI.getPrefs().put(setting.key, was);
     }
 
     // ---------------------------------------------------------------- the gray while autonomy runs

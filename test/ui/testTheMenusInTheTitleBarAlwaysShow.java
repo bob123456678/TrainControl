@@ -20,6 +20,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
 import support.Display;
 import support.Keys;
+import support.Prefs;
 import support.Reflect;
 
 /**
@@ -85,8 +86,8 @@ public class testTheMenusInTheTitleBarAlwaysShow
         }
         finally
         {
-            putBack(Preference.MENU_BAR.key, barWas);
-            putBack(Preference.ALWAYS_ON_TOP.key, onTopWas);
+            Prefs.putBack(Preference.MENU_BAR.key, barWas);
+            Prefs.putBack(Preference.ALWAYS_ON_TOP.key, onTopWas);
         }
     }
 
@@ -192,7 +193,7 @@ public class testTheMenusInTheTitleBarAlwaysShow
         finally
         {
             // Off the top and the setting back before the next claim's window: it would sit above the operator's work.
-            putBack(Preference.ALWAYS_ON_TOP.key, onTopBefore);
+            Prefs.putBack(Preference.ALWAYS_ON_TOP.key, onTopBefore);
 
             try
             {
@@ -311,12 +312,6 @@ public class testTheMenusInTheTitleBarAlwaysShow
         Component c = (Component) Reflect.get(TrainControlUI.class, ui, field);
 
         return c.isVisible() && javax.swing.SwingUtilities.isDescendingFrom(c, ui);
-    }
-
-    private static void putBack(String preference, String was)
-    {
-        if (was == null) prefs().remove(preference);
-        else prefs().put(preference, was);
     }
 
     private static Preferences prefs()

@@ -89,6 +89,7 @@ import support.LogTap;
 import support.MainWindow;
 import support.Menus;
 import support.PopupShape;
+import support.Prefs;
 import support.Questions;
 import support.Reflect;
 import support.SandboxedWindow;
@@ -274,8 +275,7 @@ public class testTheImportDoorReadsAnOldFile
                 + log);
         }, ui ->
         {
-            if (loadAutonomyWas == null) TrainControlUI.getPrefs().remove(Preference.LOAD_AUTONOMY.key);
-            else TrainControlUI.getPrefs().put(Preference.LOAD_AUTONOMY.key, loadAutonomyWas);
+            Prefs.putBack(Preference.LOAD_AUTONOMY.key, loadAutonomyWas);
         });
     }
 
@@ -2662,8 +2662,7 @@ public class testTheImportDoorReadsAnOldFile
                 + " Trains on, where something else is on top");
         }, ui ->
         {
-            if (trainsWas == null) viewPrefs.remove("autonomyEditorTrains");
-            else viewPrefs.put("autonomyEditorTrains", trainsWas);
+            Prefs.putBack("autonomyEditorTrains", trainsWas);
 
             if (ui != null) AutonomyPanel.closeTheEditor(ui);
         });

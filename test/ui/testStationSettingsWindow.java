@@ -156,6 +156,7 @@ import support.Mouse;
 import support.Narrowed;
 import support.OwnClipboard;
 import support.Pixels;
+import support.Prefs;
 import support.Questions;
 import support.Railway;
 import support.Reflect;
@@ -6571,8 +6572,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         {
             for (int key = 0; key < KEYS.length; key++)
             {
-                if (were[key] == null) TrainControlUI.getPrefs().remove(KEYS[key]);
-                else TrainControlUI.getPrefs().put(KEYS[key], were[key]);
+                Prefs.putBack(KEYS[key], were[key]);
             }
         }
     }

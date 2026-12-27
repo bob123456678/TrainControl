@@ -20,6 +20,7 @@ import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
 import support.Components;
 import support.Menus;
+import support.Prefs;
 import support.Reflect;
 
 /**
@@ -103,11 +104,9 @@ public class testALaterSensorClickedOnTheDiagram
         }
         finally
         {
-            if (storedWas == null) Preference.node().remove(Preference.COUNT_LATER_SENSORS.key);
-            else Preference.node().put(Preference.COUNT_LATER_SENSORS.key, storedWas);
+            Prefs.putBack(Preference.COUNT_LATER_SENSORS.key, storedWas);
 
-            if (validationWas == null) Preference.node().remove(Preference.PATH_VALIDATION.key);
-            else Preference.node().put(Preference.PATH_VALIDATION.key, validationWas);
+            Prefs.putBack(Preference.PATH_VALIDATION.key, validationWas);
         }
     }
 
@@ -365,11 +364,9 @@ public class testALaterSensorClickedOnTheDiagram
             Layout.COUNT_LATER_SENSORS = countingWas;
             Layout.PATH_INTEGRITY_VALIDATION = validatingWas;
 
-            if (storedWas == null) Preference.node().remove(Preference.COUNT_LATER_SENSORS.key);
-            else Preference.node().put(Preference.COUNT_LATER_SENSORS.key, storedWas);
+            Prefs.putBack(Preference.COUNT_LATER_SENSORS.key, storedWas);
 
-            if (validationWas == null) Preference.node().remove(Preference.PATH_VALIDATION.key);
-            else Preference.node().put(Preference.PATH_VALIDATION.key, validationWas);
+            Prefs.putBack(Preference.PATH_VALIDATION.key, validationWas);
 
             if (run != null) run.interrupt();
 

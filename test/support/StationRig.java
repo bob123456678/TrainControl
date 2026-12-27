@@ -307,15 +307,9 @@ public final class StationRig implements AutoCloseable
 
         return () ->
         {
-            putBack(Preference.RECENT_LAYOUTS.key, recent);
-            putBack(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, lastLocal);
+            Prefs.putBack(Preference.RECENT_LAYOUTS.key, recent);
+            Prefs.putBack(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, lastLocal);
         };
-    }
-
-    private static void putBack(String key, String was)
-    {
-        if (was == null) TrainControlUI.getPrefs().remove(key);
-        else TrainControlUI.getPrefs().put(key, was);
     }
 
     /** An empty page index, and one of text that names no page. */

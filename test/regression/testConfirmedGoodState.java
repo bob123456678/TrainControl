@@ -14,6 +14,7 @@ import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.DiskState;
 
 /**
  * A state Adam has CONFIRMED is right, and everything that should still follow from it.
@@ -217,7 +218,7 @@ public class testConfirmedGoodState
         // this repository checks out with `core.autocrlf=true`, so every comparison failed at line 1 over an invisible
         // byte.  A baseline that reports a railway change because of how git wrote a file is worse than none.
         // `test/baseline/**` is pinned to LF in `.gitattributes` as well; either alone leaves a way for this to return.
-        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)
+        return DiskState.text(file)
             .replace("\r", "");
     }
 

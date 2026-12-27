@@ -42,6 +42,7 @@ import support.Components;
 import support.DiskState;
 import support.LanguageFit;
 import support.MainWindow;
+import support.Prefs;
 import support.Reflect;
 import support.SettingsFixture;
 
@@ -124,8 +125,7 @@ public class testTheLocomotiveUsageStats
     {
         try
         {
-            if (folderWas == null) TrainControlUI.getPrefs().remove(TrainControlUI.LAST_USED_FOLDER);
-            else TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, folderWas);
+            Prefs.putBack(TrainControlUI.LAST_USED_FOLDER, folderWas);
 
             for (Map.Entry<Locomotive, Map<String, Long>> back : setAside.entrySet())
             {

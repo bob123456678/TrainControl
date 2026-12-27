@@ -5,7 +5,6 @@ import java.awt.Window;
 import java.awt.datatransfer.Clipboard;
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -39,6 +38,7 @@ import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.util.I18n;
 import support.Components;
 import support.DialogWatch;
+import support.DiskState;
 import support.EditorWindow;
 import support.MainWindow;
 import support.Menus;
@@ -755,7 +755,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
     {
         try
         {
-            return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            return DiskState.text(file);
         }
         catch (IOException notYet)
         {

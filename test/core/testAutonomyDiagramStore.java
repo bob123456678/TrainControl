@@ -1096,8 +1096,7 @@ public class testAutonomyDiagramStore
         store.load();
         saveWithAConfiguration();
 
-        String written = new String(Files.readAllBytes(
-            new File(folder, "setup.json").toPath()), StandardCharsets.UTF_8);
+        String written = DiskState.text(new File(folder, "setup.json"));
 
         assertTrue(written.contains("somethingNewer"),
             "a field from a newer version must not be dropped:\n" + written);
@@ -1463,8 +1462,7 @@ public class testAutonomyDiagramStore
         store.save();
         store.repairs().lacksAll(record, "Was", "Kept");
         assertTrue(SetupRepairs.saveOnDisk(layout, record), "the setup was not written");
-        String main = new String(Files.readAllBytes(new File(layout, "config/autonomy/configuration-Main.json")
-            .toPath()), StandardCharsets.UTF_8);
+        String main = DiskState.text(new File(layout, "config/autonomy/configuration-Main.json"));
         assertTrue(main.contains("\"Kept\"") && !main.contains("\"Was\""), "the setup lacks the rename: " + main);
         assertFalse(owes(record), "the write left the rename owed");
     }
@@ -2072,8 +2070,7 @@ public class testAutonomyDiagramStore
         // file, as a hand edit would leave it.
         File file = new File(new File(layout, "config/autonomy"), "setup.json");
 
-        JSONObject root = new JSONObject(new String(
-            Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+        JSONObject root = new JSONObject(DiskState.text(file));
 
         root.getJSONObject("pointNames").put("1:9,9", 7);
 

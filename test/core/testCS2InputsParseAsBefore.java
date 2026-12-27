@@ -13,6 +13,7 @@ import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.marklin.file.CS2File;
+import support.DiskState;
 
 /**
  * Every CS2-format input the repository holds parses exactly as it did before the CS3 probe's changes: every page
@@ -158,8 +159,7 @@ public class testCS2InputsParseAsBefore
     @Test
     public void testEveryCS2InputParsesAsBefore() throws Exception
     {
-        String[] want = support.GoldenChanges.apply(new String(Files.readAllBytes(new File(GOLDEN).toPath()),
-            StandardCharsets.UTF_8).replace("\r", ""), CHANGES).split("\n");
+        String[] want = support.GoldenChanges.apply(DiskState.text(new File(GOLDEN)).replace("\r", ""), CHANGES).split("\n");
         String[] got = support.SavedProtocol.inParseDump(dump()).split("\n");
 
         for (int i = 0; i < Math.min(want.length, got.length); i++)

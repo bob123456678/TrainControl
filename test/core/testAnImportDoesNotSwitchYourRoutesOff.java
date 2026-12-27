@@ -14,6 +14,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
+import support.DiskState;
 
 /**
  * Importing a 2.7.4c graph does not switch your routes off (MT-297): `parseAuto` ends in
@@ -56,8 +57,7 @@ public class testAnImportDoesNotSwitchYourRoutesOff
 
         if (!file.exists()) throw new AssertionError("this fixture carries no legacy autonomy.json");
 
-        org.json.JSONObject legacy = new org.json.JSONObject(new String(
-            java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+        org.json.JSONObject legacy = new org.json.JSONObject(DiskState.text(file));
 
         model = support.TestStation.simulated();
 

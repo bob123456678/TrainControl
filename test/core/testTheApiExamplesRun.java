@@ -11,8 +11,6 @@ import examples.SwitchesSignalsAndSensors;
 import java.io.File;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -27,6 +25,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
+import support.DiskState;
 import support.TrackPlan;
 
 /**
@@ -544,7 +543,7 @@ public class testTheApiExamplesRun
     /** A Java file's code, without comments and text in quotes. */
     private static String code(File source) throws Exception
     {
-        String text = new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
+        String text = DiskState.text(source);
 
         return text.replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("//[^\\n]*", " ").replaceAll("\"(\\\\.|[^\"\\\\])*\"", "\"\"");
     }

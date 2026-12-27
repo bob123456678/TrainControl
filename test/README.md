@@ -26,7 +26,7 @@ class, and no test class calls another one.
 | Fixtures | Open it, hold it, close it | `Railway` (the window, shown), `FrozenEditor` with `FrozenWindowTest` (hidden, one for the class), `WindowPerClaimTest`, `SandboxedWindow.with` (hidden, for one claim), `AutonomySessionFixture` (a setup without a window), `PageWindowTest`, `MenuPage`, `StationRig`, `StandInStation`, `TcpStation`, `CS3TestServer`, `Restart`, `SettingsFixture` |
 | The track | Lay it, measure it, put a train on it, drive it | `TrackPlan` (rails by hand), `TileLengths`, `TrackTrain`, `StandingTrain`, `CoveredMarks` (what a train covers on the diagram), `TrackRun` (the test throws the sensors), `Trips`, `TrackWatch` (no two trains on one rail), `FastSimulation` |
 | Drivers | Press, type, open and read one window | `MainWindow`, `EditorWindow`, `AutonomyPanel`, `PageWindow`, `StationDoors`, `SettingsWindow`, `RouteEditing`, `RouteListDoors`, `SyncTable`, `SetupImport`; `Questions` and `Answering` (dialogs), `Menus`, `Mouse`, `Keys`, `Components`, `Settle` (waiting) |
-| Checks | Compare what came of it | `DiskState`, `HeldState`, `SetupDump`, `GoldenCheck`, `Pixels`, `Rendered`, `TileMatch`, `Contrast`, `Looks`, `LanguageFit`, `SourceOf`, `LogTap`, `WireRecorder` (what went to the station) |
+| Checks | Compare what came of it | `DiskState`, `HeldState`, `Prefs`, `SetupDump`, `GoldenCheck`, `Pixels`, `Rendered`, `TileMatch`, `Contrast`, `Looks`, `LanguageFit`, `SourceOf`, `LogTap`, `WireRecorder` (what went to the station) |
 
 ---
 

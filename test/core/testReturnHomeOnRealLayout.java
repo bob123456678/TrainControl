@@ -1,8 +1,6 @@
 package core;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -17,6 +15,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.DiskState;
 import support.Settle;
 import support.TestStation;
 import support.TrackWatch;
@@ -100,7 +99,7 @@ public class testReturnHomeOnRealLayout
             );
         }
 
-        config = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        config = DiskState.text(file);
     }
 
     @AfterClass(alwaysRun = true)

@@ -61,6 +61,7 @@ import support.Menus;
 import support.Mouse;
 import support.OwnClipboard;
 import support.PageWindow;
+import support.Prefs;
 import support.Railway;
 import support.Reflect;
 import support.StandingTrain;
@@ -144,8 +145,7 @@ public class testRightClickMenuTipsCanBeHidden
         ToolTipManager.sharedInstance().setInitialDelay(tooltipDelay);
         tick(false);
 
-        if (wasStored == null) TrainControlUI.getPrefs().remove(HoverTooltips.PREF);
-        else TrainControlUI.getPrefs().put(HoverTooltips.PREF, wasStored);
+        Prefs.putBack(HoverTooltips.PREF, wasStored);
     }
 
     /** The setting alone, without its checkbox. */

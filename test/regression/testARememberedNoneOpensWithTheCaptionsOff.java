@@ -29,6 +29,7 @@ import support.Components;
 import support.EditorWindow;
 import support.FrozenEditor;
 import support.FrozenWindowTest;
+import support.Prefs;
 
 /**
  * A remembered **None** opens with the captions actually gone (MT-292): `AutonomyEditorPanel` restores the remembered
@@ -189,8 +190,7 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends FrozenWindowTest
     {
         prefs().putInt(PREF_CAPTION_MODE, captionModeWas);
 
-        if (textWas == null) prefs().remove(PREF_TEXT_LABELS);
-        else prefs().put(PREF_TEXT_LABELS, textWas);
+        Prefs.putBack(PREF_TEXT_LABELS, textWas);
     }
 
     /** The claim: with None remembered, the editor opens with no captions on the diagram. */

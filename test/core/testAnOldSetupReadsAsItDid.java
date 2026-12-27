@@ -1,8 +1,6 @@
 package core;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -19,6 +17,7 @@ import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.DiskState;
 
 /**
  * An old setup needs no conversion (FR-111): on the frozen real railway, written before the new settings, every station
@@ -195,7 +194,7 @@ public class testAnOldSetupReadsAsItDid
         {
             if (!file.isFile()) continue;
 
-            String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            String text = DiskState.text(file);
 
             assertFalse(text.contains(Point.RUN_THROUGH), file.getName() + " gained the stop-only key");
 

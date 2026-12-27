@@ -10,7 +10,6 @@ import java.io.Closeable;
 import java.io.File;
 import java.io.RandomAccessFile;
 import java.lang.reflect.Method;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1651,7 +1650,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
 
         final Map<File, String> before = new LinkedHashMap<>();
 
-        for (File file : files) before.put(file, new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+        for (File file : files) before.put(file, DiskState.text(file));
 
         Files.write(files.get(0).toPath(), new byte[] {'{', '}'});
         assertTrue(files.get(1).delete());
@@ -1660,7 +1659,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
 
         for (File file : files)
         {
-            assertEquals(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8), before.get(file),
+            assertEquals(DiskState.text(file), before.get(file),
                 file.getName() + ", which another program changed or removed, was not written");
         }
     }
@@ -1871,7 +1870,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
 
     private static String textOf(File file) throws Exception
     {
-        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)
+        return DiskState.text(file)
             .replace("\r", "");
     }
 

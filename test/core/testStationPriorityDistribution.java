@@ -1,8 +1,6 @@
 package core;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -18,6 +16,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.DiskState;
 import support.LayoutSandbox;
 import support.TestStation;
 import static org.testng.Assert.*;
@@ -230,8 +229,7 @@ public class testStationPriorityDistribution
 
         assertTrue(json.exists(), "the frozen snapshot of the railway is missing: " + json);
 
-        Layout layout = Layout.fromJSON(
-            new String(Files.readAllBytes(json.toPath()), StandardCharsets.UTF_8),
+        Layout layout = Layout.fromJSON(DiskState.text(json),
             model);
 
         assertTrue(layout.isValid(), "the snapshot did not build into a valid layout");

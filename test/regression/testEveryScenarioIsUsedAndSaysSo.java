@@ -1,8 +1,6 @@
 package regression;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -13,6 +11,7 @@ import java.util.Set;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
+import support.DiskState;
 
 /**
  * The scenario library cannot rot: no orphan fixtures, and no README that lies about who uses it.
@@ -244,6 +243,6 @@ public class testEveryScenarioIsUsedAndSaysSo
     /** The file, as text. */
     private String read(File file) throws Exception
     {
-        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        return DiskState.text(file);
     }
 }

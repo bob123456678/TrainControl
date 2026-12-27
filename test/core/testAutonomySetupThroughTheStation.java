@@ -28,6 +28,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.DiskState;
 
 /**
  * `MarklinControlStation.getAutonomySetup()` without a window (FR-327): the setup is read from the layout folder the
@@ -648,8 +649,7 @@ public class testAutonomySetupThroughTheStation
         File file = File.createTempFile("fr327", ".json");
         file.deleteOnExit();
         setup.exportConfiguration(inUse, file);
-        org.json.JSONObject bundle = new org.json.JSONObject(new String(Files.readAllBytes(file.toPath()),
-            StandardCharsets.UTF_8));
+        org.json.JSONObject bundle = new org.json.JSONObject(DiskState.text(file));
         bundle.getJSONObject("shared").getJSONObject("pages").put("99", "Nowhere Yard");
         Files.write(file.toPath(), bundle.toString().getBytes(StandardCharsets.UTF_8));
 
@@ -917,7 +917,7 @@ public class testAutonomySetupThroughTheStation
 
     private static String source(String path) throws Exception
     {
-        return new String(Files.readAllBytes(new File(path).toPath()), StandardCharsets.UTF_8);
+        return DiskState.text(new File(path));
     }
 
     /**

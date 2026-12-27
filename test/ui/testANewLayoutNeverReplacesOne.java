@@ -33,6 +33,7 @@ import support.Components;
 import support.DiskState;
 import support.LayoutSandbox;
 import support.LogTap;
+import support.Prefs;
 import support.Reflect;
 import support.TestStation;
 import support.Trees;
@@ -79,8 +80,8 @@ public class testANewLayoutNeverReplacesOne
         }
         finally
         {
-            putBack(Preference.RECENT_LAYOUTS, recentWas);
-            putBack(Preference.LAST_LOCAL_LAYOUT, lastLocalWas);
+            Prefs.putBack(Preference.RECENT_LAYOUTS.key, recentWas);
+            Prefs.putBack(Preference.LAST_LOCAL_LAYOUT.key, lastLocalWas);
             if (sandbox != null) sandbox.close();
         }
     }
@@ -438,11 +439,5 @@ public class testANewLayoutNeverReplacesOne
         Trees.copyForTheRun(new File("test/test_layout"), copy);
 
         return copy;
-    }
-
-    private static void putBack(Preference preference, String value)
-    {
-        if (value == null) Preference.node().remove(preference.key);
-        else Preference.node().put(preference.key, value);
     }
 }

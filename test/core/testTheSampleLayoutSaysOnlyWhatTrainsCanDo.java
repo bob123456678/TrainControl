@@ -29,6 +29,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.AutonomyPanel;
+import support.DiskState;
 
 /**
  * The sample layout Create New Layout unpacks says nothing about moves no train can make (OB-361): "it is impossible
@@ -335,8 +336,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
 
         File setup = new File(folder, "config/autonomy/setup.json");
 
-        org.json.JSONObject written = new org.json.JSONObject(new String(Files.readAllBytes(setup.toPath()),
-            java.nio.charset.StandardCharsets.UTF_8));
+        org.json.JSONObject written = new org.json.JSONObject(DiskState.text(setup));
 
         written.put("tileDirections", new org.json.JSONObject());
 

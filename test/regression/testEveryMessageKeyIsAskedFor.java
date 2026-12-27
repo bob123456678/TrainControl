@@ -12,6 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
+import support.DiskState;
 
 /**
  * Nothing is left in the message bundles that no screen asks for.
@@ -212,8 +213,7 @@ public class testEveryMessageKeyIsAskedFor
 
             if (!file.getName().endsWith(".java") || MYSELF.equals(file.getName())) continue;
 
-            Matcher m = LITERAL.matcher(COMMENT.matcher(
-                new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)).replaceAll(" "));
+            Matcher m = LITERAL.matcher(COMMENT.matcher(DiskState.text(file)).replaceAll(" "));
 
             while (m.find()) out.add(m.group(1));
         }

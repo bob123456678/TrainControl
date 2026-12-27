@@ -13,6 +13,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import support.Diagrams;
+import support.DiskState;
 import support.LayoutSandbox;
 import static support.Trees.delete;
 
@@ -230,7 +231,7 @@ public class testCancelRestoresPlacements
         {
             session.getStore().repairs().locomotiveRenamed("BR 218", "BR 218 II");
 
-            assertTrue(new String(Files.readAllBytes(note.toPath()), java.nio.charset.StandardCharsets.UTF_8)
+            assertTrue(DiskState.text(note)
                 .contains("BR 218 II"), "precondition: the rename did not reach the note");
 
             String throughTheOldHandle = new java.util.Scanner(before, "UTF-8").useDelimiter("\\A").next();

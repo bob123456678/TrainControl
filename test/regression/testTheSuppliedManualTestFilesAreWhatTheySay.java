@@ -1,8 +1,6 @@
 package regression;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.List;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -13,6 +11,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.DiskState;
 import support.SourceOf;
 import support.Teardown;
 
@@ -279,6 +278,6 @@ public class testTheSuppliedManualTestFilesAreWhatTheySay
         assertTrue(file.exists(),
             "the manual test that names " + name + " cannot be run: it is not in " + FILES);
 
-        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        return DiskState.text(file);
     }
 }

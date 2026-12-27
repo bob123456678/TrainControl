@@ -58,6 +58,7 @@ import support.Display;
 import support.LayoutSandbox;
 import support.MainWindow;
 import support.Menus;
+import support.Prefs;
 import support.ProgramConstants;
 import support.Questions;
 import support.Reflect;
@@ -127,9 +128,9 @@ public class testTheMenuBarIsWired
         }
         finally
         {
-            putBack(Preference.RECENT_LAYOUTS.key, recentWas);
+            Prefs.putBack(Preference.RECENT_LAYOUTS.key, recentWas);
 
-            settingsWere.forEach(testTheMenuBarIsWired::putBack);
+            settingsWere.forEach(Prefs::putBack);
         }
     }
 
@@ -353,7 +354,7 @@ public class testTheMenuBarIsWired
         }
         finally
         {
-            putBack(Preference.CENTRAL_STATION_IP.key, was);
+            Prefs.putBack(Preference.CENTRAL_STATION_IP.key, was);
         }
     }
 
@@ -603,7 +604,7 @@ public class testTheMenuBarIsWired
         }
         finally
         {
-            putBack(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, folder);
+            Prefs.putBack(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, folder);
 
             ui.repaintPathLabel();
 
@@ -667,7 +668,7 @@ public class testTheMenuBarIsWired
         }
         finally
         {
-            putBack(preference, before);
+            Prefs.putBack(preference, before);
         }
     }
 
@@ -712,8 +713,8 @@ public class testTheMenuBarIsWired
             tick(hints, hintsShown);
             tick(bar, barShown);
 
-            putBack(Preference.KEYBOARD_HINTS.key, hintsWere);
-            putBack(Preference.MENU_BAR.key, barWas);
+            Prefs.putBack(Preference.KEYBOARD_HINTS.key, hintsWere);
+            Prefs.putBack(Preference.MENU_BAR.key, barWas);
         }
     }
 
@@ -1200,11 +1201,5 @@ public class testTheMenuBarIsWired
     private static Preferences prefs()
     {
         return TrainControlUI.getPrefs();
-    }
-
-    private static void putBack(String key, String value)
-    {
-        if (value == null) prefs().remove(key);
-        else prefs().put(key, value);
     }
 }

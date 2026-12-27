@@ -13,6 +13,7 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import support.DiskState;
 import support.Reflect;
 import support.SourceOf;
 import support.Teardown;
@@ -50,8 +51,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
             throw new AssertionError("the snapshot carries no 2.7.4c file at " + file);
         }
 
-        legacy = new org.json.JSONObject(new String(
-            java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+        legacy = new org.json.JSONObject(DiskState.text(file));
 
         model = support.TestStation.simulated();
 

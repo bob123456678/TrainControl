@@ -37,6 +37,7 @@ import support.CoveredMarks;
 import support.LayoutSandbox;
 import support.MainWindow;
 import support.Pixels;
+import support.Prefs;
 import support.Reflect;
 import support.Rendered;
 import support.RepaintRecorder;
@@ -265,8 +266,7 @@ public class testTheOverlayBoxDuringARun
         }
         finally
         {
-            if (was == null) prefs.remove(Preference.RESTRICTION_ARROWS.key);
-            else prefs.put(Preference.RESTRICTION_ARROWS.key, was);
+            Prefs.putBack(Preference.RESTRICTION_ARROWS.key, was);
 
             tick(false);
             tick(true);

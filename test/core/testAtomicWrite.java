@@ -16,6 +16,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.util.Util;
 import support.Components;
+import support.DiskState;
 
 /**
  * Tests Util.writeAtomically - the guarantee that a failed write cannot destroy what was there before.
@@ -62,7 +63,7 @@ public class testAtomicWrite
 
     private String contents() throws Exception
     {
-        return new String(Files.readAllBytes(target.toPath()), StandardCharsets.UTF_8);
+        return DiskState.text(target);
     }
 
     /**
@@ -260,7 +261,7 @@ public class testAtomicWrite
 
         Util.writeAtomically(fresh, out -> out.write("created".getBytes(StandardCharsets.UTF_8)));
 
-        assertEquals(new String(Files.readAllBytes(fresh.toPath()), StandardCharsets.UTF_8), "created");
+        assertEquals(DiskState.text(fresh), "created");
     }
 
     /**
@@ -671,7 +672,7 @@ public class testAtomicWrite
 
             Util.writeAtomically(target, inner -> inner.write("inner".getBytes(StandardCharsets.UTF_8)));
 
-            assertEquals(new String(Files.readAllBytes(target.toPath()), StandardCharsets.UTF_8), "inner",
+            assertEquals(DiskState.text(target), "inner",
                 "the overlapping write did not reach the file");
 
             out.write("whole".getBytes(StandardCharsets.UTF_8));
@@ -996,11 +997,10 @@ public class testAtomicWrite
 
         support.Reflect.method(archiveClass, "writeLayout", File.class).invoke(archive, yard);
 
-        assertEquals(new String(Files.readAllBytes(setup.toPath()), StandardCharsets.UTF_8), "{\"the setup\": \"now\"}",
+        assertEquals(DiskState.text(setup), "{\"the setup\": \"now\"}",
             "the restore wrote the backup's empty setup.json over the setup there now");
 
-        assertEquals(new String(Files.readAllBytes(new File(yard, "config/gleisbild.cs2").toPath()),
-            StandardCharsets.UTF_8), "index from the backup", "the rest of the layout was not restored");
+        assertEquals(DiskState.text(new File(yard, "config/gleisbild.cs2")), "index from the backup", "the rest of the layout was not restored");
 
         assertTrue(question.contains(org.traincontrol.util.I18n.f("ui.restoreKeptAsNow", "autonomy/setup.json")),
             "the question does not say the empty file is kept as it is now: " + question);
@@ -1053,7 +1053,7 @@ public class testAtomicWrite
 
             support.Reflect.method(archiveClass, "writeData").invoke(archive);
 
-            assertEquals(new String(Files.readAllBytes(legacy.toPath()), StandardCharsets.UTF_8),
+            assertEquals(DiskState.text(legacy),
                 "{\"the legacy setup\": \"now\"}", "the restore wrote the backup's empty autonomy.json over the file");
 
             assertTrue(question.contains(org.traincontrol.util.I18n.f("ui.restoreKeptAsNow", "autonomy.json")),
@@ -1248,11 +1248,11 @@ public class testAtomicWrite
 
             support.Reflect.method(archiveClass, "writeData").invoke(archive);
 
-            assertEquals(new String(Files.readAllBytes(mine.toPath()), StandardCharsets.UTF_8), "kept", "an empty icon in"
+            assertEquals(DiskState.text(mine), "kept", "an empty icon in"
                 + " the backup emptied the icon there");
-            assertEquals(new String(Files.readAllBytes(other.toPath()), StandardCharsets.UTF_8), "other", "an icon the"
+            assertEquals(DiskState.text(other), "other", "an icon the"
                 + " backup lacks was changed");
-            assertEquals(new String(Files.readAllBytes(added.toPath()), StandardCharsets.UTF_8), "new", "an icon the"
+            assertEquals(DiskState.text(added), "new", "an icon the"
                 + " backup holds was not restored");
         }
         finally

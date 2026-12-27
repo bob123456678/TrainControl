@@ -1,8 +1,6 @@
 package core;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import org.traincontrol.base.RouteCommand;
@@ -14,6 +12,7 @@ import org.traincontrol.marklin.MarklinRoute;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import support.DiskState;
 
 /**
  * A route must survive the trip through the editor: rendered to text by toCSV, parsed back by
@@ -128,7 +127,7 @@ public class testRouteRoundTrip
             "sample route data not found at " + file.getAbsolutePath()
             + " - if it moved, update this test rather than deleting it");
 
-        String json = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        String json = DiskState.text(file);
 
         List<MarklinRoute> routes = model.parseRoutesFromJson(json);
 
@@ -237,7 +236,7 @@ public class testRouteRoundTrip
     @Test
     public void testATrainAtASensorSavedBeforeFR141StillReadsAsAt() throws Exception
     {
-        String json = new String(Files.readAllBytes(new File(SAMPLE_ROUTES).toPath()), StandardCharsets.UTF_8);
+        String json = DiskState.text(new File(SAMPLE_ROUTES));
 
         int found = 0;
 

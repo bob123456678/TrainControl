@@ -62,6 +62,7 @@ import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.DiskState;
 import support.MainWindow;
 import support.OwnClipboard;
 import support.Questions;
@@ -444,7 +445,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
     {
         try
         {
-            return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            return DiskState.text(file);
         }
         catch (IOException e)
         {

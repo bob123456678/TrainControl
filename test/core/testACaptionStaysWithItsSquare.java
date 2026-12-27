@@ -1,7 +1,6 @@
 package core;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
@@ -14,6 +13,7 @@ import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import support.AutonomySessionFixture;
 import support.Diagrams;
+import support.DiskState;
 import support.LayoutSandbox;
 import support.SetupPages;
 
@@ -110,7 +110,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         assertEquals(page.getComponent(1, 2).getLabel(), "",
             "the old label is cleared once its caption exists");
 
-        String written = new String(Files.readAllBytes(pageFile.toPath()), StandardCharsets.UTF_8);
+        String written = DiskState.text(pageFile);
 
         assertFalse(written.contains(AutonomySession.STATION_LABEL_PREFIX + "Bahnhof"),
             "the label that became a caption is still in the file, so the migration will run again");

@@ -20,6 +20,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.util.I18n;
+import support.DiskState;
 
 /**
  * FR-175: a link carries the ID of the page it goes to.  A local layout from before that is converted when it is
@@ -188,7 +189,7 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
 
         File page = pageFileOf(link);
 
-        String text = new String(Files.readAllBytes(page.toPath()), StandardCharsets.UTF_8);
+        String text = DiskState.text(page);
 
         Files.write(page.toPath(), LayoutDiagram.withLinkPageIds(text, keys -> wrongId).getBytes(StandardCharsets.UTF_8));
 
@@ -274,7 +275,7 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
 
         Files.delete(new File(sandbox.getFolder(), "config/gleisbilder/3 - Top Parking.cs2").toPath());
 
-        String index = new String(Files.readAllBytes(indexFile().toPath()), StandardCharsets.UTF_8).replace("\r", "");
+        String index = DiskState.text(indexFile()).replace("\r", "");
 
         String entry = "seite\n .id=" + id + "\n .name=3 - Top Parking\n";
 
@@ -351,7 +352,7 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
         {
             File file = new File(sandbox.getFolder(), "config/gleisbilder/" + page + ".cs2");
 
-            String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            String text = DiskState.text(file);
 
             Files.write(file.toPath(), text.replaceAll(" \\.zielartikel=-?\\d+\\r?\\n", "").getBytes(StandardCharsets.UTF_8));
         }
@@ -379,7 +380,7 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
     {
         File page = pageFileOf(link);
 
-        String text = new String(Files.readAllBytes(page.toPath()), StandardCharsets.UTF_8).replace("\r", "");
+        String text = DiskState.text(page).replace("\r", "");
 
         String[] at = link.split("\\|")[1].split(",");
 
@@ -407,7 +408,7 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
     /** Renames a page in the index and its file, touching no arrow. */
     private void renameByHand(String from, String to) throws Exception
     {
-        String index = new String(Files.readAllBytes(indexFile().toPath()), StandardCharsets.UTF_8);
+        String index = DiskState.text(indexFile());
 
         assertTrue(index.contains(" .name=" + from + "\n") || index.contains(" .name=" + from + "\r\n"),
             "precondition: the index does not name " + from);
@@ -544,7 +545,7 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
 
         stopTheWindow();
 
-        String index = new String(Files.readAllBytes(indexFile().toPath()), StandardCharsets.UTF_8).replace("\r", "");
+        String index = DiskState.text(indexFile()).replace("\r", "");
 
         Files.write(indexFile().toPath(), index.replace("seite\n .id=2\n .name=3 - Top Parking\n", "")
             .getBytes(StandardCharsets.UTF_8));
@@ -919,7 +920,7 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
     /** Gives a page this ID in the index, as another page may have it. */
     private void giveTheId(int id, String page) throws Exception
     {
-        String index = new String(Files.readAllBytes(indexFile().toPath()), StandardCharsets.UTF_8).replace("\r", "");
+        String index = DiskState.text(indexFile()).replace("\r", "");
 
         Files.write(indexFile().toPath(), index.replace(" .id=" + idsInTheIndex().get(page) + "\n .name=" + page, " .id="
             + id + "\n .name=" + page).getBytes(StandardCharsets.UTF_8));
@@ -1055,7 +1056,7 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
         Files.copy(new File(sandbox.getFolder(), "config/gleisbilder/5 - Test.cs2").toPath(),
             new File(sandbox.getFolder(), "config/gleisbilder/" + name + ".cs2").toPath());
 
-        Files.write(indexFile().toPath(), (new String(Files.readAllBytes(indexFile().toPath()), StandardCharsets.UTF_8)
+        Files.write(indexFile().toPath(), (DiskState.text(indexFile())
             + "seite\n .id=" + id + "\n .name=" + name + "\n").getBytes(StandardCharsets.UTF_8));
     }
 
@@ -1145,7 +1146,7 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
 
             if (!file.isFile()) continue;
 
-            String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).replace("\r", "");
+            String text = DiskState.text(file).replace("\r", "");
 
             Matcher m = ELEMENT.matcher(text);
 

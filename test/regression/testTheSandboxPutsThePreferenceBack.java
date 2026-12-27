@@ -2,7 +2,6 @@ package regression;
 
 import org.traincontrol.util.Preference;
 import java.io.File;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.prefs.Preferences;
 import static org.testng.Assert.assertEquals;
@@ -11,6 +10,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import support.DiskState;
 import support.Reflect;
 
 /**
@@ -90,7 +90,7 @@ public class testTheSandboxPutsThePreferenceBack
 
         remember(System.getProperty("java.io.tmpdir") + "tc-sandbox-layout-12345");
 
-        assertEquals(new String(Files.readAllBytes(markerFile().toPath()), StandardCharsets.UTF_8),
+        assertEquals(DiskState.text(markerFile()),
             "C:\\\\Users\\\\adamo\\\\his-real-railway",
             "the second sandbox overwrote the marker with its own path, so the repair would put the "
             + "preference back to a temp folder - which is the state this machinery exists to end");
