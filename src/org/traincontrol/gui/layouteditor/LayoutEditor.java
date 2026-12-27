@@ -4318,7 +4318,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         return true;
     }
 
-    /** Whether nothing was changed since the page was read, in either mode, not even undone or saved. */
+    /** Whether nothing was changed since the page was read, in either mode; what was saved since counts as changed. */
     private boolean isAsOpened()
     {
         return !changingPage && !undoOps.edited && !undoPoint.setupChangedSince()

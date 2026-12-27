@@ -86,7 +86,7 @@ final class LayoutEditorUndo
     /** Whether an unsaved edit is past undoing: with nothing left to undo, the page is not as on disk (OB-664). */
     boolean stepLetGo = false;
 
-    /** Whether the page was edited since it was read, kept through an undo and a save. */
+    /** Whether the page was edited since it was read, kept through a save. */
     boolean edited = false;
 
     /** A page before or after an edit, with its size, and the squares that edit moved, old to new. */

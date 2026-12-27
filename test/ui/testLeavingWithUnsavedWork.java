@@ -1681,21 +1681,23 @@ public class testLeavingWithUnsavedWork extends EditedPages
     }
 
     /**
-     * An editor whose edit was undone is not untouched: closed, the pages are read again (OB-828).  One closed with no
-     * railway running as the setup says builds it.
+     * An editor whose edit was saved on an exit then refused has nothing unsaved and is not untouched: closed, the pages
+     * are read again and the railway built of them (OB-828).  One closed with a setup newer than the railway builds it.
      *
      * MUTATION: in `LayoutEditorUndo.snapshotLayout`, leave out `edited`; in
      * `EditorWindows.closedUntouchedFromTheEditor`, leave out the rebuild.
      */
     @Test(timeOut = 200000)
-    public void testAnUndoneEditIsReadAgainAndAWaitingSetupIsBuilt() throws Exception
+    public void testASavedEditIsReadAgainAndAWaitingSetupIsBuilt() throws Exception
     {
+        final AutonomySession session = ui.getAutonomySession();
+        final String train = session.trains().getLocomotiveNameAt(aTrainStands(session));
         final LayoutDiagram page = model.getLayout(MAIN);
         final Watched editor = editPage(MAIN, false);
 
         turnASquare(editor);
-        Components.run(editor.window::undo);
-        assertFalse(Components.onTheEventThread(editor.window::canUndo), "precondition: the turn was not undone");
+        saveOnARefusedExit(model.getLocByName(train));
+        assertFalse(Components.onTheEventThread(editor.window::canUndo), "precondition: the turn is still unsaved");
         cancel(editor);
 
         assertTrue(Components.waitFor(() -> model.getLayout(MAIN) != page, 15000), "the pages were not read again");
