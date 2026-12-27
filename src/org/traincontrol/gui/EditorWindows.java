@@ -507,36 +507,11 @@ public final class EditorWindows
     }
 
     /**
-     * An autonomy editor closing: the refresh is counted before its window goes and taken over by the posted
-     * `autonomyEditorClosed`.  @param then runs after it on the event thread, or null.
+     * An autonomy editor closing, or either one with nothing changed (`asOpened`): the refresh is counted before its
+     * window goes and taken over by the posted `autonomyEditorClosed`.  @param then runs after it on the event thread,
+     * or null.
      */
-    public void autonomyEditorClosedFromTheEditor(final Runnable then)
-    {
-        closedFromTheEditor(this::autonomyEditorClosed, then);
-    }
-
-    /**
-     * Either editor closing with nothing changed since it opened: no page is read and no railway built again (OB-828),
-     * except where none runs as the setup says.  Where the trains stand is still folded.
-     */
-    public void closedUntouchedFromTheEditor()
-    {
-        closedFromTheEditor(() ->
-        {
-            handTheWindowBack();
-
-            final Layout railway = ui.getModel().getAutoLayoutIfLoaded();
-
-            if (railway == null || !railway.isValid() || ui.isSetupNewerThanTheRunningLayout())
-            {
-                ui.rebuildRunningLayoutFromSetup();
-            }
-
-            ui.captureRunningLayout();
-        }, null);
-    }
-
-    private void closedFromTheEditor(Runnable closed, Runnable then)
+    public void autonomyEditorClosedFromTheEditor(final boolean asOpened, final Runnable then)
     {
         ui.countRefresh(1);
 
@@ -544,7 +519,8 @@ public final class EditorWindows
         {
             try
             {
-                closed.run();
+                if (asOpened) closedAsOpened();
+                else autonomyEditorClosed();
             }
             finally
             {
@@ -554,6 +530,18 @@ public final class EditorWindows
             // Once Edit is back, as it may open the next editor
             if (then != null) then.run();
         });
+    }
+
+    /** As `autonomyEditorClosed`, but the railway is built again only where none runs as the setup says (OB-828). */
+    private void closedAsOpened()
+    {
+        handTheWindowBack();
+
+        final Layout railway = ui.getModel().getAutoLayoutIfLoaded();
+
+        if (railway == null || !railway.isValid() || ui.isSetupNewerThanTheRunningLayout()) ui.rebuildRunningLayoutFromSetup();
+
+        ui.captureRunningLayout();
     }
 
     /** What an editor took of the main window as it opened, given back, and the diagram drawn again. */

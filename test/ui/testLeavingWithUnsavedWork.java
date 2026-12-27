@@ -1685,7 +1685,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
      * are read again and the railway built of them (OB-828).  One closed with a setup newer than the railway builds it.
      *
      * MUTATION: in `LayoutEditorUndo.snapshotLayout`, leave out `edited`; in
-     * `EditorWindows.closedUntouchedFromTheEditor`, leave out the rebuild.
+     * `EditorWindows.closedAsOpened`, leave out the rebuild.
      */
     @Test(timeOut = 200000)
     public void testASavedEditIsReadAgainAndAWaitingSetupIsBuilt() throws Exception

@@ -139,8 +139,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         AutonomySession editableAutonomySession();
         void editorWindowClosed();
         void autonomyEditorClosed();
-        void autonomyEditorClosedFromTheEditor(Runnable then);
-        void closedUntouchedFromTheEditor();
+        void autonomyEditorClosedFromTheEditor(boolean asOpened, Runnable then);
         void selectLayoutPage(String page);
         void rememberEditorChoice(boolean autonomy);
         void setEditLayoutEnabled(boolean enabled);
@@ -1733,8 +1732,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         layout.setEdit(false);
 
         // The main window puts back what opening this changed (always-on-top, Edit), which autonomy mode's path skips.
-        if (asOpened) parent.closedUntouchedFromTheEditor();
-        else parent.autonomyEditorClosedFromTheEditor(null);
+        parent.autonomyEditorClosedFromTheEditor(asOpened, null);
 
         dispose();
     }
@@ -3781,7 +3779,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         final boolean clicked = squareClicked;
         final String typed = currentFindingFilter();
 
-        parent.autonomyEditorClosedFromTheEditor(
+        parent.autonomyEditorClosedFromTheEditor(false,
             () -> parent.openCarryingTheClick(clicked, typed, open));
 
         dispose();

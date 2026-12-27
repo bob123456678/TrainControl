@@ -3437,15 +3437,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     @Override
-    public void autonomyEditorClosedFromTheEditor(Runnable then)
+    public void autonomyEditorClosedFromTheEditor(boolean asOpened, Runnable then)
     {
-        editorWindows.autonomyEditorClosedFromTheEditor(then);
-    }
-
-    @Override
-    public void closedUntouchedFromTheEditor()
-    {
-        editorWindows.closedUntouchedFromTheEditor();
+        editorWindows.autonomyEditorClosedFromTheEditor(asOpened, then);
     }
     
     @Override
