@@ -15,6 +15,7 @@ import org.json.JSONObject;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.AfterMethod;
@@ -257,7 +258,8 @@ public class testAHeldFileKeepsThePagesSettings
 
         Components.run(() -> ui().captureRunningLayout());
         written = Files.readAllBytes(inTheSetup(CONFIGURATION).toPath());
-        LogTap.listen();
+        final int logged = LogTap.loggedEntries().size();
+
         support.MainWindow.power(ui(), model(), true);
         Settle.simulate(railway);
 
@@ -274,7 +276,7 @@ public class testAHeldFileKeepsThePagesSettings
             trains = trains();
             assertFalse(trains.equals(saved), "precondition: no train moved");
             assertEquals(Files.readAllBytes(inTheSetup(CONFIGURATION).toPath()), written, "precondition: the held file was written");
-            assertEquals(LogTap.loggedEntries().stream().filter(line -> line.contains(CONFIGURATION)).count(), 1,
+            assertEquals(LogTap.loggedEntries().stream().skip(logged).filter(line -> line.contains(CONFIGURATION)).count(), 1,
                 "lines of the log about the file: " + LogTap.logged());
         }
 
@@ -538,10 +540,11 @@ public class testAHeldFileKeepsThePagesSettings
 
     /**
      * An action of the Autonomy menu while the setup's file is held: told once, in the program's words, that the change is
-     * kept, and it is there once the setup is read again (OB-804).
+     * kept, and it is there once the setup is read again (OB-804); the log names the file.
      *
      * MUTATION: in `AutonomyConfigurationsPanel.save`, show the exception's own message, and all fail; say it in `delete`
-     * for the one in use too, and that is told twice.
+     * for the one in use too, and that is told twice; leave out `wasRunning` there, and the deleted one stays in use.  In
+     * `AutonomyLifecycle.resetAutonomySession`, log nothing, and the log names no file for that row.
      */
     @Test(dataProvider = "menuActions")
     public void testAMenuActionWhileHeldSaysTheChangeIsKept(String action, String left) throws Exception
@@ -567,6 +570,8 @@ public class testAHeldFileKeepsThePagesSettings
         answers.put(I18n.t("autosetup.ui.promptWhichConfigurationToDelete"), Answering.type(deleted));
         answers.put(I18n.f("autosetup.ui.confirmDeleteConfiguration", deleted), Answering.press(I18n.t("ui.yes")));
 
+        final int logged = LogTap.loggedEntries().size();
+
         try (RandomAccessFile held = new RandomAccessFile(inTheSetup(SETUP), "r"))
         {
             try (Answering answering = Answering.start(message ->
@@ -588,6 +593,8 @@ public class testAHeldFileKeepsThePagesSettings
             }
 
             assertEquals(said, KEPT, "what was said");
+            assertTrue(LogTap.loggedEntries().stream().skip(logged).anyMatch(line -> line.contains(SETUP)), "the log names no file");
+            if (action.equals("delete the one in use")) assertNull(ui().getActiveDiagramConfiguration(), "still in use");
             refreshed(() -> { });
             assertEquals(configurations().toString(), left, "once the setup was read again");
         }
