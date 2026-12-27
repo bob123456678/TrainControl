@@ -685,10 +685,11 @@ public class testAtomicWrite
 
     /**
      * What a kill between the two moves of a save leaves, at the next sweep (OB-811): the file is back with the newest
-     * contents there are, the new ones where they were left, or else the old; a file that is there is never touched;
-     * and what is not needed goes once a minute old.
+     * contents there are; a file that is there is never touched; and what is not needed goes once a minute old.  Old
+     * contents alone are a finished save's that a scanner held: a file deleted on purpose since then stays deleted.
      *
-     * MUTATION: in `Util.sweepStaleStaging`, drop the sort, `putBack`, or its test that the target is gone.
+     * MUTATION: in `Util.sweepStaleStaging`, drop the sort, `putBack`, or its test that the target is gone, or either of
+     * its tests for the pair.
      */
     @Test
     public void testAFileAKilledSaveTookAwayIsPutBack() throws Exception
@@ -698,13 +699,20 @@ public class testAtomicWrite
         leave(0, "state.dat.tmp1.part", "new", 40);
         assertSwept("new", "state.dat");
 
-        // The new ones gone, as after a move that failed
+        // Replaced, then deleted on purpose; the second leftover too fresh to go
         leave(0, "state.dat.tmp2.part.old", "old", 50);
-        assertSwept("old", "state.dat");
+        leave(0, "state.dat.tmp3.part.old", "old", 0);
+        // And a save killed before its moves, perhaps half written
+        leave(0, "state.dat.tmp4.part", "ha", 50);
+        Util.sweepStaleStaging(dir.toFile());
+        assertEquals(Arrays.asList(dir.toFile().list()), Arrays.asList("state.dat.tmp3.part.old"), "a file deleted on purpose");
+        Files.delete(new File(dir.toFile(), "state.dat.tmp3.part.old").toPath());
 
         // Two killed saves
-        leave(0, "state.dat.tmp3.part.old", "older", 50);
-        leave(0, "state.dat.tmp4.part.old", "newer", 40);
+        leave(0, "state.dat.tmp3.part.old", "oldest", 60);
+        leave(0, "state.dat.tmp3.part", "older", 50);
+        leave(0, "state.dat.tmp4.part.old", "older", 50);
+        leave(0, "state.dat.tmp4.part", "newer", 40);
         assertSwept("newer", "state.dat");
 
         // A save since then
@@ -713,7 +721,7 @@ public class testAtomicWrite
         assertSwept("newer", "state.dat", "state.dat.tmp6.part.old");
 
         // The next save's own sweep: it fails, and the file is there all the same
-        Files.delete(target.toPath());
+        leave(0, "state.dat.tmp6.part", "left just now", 0);
         whyNotSavedBecause("no disk");
         assertEquals(contents(), "left just now", "a save that failed over a killed one");
     }

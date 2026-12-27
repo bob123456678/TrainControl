@@ -520,7 +520,8 @@ public class Util
         {
             try
             {
-                staging.delete();
+                // Kept beside the old contents where neither could be put in place, for `putBack`
+                if (target.exists() || !new File(staging.getPath() + ".old").exists()) staging.delete();
             }
             catch (RuntimeException cannotTidy)
             {
@@ -642,10 +643,12 @@ public class Util
     /** Gives a killed `replaceInSteps`'s file its name again, if the target is gone; whether the sweep leaves it alone. */
     private static boolean putBack(File left)
     {
-        // The new contents are whole once the old ones are aside
-        File target = new File(left.getPath().replaceFirst("\\.tmp\\d+\\.part(\\.old)?$", ""));
+        String staging = left.getPath().replaceFirst("\\.old$", "");
+        File target = new File(staging.replaceFirst("\\.tmp\\d+\\.part$", ""));
 
-        if (target.exists() || !left.getName().endsWith(".old") && !new File(left.getPath() + ".old").exists()) return false;
+        // Both are there after a kill between the moves, the new contents whole.  Old ones alone were replaced, but could
+        // not be deleted: their target was then deleted on purpose.
+        if (target.exists() || !new File(staging).exists() || !new File(staging + ".old").exists()) return false;
 
         try
         {
