@@ -14451,6 +14451,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         REFUSED
     }
 
+    /** Whether the last key clicked was asked about a protected platform, so its yes is not refused below; event thread. */
+    private boolean keyboardAskedAboutProtection;
+
     /** The two autonomy questions the diagram tile and the route door both ask; true lets the command through. */
     private boolean keyboardAutonomyAllows(int address, boolean red)
     {
@@ -14468,6 +14471,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         boolean onAPath = layout.getActiveAccs().contains(accessory);
 
         boolean protecting = layout.locks().clearsProtection(accessory, !red);
+        this.keyboardAskedAboutProtection = protecting;
 
         return !onAPath && !protecting || TrackPower.askDuringARun(this, this, protecting);
     }
@@ -14484,7 +14488,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         final Accessory.accessoryDecoderType protocol = keyboardProtocolFor(address);
 
         // Asked before the key is repainted: a refusal has to leave it as it was (MT-261).
+        this.keyboardAskedAboutProtection = false;
         final KeyboardSwitch allowed = keyboardSwitchAllowed(address, red);
+        final boolean askedAboutProtection = this.keyboardAskedAboutProtection;
 
         if (allowed == KeyboardSwitch.REFUSED) return;
 
@@ -14503,6 +14509,17 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         new Thread(() ->
             {
                 if (allowed == KeyboardSwitch.POWER_ON_THEN_PROCEED) TrackPower.turnOnToSwitch(this.model, switchId);
+
+                // Asked again where the command goes, as on the diagram: a train may have come while the power did (OB-825)
+                org.traincontrol.automation.Layout running = this.model.getAutoLayoutIfLoaded();
+
+                if (!askedAboutProtection && running != null && this.model.isAutonomyRunning() && running.locks()
+                    .clearsProtection(this.model.getAccessoryByAddressIfPresent(switchId, protocol), !red))
+                {
+                    this.model.logf("layout.warnProtectionArrived", switchId);
+                    repaintSwitches();
+                    return;
+                }
 
                 this.model.setAccessoryState(switchId, protocol, red);
             }, KEYBOARD_SWITCH_THREAD).start();
