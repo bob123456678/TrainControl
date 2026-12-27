@@ -6,7 +6,6 @@ import org.traincontrol.base.Route;
 import org.traincontrol.base.RouteCommand;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -242,18 +241,8 @@ public class MarklinRoute extends Route
      * Deletes tiles that are no longer visible (e.g., from closed windows)
      */
     public void updateTiles()
-    {        
-        Iterator<DeviceTile> i = this.tiles.iterator();
-        while (i.hasNext())
-        {
-            DeviceTile nxtTile = i.next();
-            nxtTile.updateImage(false);
-
-            if (!nxtTile.isParentVisible())
-            {
-                i.remove();
-            }
-        }
+    {
+        DeviceTile.updateAll(this.tiles, false);
     }
     
     /**
