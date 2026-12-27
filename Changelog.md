@@ -23,7 +23,7 @@ What changed in each version, newest first: the main additions, then every chang
     - French, Italian, Spanish, Dutch and Polish.
     - `Return Home` sends every train back to its home station, and trains can wait until the Central Station confirms their switches and signals.
 * **2.7** (May 2026)
-    - Support for CS3 firmware 2.6.0, and drag and drop of locomotive buttons.
+    - Compatibility with CS3 firmware 2.6.0 and higher (released in March 2026), and drag and drop of locomotive buttons.
     - Autonomy can be started and stopped from the track diagram.
 * **2.6** (November 2025)
     - Danish and German, and drag and drop in the track diagram editor.
@@ -39,9 +39,16 @@ What changed in each version, newest first: the main additions, then every chang
 * **2.1** (April 2024)
     - Timetables record the trips your trains make and play them back in order.
 * **2.0** (November 2023)
-    - Custom locomotive and function icons, usage statistics, and a track diagram editor for Windows.
+    - A few important features to make TrainControl an all-in-one layout controller: a track diagram editor for Windows, custom locomotive and function icons, and usage statistics.  Also numerous stability enhancements.
 * **1.3 to 1.10** (up to October 2023)
-    - Trains that drive themselves between stations, routes that fire from S88 sensors, support for the CS3 and DCC, multi-unit locomotives, and track diagrams in several windows.
+    - 1.10: reversing points for one-click parking, and station priority.
+    - 1.9: full UI for editing autonomy graphs.
+    - 1.8: autonomous operation.
+    - 1.7: advanced routes.
+    - 1.6: CS3 and DCC support.
+    - 1.5: better CS2 compatibility.
+    - 1.4: easier layout control.
+    - 1.3: first public release.
 
 ## Every change
 
