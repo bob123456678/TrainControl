@@ -195,7 +195,7 @@ public class PositionAwareJFrame extends JFrame
     }
     
     /** Whole on its screen, which holds fewer pixels once Windows enlarges the program (OB-793). */
-    private void keepOnTheScreen()
+    protected void keepOnTheScreen()
     {
         Rectangle screen = usableScreen();
         if (isResizable()) setSize(Math.min(getWidth(), screen.width), Math.min(getHeight(), screen.height));

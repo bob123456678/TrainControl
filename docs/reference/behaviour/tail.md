@@ -362,7 +362,7 @@ smaller the typed maximum never binds.
   measured route in holds it (FR-087), so the sentence's third number, given where it is under the stated maximum, is
   read off the railway the setup builds: back from the platform over every leg, through sensors nobody is started at, to
   a copy a train is started at or turns at; stopped at a leg nobody measured and on past one answered 0 throughout;
-  never through or into a point switched off (though out of a station switched off round a standing train), never from
+  never through or into a point out of service (though out of a station taken out of service round a standing train), never from
   or through another copy of the platform's own square; every leg together, so a loop is walked whole. Each way in gives
   the larger of its room and its route in, and the figure is the least. It is taken only over the ways in {3} is taken
   over (past a switch with something measured, or with a length from a turn), so it is never less than {3}, and a way in

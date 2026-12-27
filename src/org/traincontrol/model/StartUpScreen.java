@@ -15,7 +15,7 @@ public interface StartUpScreen
     /** Takes the notice down; `asking` also gives up the window as the dialogs' owner while the address is asked. */
     void connectingFailed(View window, boolean asking);
 
-    /** The address question on the event thread: the button (0 OK, 1 Cancel, 2 Auto-Detect, -1 closed) and the text. */
+    /** The address question: what was pressed (0 OK, 1 Cancel, 2 Auto-Detect, 3 its link, -1 closed) and the text. */
     java.util.Map.Entry<Integer, String> askForTheAddress(String lastIP) throws InterruptedException;
 
     /** A start-up message box, waited for and on top (OB-445, OB-480). */

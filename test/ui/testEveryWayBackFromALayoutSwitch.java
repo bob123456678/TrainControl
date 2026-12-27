@@ -260,9 +260,10 @@ public class testEveryWayBackFromALayoutSwitch
         SwingUtilities.invokeLater(() -> editor.dispatchEvent(new WindowEvent(editor, WindowEvent.WINDOW_CLOSING)));
         assertTooltips("with the editor closed", diagram, needsLoaded, edit);
 
-        // The station has no track diagram stored
+        // The station has no track diagram stored and no folder is open, as on a first start: an open one would stay
         rig.station.instead.put("/config/gleisbild.cs2",
             "[gleisbild]\nversion\n .major=1\n".getBytes(StandardCharsets.UTF_8));
+        StationRig.layoutFolder("");
         go(Door.STATION, null);
         assertTrue(rig.model.getLayoutList().isEmpty(), "precondition: the station still has pages: " + state());
         assertTooltips("with no diagram", none, I18n.t("autosetup.ui.tooltipNoLayout"), none);
