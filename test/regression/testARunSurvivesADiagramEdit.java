@@ -179,8 +179,8 @@ public class testARunSurvivesADiagramEdit
      * because an absent term's index is -1, which is less than every real one and would make a
      * reversed call pass silently - the vacuous-ordering-scan failure.
      *
-     * MUTATION this catches: move the `captureRunningLayout();` call below `new LayoutEditor(`. Both
-     * substrings are still present, so only the ordering assertion goes red. Deleting either line
+     * MUTATION this catches: move the `foldWhatChanged();` call, which calls `captureRunningLayout()`, below
+     * `new LayoutEditor(`. Both substrings are still present, so only the ordering assertion goes red. Deleting either line
      * instead is what the presence assertions catch.
      */
     @Test
@@ -192,10 +192,10 @@ public class testARunSurvivesADiagramEdit
         String body = SourceOf.declaration("private void openLayoutEditor(String page, Boolean autonomy,"
             + "\n        final TileGraph.TileKey reveal, boolean remember,");
 
-        int captured = body.indexOf("captureRunningLayout();");
+        int captured = body.indexOf("foldWhatChanged();");
         int opened = body.indexOf("new LayoutEditor(");
 
-        assertTrue(captured >= 0,
+        assertTrue(captured >= 0 && SourceOf.declaration("private void foldWhatChanged(").contains("captureRunningLayout();"),
             "captureRunningLayout() is no longer called from openLayoutEditor - OB-144 is back, "
             + "because nothing folds the run's placements into the setup before the editor snapshots "
             + "it, and Save then writes the pre-run placements back over them");

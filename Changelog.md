@@ -4,6 +4,8 @@ What changed in each version, newest first. Back to the [Readme](Readme.md).
 
 * v3.1.9
     - New Features
+        - Autonomy
+            - `Return Home` works out its plan faster on crowded layouts.
         - Track Diagram
             - `Save Changes` in the track diagram editor now stops, and names the file, when another program is using the page's file or the autonomy setup's.
             - The track diagram editor and the autonomy editor close faster when nothing was changed.
