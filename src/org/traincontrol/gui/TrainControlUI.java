@@ -14469,23 +14469,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         boolean protecting = layout.locks().clearsProtection(accessory, !red);
 
-        if (!onAPath && !protecting) return true;
-
-        Object[] options = { I18n.t("ui.ok"), I18n.t("ui.cancel") };
-
-        int choice = javax.swing.JOptionPane.showOptionDialog(this,
-            protecting
-                ? I18n.t("layout.ui.confirmAccessoryProtecting")
-                : I18n.t("layout.ui.confirmAccessoryActiveRoute"),
-            I18n.t("layout.ui.dialogPleaseConfirm"),
-            javax.swing.JOptionPane.YES_NO_CANCEL_OPTION,
-            javax.swing.JOptionPane.QUESTION_MESSAGE,
-            null, options, options[0]);
-
-        if (choice == 0) return true;
-
-        // Anything but OK is a no, Escape and the close box included: -1 must not fall through to "proceed".
-        return false;
+        return !onAPath && !protecting || TrackPower.askDuringARun(this, this, protecting);
     }
 
     /** The name of the thread that sends a keyboard key's command, for tests that wait for it to finish. */

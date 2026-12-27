@@ -152,8 +152,7 @@ public class testTheKeyboardAsksDuringAnAutonomyRun
      * On a path a train holds, a click on the half NOT lit asks; Cancel and a closed question both send nothing and leave
      * the key as it was.
      *
-     * MUTATION: `if (!protecting) return true;` for `if (!onAPath && !protecting) return true;` in
-     * `keyboardAutonomyAllows`, and nothing is asked.
+     * MUTATION: drop `!onAPath &&` from the answer of `keyboardAutonomyAllows`, and nothing is asked.
      */
     @Test
     public void testAnAccessoryOnAPathAsksAndNoLeavesTheKeyAsItWas() throws Exception
@@ -176,7 +175,7 @@ public class testTheKeyboardAsksDuringAnAutonomyRun
     /**
      * OK on the same question sends the color clicked, and the key shows it.
      *
-     * MUTATION: `return false;` for `return true;` after `if (choice == 0)` in `keyboardAutonomyAllows`, and this fails.
+     * MUTATION: answer false whatever is pressed in `TrackPower.askDuringARun`, and this fails.
      */
     @Test
     public void testOkSendsTheColorClicked() throws Exception
@@ -258,8 +257,7 @@ public class testTheKeyboardAsksDuringAnAutonomyRun
     /**
      * An accessory on no path that protects nothing asks nothing, whichever half is clicked: the control for the above.
      *
-     * MUTATION: `if (!onAPath && !protecting) return true;` for `if (false) return true;` in `keyboardAutonomyAllows`,
-     * and a question is asked.
+     * MUTATION: drop `!onAPath && !protecting ||` from the answer of `keyboardAutonomyAllows`, and a question is asked.
      */
     @Test
     public void testAnAccessoryOnNoPathAsksNothing() throws Exception
