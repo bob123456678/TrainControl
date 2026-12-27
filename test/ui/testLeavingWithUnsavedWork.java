@@ -1680,6 +1680,34 @@ public class testLeavingWithUnsavedWork extends EditedPages
         }
     }
 
+    @DataProvider
+    public Object[][] eitherEditor()
+    {
+        return new Object[][] {{false}, {true}};
+    }
+
+    /**
+     * A pause from a train's card while an editor is open is on disk once the editor closes untouched (OB-828).
+     *
+     * MUTATION: in `EditorWindows.closedAsOpened`, leave out `foldWhatChanged`.
+     */
+    @Test(dataProvider = "eitherEditor", timeOut = 200000)
+    public void testAPauseMeanwhileIsOnDiskOnceAnUntouchedEditorCloses(boolean autonomy) throws Exception
+    {
+        final Locomotive train = trainOn(aTrainStands(ui.getAutonomySession()));
+
+        Components.run(() -> ui.rebuildRunningLayoutFromSetup());
+
+        final Watched editor = editPage(MAIN, autonomy);
+
+        pressPauseOnTheCard(train, true);
+        assertTrue(Components.onTheEventThread(() -> (Boolean) EditorWindow.call(editor.window, "isAsOpened")),
+            "precondition: the pause counts as the editor's edit");
+        cancel(editor);
+
+        assertTrue(pausedOnDisk().contains(train.getName()), "the pause is not on disk");
+    }
+
     /**
      * An editor whose edit was saved on an exit then refused has nothing unsaved and is not untouched: closed, the pages
      * are read again and the railway built of them (OB-828).  One closed with a setup newer than the railway builds it.
