@@ -485,7 +485,7 @@ A callback runs on the train's own thread.  A standing train leaves once it is d
 
 Setting a callback replaces the one before, and `null` takes it off.
 
-`layout.applyDefaultLocCallbacks(loc)` sets the callbacks a train has in the TrainControl window, in place of your own.  They switch on the functions preset in the window as the train leaves, and turn on its departure and arrival functions for a moment.  `layout.setTurnOnFunctionsOnDeparture(false)` leaves the preset functions off, and `layout.setTurnOffFunctionsOnArrival(true)` switches all functions off on arrival.
+`layout.applyDefaultLocCallbacks(loc)` sets the callbacks a train has in the TrainControl window, in place of your own.  They switch on the functions preset in the window as the train leaves, and turn on its departure and arrival functions for a moment.  `layout.setTurnOnFunctionsOnDeparture(false)` leaves the functions as they are at departure, and `layout.setTurnOffFunctionsOnArrival(true)` switches all functions off on arrival.
 
 When the code in `FullAutonomyExample.java` is executed, the following things will happen:
 * For both locomotives, the graph will try to pick a path to an unoccupied destination station, as long as that path is not blocked by other trains.

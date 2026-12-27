@@ -3365,10 +3365,7 @@ public class Layout
         return "[" + String.join(" -> ", pieces) + "]";
     }
     
-    /**
-     * The railway whose settings a train's callbacks go by: this one, built in code or loaded, or once it has ended the
-     * one loaded since.  Null after Unload: asked, not built, since `getAutoLayout` would build an empty one.
-     */
+    /** Whose settings a train's callbacks go by: this railway's or, once it has ended, the loaded one's; null after Unload. */
     private Layout inUse(Locomotive lc)
     {
         return this.isCurrentLayout() ? this : lc.getModel().getAutoLayoutIfLoaded();
