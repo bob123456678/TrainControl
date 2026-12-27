@@ -606,7 +606,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             maximumLatency, minDelay, preArrivalSpeedReduction, simulate, toggleSpecifiedRoutes,
             turnOffFunctionsOnArrival, turnOnFunctionsOnDeparture));
         this.routeListPanel = new RouteListPanel(this, new RouteListPanel.Controls(RouteList, RoutePanel, KeyboardTab,
-            importRoutesMenuItem, BulkEnable, BulkDisable), CustomTableRenderer::new);
+            importRoutesMenuItem), CustomTableRenderer::new, this::grayTheBulkButtons);
         this.backupAction = new BackupAction(this, backupDataMenuItem);
         this.updateFlow = new UpdateFlow(this, downloadUpdateMenuItem);
 
@@ -4843,13 +4843,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Show window - this is now called externally once this call returns        
     }
     
+    /** Bulk Enable and Bulk Disable are gray with no routes, and say why. */
+    private void grayTheBulkButtons(boolean anyRoutes)
+    {
+        BulkEnable.setEnabled(anyRoutes);
+        BulkEnable.setToolTipText(I18n.t(anyRoutes ? "ui.main.tooltip.bulkEnable" : "route.ui.tooltipNoRoutes"));
+        BulkDisable.setEnabled(anyRoutes);
+        BulkDisable.setToolTipText(I18n.t(anyRoutes ? "ui.main.tooltip.bulkDisable" : "route.ui.tooltipNoRoutes"));
+    }
+
     /** The size of all but the title bar and its menus where it does not scroll (OB-801). */
     private Dimension wholeContent;
 
-    /**
-     * Puts the content, all but the title bar and its menus, behind scroll bars on a screen too small for the window,
-     * and takes them away on one that holds it (OB-801).  The bars take no focus and no key: the arrows drive trains.
-     */
+    /** Puts the content behind scroll bars on a screen too small for the window, and back on a larger one (OB-801). */
     private void fitTheScreen()
     {
         if (!isShowing() || (getExtendedState() & ICONIFIED) != 0) return;
@@ -4891,6 +4897,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         final JScrollPane scrolling = new JScrollPane(content);
         scrolling.setBorder(null);
+        // No key and no focus for the bars: the arrows drive trains
         scrolling.setInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, null);
 
         for (JScrollBar bar : new JScrollBar[] {scrolling.getVerticalScrollBar(), scrolling.getHorizontalScrollBar()})
@@ -4976,13 +4983,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         saveIfTheSessionEnds(true);
 
         // Asked again once a move has rested, as it may have ended on another screen
-        final javax.swing.Timer rested = new javax.swing.Timer(500, moved -> fitTheScreen());
-        rested.setRepeats(false);
         addComponentListener(new java.awt.event.ComponentAdapter()
         {
+            private final javax.swing.Timer rested = new javax.swing.Timer(500, moved -> fitTheScreen());
+
             @Override
             public void componentMoved(java.awt.event.ComponentEvent e)
             {
+                rested.setRepeats(false);
                 rested.restart();
             }
         });

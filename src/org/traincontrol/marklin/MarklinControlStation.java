@@ -181,7 +181,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     
     // Do we parse mock packets when not connected to the central station and in debug mode?
     // This will update the UI when locomotive/function/switch commands get sent
-    public static boolean DEBUG_SIMULATE_PACKETS = false;
+    public static volatile boolean DEBUG_SIMULATE_PACKETS = false;
 
     /**
      * Where a sync reads from instead of the configured Central Station; a test seam like DEBUG_SIMULATE_PACKETS.

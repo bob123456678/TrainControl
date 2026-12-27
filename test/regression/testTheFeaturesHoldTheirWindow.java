@@ -69,7 +69,7 @@ public class testTheFeaturesHoldTheirWindow
     public static Object[][] features()
     {
         return new Object[][] {
-            row("the route list", 6, RouteListPanel.Controls.class, TrainControlUI::routeListPanel),
+            row("the route list", 4, RouteListPanel.Controls.class, TrainControlUI::routeListPanel),
             row("the keyboard pages", 4, LocomotiveKeyboardPages.Controls.class, TrainControlUI::locMappingPages),
             row("the autonomy run's lifecycle", 12, AutonomyLifecycle.Controls.class, TrainControlUI::autonomyLifecycle),
             row("Return Home", 3, ReturnHomeController.Controls.class, TrainControlUI::returnHomeController),

@@ -61,18 +61,14 @@ public final class RouteListPanel
         final javax.swing.JPanel RoutePanel;
         final javax.swing.JTabbedPane KeyboardTab;
         final javax.swing.JMenuItem importRoutesMenuItem;
-        final javax.swing.JButton BulkEnable, BulkDisable;
 
         public Controls(javax.swing.JTable RouteList, javax.swing.JPanel RoutePanel,
-            javax.swing.JTabbedPane KeyboardTab, javax.swing.JMenuItem importRoutesMenuItem,
-            javax.swing.JButton BulkEnable, javax.swing.JButton BulkDisable)
+            javax.swing.JTabbedPane KeyboardTab, javax.swing.JMenuItem importRoutesMenuItem)
         {
             this.RouteList = RouteList;
             this.RoutePanel = RoutePanel;
             this.KeyboardTab = KeyboardTab;
             this.importRoutesMenuItem = importRoutesMenuItem;
-            this.BulkEnable = BulkEnable;
-            this.BulkDisable = BulkDisable;
         }
     }
 
@@ -80,6 +76,8 @@ public final class RouteListPanel
     private final Controls controls;
     /** A new cell renderer for each column of the list. */
     private final java.util.function.Supplier<? extends javax.swing.table.TableCellRenderer> renderers;
+    /** Told, with each fill of the list, whether it holds a route. */
+    private final java.util.function.Consumer<Boolean> anyRoutes;
 
     /** Routes whose play button is a spinner (FR-043), by name as the table is rebuilt; route threads write, the EDT reads. */
     private final java.util.Set<String> routesExecuting =
@@ -102,11 +100,13 @@ public final class RouteListPanel
     public static final int ROUTE_PLAY_STRIP = 30;
 
     public RouteListPanel(Main ui, Controls controls,
-        java.util.function.Supplier<? extends javax.swing.table.TableCellRenderer> renderers)
+        java.util.function.Supplier<? extends javax.swing.table.TableCellRenderer> renderers,
+        java.util.function.Consumer<Boolean> anyRoutes)
     {
         this.ui = ui;
         this.controls = controls;
         this.renderers = renderers;
+        this.anyRoutes = anyRoutes;
     }
 
     /** Whether the route's play button is a spinner now. */
@@ -955,12 +955,7 @@ public final class RouteListPanel
                 this.controls.RouteList.getColumnModel().getColumn(j).setCellRenderer(this.renderers.get());
             }
 
-            // Grayed, each says why
-            boolean any = !names.isEmpty();
-            this.controls.BulkEnable.setEnabled(any);
-            this.controls.BulkEnable.setToolTipText(I18n.t(any ? "ui.main.tooltip.bulkEnable" : "route.ui.tooltipNoRoutes"));
-            this.controls.BulkDisable.setEnabled(any);
-            this.controls.BulkDisable.setToolTipText(I18n.t(any ? "ui.main.tooltip.bulkDisable" : "route.ui.tooltipNoRoutes"));
+            this.anyRoutes.accept(!names.isEmpty());
 
             // Update autonomy route list
             this.ui.updateAutoRouteList();
