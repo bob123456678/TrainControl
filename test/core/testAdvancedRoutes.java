@@ -8,8 +8,6 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import org.json.JSONObject;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
@@ -794,11 +792,7 @@ public class testAdvancedRoutes
 
         final List<String> said = Collections.synchronizedList(new ArrayList<String>());
 
-        Handler tap = LogTap.everyMessageInto(said);
-
-        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
-
-        try
+        try (LogTap tap = LogTap.on(said))
         {
             runUntilExecuting(routeName, "route");
 
@@ -816,8 +810,6 @@ public class testAdvancedRoutes
         }
         finally
         {
-            Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-
             model.deleteRoute(routeName);
         }
     }

@@ -19,8 +19,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.Callable;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import static org.testng.Assert.*;
@@ -1455,12 +1453,8 @@ public class testRoutes
     public void testAnAccessoryEchoIsLoggedUnderATurkishLocale() throws Exception
     {
         final List<String> logged = new ArrayList<>();
-        Logger logger = Logger.getLogger(MarklinControlStation.class.getName());
-        Handler handler = LogTap.everyMessageInto(logged);
 
-        logger.addHandler(handler);
-
-        try
+        try (LogTap handler = LogTap.on(logged))
         {
             underTurkish(() ->
             {
@@ -1469,10 +1463,6 @@ public class testRoutes
                 acc.parseMessage(Packets.accessoryEcho(acc, false));
                 return null;
             });
-        }
-        finally
-        {
-            logger.removeHandler(handler);
         }
 
         assertTrue(logged.toString().contains("Sw Turkish echo straight"), logged.toString());

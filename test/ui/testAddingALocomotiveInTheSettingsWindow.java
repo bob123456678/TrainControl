@@ -485,12 +485,8 @@ public class testAddingALocomotiveInTheSettingsWindow extends support.SettingsCl
         fixture.quiet();
 
         List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
 
-        log.addHandler(tap);
-
-        try
+        try (support.LogTap tap = support.LogTap.on(logged))
         {
             openAdd();
 
@@ -519,10 +515,6 @@ public class testAddingALocomotiveInTheSettingsWindow extends support.SettingsCl
 
             assertEquals(Collections.frequency(logged, I18n.t("loc.reportDuplicateSummary")), 2,
                 "the next opening did not write the report");
-        }
-        finally
-        {
-            log.removeHandler(tap);
         }
     }
 

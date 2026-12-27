@@ -68,17 +68,9 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
 
         List<String> logged = java.util.Collections.synchronizedList(new ArrayList<String>());
 
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-
-        java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName()).addHandler(tap);
-
-        try
+        try (support.LogTap tap = support.LogTap.on(logged))
         {
             startTheWindow(5);
-        }
-        finally
-        {
-            java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName()).removeHandler(tap);
         }
 
         assertEquals(targets(), aimed, "a link does not go where its number sent it before IDs");
@@ -1034,11 +1026,7 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
 
         List<String> logged = java.util.Collections.synchronizedList(new ArrayList<String>());
 
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-
-        java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName()).addHandler(tap);
-
-        try
+        try (support.LogTap tap = support.LogTap.on(logged))
         {
             link.setLinkTarget(null, null, -1);
 
@@ -1049,10 +1037,6 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
             link.setLinkTarget(null, null, 99);
 
             ui.followLink(link);
-        }
-        finally
-        {
-            java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName()).removeHandler(tap);
         }
 
         assertEquals(logged, Collections.singletonList(I18n.f("layout.ui.errorLayoutPageDoesNotExist", 100)),

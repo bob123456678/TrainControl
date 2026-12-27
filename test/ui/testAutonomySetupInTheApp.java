@@ -14,8 +14,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
 import javax.swing.JSlider;
@@ -884,7 +882,7 @@ public class testAutonomySetupInTheApp
             String to = movedByARun();
             setup.setDefaultLocSpeed(speed + 5);
             stationSettingsOpen();
-            List<String> said = loggedDuring(() ->
+            List<String> said = LogTap.during(() ->
             {
                 LayoutEditor editor = openTheEditor();
                 assertPlacedOn(to, "the editor opened over Station Settings");
@@ -1208,7 +1206,7 @@ public class testAutonomySetupInTheApp
             });
             written.put("FIX317E", "fix317e page not downloaded");
             station.setPriority(priority + 6);
-            List<String> said = loggedDuring(testAutonomySetupInTheApp::saveOnTheWayOut);
+            List<String> said = LogTap.during(testAutonomySetupInTheApp::saveOnTheWayOut);
 
             assertTrue(answering.asked().isEmpty(), "the exit's save put up a dialog: " + answering.asked());
             assertTrue(said.stream().filter(line -> line.contains("fix317e page not downloaded")).count() >= 2,
@@ -1337,34 +1335,11 @@ public class testAutonomySetupInTheApp
     /** What the station logs while the setup exports `name` to `file`, the window's work included. */
     private static List<String> loggedByAnExport(String name, File file) throws Exception
     {
-        return loggedDuring(() ->
+        return LogTap.during(() ->
         {
             model.getAutonomySetup().exportConfiguration(name, file);
             Components.settle();
         });
-    }
-
-    /** What the station logs while this runs. */
-    private static List<String> loggedDuring(Components.Action doing) throws Exception
-    {
-        List<String> said = Collections.synchronizedList(new ArrayList<>());
-        Handler tap = LogTap.messagesInto(said);
-        Logger at = Logger.getLogger(MarklinControlStation.class.getName());
-        at.addHandler(tap);
-
-        try
-        {
-            doing.run();
-        }
-        finally
-        {
-            at.removeHandler(tap);
-        }
-
-        synchronized (said)
-        {
-            return new ArrayList<>(said);
-        }
     }
 
     /** The window's save as TrainControl closes. */

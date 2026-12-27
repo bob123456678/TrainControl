@@ -864,16 +864,10 @@ public class testATrainDoesNotRunIntoItsOwnTail
     private static List<String> whatThePlanLogs()
     {
         List<String> logged = java.util.Collections.synchronizedList(new ArrayList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
-        log.addHandler(tap);
-        try
+
+        try (support.LogTap tap = support.LogTap.on(logged))
         {
             layout.planReturnToHome();
-        }
-        finally
-        {
-            log.removeHandler(tap);
         }
         return logged;
     }

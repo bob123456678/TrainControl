@@ -19,8 +19,6 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import javax.swing.AbstractButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -1680,7 +1678,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             try (Answering answering = Answering.start(m -> m.contains(why) ? Answering.pressAt(0) : null))
             {
-                logged = loggedDuring(() -> refusedAtSave(loc, name, answering));
+                logged = LogTap.during(() -> refusedAtSave(loc, name, answering));
                 SettingsWindow.closeIfOpen();
                 assertTrue(answering.asked().get(0).endsWith(why), "the refusal does not say a newer TrainControl wrote"
                     + " the setup: " + answering.asked());
@@ -1780,7 +1778,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             try (RandomAccessFile held = new RandomAccessFile(file, "r"))
             {
-                logged = loggedDuring(() -> assertEquals(atExit(m -> Answering.press(I18n.t("ui.exitAnyway"))).size(), 1,
+                logged = LogTap.during(() -> assertEquals(atExit(m -> Answering.press(I18n.t("ui.exitAnyway"))).size(), 1,
                     "Exit Anyway was not asked once"));
             }
 
@@ -1826,7 +1824,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         try
         {
             I18n.setLocale(Locale.GERMAN);
-            logged = loggedDuring(() -> assertEquals(atExit(m -> Answering.pressAt(1), true, dialog ->
+            logged = LogTap.during(() -> assertEquals(atExit(m -> Answering.pressAt(1), true, dialog ->
             {
                 for (JTextArea area : Components.all(dialog, JTextArea.class,
                     a -> a.getText().contains(away.getPath())))
@@ -1947,7 +1945,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
         withARenameLeftUnwritten(was, name, 0xCF8, file ->
         {
-            final List<String> logged = loggedDuring(() -> assertEquals(atExit(m -> Answering.press(I18n.t("ui.exitAnyway")),
+            final List<String> logged = LogTap.during(() -> assertEquals(atExit(m -> Answering.press(I18n.t("ui.exitAnyway")),
                 false, d -> { }).size(), 0, "the exit asked with the database unsaved"));
 
             assertTrue(DiskState.text(file).contains(was) && !DiskState.text(file).contains(name), "the exit wrote the"
@@ -2146,27 +2144,6 @@ public class testTheLocomotiveSettingsAutonomyTab
     private interface Unwritten
     {
         void run(File file) throws Exception;
-    }
-
-    /** What the model logs while this runs. */
-    private static List<String> loggedDuring(Components.Action work) throws Exception
-    {
-        final List<String> logged = Collections.synchronizedList(new ArrayList<>());
-        final Handler tap = LogTap.messagesInto(logged);
-        final Logger log = Logger.getLogger(MarklinControlStation.class.getName());
-
-        log.addHandler(tap);
-
-        try
-        {
-            work.run();
-        }
-        finally
-        {
-            log.removeHandler(tap);
-        }
-
-        return logged;
     }
 
     /** The exit's write of what renames left, answered by `rule`; what it asked. */

@@ -16,8 +16,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -332,21 +330,14 @@ public class testTheKeyMapReachesTheWholeWindow
 
             JButton before = MainWindow.chosenKey(ui);
             List<String> said = Collections.synchronizedList(new ArrayList<>());
-            Handler tap = LogTap.messagesInto(said);
-            Logger at = Logger.getLogger(MarklinControlStation.class.getName());
+
 
             // Logged as well as watched: Control+G that cannot start says why in the log, which is acting all the same.
-            at.addHandler(tap);
-
-            try
+            try (LogTap tap = LogTap.on(said))
             {
                 post(holding, MainWindow.aLetterNotOn(ui, before), 0);
                 post(holding, KeyEvent.VK_G, InputEvent.CTRL_DOWN_MASK);
                 Components.settle();
-            }
-            finally
-            {
-                at.removeHandler(tap);
             }
 
             // One assertion, so a red run shows both keys.

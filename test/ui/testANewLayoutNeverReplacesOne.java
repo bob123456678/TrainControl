@@ -12,8 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import javax.swing.JDialog;
 import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
@@ -130,10 +128,7 @@ public class testANewLayoutNeverReplacesOne
     {
         File taken = aLayout("taken with nobody there");
         List<String> logged = Collections.synchronizedList(new ArrayList<>());
-        Handler tap = LogTap.messagesInto(logged);
-        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
-
-        try
+        try (LogTap tap = LogTap.on(logged))
         {
             nothingChanges(taken, () ->
             {
@@ -141,10 +136,6 @@ public class testANewLayoutNeverReplacesOne
                 return null;
             });
             assertTrue(logged.contains(refusal(taken)), "not logged: " + logged);
-        }
-        finally
-        {
-            Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
         }
     }
 
