@@ -145,7 +145,7 @@ public class testPathLocks
 
         try
         {
-            layout.locks().configureAndLockPath(trip, train, stood);
+            layout.locks().configureAndLockPath(trip, train, stood, 0);
             fail("precondition: the lock did not fail");
         }
         catch (IllegalStateException thrown)

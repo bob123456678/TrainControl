@@ -549,6 +549,33 @@ public class testAutonomyPathValidation
     }
 
     /**
+     * A path a stop cut short while its switches were being set (OB-805) leaves the one it commanded unconfirmed too.
+     * MUTATION: drop `forgetConfirmations` from `RunControl.giveBackUnrun`; the next path starts on the old echo.
+     */
+    @Test
+    public void testAPathAStopCutShortLeavesItsSwitchUnconfirmed() throws Exception
+    {
+        TestPath tp = buildThreePointPath(300, "_cutShort");
+        stationConfirms(true, "the old echo", tp.acc1);
+
+        try (BusyStation station = new BusyStation(305, 0))
+        {
+            // Within the first edge's CONFIGURE_SLEEP
+            station.at(50, tp.layout::stopEveryTrainWhereItIs);
+
+            assertEndedUncounted(tp, configured(tp));
+        }
+        assertFalse(tp.acc2.isSwitched(), "the switch past the stop was thrown");
+
+        tp.path.get(1).clearConfigCommand(tp.acc2.getName());
+        silence();
+        assertFalse(tp.layout.configureAndLockPath(tp.path, dummyLoc()), "The next path started on the switch's old echo");
+
+        answerAgain();
+        assertTrue(tp.layout.configureAndLockPath(tp.path, dummyLoc()), "The next path must start on its own echo");
+    }
+
+    /**
      * A failed path names only its switches really unconfirmed, not a confirmed one it commands on two edges (OB-567).
      * MUTATION: in `PathLocks.handleMisconfiguredPath`, forget each switch inside the naming loop; the repeated switch is
      * named for having been forgotten at its first edge.

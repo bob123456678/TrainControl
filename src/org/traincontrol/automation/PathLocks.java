@@ -17,6 +17,9 @@ public final class PathLocks
 {
     private final Layout owner;
 
+    /** The stops counted when the route being set was chosen; under the Layout monitor. */
+    private int stopsAtChoice;
+
     PathLocks(Layout owner)
     {
         this.owner = owner;
@@ -158,6 +161,9 @@ public final class PathLocks
 
         for (String name : names)
         {
+            // A stop ends the setting of switches (OB-805); configureAndLockPath gives the route back.
+            if (preConfigure == null && owner.stopsOrdered.get() != this.stopsAtChoice) break;
+
             Accessory.accessorySetting state = e.getConfigCommands().get(name);
 
             // Sanity check
@@ -244,8 +250,8 @@ public final class PathLocks
     }
 
     /** configureAndLockPath for `mine`, which it claims, if the train is still on `stood`, whence it is moved to the start;
-     * null, from a program's own lock, asks nothing. */
-    boolean configureAndLockPath(Trip mine, Locomotive loc, Point stood)
+     * null, from a program's own lock, asks nothing.  A stop beyond `stops`, as counted at the choice, ends it (OB-805). */
+    boolean configureAndLockPath(Trip mine, Locomotive loc, Point stood, int stops)
     {
         final List<Edge> path = mine.path;
         // Lock the path and send the accessory commands under the Layout monitor.  Holding it here is
@@ -258,7 +264,6 @@ public final class PathLocks
         // Before the first switch: a replacement from here on loses switch frames, which the validation wait would
         // miss.
         final int replacements = owner.control.getReplacementEpoch();
-        final int stops = owner.stopsOrdered.get();
         final int power = owner.control.getPowerEpoch();
 
         // A throw out of the lock loop, rethrown once the track is given back: the edges taken would stay occupied.
@@ -283,6 +288,12 @@ public final class PathLocks
                 return owner.routes().notSent(mine, "autolayout.errorLocomotiveNotAtPathStart", loc.getName());
             }
 
+            // Stopped while it waited for another train's switches
+            if (owner.stopsOrdered.get() != stops)
+            {
+                return owner.routes().notSent(mine, "autolayout.log.notSentAfterTheStop", loc.getName());
+            }
+
             // Return if this path isn't clear
             if (!owner.isPathClear(path, loc))
             {
@@ -292,6 +303,7 @@ public final class PathLocks
 
             // Claimed in the same monitor as the cap check, so another thread's check cannot fall between them.
             owner.trips.put(loc, mine);
+            this.stopsAtChoice = stops;
 
             try
             {
@@ -329,12 +341,16 @@ public final class PathLocks
                 {
                     for (Accessory guard : this.exitGuardsLeftBy(e))
                     {
+                        if (owner.stopsOrdered.get() != stops) break;
+
                         synchronized (this.signalLock(guard))
                         {
                             guard.setState(Accessory.accessorySetting.GREEN);
                         }
                     }
                 }
+
+                if (owner.stopsOrdered.get() != stops) break;
 
                 loc.delay(Layout.CONFIGURE_SLEEP);
             }
@@ -343,6 +359,13 @@ public final class PathLocks
             {
                 // Released outside the monitor, like the configureFailed path below.
                 lockFailure = e;
+            }
+
+            // In this monitor, so a load finds the train standing and its signals red before it replaces the railway.
+            if (lockFailure == null && !configureFailed && owner.stopsOrdered.get() != stops)
+            {
+                owner.runs().giveBackUnrun(mine, path.subList(0, edgesLocked), loc, stood, "autolayout.log.notSentAfterTheStop");
+                return false;
             }
         }
 
