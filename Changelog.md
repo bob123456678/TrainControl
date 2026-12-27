@@ -62,6 +62,8 @@ What changed in each version, newest first: the main additions, then every chang
             - The track diagram editor and the autonomy editor close faster when nothing was changed.
         - Routes
             - The log now says which commands of a Central Station 3 route could not be imported.
+        - Interface
+            - The mouse pointer now changes as soon as you start to drag the tab of a locomotive page.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where trains were shown at the stations they had left when TrainControl was not closed properly after a run in autonomy.
@@ -73,6 +75,7 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where nothing said that no train was started when closing TrainControl was canceled while a start or `Return Home` was being prepared.
             - Fixed a bug where the window stood still for several seconds when an autonomy configuration was loaded or unloaded right after sending trains.
             - Fixed a bug where a platform's exit signal stayed green in front of a standing train when an autonomy configuration was loaded or unloaded just before that train set off.
+            - Fixed a bug where `Why Not Moving?` gave another reason, such as that every train must turn around at a station, when the train was only paused.
         - Track Diagram
             - Fixed a bug where a route square pasted in the track diagram editor kept the route's old ID when the ID was changed between the cut and the paste.
             - Fixed a bug where a piece of track that was cut could no longer be pasted when another square was deleted, or its text or address was edited, in between in the track diagram editor.
