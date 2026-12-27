@@ -422,6 +422,33 @@ public class testTheFacingInLocomotiveSettings
     }
 
     /**
+     * The row asks the setup there is now: gone under the open window and back, it says so, then the facing again.
+     *
+     * MUTATION: in `AutonomyTab.followFacing`, ask the setup the tab was made with, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testTheRowAsksTheSetupThereIsNow() throws Exception
+    {
+        final String stands = facing(onTheRailway(square), square);
+
+        open(train);
+
+        try
+        {
+            Components.run(() -> MainWindow.setSession(ui, null));
+            SettingsWindow.tick();
+            assertEquals(says(), I18n.t("autolayout.ui.locNotOnGraph"), "without a setup");
+        }
+        finally
+        {
+            Components.run(() -> MainWindow.setSession(ui, session));
+        }
+
+        SettingsWindow.tick();
+        assertEquals(says(), stands, "with the setup back");
+    }
+
+    /**
      * A train under way holds every Point of its path; the row says how it faces where it is, not at the first of them.
      *
      * MUTATION: in `SetupTrains.squareOfTrain`, answer with the square of `holding.get(0)`, and this fails.
