@@ -446,8 +446,8 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * Where a run left the trains is in the setup's file as soon as it is over, with no close, and not before: a write
-     * at each arrival would disturb the trains still driving (OB-795).
+     * Where a run left the trains is in the setup's file as soon as it is over, with no close, and not before: a train
+     * under way has no place to write yet (OB-795).
      *
      * MUTATION: in `refreshWhatWaitsForTheTrains`, post no save, and the file has the trains where they set off; save at
      * every refresh (`captureRunningLayout(true)`), and it is written in the middle of the run.
@@ -464,8 +464,9 @@ public class testStartingAutonomyFromTheWindow
 
         if (run.startsWith("Start"))
         {
-            startTheRun();
-            assertTrue(Settle.until(() -> !trainsNow().equals(before), Settle.PATIENCE_MS), "precondition: no train arrived");
+            final Locomotive train = startTheRun().getActiveLocomotives().keySet().iterator().next();
+
+            assertTrue(Settle.journeys(train, train.getNumPaths() + 1, Settle.PATIENCE_MS), "precondition: no train arrived");
             Components.settle();
             assertTrue(layout.isAutoRunning(), "precondition: the run is over");
             assertEquals(trainsOnDisk(), before, "the setup's file in the middle of the run");
