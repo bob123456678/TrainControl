@@ -654,6 +654,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Sorted when opened (FR-126): active first, then inactive, then those on inactive stations; coming to the Auto
         // tab is `KeyboardTabStateChanged`.  A card's pause button sorts nothing, so the card stays under the pointer.
         this.locCommandPanels.addChangeListener(change -> sortTheCommandsTabIfShown());
+        this.autoLocPanel.addHierarchyListener(change -> drawTheOldCards());
 
         // The Log tab shows `logView` in the generated scroll pane's place (FR-190).
         ((javax.swing.GroupLayout) this.logPanel.getLayout()).replace(this.jScrollPane3, this.logView);
@@ -17392,19 +17393,49 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             // on the last arrival alone.
             refreshWhatWaitsForTheTrains();
 
-            // The panel list is read here, on the EDT, because the component list belongs to Swing.
-            final java.util.List<AutonomyLocomotiveStatus> panels = new java.util.ArrayList<>();
+            // Hidden in a run, the cards are only noted as old, and drawn as they come on screen (OB-819).  Standing by
+            // they wait for a search, which would fill their lists only after the tab shows.
+            final Layout railway = this.model.getAutoLayoutIfLoaded();
 
-            for (Object o : this.autoLocPanel.getComponents())
-            {
-                panels.add((AutonomyLocomotiveStatus) o);
-            }
+            this.cardsAreOld = railway != null && railway.isAutoRunning() && !this.autoLocPanel.isShowing();
+
+            if (this.cardsAreOld) return;
+
+            // The panel list is read here, on the EDT, because the component list belongs to Swing.
+            final java.util.List<AutonomyLocomotiveStatus> panels = theCards();
 
             // updateState must draw on the EDT, but the search is synchronized on the Layout and walks the whole graph
             // once per panel on every arrival; on the EDT it would stall the interface or block on a monitor a driving
             // thread holds.
             searchThenDraw(panels, false, true);
         });
+    }
+
+    /** Whether the Auto tab's cards were left as they were while hidden in a run. */
+    private boolean cardsAreOld;
+
+    /** Draws the cards left while hidden, before they are painted; one that would search now is searched. */
+    private void drawTheOldCards()
+    {
+        if (!this.cardsAreOld || !this.autoLocPanel.isShowing()) return;
+
+        this.cardsAreOld = false;
+
+        final java.util.List<AutonomyLocomotiveStatus> cards = theCards();
+
+        cards.removeIf(card -> !card.updateState(null, null, card.getRunningLayout()));
+
+        if (!cards.isEmpty()) searchThenDraw(cards, false, true);
+    }
+
+    /** The Auto tab's cards.  Event thread. */
+    private java.util.List<AutonomyLocomotiveStatus> theCards()
+    {
+        final java.util.List<AutonomyLocomotiveStatus> cards = new java.util.ArrayList<>();
+
+        for (Component card : this.autoLocPanel.getComponents()) cards.add((AutonomyLocomotiveStatus) card);
+
+        return cards;
     }
 
     /** Searches the cards off the event thread, then draws them; a search that throws ends the pass unless `full`. */
