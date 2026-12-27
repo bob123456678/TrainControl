@@ -64,6 +64,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.base.LayoutDiagram;
@@ -520,6 +521,46 @@ public class testStartingAutonomyFromTheWindow
         assertTrue(Settle.until(() -> !editor.isDisplayable(), 30000), "precondition: Save left the editor open");
         Components.settle();
         assertEquals(trainsOnDisk(), trainsNow(), "the setup's file after the editor's Save");
+    }
+
+    /**
+     * A Java program that has not saved its setup writes yet sends one train after another on the railway it holds: the
+     * end of the first trip saves nothing and leaves that railway in place (OB-795).
+     *
+     * MUTATION: drop the question about a program's writes in `saveWhereTheTrainsStopped`, and the railway is another.
+     */
+    @Test
+    public void testARunsEndLeavesAProgramItsUnsavedWritesAndItsRailway() throws Exception
+    {
+        final Layout layout = model.getAutoLayout();
+        final List<Edge> path = StandingTrain.aPathThatAsksNothing(ui);
+        final Locomotive train = path.get(0).getStart().getCurrentLocomotive();
+        final Map<String, String> files = DiskState.setup(sandbox.getFolder());
+
+        // As the program's own start leaves it: the station knows its window
+        Reflect.set(MarklinControlStation.class, model, "view", ui);
+
+        try
+        {
+            final AutonomySetup.Station station = model.getAutonomySetup().station(path.get(0).getStart().getName());
+
+            station.setPriority(station.getPriority() + 6);
+            assertTrue(session.holdsAProgramsWrites(), "precondition: the write is not the window's to hold");
+
+            // Long enough for the window to see it run
+            layout.setMaxDelay(1);
+            layout.setMinDelay(1);
+            assertTrue(Settle.drive(layout, train, path, Settle.PATIENCE_MS), "precondition: the train was not sent");
+            assertTrue(Settle.idle(layout, Settle.PATIENCE_MS), "precondition: the run did not come to rest");
+            Components.settle();
+
+            assertSame(model.getAutoLayout(), layout, "the end of a program's trip replaced the railway it holds");
+            assertEquals(DiskState.setup(sandbox.getFolder()), files, "the setup's files before the program's save");
+        }
+        finally
+        {
+            Reflect.set(MarklinControlStation.class, model, "view", null);
+        }
     }
 
     /** Each train on the railway, with the square it stands on. */

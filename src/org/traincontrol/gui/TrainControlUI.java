@@ -15181,6 +15181,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Saves where a run left the trains (OB-795); what a held file keeps out waits for the next save, unasked. */
     private void saveWhereTheTrainsStopped()
     {
+        // A program's writes wait for its own save: saving them builds a new railway under the one it sends trains on
+        if (this.autonomySession() != null && this.autonomySession().holdsAProgramsWrites()) return;
+
         final Exception failed = foldForABackup();
 
         if (failed != null) this.model.log(failed);
