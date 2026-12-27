@@ -28,8 +28,10 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.LogTap;
 import support.Questions;
 import support.Restart;
+import support.Settle;
 import support.SetupDump;
 import support.StandingTrain;
 
@@ -230,6 +232,53 @@ public class testAHeldFileKeepsThePagesSettings
             assertEquals(asked.size(), 2, "the exit did not ask while held, and again at the Retry that met it: " + asked);
             assertTheExitNames(asked.get(0), CONFIGURATION);
         }
+
+        restart.again();
+
+        assertEquals(trains(), trains, "the trains after a restart");
+    }
+
+    /**
+     * A run that ends while the setup is held asks nothing, says so in one line of the log, and the next save writes
+     * where its trains stand (OB-795).
+     *
+     * MUTATION: drop the log in `TrainControlUI.saveWhereTheTrainsStopped`, and nothing says so; show the failure in a
+     * message there, and the user is asked in the middle of driving.
+     */
+    @Test
+    public void testARunThatEndsWhileHeldAsksNothing() throws Exception
+    {
+        final Map<String, String> saved = trains();
+        final org.traincontrol.automation.Layout railway = model().getAutoLayout();
+        final List<org.traincontrol.automation.Edge> path = StandingTrain.aPathThatAsksNothing(ui());
+        final byte[] written;
+        final Map<String, String> trains;
+
+        Components.run(() -> ui().captureRunningLayout());
+        written = Files.readAllBytes(inTheSetup(CONFIGURATION).toPath());
+        LogTap.listen();
+        support.MainWindow.power(ui(), model(), true);
+        Settle.simulate(railway);
+
+        try (RandomAccessFile held = new RandomAccessFile(inTheSetup(CONFIGURATION), "r"))
+        {
+            try (Answering answering = Answering.start(m -> Answering.pressAt(0)))
+            {
+                Components.run(() -> ui().sendATrainByHand(railway, path, path.get(0).getStart().getCurrentLocomotive()));
+                assertTrue(Settle.until(() -> !ui().aRunHoldsTheSetup(), Settle.PATIENCE_MS), "precondition: the run is not over");
+                Components.settle();
+                assertEquals(answering.asked().toString(), "[]", "what the end of the run asked");
+            }
+
+            trains = trains();
+            assertFalse(trains.equals(saved), "precondition: no train moved");
+            assertEquals(Files.readAllBytes(inTheSetup(CONFIGURATION).toPath()), written, "precondition: the held file was written");
+            assertEquals(LogTap.loggedEntries().stream().filter(line -> line.contains(CONFIGURATION)).count(), 1,
+                "lines of the log about the file: " + LogTap.logged());
+        }
+
+        assertTrue(Components.onTheEventThread(() -> ui().getAutonomySession().saveQuietly()), "the next save");
+        assertEquals(atExit(null), Collections.emptyList(), "the exit asked though all was written");
 
         restart.again();
 

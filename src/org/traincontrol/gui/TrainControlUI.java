@@ -1802,9 +1802,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /**
-     * The fold a backup takes first, answering what kept it from being written, or null.  Skipped while an editor holds
-     * the setup (it would commit the editor's unsaved edits; opening one folds, OB-144) or a rebuild from the setup is
-     * under way (it would fold the railway from before the edit over it; the rebuild folds after).
+     * The fold a backup and the end of a run take, answering what kept it from being written, or null.  Skipped while an
+     * editor holds the setup (it would commit the editor's unsaved edits; opening one folds, OB-144) or a rebuild from
+     * the setup is under way (it would fold the railway from before the edit over it; the rebuild folds after).
      */
     public Exception foldForABackup()
     {
@@ -15154,6 +15154,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         showSomethingRuns(busy);
 
+        if (somethingRan && !busy) SwingUtilities.invokeLater(this::saveWhereTheTrainsStopped);
+        somethingRan = busy;
+
         // The diagram's arrows follow the same gate as the spinner (MT-686).
         arrowsFollowTheRun();
 
@@ -15169,6 +15172,17 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
 
         ControlHints.greyWhileTheTrainsRun(this.executeTimetable, busy, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
+    }
+
+    /** Whether the trains ran when `refreshWhatWaitsForTheTrains` last asked.  Event thread. */
+    private boolean somethingRan;
+
+    /** Saves where a run left the trains (OB-795); what a held file keeps out waits for the next save, unasked. */
+    private void saveWhereTheTrainsStopped()
+    {
+        final Exception failed = foldForABackup();
+
+        if (failed != null) this.model.log(failed);
     }
 
     /**
