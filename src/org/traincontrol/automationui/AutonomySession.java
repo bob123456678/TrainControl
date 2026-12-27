@@ -944,14 +944,9 @@ public class AutonomySession
     }
 
     /**
-     * Whether a train standing anywhere on this square could move at all.
-     *
-     * About the SQUARE, not one copy: a dead copy beside a live one must not decide it
+     * Whether a train standing anywhere on this square could move at all: whether at least one copy of it has somewhere
+     * to go.  About the SQUARE, not one copy: a dead copy beside a live one must not decide it
      * (`DiagramTrainKeys.place` asks it).
-     *
-     * @param running the layout
-     * @param tile the square
-     * @return true when at least one copy of it has somewhere to go
      */
     public boolean canDepartFrom(Layout running, TileKey tile)
     {
