@@ -14,7 +14,7 @@ What changed in each version, newest first: the main additions, then every chang
     - Your own programs can read and change station settings, guard signals and whole autonomy setups.
 * **3.0** (October 2026)
     - Autonomy is set up directly on your track diagram, without a separate graph or file, and the setup is checked before trains run.
-    - Right-click a train to see where it can go and send it there.  The route of a running train is drawn on the track, and trains pause when the track power goes off.
+    - Right-click a train to see where it can go and send it there.  The route of a running train is drawn on the track, and autonomy pauses and resumes with the track power.
     - Stations can have guard signals, take trains from one side only, or allow only the locomotives you choose.
     - A new route editor builds routes from lists.  You can drag commands and conditions into place, group conditions, and undo.
     - The track diagram editor moves, copies, rotates or deletes many squares at once, linked pages can be combined into one, and a page can be saved as a picture.
