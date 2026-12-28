@@ -18,14 +18,6 @@ public abstract class ClosingTest
         return toClose;
     }
 
-    /** The same for a sandbox. */
-    protected LayoutSandbox closing(LayoutSandbox sandbox)
-    {
-        opened.push(sandbox::close);
-
-        return sandbox;
-    }
-
     /** Runs after the class's own @AfterClass methods, which TestNG calls first. */
     @AfterClass(alwaysRun = true)
     public void closeWhatWasOpened() throws Exception
