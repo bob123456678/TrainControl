@@ -874,7 +874,6 @@ public class TailCrossedPrompt
 
             // AT THE TOP OF THE WINDOW, not over the middle of the diagram where the squares to click are.
             prompt.setLocation(over.getX() + Math.max(0, (over.getWidth() - prompt.getWidth()) / 2), over.getY() + 60);
-
             prompt.setVisible(true);
             watch.start();
         }

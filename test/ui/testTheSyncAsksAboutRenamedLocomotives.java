@@ -1695,6 +1695,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
 
         inAWindow((rig, ui) ->
         {
+            // The start-up sync may have been too early for the stand-in
+            rig.model.syncWithCS2();
             renamedHere(rig, old);
 
             settingsSync(rig, ui, AT_3, null);

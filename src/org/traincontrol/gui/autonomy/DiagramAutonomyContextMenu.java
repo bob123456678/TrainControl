@@ -677,7 +677,6 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
             I18n.f("autolayout.ui.menuLocomotiveActive", train.getName()), !train.isAutonomyPaused());
 
         active.setToolTipText(I18n.t("autolayout.ui.hintLocomotiveActive"));
-
         active.addActionListener(event -> ui.pressIsActive(session, train, active.isSelected()));
 
         add(active);

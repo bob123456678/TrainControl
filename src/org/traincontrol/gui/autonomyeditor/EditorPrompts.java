@@ -213,7 +213,6 @@ final class EditorPrompts
             if (notChosen.contains(tile))
             {
                 box.setForeground(AutonomyEditorPanel.NOT_CHOSEN_BY_AUTONOMY);
-
                 box.setToolTipText(I18n.t("autosetup.ui.tooltipBlockerNotAutoDestination"));
             }
 

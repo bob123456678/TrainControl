@@ -497,11 +497,13 @@ public final class CS2File
     {
         this.readThisSync.clear();
         this.syncing = Thread.currentThread();
+        StationPictures.hold();
     }
 
     /** Ends startSync: every fetch after this goes to the station. */
     public void endSync()
     {
+        StationPictures.release();
         this.syncing = null;
         this.readThisSync.clear();
     }
@@ -562,16 +564,18 @@ public final class CS2File
         }
     }
 
-    /** One fetch's body and the length its headers promised (-1 when none). */
-    private static final class Body
+    /** One fetch's body, the length its headers promised (-1 when none), and its ETag, "" for none. */
+    static final class Body
     {
         final byte[] bytes;
         final long promised;
+        final String tag;
 
-        Body(byte[] bytes, long promised)
+        Body(byte[] bytes, long promised, String tag)
         {
             this.bytes = bytes;
             this.promised = promised;
+            this.tag = tag == null ? "" : tag;
         }
 
         boolean isShort()
@@ -593,7 +597,12 @@ public final class CS2File
 
     private static Body readBody(String url) throws Exception
     {
-        URLConnection connection = openWithTimeouts(url);
+        StationPictures.dataAsked();
+        return bodyOf(openWithTimeouts(url));
+    }
+
+    static Body bodyOf(URLConnection connection) throws IOException
+    {
         final long promised = connection.getContentLengthLong();
         java.io.ByteArrayOutputStream whole = new java.io.ByteArrayOutputStream();
 
@@ -606,10 +615,10 @@ public final class CS2File
             while ((n = in.read(chunk)) >= 0) whole.write(chunk, 0, n);
         }
 
-        return new Body(whole.toByteArray(), promised);
+        return new Body(whole.toByteArray(), promised, connection.getHeaderField("ETag"));
     }
 
-    private static URLConnection openWithTimeouts(String url) throws IOException
+    static URLConnection openWithTimeouts(String url) throws IOException
     {
         URLConnection connection = new URL(url).openConnection();
 
@@ -621,10 +630,7 @@ public final class CS2File
         return connection;
     }
 
-    /**
-     * The picture at `url`, a station's or a local file, or null when no reader knows its format.  A station that
-     * stops answering throws once the timeouts run out, as an unreadable picture does (OB-492).
-     */
+    /** The picture at `url`, a file of this PC, or null when no reader knows its format: `StationPictures.read` is for all. */
     public static java.awt.image.BufferedImage readPicture(String url) throws IOException
     {
         try (InputStream in = openWithTimeouts(url).getInputStream())

@@ -882,14 +882,10 @@ public final class SetupChecks
         Set<TileKey> endsOfLines = stationsAtTheEndOfALine();
 
         found.addAll(AutonomyChecks.checkStationsAtTheEndOfALine(owner.reducer, endsOfLines));
-
         found.addAll(AutonomyChecks.checkTrainsThatCannotTurn(trainsThatCannotTurn()));
         found.addAll(AutonomyChecks.checkStationsNamedTwice(stationsShownMoreThanOnce()));
-
         found.addAll(AutonomyChecks.checkRunsPointingOppositeWays(runsPointingOppositeWays()));
-
         found.addAll(AutonomyChecks.checkSensorAddressesShared(sensorAddressesSharedByPlaces()));
-
         found.addAll(AutonomyChecks.checkSensorsTouching(sensorSquaresTouching(), owner.stations()::describeTile));
 
         // One finding for a station at the end of a line: "may" would draw a notice saying "must", and its error

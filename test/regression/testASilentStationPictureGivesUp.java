@@ -41,8 +41,7 @@ public class testASilentStationPictureGivesUp
     }
 
     /**
-     * MUTATION: read the picture in `CS2File.readPicture` with `javax.imageio.ImageIO.read(new URL(url))`; the read
-     * waits for as long as the server stays silent.
+     * MUTATION: set no read timeout in `CS2File.openWithTimeouts`; the read waits for as long as the server stays silent.
      */
     @Test
     public void testAPictureFromASilentServerFailsWithinTheTimeouts() throws Exception
