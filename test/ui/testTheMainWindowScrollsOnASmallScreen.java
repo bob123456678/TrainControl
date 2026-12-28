@@ -183,7 +183,7 @@ public class testTheMainWindowScrollsOnASmallScreen
      * where only the frame's borders lie off the screen; moved to a small one it scrolls, and back on the large one it is
      * whole again.
      *
-     * MUTATION: in `TrainControlUI.display`, leave out the move listener; or in `fitTheScreen`, the borders, or the
+     * MUTATION: in `TrainControlUI.moveHasRested`, leave out `fitTheScreen`; or in that, the borders, or the
      * branch that takes the bars away.
      */
     @Test
@@ -222,7 +222,7 @@ public class testTheMainWindowScrollsOnASmallScreen
      * Once a move has rested the whole window is drawn again: with Java 9 and later on a scaled display, a part that
      * comes back from beyond the screen's edge can keep a white row (OB-853), which only the screen shows.
      *
-     * MUTATION: in `TrainControlUI.display`, leave out the move listener's `repaint`.
+     * MUTATION: in `TrainControlUI.moveHasRested`, leave out `super`; or in `PositionAwareJFrame`'s, `repaint`.
      */
     @Test
     public void testAMoveDrawsTheWholeWindowAgain() throws Exception
