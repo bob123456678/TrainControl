@@ -171,8 +171,8 @@ public final class Components
         if (!waitFor(() -> !(Boolean) onTheEventThread(() -> Reflect.get(TrainControlUI.class, ui, "locRenderInFlight")),
             10000)) throw new AssertionError("the window's locomotive render did not finish within ten seconds");
 
-        pastEveryPictureOf(pictures("HERE"));
-        pastEveryPictureOf(pictures("STATION"));
+        pastEveryPictureOf("HERE");
+        pastEveryPictureOf("STATION");
 
         drain(2);
     }
@@ -185,15 +185,16 @@ public final class Components
         return (ThreadPoolExecutor) Reflect.get(threads.getClass(), threads, "threads");
     }
 
-    /** Whether a pool neither runs anything nor has anything waiting. */
+    /** Whether a pool neither runs anything nor has anything waiting; a thread that has just taken its work is missed. */
     public static boolean idle(ThreadPoolExecutor pool)
     {
         return pool.getQueue().isEmpty() && pool.getActiveCount() == 0;
     }
 
-    /** Every thread of the loader at the barrier: each picture task queued before it is done. */
-    private static void pastEveryPictureOf(ThreadPoolExecutor loader) throws Exception
+    /** Until each picture asked of a line before is done: every thread of it at the barrier, which `idle` cannot tell. */
+    public static void pastEveryPictureOf(String line) throws Exception
     {
+        ThreadPoolExecutor loader = pictures(line);
         CyclicBarrier all = new CyclicBarrier(loader.getMaximumPoolSize() + 1);
 
         for (int i = 0; i < loader.getMaximumPoolSize(); i++) loader.execute(() ->

@@ -7,7 +7,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
-import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNull;
@@ -48,7 +47,7 @@ public class testStationPictures
         });
 
         StationPictures.load(StationPictures.Turn.DATABASE, STATIONS, () -> ran.add("of the list before"));
-        pastThisPc();
+        Components.pastEveryPictureOf("HERE");
         StationPictures.drop(StationPictures.Turn.DATABASE);
 
         for (String name : Arrays.asList("database", "page 1", "page 2", "driven"))
@@ -61,7 +60,8 @@ public class testStationPictures
                 ran.add(name);
                 ended.countDown();
             });
-            pastThisPc();
+            // Found not to be here, it waits for the station in this order
+            Components.pastEveryPictureOf("HERE");
         }
 
         assertEquals(ran.size(), 0, "a picture was fetched while data was being read");
@@ -117,8 +117,7 @@ public class testStationPictures
     @Test
     public void testPicturesOnThisPCPassTheStationsAndKeepTheirTurns() throws Exception
     {
-        List<String> ran = Collections.synchronizedList(new ArrayList<>());
-        CountDownLatch busy = new CountDownLatch(1), held = new CountDownLatch(4), ended = new CountDownLatch(9);
+        CountDownLatch busy = new CountDownLatch(1), held = new CountDownLatch(4), ended = new CountDownLatch(8), driven = new CountDownLatch(1);
 
         StationPictures.hold();
 
@@ -141,32 +140,21 @@ public class testStationPictures
 
             for (int i = 0; i < 8; i++) StationPictures.load(StationPictures.Turn.DATABASE, null, () ->
             {
-                ran.add("list");
+                // With the driven one behind four of the list no thread is left for it
+                await(driven);
                 ended.countDown();
             });
-            StationPictures.load(StationPictures.Turn.FIRST, null, () ->
-            {
-                ran.add("driven");
-                ended.countDown();
-            });
+            StationPictures.load(StationPictures.Turn.FIRST, null, driven::countDown);
             busy.countDown();
 
-            assertTrue(ended.await(WAIT_S, TimeUnit.SECONDS), "only " + ran + " ran");
-            assertTrue(ran.indexOf("driven") < 4, "the driven locomotive's icon waited for the list: " + ran);
+            assertTrue(driven.await(WAIT_S / 2, TimeUnit.SECONDS), "the driven locomotive's icon waited for the list");
+            assertTrue(ended.await(WAIT_S, TimeUnit.SECONDS), "the list never ended");
         }
         finally
         {
             busy.countDown();
             StationPictures.release();
         }
-    }
-
-    /** Until what was asked for has been found not to be here, and waits for the station in this order. */
-    private static void pastThisPc() throws Exception
-    {
-        ThreadPoolExecutor here = Components.pictures("HERE");
-
-        assertTrue(Components.waitFor(() -> Components.idle(here), WAIT_S * 1000), "this PC's threads never came free");
     }
 
     private static void await(CountDownLatch latch)
