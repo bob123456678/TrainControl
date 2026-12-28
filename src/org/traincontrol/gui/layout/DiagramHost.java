@@ -9,7 +9,6 @@ import javax.swing.JLabel;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.util.RouteConflict;
 
 /**
  * The window as the diagram sees it, passed from grid to square to decoder; null means no window (an export grid).
@@ -27,7 +26,7 @@ public interface DiagramHost extends org.traincontrol.gui.util.FeatureMain
     void whenTilesSettled(Runnable whenDone);
     void addLayoutStation(TileGraph.TileKey station, JLabel value, Container owner);
     void forgetLayoutStations(Collection<JLabel> labels, Container container);
-    RouteConflict askAboutRouteConflict(org.traincontrol.marklin.MarklinRoute route, Component over, String[] known);
+    void executeRoute(String route, java.awt.Window asked);
     TileGraph.TileKey autonomyTileAt(String onPage, int x, int y);
     Set<TileGraph.RouteId> blockedRoutesAt(TileGraph.TileKey square);
     Set<TileGraph.RouteId> coveredRoutesAt(TileGraph.TileKey square);
@@ -35,8 +34,6 @@ public interface DiagramHost extends org.traincontrol.gui.util.FeatureMain
     ExecutorService getTileImageLoader();
     boolean isTrackBlocked(TileGraph.TileKey square);
     void repaintAutoLocList(boolean external);
-    void routesStartHereFrom(java.awt.Window from);
-    java.awt.Window stillShowing(java.awt.Window asked);
     void tileDecodeStarted();
     void tileDecodeFinished();
     void childWindowKeyEvent(java.awt.event.KeyEvent evt);

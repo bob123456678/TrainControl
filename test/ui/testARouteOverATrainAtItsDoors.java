@@ -1,8 +1,10 @@
 package ui;
 
 import java.awt.Window;
+import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -178,10 +180,11 @@ public class testARouteOverATrainAtItsDoors extends ClosingTest
 
     /**
      * From the route list and from its tile, the route over the train is asked about with one question (it would switch
-     * track a train is on, run anyway?) and Cancel runs none of it: no switch thrown, the power still on (MT-507).  The
-     * same route with its emergency stop is asked about at neither door and runs guarded.
+     * track a train is on, run anyway?) and Cancel or the close box runs none of it: no switch thrown, the power still
+     * on (MT-507).  The same route with its emergency stop is asked about at neither door and runs guarded.
      *
-     * MUTATION: have either door fire on Cancel, or ask a route with a stop, and this fails.
+     * MUTATION: have either door fire on Cancel or on the close box, or ask a route with a stop, or drop the log line at
+     * `REFUSED` in `RouteListPanel.executeRoute`, and this fails.
      */
     @Test
     public void testCancelAtEitherDoorRunsNothing() throws Exception
@@ -196,6 +199,7 @@ public class testARouteOverATrainAtItsDoors extends ClosingTest
         final List<boolean[]> after = new ArrayList<>();
         final String[] withAStop = new String[2];
         final boolean[][] guarded = new boolean[2][];
+        final int from = LogTap.loggedEntries().size();
 
         try
         {
@@ -205,9 +209,26 @@ public class testARouteOverATrainAtItsDoors extends ClosingTest
                 tile.getComponent().setRoute(add(ROUTE, 84907, "the route could not be added to the route list",
                     commands(false)));
 
-                for (int door = 0; door < 2; door++)
+                // Each door twice: Cancel, then the question's close box
+                for (int time = 0; time < 4; time++)
                 {
-                    try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.cancel"))))
+                    final int door = time % 2;
+
+                    if (time >= 2)
+                    {
+                        String title = I18n.t("layout.ui.dialogPleaseConfirm");
+
+                        fire(door, tile);
+
+                        JDialog question = Questions.awaitTitled(title, null, "the " + doorName(door)
+                            + " did not ask about the route over the train again");
+
+                        SwingUtilities.invokeAndWait(() -> question.dispatchEvent(new WindowEvent(question,
+                            WindowEvent.WINDOW_CLOSING)));
+
+                        Questions.awaitGone(title, "the question did not close");
+                    }
+                    else try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.cancel"))))
                     {
                         fire(door, tile);
 
@@ -249,6 +270,11 @@ public class testARouteOverATrainAtItsDoors extends ClosingTest
             tile.getComponent().setRoute(tileWas);
         }
 
+        List<String> entries = LogTap.loggedEntries();
+
+        assertEquals(Collections.frequency(entries.subList(from, entries.size()), I18n.f("route.cancelledByOperator", ROUTE)),
+            4, "Cancel and the close box at each door are not in the log once for each");
+
         String expected = I18n.f("layout.ui.confirmRouteActiveRoute", ROUTE, accessoryName(SWITCH_A));
 
         for (int door = 0; door < 2; door++)
@@ -259,9 +285,14 @@ public class testARouteOverATrainAtItsDoors extends ClosingTest
             assertEquals(questions.get(door).startsOn, I18n.t("ui.cancel"), "the " + doorName(door) + "'s question does"
                 + " not start on Cancel");
 
-            assertFalse(after.get(door)[0], "after Cancel at the " + doorName(door) + ", switch A was thrown (MT-507)");
-            assertFalse(after.get(door)[1], "after Cancel at the " + doorName(door) + ", switch B was thrown (MT-507)");
-            assertTrue(after.get(door)[2], "after Cancel at the " + doorName(door) + ", the power is off (MT-507)");
+            for (int time = door; time < 4; time += 2)
+            {
+                String when = "after " + (time < 2 ? "Cancel" : "the close box") + " at the " + doorName(door);
+
+                assertFalse(after.get(time)[0], when + ", switch A was thrown (MT-507)");
+                assertFalse(after.get(time)[1], when + ", switch B was thrown (MT-507)");
+                assertTrue(after.get(time)[2], when + ", the power is off (MT-507)");
+            }
 
             assertNull(withAStop[door], "the " + doorName(door) + " asked about a route carrying an emergency stop - Adam,"
                 + " 2026-09-01: \"Emergency stop should never conflict or prompt.\": " + withAStop[door]);

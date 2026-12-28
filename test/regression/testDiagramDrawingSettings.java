@@ -68,9 +68,13 @@ public class testDiagramDrawingSettings
 
         assertEquals(defaults, 1, split);
 
+        // The menu's box is handed the entry and asks it for its default.
         assertEquals(countsIn("Preference.RESTRICTION_ARROWS.flag(",
-            "private static boolean diagramShowsRestrictionArrows()", "void buildDiagramDrawingMenu()"),
-            java.util.Arrays.asList(1, 1), split);
+            "private static boolean diagramShowsRestrictionArrows()"), java.util.Arrays.asList(1), split);
+        assertEquals(countsIn("preferenceBox(Preference.RESTRICTION_ARROWS,", "void buildDiagramDrawingMenu()"),
+            java.util.Arrays.asList(1), split);
+        assertEquals(countsIn("held.flag()", "private static JCheckBoxMenuItem preferenceBox("),
+            java.util.Arrays.asList(1), split);
     }
 
     /**
@@ -135,21 +139,16 @@ public class testDiagramDrawingSettings
             "the divider above the group is gone, so the three settings run on from whatever is "
             + "above them in the menu");
 
-        for (String item : new String[] {"greyStationLabelsMenuItem", "restrictionArrowsMenuItem",
-            "menuShowInactiveLabels"})
+        for (String item : new String[] {"ui.main.toolbar.greyStationLabels", "ui.main.toolbar.restrictionArrows",
+            "autolayout.ui.menuShowInactiveLabels"})
         {
-            assertTrue(group.contains(item),
+            assertTrue(group.contains('"' + item + '"'),
                 item + " is not in the group, so the three settings that decide what autonomy draws "
                 + "on the diagram are not together");
+
+            assertEquals(SourceOf.occurrences('"' + item + '"'), 1, item + " is in another menu as well, such as the Layout"
+                + " menu, which is where the diagram is configured rather than where what autonomy draws on it is");
         }
-
-        assertFalse(SourceOf.allCode().contains("layoutMenu.add(greyStationLabelsMenuItem)"),
-            "Grey Station Labels is back in the Layout menu, which is where the diagram is "
-            + "configured rather than where what autonomy draws on it is");
-
-        assertFalse(SourceOf.allCode().contains("layoutMenu.add(restrictionArrowsMenuItem)"),
-            "the one-way arrows setting is in the Layout menu rather than with the group it belongs "
-            + "to");
 
         // And the group survives having no autonomy menu to go in.
         assertTrue(group.contains("if (autonomyToolbarMenu == null) return;"),
@@ -216,13 +215,12 @@ public class testDiagramDrawingSettings
         assertEquals(SourceOf.occurrences("DIAGRAM_RESTRICTION_ARROWS"), 0, keyNamed);
         assertEquals(SourceOf.occurrences("\"DiagramRestrictionArrows\""), 1, keyNamed);
 
-        // Place by place as well: the menu's tick and write (the registry entry spells the key).
+        // Place by place as well: the menu's box, which ticks and writes it (the registry entry spells the key).
         assertEquals(countsIn("Preference.RESTRICTION_ARROWS", "void buildDiagramDrawingMenu()"),
-            java.util.Arrays.asList(2), keyNamed);
+            java.util.Arrays.asList(1), keyNamed);
 
-        // And the entry that reads it: only the accessor, the menu's tick and the session's static annotation, beside
-        // the menu's write.
-        assertEquals(SourceOf.occurrences("Preference.RESTRICTION_ARROWS"), 4, keyNamed);
+        // And the entry that reads it: only the accessor, the menu's box and the session's static annotation.
+        assertEquals(SourceOf.occurrences("Preference.RESTRICTION_ARROWS"), 3, keyNamed);
         assertEquals(countsIn("Preference.RESTRICTION_ARROWS.flag(", "public TileAnnotation staticAnnotationFor(TileKey tile)"),
             java.util.Arrays.asList(1), keyNamed);
     }

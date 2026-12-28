@@ -732,7 +732,7 @@ public class testLayoutTiles
 
             // AND THE CALL SITE USES IT, so pinning the rule does not leave the one place that was wrong
             // as the only thing nothing checks.
-            assertTrue(SourceOf.declaration("private void onSave()").contains("editRoute(nowCalled, saveAs,"),
+            assertTrue(SourceOf.declaration("private void onSave()").contains("written(nowCalled, saveAs,"),
                 "the renamed-route branch no longer saves under the name nameToSaveAs chose");
 
             // AND THE OLD NAME COMING BACK ON A DIFFERENT ROUTE IS NOT THIS ROUTE.

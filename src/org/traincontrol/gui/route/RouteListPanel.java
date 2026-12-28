@@ -17,6 +17,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Route;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.util.CoalescedWorker;
@@ -43,6 +44,7 @@ public final class RouteListPanel
         javax.swing.JFileChooser getFileChooser(int type, String extension);
         void redrawRouteSquaresOrRebuild(LayoutDiagram before);
         void repaintLoc();
+        void routesStartHereFrom(java.awt.Window from);
         LayoutDiagram shownDiagram();
         int syncAfterAnEdit();
         void updateAutoRouteList();
@@ -161,12 +163,16 @@ public final class RouteListPanel
         return found;
     }
 
-    /**
-     * Runs the named route, unless it is already running.
-     */
+    /** Runs the named route from the list, unless it is already running. */
     public void executeRoute(String route)
     {
-        // The same answer at all three doors (the OB-057/OB-090 shape).  A debounce, not a lock: `execRoute` returns
+        executeRoute(route, null);
+    }
+
+    /** The same for a door in another window: its questions open over `asked` while that shows, else over the main window. */
+    public void executeRoute(String route, java.awt.Window asked)
+    {
+        // The same answer at every door (the OB-057/OB-090 shape).  A debounce, not a lock: `execRoute` returns
         // once it has spawned the route thread, so the name is cleared 600 ms later.  Logged rather than silent: the
         // operator confirmed a dialog and is owed a reason.
         if (route != null && this.routesExecuting.contains(route))
@@ -183,6 +189,8 @@ public final class RouteListPanel
 
         new Thread(() ->
         {
+            this.ui.routesStartHereFrom(asked);
+
             runAndTimeTheRoute(route, () ->
             {
                 // Asked here rather than inside the model, which has no business showing a dialog, and before the run,
@@ -198,7 +206,7 @@ public final class RouteListPanel
                 // the operator's own yes overrides anything.
                 if (picked != null)
                 {
-                    RouteConflict answer = askAboutRouteConflict(picked, this.ui.frame(), null);
+                    RouteConflict answer = askAboutRouteConflict(picked, asked, null);
 
                     if (answer == RouteConflict.OVERRIDE)
                     {
@@ -216,10 +224,7 @@ public final class RouteListPanel
                     if (answer == RouteConflict.REFUSED)
                     {
                         this.ui.getModel().logf("route.cancelledByOperator", picked.getName());
-                    }
 
-                    if (answer == RouteConflict.REFUSED)
-                    {
                         refreshRouteList();
 
                         return;
@@ -231,7 +236,7 @@ public final class RouteListPanel
                 this.ui.getModel().execRoute(route);
                 refreshRouteList();
             });
-        }).start();
+        }, LayoutLabel.ROUTE_CONFLICT_THREAD).start();
     }
 
     /**
@@ -291,7 +296,7 @@ public final class RouteListPanel
                 ? "layout.ui.confirmRouteProtectingReservedSignal" : "layout.ui.confirmRouteActiveRoute";
 
         Runnable ask = () -> choice[0] = JOptionPane.showOptionDialog(
-            over == null || !over.isShowing() ? this.ui.frame() : over,
+            Dialogs.owner(over, this.ui.frame()),
             I18n.f(question, route.getName(), conflict),
             I18n.t("layout.ui.dialogPleaseConfirm"),
             JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[1]);
