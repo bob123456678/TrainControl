@@ -25,7 +25,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 
 /**
  * The one door for the windows' pictures of locomotives and functions (FR-368), in the order of their turns.  Those a
- * Central Station holds wait while the program's data is read or the connection is made, and two are fetched at a time;
+ * Central Station holds wait while the program's data is read or the connection is made, and three are fetched at a time;
  * those on this PC never wait for them.  A station's picture is kept on this PC (`KeptPictures`): the copy is shown at
  * once, and the station is asked about it once a session, after everything on screen (FR-369).
  */
@@ -43,7 +43,7 @@ public final class StationPictures
     /** Each open window's answer to whether it shows the picture at an address, to be drawn again when `true` is said. */
     public static final Map<Object, BiPredicate<String, Boolean>> WINDOWS = new ConcurrentHashMap<>();
 
-    private static final Line HERE = new Line(4), STATION = new Line(2);
+    private static final Line HERE = new Line(4), STATION = new Line(3);
 
     private static final ScheduledThreadPoolExecutor LATER = new ScheduledThreadPoolExecutor(1, StationPictures::thread);
 
@@ -94,6 +94,12 @@ public final class StationPictures
         }
     }
 
+    /** Whether the picture at `url` need not wait for the station. */
+    public static boolean isHere(String url)
+    {
+        return url == null || !url.startsWith("http") || KeptPictures.of(url).isFile();
+    }
+
     /** The one way to ask for a picture: runs `work`, which shows the one at `url`, once its turn has come. */
     public static void load(Turn turn, String url, Runnable work)
     {
@@ -127,15 +133,14 @@ public final class StationPictures
             {
                 awaitTheData();
                 HttpURLConnection station = (HttpURLConnection) CS2File.openWithTimeouts(url);
-                if (copy != null && !copy.version.isEmpty())
-                    station.setRequestProperty(copy.version.endsWith("\"") ? "If-None-Match" : "If-Modified-Since", copy.version);
+                if (copy != null && !copy.tag.isEmpty()) station.setRequestProperty("If-None-Match", copy.tag);
 
                 int answer = station.getResponseCode();
                 if (copy != null) MarklinControlStation.logInDebug("Picture on this PC checked, the station answered " + answer + ": " + url);
                 if (answer == HttpURLConnection.HTTP_NOT_FOUND) ASKED.add(url);
 
                 body = CS2File.bodyOf(station);
-                ASKED.add(url);
+                if (!body.isShort()) ASKED.add(url);
                 if (answer == HttpURLConnection.HTTP_NOT_MODIFIED || copy != null && (body.isShort() || Arrays.equals(body.bytes, copy.bytes)))
                 {
                     Files.setLastModifiedTime(KeptPictures.of(url).toPath(), FileTime.fromMillis(System.currentTimeMillis()));

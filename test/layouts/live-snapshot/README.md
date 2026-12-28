@@ -204,3 +204,4 @@ not fix it. Name the square.
 - `ui.testTheDiagramDoesItsWorkOnce`
 - `ui.testTheMainWindowScrollsOnASmallScreen`
 - `ui.testTheFacingInLocomotiveSettings`
+- `ui.testTheLocationInLocomotiveSettings`

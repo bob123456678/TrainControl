@@ -138,7 +138,6 @@ public final class HoverTooltips
         if (key == null) return false;
 
         item.putClientProperty(HELD_KEY, key);
-
         item.setAccelerator(null);
 
         stripped.add(item);

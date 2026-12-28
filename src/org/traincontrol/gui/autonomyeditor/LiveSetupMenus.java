@@ -77,7 +77,6 @@ public final class LiveSetupMenus
             });
 
             autonomyTileMenus.setMenuOnly(true);
-
             autonomyTileMenus.setDialogOwner(ui.frame());
 
             // Never added to a window, so it cannot find the main window itself.
@@ -85,7 +84,6 @@ public final class LiveSetupMenus
 
             // Items that want a second click, and a link's other end, open the editor instead.
             autonomyTileMenus.setOnJumpToPage(where -> ui.openAutonomyEditor(where, null));
-
             autonomyTileMenus.setOnJumpToLink(where -> ui.openAutonomyEditor(where, null));
 
             // Asked on every use: a load replaces the Layout.

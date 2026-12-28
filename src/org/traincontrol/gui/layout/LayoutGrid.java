@@ -671,9 +671,7 @@ public class LayoutGrid
         // {
             container = newDiagramContainer();
             container.setBackground(Color.white);
-
             container.putClientProperty(CAPTIONS_REGISTERED, registeredCaptions);
-
             container.putClientProperty(GRID, this);
             
             // Things mess up without this
@@ -868,7 +866,6 @@ public class LayoutGrid
                     {
                         // Blank until autonomy says otherwise: the station's name would pass for a live caption.
                         text.setText("");
-
                         text.putClientProperty(LAYOUT_STATION_BUILD, registeredCaptions);
 
                         // And of this page, so another page's build does not let it go (OB-341).
@@ -969,7 +966,6 @@ public class LayoutGrid
                             else if (homes)
                             {
                                 text.setText("");
-
                                 text.setOpaque(false);
 
                                 standingTrain = false;
@@ -1004,7 +1000,6 @@ public class LayoutGrid
                             {
                                 // No locomotive, no label (OB-312).
                                 text.setText("");
-
                                 text.setOpaque(false);
 
                                 standingTrain = false;

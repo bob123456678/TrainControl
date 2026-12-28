@@ -337,7 +337,6 @@ public final class AutonomyLifecycle
         JPanel strip = autonomyDiagramStrip;
         strip.setOpaque(true);
         strip.setBackground(Color.WHITE);
-
         strip.add(autonomyDiagramBanner, BorderLayout.NORTH);
         strip.add(toggle, BorderLayout.CENTER);
 
@@ -458,7 +457,6 @@ public final class AutonomyLifecycle
         // The running railway from the moment the session is made: refusing a direction or a link asks where its trains
         // stand, which a session told only by the editor would judge against the setup alone.
         session.setRunningLayoutSource(() -> ui.getModel() == null ? null : ui.getModel().getAutoLayoutIfLoaded());
-
         session.setSquaresCutSource(ui::squaresCut);
 
         run.autonomySession = session;

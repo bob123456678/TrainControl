@@ -224,7 +224,8 @@ public class testPicturesWaitForTheProgramsData
      * key's before the locomotive database's, and none for a key that has another locomotive by then.
      *
      * MUTATION: in `StationPictures.load`, always take the station's line; in `repaintIcon` or `renderActiveLoc`,
-     * load with `Turn.DATABASE`; in `repaintIcon`, leave out the first test of `pictureAsked`.
+     * load with `Turn.DATABASE`; in `repaintIcon`, leave out the first test of `pictureAsked`; in `renderActiveLoc`,
+     * leave the picture of the locomotive before.
      */
     @Test
     public void testAKeyShowsWhatIsHereDuringASync() throws Exception
@@ -268,6 +269,8 @@ public class testPicturesWaitForTheProgramsData
                 Components.run(f::doClick);
                 assertTrue(Components.waitFor(() -> !Components.<Boolean>onTheEventThread(() ->
                     MainWindow.part(ui, "locRenderInFlight")), WAIT), "precondition: the driven locomotive is not drawn");
+                assertNull(Components.onTheEventThread(() -> MainWindow.drivenPicture(ui).getIcon()),
+                    "the driven locomotive has the picture of the one before");
                 put(ui, s, here);
 
                 assertTrue(Components.waitFor(() -> s.getIcon() != null && d.getIcon() != null, WAIT / 4),
@@ -281,8 +284,8 @@ public class testPicturesWaitForTheProgramsData
                     "the station's pictures never came: F shows " + f.getIcon() + ", asked " + rig.station.log());
 
                 List<String> pictures = rig.station.log().stream().filter(p -> p.startsWith(CS3_PICTURES)).collect(Collectors.toList());
-                assertEquals(pictures.subList(0, 2), Arrays.asList(pathOf(waits), pathOf(waits)),
-                    "the first pictures asked for, of " + pictures);
+                // Three are fetched at a time, so one of the list may be under way with the two
+                assertEquals(Collections.frequency(pictures.subList(0, 3), pathOf(waits)), 2, "the first pictures asked for, of " + pictures);
                 assertEquals(rig.station.requests(pathOf(leaves)), 1, "requests for a picture only the database shows now");
             });
         }

@@ -59,7 +59,7 @@ public class testKeptPictures
         CS2File.Body moved = KeptPictures.read(URL.replace("192.168.0.5", "10.0.0.7:8080"));
 
         assertNotNull(moved, "the station's new address has no copy");
-        assertEquals(Arrays.asList(moved.version, text(moved)), Arrays.asList("\"e\"", "a picture"));
+        assertEquals(Arrays.asList(moved.tag, text(moved)), Arrays.asList("\"e\"", "a picture"));
         assertNull(KeptPictures.read(URL + "2"), "another path has this one's copy");
         assertNull(KeptPictures.read(URL.replace("218", "219")), "another picture has this one's copy");
     }

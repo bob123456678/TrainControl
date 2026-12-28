@@ -147,7 +147,6 @@ final class EditorTileMenus
             if (!editor.menuOnly) ControlHints.showShortcut(settings, LayoutEditor.SETTINGS_KEY);
 
             menu.add(settings);
-
             menu.addSeparator();
 
             // PUTTING a train down is only at a station; TAKING one off is not, as a square can stop being one under it.
@@ -376,7 +375,6 @@ final class EditorTileMenus
         // behind a divider.  The separator is added unconditionally and `tidy` decides whether it survives, so this cannot
         // leave a stray line above the submenu.
         menu.addSeparator();
-
         menu.add(editor.bulk.bulkTools());
 
         AutonomyEditorPanel.tidy(menu);
@@ -501,7 +499,6 @@ final class EditorTileMenus
         // And bulk tools, as every square of track ends with (MT-474): they are about the whole setup rather than the
         // square under the pointer, so they go at the bottom behind a divider, as `buildTileMenu` places them (MT-257).
         menu.addSeparator();
-
         menu.add(editor.bulk.bulkTools());
 
         AutonomyEditorPanel.tidy(menu);
@@ -650,7 +647,6 @@ final class EditorTileMenus
 
             // Not in the group, and not enabled: it is a statement about the square, not a choice.
             gone.setEnabled(false);
-
             gone.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintArrivedFromNotOnTrack")));
 
             menu.add(gone);

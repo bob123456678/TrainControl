@@ -409,13 +409,11 @@ public class AutonomyChecks
         List<Finding> findings = new ArrayList<>();
 
         findings.addAll(checkFacings(reducer, facingsImpossible));
-
         findings.addAll(checkDuplicateLocomotives(placedLocomotives));
         findings.addAll(checkLengths(reducer, withoutTrainLength, withoutMaxLength, shortRunIns,
             berthsGivenNoRoom, halfMeasured, placedLocomotives, notAutoDestinations));
         findings.addAll(checkRepeatedSensorPages(repeatedSensorPages));
         findings.addAll(checkTermini(reducer, terminiWithTwoWaysIn));
-
         findings.addAll(checkArrivalsLeft(reducer, shutStations));
 
         // whatever the diagram itself is unhappy about - scissors, unaddressed switches, turntables
@@ -435,7 +433,6 @@ public class AutonomyChecks
 
         findings.addAll(checkNames(reducer));
         findings.addAll(checkTurning(reducer, mayTurnOnDeadEnd));
-
         findings.addAll(checkReversingGoesSomewhere(reducer, mayTurn, mustTurn, reach, notAutoDestinations));
         findings.addAll(checkTrappedArrivals(reducer, trapped, arrivalsClosable));
         findings.addAll(checkCoveredCaptions(reducer, coveredCaptions));
@@ -449,9 +446,7 @@ public class AutonomyChecks
         findings.addAll(checkBadCopies(copiesWithNoWayIn, COPY_NO_WAY_IN));
         findings.addAll(checkBadCopies(copiesReachingNoStation, COPY_REACHES_NOTHING));
         findings.addAll(checkProtectingSignals(reducer, signalsGone));
-
         findings.addAll(checkStationsWithoutSignals(reducer, stationsWithoutSignal));
-
         findings.addAll(checkGuards(guardsOnBothLists, GUARD_IS_BOTH, Severity.WARNING));
         findings.addAll(checkGuards(guardsOffTheWayIn, GUARD_OFF_THE_WAY_IN, Severity.NOTICE));
         findings.addAll(checkGuards(exitGuardsOffTheWay, EXIT_GUARD_OFF_THE_WAY, Severity.NOTICE));

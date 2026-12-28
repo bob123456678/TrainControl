@@ -39,10 +39,10 @@ final class KeptPictures
         {
             DataInputStream in = new DataInputStream(new ByteArrayInputStream(Files.readAllBytes(file.toPath())));
             int sum = in.readInt();
-            String version = in.readUTF();
+            String tag = in.readUTF();
             byte[] bytes = new byte[in.available()];
             in.readFully(bytes);
-            if (Arrays.hashCode(bytes) == sum) return new CS2File.Body(bytes, bytes.length, version);
+            if (Arrays.hashCode(bytes) == sum) return new CS2File.Body(bytes, bytes.length, tag);
         }
         catch (IOException e)
         {
@@ -63,7 +63,7 @@ final class KeptPictures
             {
                 DataOutputStream out = new DataOutputStream(to);
                 out.writeInt(Arrays.hashCode(picture.bytes));
-                out.writeUTF(picture.version);
+                out.writeUTF(picture.tag);
                 out.write(picture.bytes);
             });
 

@@ -56,7 +56,7 @@ public class testTheStationsPicturesAreKept
     public Object[][] secondStarts() throws Exception
     {
         return new Object[][] {{"the same, answered 304", StandInStation.png(100), "\"a\"", 100, 100},
-            {"the same, answered 304 by its date", StandInStation.png(100), "Sat, 26 Dec 2026 10:00:00 GMT", 100, 100},
+            {"another, older than the copy", StandInStation.png(200), "Sat, 26 Dec 2026 10:00:00 GMT", 200, 200},
             {"the same, sent whole", StandInStation.png(100), null, 100, 100},
             {"another", StandInStation.png(200), "\"b\"", 200, 200},
             {"another, with nothing said of it", StandInStation.png(200), null, 200, 200},
@@ -71,7 +71,7 @@ public class testTheStationsPicturesAreKept
      *
      * MUTATION: in `StationPictures.load`, ask no `KeptPictures`; in `read`, check whatever `ASKED` says, or never, leave out
      * the comparison of the bytes, or keep what is no picture; in `check`, return on every exception, or draw again on
-     * every answer.
+     * every answer; or have `CS2File.bodyOf` take the date where there is no ETag.
      */
     @Test(dataProvider = "secondStarts")
     public void testACopyIsShownAtOnceAndAskedAboutOnce(String what, byte[] then, String tag, int after, int third) throws Exception
@@ -112,7 +112,7 @@ public class testTheStationsPicturesAreKept
             settled();
 
             assertEquals(second.drawn, after == 100 ? Arrays.asList(100) : Arrays.asList(100, after), "what was drawn");
-            assertEquals(station.has.get(0), "/a.png " + (said.startsWith("\"b") ? "\"a\"" : said), "what the station was told of the copy");
+            assertEquals(station.has.get(0), "/a.png " + (said.startsWith("\"") ? "\"a\"" : null), "what the station was told of the copy");
 
             if (after != 0 && !what.equals("no answer"))
             {
@@ -135,15 +135,17 @@ public class testTheStationsPicturesAreKept
     }
 
     /**
-     * A picture that failed is asked for again by itself, but not one nobody shows any more, and not without end.
+     * A picture that failed or was cut short is asked for again by itself, but not one nobody shows any more, and not
+     * without end.
      *
-     * MUTATION: in `StationPictures.askAgain`, do nothing, leave out the question to `WINDOWS`, or count no failures.
+     * MUTATION: in `StationPictures.askAgain`, do nothing, leave out the question to `WINDOWS`, or count no failures; in
+     * `read`, put a short answer's address in `ASKED`.
      */
     @Test
     public void testAPictureThatFailedComesByItself() throws Exception
     {
         long[] pauses = (long[]) Reflect.get(StationPictures.class, null, "PAUSES_MS"), were = pauses.clone();
-        Screen stays = new Screen(), leaves = new Screen(), never = new Screen();
+        Screen stays = new Screen(), leaves = new Screen(), never = new Screen(), cut = new Screen();
 
         System.arraycopy(new long[] {400, 500, 600}, 0, pauses, 0, 3);
 
@@ -162,6 +164,12 @@ public class testTheStationsPicturesAreKept
             settled();
             assertEquals(station.requests("/leaves.png"), asked, "requests for a picture nobody shows");
 
+            station.cutOff = "/cut.png";
+            cut.show(station, "/cut.png");
+            assertTrue(Components.waitFor(() -> cut.drawn.size() == 1, WAIT_S * 1000), "precondition: never drawn");
+            station.cutOff = null;
+            assertTrue(Components.waitFor(() -> cut.drawn.size() == 2, WAIT_S * 1000), "a picture cut short stayed: " + station.log());
+
             station.dropping = "/";
             never.show(station, "/never.png");
             settled();
@@ -173,6 +181,43 @@ public class testTheStationsPicturesAreKept
         finally
         {
             System.arraycopy(were, 0, pauses, 0, 3);
+        }
+    }
+
+    /**
+     * The station is asked about a copy only after the pictures that are not here.
+     *
+     * MUTATION: in `StationPictures.read`, ask with `Turn.FIRST`.
+     */
+    @Test
+    public void testAMissingPictureComesBeforeTheCheckOfACopy() throws Exception
+    {
+        try (StandInStation station = new StandInStation((path, n) -> StandInStation.png(100)))
+        {
+            Screen first = new Screen();
+            first.show(station);
+            first.drew(100);
+            settled();
+        }
+
+        try (StandInStation station = new StandInStation((path, n) -> StandInStation.png(100)))
+        {
+            Screen second = new Screen(), missing = new Screen();
+            StationPictures.hold();
+
+            try
+            {
+                for (int i = 0; i < 9; i++) missing.show(station, "/missing" + i + ".png");
+                second.show(station);
+                second.drew(100);
+            }
+            finally
+            {
+                StationPictures.release();
+            }
+
+            settled();
+            assertTrue(station.log().indexOf("/a.png") > 5, "the order asked in: " + station.log());
         }
     }
 

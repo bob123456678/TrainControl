@@ -1209,6 +1209,15 @@ public final class SetupTrains
         return onTheRailway != null ? onTheRailway : getLocomotiveNameAt(target);
     }
 
+    /** Whether no train stands here, on the railway or in the setup; one a run took elsewhere since is not here (FR-366). */
+    public boolean isEmpty(TileKey target)
+    {
+        String inTheSetup = getLocomotiveNameAt(target);
+
+        return trainOnTheRailway(target, running()) == null
+            && (inTheSetup == null || !target.equals(squareOfTrain(inTheSetup)));
+    }
+
     /** A square's facing question: the train it is about, what is offered, what is ticked. */
     public static final class FacingFacts
     {
