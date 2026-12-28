@@ -382,6 +382,8 @@ public class testARouteAsksItsSensors
         {
             this.station.answerLate(B, 5000);
             List<String> held = new ArrayList<>();
+            // The first look loads its classes, for longer than the start waits
+            ManagementFactory.getThreadMXBean().dumpAllThreads(true, false);
             CompletableFuture<Boolean> seen = new CompletableFuture<>();
             this.station.onQuery(B, () -> new Thread(() -> seen.complete(waitingWith(held)), "asks-look").start());
             CompletableFuture<Boolean> journey = send(this.train, "RA", "RB");
@@ -416,7 +418,7 @@ public class testARouteAsksItsSensors
             }
 
             return waits;
-        }, 250);
+        }, 1000);
     }
 
     /**
