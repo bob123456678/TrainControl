@@ -11,6 +11,7 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.base.Accessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.udp.NetworkProxy;
@@ -382,8 +383,8 @@ public class testARouteAsksItsSensors
     }
 
     /**
-     * The connection lost while the start waits: the train is not sent, and the reconnect's own pass asks every sensor,
-     * the route's too.
+     * The connection lost while the start waits: the train is not sent, no switch is thrown for it, and the reconnect's
+     * own pass asks every sensor, the route's too.
      *
      * MUTATION: in `Journeys.executePathInternal`, ask after the `isReplacingConnection` check.
      */
@@ -394,12 +395,14 @@ public class testARouteAsksItsSensors
 
         onTheRailway(() ->
         {
-            this.station.sensorUnseen(B, true);
+            Accessory turnout = this.model.newSwitch(233, Accessory.accessoryDecoderType.MM2, false);
+            this.layout.getEdge("RA", "RB").addConfigCommand(turnout.getName(), Accessory.accessorySetting.TURN);
             this.station.answerLate(B, 5000);
             this.station.onQuery(C, () ->
             {
                 try
                 {
+                    this.station.sensorUnseen(B, true);
                     this.station.drop();
                 }
                 catch (java.io.IOException e)
@@ -409,6 +412,7 @@ public class testARouteAsksItsSensors
             });
 
             assertFalse(ended(send(this.train, "RA", "RB", "RC")), "the train was sent though the connection was lost");
+            assertFalse(turnout.isSwitched(), "the route was set though the connection was lost");
             assertComes(() -> this.station.connections() == 2 && !this.model.isReplacingConnection(), "TCP did not come back");
             assertTrue(shows(B, true), "the reconnect did not ask for the route's sensors");
         });
