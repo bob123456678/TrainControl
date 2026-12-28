@@ -92,7 +92,6 @@ public class MarklinFeedback extends Feedback
                     if (state == 1 && !was && !answer && !confirming) this.network.sensorTripped(this.getName());
 
                     if (m.isAwaited()) return;
-
                     this.changeTo(state == 1, confirming || (asking && answer));
                                         
                     this.updateTiles();

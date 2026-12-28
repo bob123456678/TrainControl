@@ -1089,10 +1089,8 @@ public class NetworkProxy
             {
                 current = isLive(epoch);
                 if (!current) break;
-
                 // Set off over: its answer would come with that train on its way
                 if (key == null && this.awaiting.apply(contact) != null) pass.remove(contact);
-
                 if (!pass.contains(contact))
                 {
                     sent++;
@@ -1108,7 +1106,6 @@ public class NetworkProxy
                 }
                 this.askEnded = System.nanoTime();
                 this.askedFor.compute(contact, (same, last) -> this.awaiting.apply(contact));
-
                 int device = deviceOf(contact);
                 byte[] query = new CS2Message(CS2Message.CMD_ACC_SENSOR, new byte[]
                     {(byte) (device >> 8), (byte) device, (byte) (contact >> 8), (byte) (int) contact}).getRawMessage();

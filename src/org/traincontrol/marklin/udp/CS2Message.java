@@ -272,7 +272,6 @@ public class CS2Message extends CANMessage
     {
         this.awaited = awaited;
     }
-
     /** Whether a train awaits this sensor's state now: applied, it would be its arrival (FR-372). */
     public boolean isAwaited()
     {
