@@ -449,6 +449,7 @@ public class testTcpIsTriedAgainLater
             if (pressed.startsWith("a moment"))
             {
                 this.model.getRoute("Later 6").enable();
+                this.model.getRoute("Later 6").executeAutoRoute();
                 assertFalse(Components.waitFor(() -> said("route.s88Triggered") > 0, 300), "the route ran unpressed");
             }
             if (pressed.startsWith("a moment") || pressed.equals("after its answer"))
@@ -458,8 +459,8 @@ public class testTcpIsTriedAgainLater
                 reaches.run();
             }
 
-            assertComes(() -> said("route.s88Triggered") > 0 && driven.getSpeed() == 0, 5000, "the route did not run, the"
-                + " train's speed " + driven.getSpeed());
+            assertComes(() -> said("route.s88Triggered") > 0 && driven.getSpeed() == 0, 5000, "the route did not run"
+                + " for a train " + train + ", its contact pressed " + pressed + ", its speed " + driven.getSpeed());
             assertTheHoldEnds();
             assertEquals(said("route.s88Triggered"), 1, "the route did not run once: " + this.log);
             assertTrue(speed.get() > 0 == moves || pressed.equals("before a late answer"), "precondition: the train's speed as"
