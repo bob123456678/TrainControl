@@ -335,18 +335,18 @@ public class testPicturesWaitForTheProgramsData
 
                 List<JLabel> places = Arrays.asList(MainWindow.drivenPicture(ui), SettingsWindow.part("settings.picture", JLabel.class),
                     inTheDatabase(ui, train));
-                java.util.function.Supplier<List<Integer>> widths = () -> Components.onTheEventThread(() ->
+                java.util.function.Supplier<List<Integer>> sizes = () -> Components.onTheEventThread(() ->
                     java.util.stream.Stream.concat(places.stream().map(JLabel::getIcon), java.util.stream.Stream.of(key.getIcon()))
-                        .map(icon -> icon == null ? 0 : icon.getIconHeight()).collect(Collectors.toList()));
+                        .map(icon -> icon == null ? 0 : 1000 * icon.getIconWidth() + icon.getIconHeight()).collect(Collectors.toList()));
 
-                assertTrue(Components.waitFor(() -> !widths.get().contains(0), WAIT / 2), "pictures while the data is read: " + widths.get());
-                List<Integer> were = widths.get();
+                assertTrue(Components.waitFor(() -> !sizes.get().contains(0), WAIT / 2), "pictures while the data is read: " + sizes.get());
+                List<Integer> were = sizes.get();
                 assertEquals(asked(rig.station, CS3_PICTURES), 0L, "pictures asked of the station while the data is read");
 
                 StationPictures.release();
                 read.set(true);
-                assertTrue(Components.waitFor(() -> java.util.stream.IntStream.range(0, 4).noneMatch(i -> widths.get().get(i).equals(were.get(i))),
-                    WAIT), "the changed picture is not in every place: " + were + ", then " + widths.get());
+                assertTrue(Components.waitFor(() -> java.util.stream.IntStream.range(0, 4).noneMatch(i -> sizes.get().get(i).equals(were.get(i))),
+                    WAIT), "the changed picture is not in every place: " + were + ", then " + sizes.get());
                 assertTrue(Components.waitFor(() -> paths.stream().allMatch(p -> rig.station.requests(p) > 0), WAIT),
                     "not every picture was asked about: " + rig.station.log());
                 ui.getLocSelector().refreshLocSelectorList();
@@ -414,7 +414,6 @@ public class testPicturesWaitForTheProgramsData
         return png(120);
     }
 
-    /** 50 high: another width shows as another height where the width is given. */
     private static byte[] png(int width)
     {
         try (ByteArrayOutputStream out = new ByteArrayOutputStream())

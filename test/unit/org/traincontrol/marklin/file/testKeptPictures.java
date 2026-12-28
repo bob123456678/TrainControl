@@ -120,7 +120,7 @@ public class testKeptPictures
     /**
      * Over the limit the copies confirmed longest ago go, and no more than has to.
      *
-     * MUTATION: in `KeptPictures.keep`, sort the oldest first, or leave out the loop.
+     * MUTATION: in `KeptPictures.keep`, sort without `reverseOrder`, or leave out the loop.
      */
     @Test
     public void testTheOldestGoOnceTheFolderIsFull() throws Exception
@@ -201,6 +201,30 @@ public class testKeptPictures
 
         writing.get(30, TimeUnit.SECONDS);
         assertTrue(read > 0, "precondition: nothing was read meanwhile");
+    }
+
+    /**
+     * A copy is kept also while others are confirmed, which changes their dates.
+     *
+     * MUTATION: in `KeptPictures.keep`, sort by `File::lastModified` itself.
+     */
+    @Test
+    public void testACopyIsKeptWhileOthersAreConfirmed() throws Exception
+    {
+        for (int i = 0; i < 80; i++) assertTrue(KeptPictures.keep("http://h/" + i, copy("picture " + i)));
+
+        FutureTask<Object> keeping = new FutureTask<>(() ->
+        {
+            for (int i = 0; i < 150; i++) assertTrue(KeptPictures.keep(URL, copy("picture " + i)), "not kept, at write " + i);
+            return null;
+        });
+        new Thread(keeping, "keeping").start();
+
+        java.util.Random any = new java.util.Random(369);
+        while (!keeping.isDone())
+            KeptPictures.of("http://h/" + any.nextInt(80)).setLastModified(System.currentTimeMillis() - any.nextInt(1000000));
+
+        keeping.get(30, TimeUnit.SECONDS);
     }
 
     private static CS2File.Body copy(String picture)

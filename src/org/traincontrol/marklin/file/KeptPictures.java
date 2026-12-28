@@ -7,8 +7,12 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.traincontrol.util.Util;
 
@@ -68,10 +72,14 @@ final class KeptPictures
                 out.write(picture.bytes);
             });
 
-            File[] newestFirst = folder.listFiles();
+            // Each date read once: another copy may be confirmed meanwhile
+            Map<File, Long> dates = new HashMap<>();
+            for (File each : folder.listFiles()) dates.put(each, each.lastModified());
+
+            List<File> newestFirst = new ArrayList<>(dates.keySet());
             long size = 0;
 
-            Arrays.sort(newestFirst, Comparator.comparingLong(File::lastModified).reversed());
+            newestFirst.sort(Comparator.comparing(dates::get, Comparator.reverseOrder()));
             for (File each : newestFirst) if ((size += each.length()) > LIMIT) each.delete();
 
             return true;

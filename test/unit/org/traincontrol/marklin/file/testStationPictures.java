@@ -261,8 +261,10 @@ public class testStationPictures
         assertEquals(copy.isFile(), after != 0, "whether there is a copy");
         if (after == 100) assertEquals(Files.readAllBytes(copy.toPath()), kept, "the copy");
 
+        // Without an answer, so what is drawn is the copy
         try (StandInStation station = new StandInStation((path, n) -> null))
         {
+            station.dropping = "/";
             last.show(station);
             last.drew(third);
         }
