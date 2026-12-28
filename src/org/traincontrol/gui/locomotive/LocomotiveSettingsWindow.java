@@ -2011,10 +2011,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             return twice.contains(name) ? I18n.f("autosetup.ui.whyStationOnPage", name, station.getPage()) : name;
         }
 
-        /**
-         * The train put at the place picked, or taken off, as the diagram's keys do: run once everything else is saved, as
-         * the new address and members decide which trains can stand together.
-         */
+        /** Puts the train at the place picked, or takes it off; run last, as the new address and members count for it. */
         Runnable placing()
         {
             final Locomotive train = loc;
