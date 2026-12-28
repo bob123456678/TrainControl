@@ -208,6 +208,9 @@ public class NetworkProxy
     // Each s88 contact's device, learned from the station's events once learnsDevices is set: for a CS3 only
     private final Map<Integer, Integer> sensorDevice = new ConcurrentHashMap<>();
 
+    // The contacts that have answered, their old state equal to their new: a route asks no other (FR-372)
+    private final Set<Integer> answered = ConcurrentHashMap.newKeySet();
+
     // The trip that awaited each contact as it was asked for, until an answer or a change: that trip takes the answer
     private final Map<Integer, Object> askedFor = new ConcurrentHashMap<>();
 
@@ -851,6 +854,7 @@ public class NetworkProxy
             return false;
         }
 
+        this.answered.add(contact);
         Long event = this.overtaken.get(contact);
 
         return event != null && event != 0 && System.nanoTime() - event < RESYNC_WAIT_NS;
@@ -884,9 +888,9 @@ public class NetworkProxy
     }
 
     /**
-     * Asks these contacts once, on a thread of its own (FR-372), but none a trip is `awaiting`, nor one that has not
-     * changed yet: its answer could not be told from a press.  Waits up to `waitMs` until the model holds the answers.
-     * Nothing while a connection is replaced, whose own pass asks every sensor.
+     * Asks these contacts once, on a thread of its own (FR-372), but none a trip is `awaiting`, nor one that has not both
+     * changed and answered: its answer could not be told from a press.  Waits up to `waitMs` until the model holds the
+     * answers.  Nothing while a connection is replaced, whose own pass asks every sensor.
      */
     public void askSensors(Collection<Integer> contacts, Function<Integer, Object> awaiting, long waitMs)
     {
@@ -895,7 +899,7 @@ public class NetworkProxy
         int epoch = this.liveEpoch.get();
         boolean overTcp = !isUdpLive();
         Set<Integer> pass = openPass(contacts);
-        pass.retainAll(this.sensorDevice.keySet());
+        pass.removeIf(contact -> !this.sensorDevice.containsKey(contact) || !this.answered.contains(contact));
         Thread asking = new Thread(() -> ask(pass, overTcp, epoch, 1, null, false), "cs2-s88-route");
         asking.setDaemon(true);
         asking.start();
