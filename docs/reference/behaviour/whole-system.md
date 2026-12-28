@@ -293,6 +293,17 @@ sensor. It is Graceful Stop's own stop (`RunControl.stopForATrip`), given at the
 power is back, a run with none ends at once, and nothing stays for the next run. The log says why, once. The power's and the
 sensors' frames are worked off on one thread, so the order the station said them in decides. Not covered: trains stopped with
 the power on, and a hand send without a run.
+
+**Nor does a train still rolling end it** (Adam's ruling D593): for 2 s from the first word of a cut, a sensor that a train under
+way waits for now ends nothing. The journey says which (`RunControl.isNextOfATrain`): the crossing it has yet to reach, not
+the sensor's number, and never past a turn it has yet to make. A journey takes 201 ms to read a contact, so a sensor already
+occupied is taken as reached and the one after it as next: two contacts in a row end nothing. A train that stands, its route
+being set or turning on the way, waits for nothing. Anything else in those 2 s ends the run, the sensor a train just passed
+and one Skip Missed Sensors would count included.
+`testATrainRollingOntoItsNextSensorAfterTheCutEndsNoRun`, `testEachTrainMayRollOntoItsNextSensorForTwoSeconds`,
+`testTheTimeToRollRunsFromTheFirstWordOfTheCut`, `testTheNextSensorOfATrainThatStandsEndsTheRun`.
+
+The claims of the stop itself:
 `core.testATrainIsDispatchedOnce.testASensorTrippedWithThePowerOffEndsTheRun`,
 `testATrainUnderWayFinishesItsRouteAfterASensorTrippedWithThePowerOff`,
 `testASensorAndThePowerCountInTheOrderTheStationSaidThem`, `testAnAnswerWithThePowerOffEndsNoRun`,

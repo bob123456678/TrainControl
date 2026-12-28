@@ -3632,7 +3632,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     void sensorTripped(String name)
     {
         final Layout layout = this.autoLayout;
-        if (layout != null) layout.runs().stopForATrip(name);
+        if (layout != null) layout.runs().stopForATrip(name, (System.nanoTime() - this.powerWentOffAt) / 1000000);
     }
 
     /**
@@ -4795,6 +4795,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
     /** The power's epoch: even while it is on, as it is at start-up - see `getPowerEpoch`. */
     private final java.util.concurrent.atomic.AtomicInteger powerEpoch = new java.util.concurrent.atomic.AtomicInteger();
 
+    /** When the power last went from on to off, by `System.nanoTime`: a second word on the same cut leaves it. */
+    private volatile long powerWentOffAt;
+
     @Override
     public int getPowerEpoch()
     {
@@ -4811,6 +4814,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
             // THE EPOCH MOVED AT EVERY CHANGE: odd from a STOP, even again from a GO, once however many
             // report it
             if (state != this.powerState) this.powerEpoch.incrementAndGet();
+            if (!state && this.powerState) this.powerWentOffAt = System.nanoTime();
 
             this.powerState = state;
             notifyAll();

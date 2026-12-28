@@ -95,6 +95,7 @@ public class testATrainIsDispatchedOnce
     private static boolean validationWas;
     private static long stuckMsWas;
     private static long advisoryMsWas;
+    private static Object rollingMsWas;
 
     /** What the claim under way has made or borrowed, for `putEverythingBack` */
     private static final List<Layout> RAILWAYS = new ArrayList<>();
@@ -115,6 +116,7 @@ public class testATrainIsDispatchedOnce
         validationWas = Layout.PATH_INTEGRITY_VALIDATION;
         stuckMsWas = Layout.TIMETABLE_STUCK_MS;
         advisoryMsWas = Locomotive.FEEDBACK_ADVISORY_MS;
+        rollingMsWas = Reflect.get(RunControl.class, null, "ROLLING_MS");
 
         dispatcher = Executors.newSingleThreadExecutor(runnable ->
         {
@@ -163,6 +165,7 @@ public class testATrainIsDispatchedOnce
         Layout.PATH_INTEGRITY_VALIDATION = validationWas;
         Layout.TIMETABLE_STUCK_MS = stuckMsWas;
         Locomotive.FEEDBACK_ADVISORY_MS = advisoryMsWas;
+        Reflect.set(RunControl.class, null, "ROLLING_MS", rollingMsWas);
 
         HOLDS.clear();
         RAILWAYS.clear();
@@ -3859,26 +3862,30 @@ public class testATrainIsDispatchedOnce
     /** A line of points loaded into the model, as a setup is, with the train at its start. */
     private static Layout aLoadedLine(int first, Locomotive train, String... names) throws Exception
     {
-        Layout rail = aLine(first, names);
+        return loaded(aLine(first, names), train, names[0]);
+    }
+
+    private static Layout loaded(Layout rail, Locomotive train, String at) throws Exception
+    {
         Reflect.set(MarklinControlStation.class, model, "autoLayout", rail);
         train.setPreferredSpeed(30);
-        rail.getPoint(names[0]).setLocomotive(train);
+        rail.getPoint(at).setLocomotive(train);
 
         return rail;
     }
 
     /** Starts full autonomy, a timetable or Return Home for the line's train. */
-    private static void startsARun(String kind, Layout rail, Locomotive train, String from, String to) throws Exception
+    private static void startsARun(String kind, Layout rail, Locomotive train, String... points) throws Exception
     {
         if (kind.equals("autonomy"))
         {
             rail.setLocomotivesToRun(Arrays.asList(train));
             rail.runLocomotives();
         }
-        else if (kind.equals("Return Home")) startReturnHome(rail, train, from, to, kind);
+        else if (kind.equals("Return Home")) startReturnHome(rail, train, points[0], points[1], kind);
         else
         {
-            timetable(rail, train, from, to);
+            timetable(rail, train, points);
             started(kind, rail::executeTimetable);
         }
 
@@ -4128,5 +4135,213 @@ public class testATrainIsDispatchedOnce
         model.setFeedbackState(rail.getPoint("TMA").getS88(), false);
         sensor(rail, "TMA", true);
         assertFalse(rail.isAutoRunning(), "a click on a sensor with the power off did not end the run");
+    }
+
+    /** Has a train's next sensor end no run for this long after a cut. */
+    private static void aTrainRollsFor(long ms) throws Exception
+    {
+        Reflect.set(RunControl.class, null, "ROLLING_MS", ms);
+    }
+
+    /** Has the train's journey wait for the sensor of this point, those before it reached. */
+    private static void itWaitsFor(Layout rail, Locomotive train, String point) throws Exception
+    {
+        final Map<?, ?> pending = (Map<?, ?>) Reflect.get(Layout.class, rail, "locomotivePendingS88");
+        final int place = Arrays.asList(ROLLING).indexOf(point);
+
+        assertTrue(until(() -> isUnderWay(rail, train) && rail.getReachedMilestones(train).size() == Math.max(place, 1)
+            && rail.getPoint(point).getS88().equals(pending.get(train)), 10000), "precondition: the train does not wait for "
+            + point);
+    }
+
+    /** A line on which RLY is on the sensor of RLX, and a train turns at RLT. */
+    private static final String[] ROLLING = {"RLA", "RLX", "RLB", "RLY", "RLT", "RLD"};
+
+    @DataProvider(name = "rolling")
+    public static Object[][] rolling()
+    {
+        return new Object[][] {
+            // How many sensors it has reached, those tripped after the cut, whether by clicks, whether the run goes on
+            {0, "RLX", false, true}, {0, "RLX", true, true}, {0, "RLX RLB", false, true}, {4, "RLD", false, true},
+            // Further along; the one just passed, which the route crosses again later; that later crossing; past a turn
+            {0, "RLB", false, false}, {1, "RLX", false, false}, {2, "RLY", false, true}, {3, "RLT RLD", false, false}};
+    }
+
+    /**
+     * A train that rolls onto its next sensor just after the cut, or over two in a row, ends no run and counts there; any
+     * other sensor ends it, and "next" is what its journey waits for, not the sensor's number (FR-373).
+     *
+     * MUTATION: in `RunControl.isNextOfATrain`, return false; look at the first sensor alone; look past a clear one; begin
+     * at the start of the path; or leave out the turn: each fails a row.
+     */
+    @Test(dataProvider = "rolling")
+    public void testATrainRollingOntoItsNextSensorAfterTheCutEndsNoRun(int reached, String tripped, boolean clicked,
+        boolean goesOn) throws Exception
+    {
+        final Locomotive t = train(3);
+        final Layout rail = loaded(railway(TrackPlan.on(new Layout(model), model, 3001).stations("RLA", "RLD")
+            .plain("RLX", "RLB", "RLT").onTheSensorOf("RLX", false, "RLY").line(ROLLING)), t, "RLA");
+        final List<String> said = tapped();
+
+        rail.getPoint("RLT").setReversing(true);
+        aTrainRollsFor(600000);
+        startsARun("a timetable", rail, t, ROLLING);
+
+        for (int i = 1; i <= reached; i++)
+        {
+            itWaitsFor(rail, t, ROLLING[i]);
+            sensor(rail, ROLLING[i], true);
+            itWaitsFor(rail, t, ROLLING[i + 1]);
+            sensor(rail, ROLLING[i], false);
+        }
+
+        itWaitsFor(rail, t, ROLLING[reached + 1]);
+        thePowerIsHeardGoing(false);
+
+        for (String point : tripped.split(" "))
+        {
+            if (clicked) sensor(rail, point, true);
+            else model.receiveMessage(Packets.s88(Integer.parseInt(rail.getPoint(point).getS88()), true));
+        }
+
+        model.awaitSensorsApplied();
+        assertEquals(linesSaying(said, STOPPING), goesOn ? 0 : 1, "the train waits for " + ROLLING[reached + 1] + ", "
+            + tripped + " tripped just after the cut: " + said);
+        assertEquals(rail.runs().gracefulStops(), goesOn ? 0 : 1, "the stops of the run");
+
+        if (tripped.equals("RLX RLB")) itWaitsFor(rail, t, "RLY");
+        if (tripped.equals("RLD")) assertTrue(until(() -> rail.getPoint("RLD").getCurrentLocomotive() == t
+            && t.getSpeed() == 0, 10000), "the train did not arrive at its last sensor");
+    }
+
+    /**
+     * For two seconds only, and for each train under way (FR-373).
+     *
+     * MUTATION: in `RunControl`, make `ROLLING_MS` 1999 or 2001, or have `isNextOfATrain` look at one trip alone.
+     */
+    @Test
+    public void testEachTrainMayRollOntoItsNextSensorForTwoSeconds() throws Exception
+    {
+        final Locomotive t = train(3), u = train(4);
+        final Layout rail = loaded(railway(TrackPlan.on(new Layout(model), model, 3011).stations("RTA", "RTC", "RUA", "RUC")
+            .plain("RTB", "RUB").line("RTA", "RTB", "RTC").line("RUA", "RUB", "RUC")), t, "RTA");
+
+        loaded(rail, u, "RUA");
+        rail.setLocomotivesToRun(Arrays.asList(t, u));
+        rail.runLocomotives();
+
+        for (String[] next : new String[][] {{"RTA", "RTB"}, {"RUA", "RUB"}})
+        {
+            final Locomotive train = rail.getPoint(next[0]).getCurrentLocomotive();
+            final Map<?, ?> pending = (Map<?, ?>) Reflect.get(Layout.class, rail, "locomotivePendingS88");
+
+            assertTrue(until(() -> rail.getPoint(next[1]).getS88().equals(pending.get(train)), 10000), "precondition: "
+                + next[1] + " is not waited for");
+        }
+
+        thePowerIsHeardGoing(false);
+        for (String next : new String[] {"RTB", "RUB"}) rail.runs().stopForATrip(rail.getPoint(next).getS88(), 1999);
+        assertTrue(rail.isAutoRunning(), "a train's next sensor ended the run within two seconds of the cut");
+
+        rail.runs().stopForATrip(rail.getPoint("RTB").getS88(), 2000);
+        assertFalse(rail.isAutoRunning(), "two seconds after the cut the run goes on past a sensor tripped");
+    }
+
+    @DataProvider(name = "wordsOnThePower")
+    public static Object[][] wordsOnThePower()
+    {
+        return new Object[][] {{Packets.overload(1), Packets.powerStop(), false}, {Packets.powerStop(), Packets.overload(1),
+            false}, {Packets.powerStop(), Packets.powerGo(), true}};
+    }
+
+    /**
+     * The time runs from the first word of a cut, whichever it is; a cut after the power was back has its own (FR-373).
+     *
+     * MUTATION: in `MarklinControlStation.setPowerState`, note the time whether or not the power was on; or only once.
+     */
+    @Test(dataProvider = "wordsOnThePower")
+    public void testTheTimeToRollRunsFromTheFirstWordOfTheCut(CS2Message first, CS2Message then, boolean goesOn)
+        throws Exception
+    {
+        final Locomotive t = train(3);
+        final Layout rail = aLoadedLine(3021, t, "RLA", "RLX", "RLB");
+        final List<String> said = tapped();
+
+        aTrainRollsFor(600000);
+        startsARun("a timetable", rail, t, "RLA", "RLX", "RLB");
+        itWaitsFor(rail, t, "RLX");
+
+        model.receiveMessage(first);
+        model.awaitSensorsApplied();
+        assertFalse(model.getPowerState(), "precondition: the cut was not taken in");
+        // The cut, put back by more than that time
+        Reflect.set(MarklinControlStation.class, model, "powerWentOffAt",
+            (Long) Reflect.get(MarklinControlStation.class, model, "powerWentOffAt") - 601000L * 1000000);
+        model.receiveMessage(then);
+        if (goesOn) model.receiveMessage(Packets.powerStop());
+        model.receiveMessage(Packets.s88(Integer.parseInt(rail.getPoint("RLX").getS88()), true));
+        model.awaitSensorsApplied();
+
+        assertEquals(linesSaying(said, STOPPING), goesOn ? 0 : 1, "the train's next sensor, tripped as " + (goesOn
+            ? "the power was cut again" : "a second word on the old cut was heard") + ": " + said);
+    }
+
+    @DataProvider(name = "standing")
+    public static Object[][] standing()
+    {
+        return new Object[][] {{"while its route is set", "RSB"}, {"before it has its speed", "RSB"}, {"at a turn", "RSC"}};
+    }
+
+    /**
+     * A train that stands rolls onto nothing, so the sensor it goes to next ends the run just after a cut too (FR-373).
+     *
+     * MUTATION: in `RunControl.isNextOfATrain`, take a trip with nothing awaited as at its start; or leave out the turn.
+     */
+    @Test(dataProvider = "standing")
+    public void testTheNextSensorOfATrainThatStandsEndsTheRun(String when, String next) throws Exception
+    {
+        final Locomotive t = train(3);
+        final Layout rail = aLoadedLine(3031, t, "RSA", "RSB", "RSC");
+        final List<Boolean> wentOn = new CopyOnWriteArrayList<>();
+        final Consumer<Locomotive> atItsStart = t.getCallback(Layout.CB_ROUTE_START);
+        final Runnable trip = () ->
+        {
+            if (!wentOn.isEmpty()) return;
+
+            Reflect.call(MarklinControlStation.class, model, "setPowerState", false);
+            rail.runs().stopForATrip(rail.getPoint(next).getS88(), 0);
+            wentOn.add(rail.isAutoRunning());
+        };
+
+        rail.getPoint("RSB").setReversing(true);
+        aSwitchOnEach(TrackPlan.path(rail, "RSA", "RSB"), 271);
+        Layout.PATH_INTEGRITY_VALIDATION = false;
+
+        try
+        {
+            if (when.startsWith("while")) commandsInto(new CopyOnWriteArrayList<>(), trip);
+            if (when.startsWith("before")) t.setCallback(Layout.CB_ROUTE_START, train -> trip.run());
+            if (when.startsWith("at")) model.setSentMessageObserver(m ->
+            {
+                if (hasReached(rail, t, "RSB")) trip.run();
+            });
+
+            // Not startsARun: the sensor may end the run before that has seen it
+            timetable(rail, t, "RSA", "RSB", "RSC");
+            started("a timetable", rail::executeTimetable);
+
+            if (when.startsWith("at"))
+            {
+                assertTrue(until(() -> isUnderWay(rail, t), 10000), "precondition: the train was not sent");
+                sensor(rail, "RSB", true);
+            }
+
+            assertTrue(until(() -> !wentOn.isEmpty(), 10000), "precondition: nothing was tripped " + when);
+            assertFalse(wentOn.get(0), "the run goes on past a sensor tripped with the power off, its train standing " + when);
+        }
+        finally
+        {
+            t.setCallback(Layout.CB_ROUTE_START, atItsStart);
+        }
     }
 }

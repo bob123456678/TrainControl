@@ -416,7 +416,7 @@ public final class Journeys
     }
 
     /** Whether a journey could turn at this point, asked without asking the operator, who may not yet be asked. */
-    private boolean mayTurnHere(Point point, Layout.ReversalPolicy reversals)
+    boolean mayTurnHere(Point point, Layout.ReversalPolicy reversals)
     {
         return point.isReversing()
             || reversals != null && reversals != Layout.ALWAYS_REVERSE && (mayReverseAt(point) || reversals.asksAbout(point));

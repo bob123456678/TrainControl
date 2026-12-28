@@ -748,7 +748,7 @@ A few more are under `Preferences` > `Autonomy`. They are saved on this computer
 - If something else trips a sensor on the route, such as a pushed wagon, TrainControl thinks the train has got that far, and may give the track behind it to another train. Without lengths, the train's own last cars, or those of the train ahead, can do the same. Set the length of every train and all track, so that TrainControl knows how far back each train reaches.
 - A train that missed the sensors before its station has not slowed down when it gets there. Leave it room to stop.
 
-**Sensors tripped while the track power is off.** When you put a wagon back on the track, your hand or the wagon can trip a sensor, and TrainControl may take that for a train. A train that rolls over a sensor after the cut does the same. So if any sensor is tripped while the track power is off, autonomy, a timetable or `Return Home` stops gracefully: once the power is back, trains under way finish their routes, and no other train sets off. The log says why. Check that every train stands where the diagram shows it, then start again. This does not depend on `Skip Missed Sensors`. It does not cover:
+**Sensors tripped while the track power is off.** When you put a wagon back on the track, your hand or the wagon can trip a sensor, and TrainControl may take that for a train. So if a sensor is tripped while the track power is off, autonomy, a timetable or `Return Home` stops gracefully: once the power is back, trains under way finish their routes, and no other train sets off. The log says why. A train that rolls onto the next sensor of its route within 2 seconds of the cut does not stop the run. Any other sensor does, and so does any sensor later on. Check that every train stands where the diagram shows it, then start again. This does not depend on `Skip Missed Sensors`. It does not cover:
 
 - Trains stopped with the track power still on. Turn the power off before you touch the track.
 - A train you sent by hand while no run was going.
@@ -799,7 +799,7 @@ Look in these places first:
 | Cause | What to do |
 | --- | --- |
 | The setup has an error | Click the count above the track diagram, and fix what is under `Must be fixed` |
-| The track power is off, for example after a short circuit | Turn it on. A run that was interrupted carries on by itself, unless a sensor was tripped meanwhile: then it [stops gracefully](#autonomy-settings) |
+| The track power is off, for example after a short circuit | Turn it on. A run that was interrupted carries on by itself, unless a sensor was tripped meanwhile: then it usually [stops gracefully](#autonomy-settings) |
 | The autonomy editor is open | Press `Save Changes` or `Cancel`. `Go to the Open Editor` in the `Autonomy` menu brings it to the front. While it is open you also cannot sync, link multi-units, or change a locomotive's address or decoder |
 | `Station Settings` is open from the track diagram | Close it |
 | A route is running | Wait for it to finish. The message names it |

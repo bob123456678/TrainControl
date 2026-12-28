@@ -146,18 +146,42 @@ public final class RunControl
             owner.gracefulStops.incrementAndGet();
         }
     }
+    /** How long after a cut of the track power a train may roll onto its next sensor (FR-373); tests lengthen it. */
+    static volatile long ROLLING_MS = 2000;
     /** Ends the run as Graceful Stop does, for this sensor tripped while the track power is off: trains under way finish
-     * once it is back.  Not for a simulated train's own, which are announced under the sensor's epoch (FR-373). */
-    public void stopForATrip(String s88)
+     * once it is back.  Not for the next one of a train still rolling, nor for a simulated train's own, which are
+     * announced under the sensor's epoch (FR-373). */
+    public void stopForATrip(String s88, long msSinceTheCut)
     {
         Object announcing = owner.simFeedbackEpochs.get(s88);
-        if (owner.control.getPowerState() || announcing != null && Thread.holdsLock(announcing)) return;
+        if (owner.control.getPowerState() || announcing != null && Thread.holdsLock(announcing)
+            || msSinceTheCut < ROLLING_MS && isNextOfATrain(s88)) return;
         synchronized (owner.stopLock)
         {
             if (!owner.running) return;
             this.stopGracefully();
         }
         owner.control.logf("autolayout.infoStoppingSensorPowerOff");
+    }
+    /** Whether a train under way waits for this sensor now, or will once its journey has read those before it, which are
+     * occupied: it moves on only once each has held.  Takes no lock of the railway's. */
+    private boolean isNextOfATrain(String s88)
+    {
+        for (Map.Entry<Locomotive, Trip> each : owner.trips.entrySet())
+        {
+            Trip trip = each.getValue();
+            String awaited = owner.locomotivePendingS88.get(each.getKey());
+            if (awaited == null || trip.milestones == null) continue;
+            for (Edge e : trip.path.subList(trip.milestones.size() - 1, trip.path.size()))
+            {
+                String next = e.getEnd().getS88();
+                // Not past a turn it has yet to make
+                if (!awaited.equals(next) && owner.journeys().mayTurnHere(e.getStart(), trip.reversals)) break;
+                if (s88.equals(next)) return true;
+                if (next != null && !owner.control.getFeedbackState(next)) break;
+            }
+        }
+        return false;
     }
     /** Graceful Stops pressed, read with stopsOrdered where a timetable run is chosen. */
     public int gracefulStops()
