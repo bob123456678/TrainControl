@@ -22,7 +22,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -115,7 +114,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     public interface Main extends LocomotiveEditRule.Main, org.traincontrol.gui.util.FeatureMain.WithSetup
     {
         boolean isCentralStationConnected();
-        void loadPicture(StationPictures.Turn turn, String url, int size, int maxHeight, BooleanSupplier still, Runnable work);
+        void loadPicture(StationPictures.Turn turn, String url, int size, int maxHeight, Runnable work);
         ImageIcon getLocIcon(String url, int size, int maxHeight) throws java.io.IOException;
         void clearLocIcon(Locomotive l);
         LocomotiveIconActions locIconActions();
@@ -575,6 +574,13 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
         // The strip's margin on the right is the one on its left
         return last.x + last.width + first.x;
+    }
+
+    /** Draws the picture at `url` again if it is the one shown. */
+    public void pictureChanged(String url)
+    {
+        if (loc != null && url.equals(locomotiveTab.shownPicture)) locomotiveTab.shownPicture = null;
+        refresh();
     }
 
     /** Re-reads the moving rule and the locomotive: the window is told whenever either may have changed. */
@@ -1485,9 +1491,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
                     final String from = I18n.t(reverts ? "loc.ui.settingsPictureLocal"
                         : "loc.ui.settingsPictureFromStation");
 
-                    final BooleanSupplier still = () -> loc == target && url.equals(shownPicture);
-
-                    main.loadPicture(StationPictures.Turn.FIRST, url, PICTURE_WIDTH - 2, PICTURE_HEIGHT - 2, still, () ->
+                    main.loadPicture(StationPictures.Turn.FIRST, url, PICTURE_WIDTH - 2, PICTURE_HEIGHT - 2, () ->
                     {
                         ImageIcon loaded = null;
 
@@ -1505,7 +1509,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
                         SwingUtilities.invokeLater(() ->
                         {
-                            if (still.getAsBoolean())
+                            if (loc == target && url.equals(shownPicture))
                             {
                                 picture.setIcon(shown);
                                 arrived(url, shown == null ? null : from, crops, reverts);

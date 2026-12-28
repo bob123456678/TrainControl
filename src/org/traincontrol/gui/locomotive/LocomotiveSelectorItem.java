@@ -22,6 +22,9 @@ public final class LocomotiveSelectorItem extends javax.swing.JPanel
     public static final boolean LOAD_IMAGES = true;
     private final Locomotive loc;
     private final LocomotiveSelector selector;
+
+    /** Shows the picture; the one on screen stays until then. */
+    private Runnable picture = () -> { };
     private static final Font NAME_FONT =
         org.traincontrol.gui.util.FallbackFonts.replacement(new Font("Tahoma", Font.PLAIN, 18));
     
@@ -46,10 +49,7 @@ public final class LocomotiveSelectorItem extends javax.swing.JPanel
         // Set icon
         if (LOAD_IMAGES && loc.getImageURL() != null && loc.getImageURL().length() > 0)
         {
-            final Object list = this.selector.list;
-
-            this.selector.getUI().loadPicture(StationPictures.Turn.DATABASE, loc.getImageURL(), 142, Integer.MAX_VALUE,
-                () -> this.selector.list == list, () ->
+            this.picture = () -> this.selector.getUI().loadPicture(StationPictures.Turn.DATABASE, loc.getImageURL(), 142, Integer.MAX_VALUE, () ->
             {
                 try 
                 {
@@ -68,6 +68,7 @@ public final class LocomotiveSelectorItem extends javax.swing.JPanel
                     SwingUtilities.invokeLater(() -> locIcon.setIcon(null));
                 }
             });
+            this.picture.run();
         }
         else
         {
@@ -78,6 +79,11 @@ public final class LocomotiveSelectorItem extends javax.swing.JPanel
         }
     }
     
+    public void pictureChanged(String url)
+    {
+        if (url.equals(loc.getImageURL())) this.picture.run();
+    }
+
     /**
      * Makes the tooltip indicate current keyboard mappings
      */

@@ -564,19 +564,18 @@ public final class CS2File
         }
     }
 
-    /** One fetch's body, the length its headers promised (-1 when none), and its version and date there, "" for none. */
+    /** One fetch's body, the length its headers promised (-1 when none), and its ETag or date there, "" for none. */
     static final class Body
     {
         final byte[] bytes;
         final long promised;
-        final String tag, date;
+        final String version;
 
-        Body(byte[] bytes, long promised, String tag, String date)
+        Body(byte[] bytes, long promised, String version)
         {
             this.bytes = bytes;
             this.promised = promised;
-            this.tag = tag == null ? "" : tag;
-            this.date = date == null ? "" : date;
+            this.version = version == null ? "" : version;
         }
 
         boolean isShort()
@@ -616,7 +615,9 @@ public final class CS2File
             while ((n = in.read(chunk)) >= 0) whole.write(chunk, 0, n);
         }
 
-        return new Body(whole.toByteArray(), promised, connection.getHeaderField("ETag"), connection.getHeaderField("Last-Modified"));
+        String tag = connection.getHeaderField("ETag");
+
+        return new Body(whole.toByteArray(), promised, tag != null ? tag : connection.getHeaderField("Last-Modified"));
     }
 
     static URLConnection openWithTimeouts(String url) throws IOException

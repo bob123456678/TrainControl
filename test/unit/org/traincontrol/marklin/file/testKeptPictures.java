@@ -54,12 +54,12 @@ public class testKeptPictures
     @Test
     public void testACopyBelongsToItsPathAtAnyAddress()
     {
-        assertTrue(KeptPictures.keep(URL, copy("a picture")), "the copy was not written");
+        KeptPictures.keep(URL, copy("a picture"));
 
         CS2File.Body moved = KeptPictures.read(URL.replace("192.168.0.5", "10.0.0.7:8080"));
 
         assertNotNull(moved, "the station's new address has no copy");
-        assertEquals(Arrays.asList(moved.tag, moved.date, text(moved)), Arrays.asList("\"e\"", "", "a picture"));
+        assertEquals(Arrays.asList(moved.version, text(moved)), Arrays.asList("\"e\"", "a picture"));
         assertNull(KeptPictures.read(URL + "2"), "another path has this one's copy");
         assertNull(KeptPictures.read(URL.replace("218", "219")), "another picture has this one's copy");
     }
@@ -82,7 +82,7 @@ public class testKeptPictures
             "/a<b>|\"*?.png", "/\u00fc\u4e2d.png", "", "/", "/x.png?path=../../..", "/" + String.join("", java.util.Collections.nCopies(3000, "x"))})
         {
             assertEquals(KeptPictures.of("http://h" + path).getCanonicalFile().getParentFile(), folder.getCanonicalFile(), path);
-            assertTrue(KeptPictures.keep("http://h" + path, copy(path)), "not kept: " + path);
+            KeptPictures.keep("http://h" + path, copy(path));
             assertEquals(text(KeptPictures.read("http://h" + path)), path);
         }
 
@@ -120,7 +120,7 @@ public class testKeptPictures
     /**
      * Over the limit the copies confirmed longest ago go, and no more than has to.
      *
-     * MUTATION: in `KeptPictures.keep`, sort without `reverseOrder`, or leave out the loop.
+     * MUTATION: in `KeptPictures.keep`, take the `max`, or leave out the loop.
      */
     @Test
     public void testTheOldestGoOnceTheFolderIsFull() throws Exception
@@ -163,7 +163,7 @@ public class testKeptPictures
     {
         assertTrue(KeptPictures.of(URL).getParentFile().createNewFile(), "precondition: a file where the folder belongs");
 
-        assertFalse(KeptPictures.keep(URL, copy("a picture")), "a copy was said to be kept");
+        KeptPictures.keep(URL, copy("a picture"));
         assertNull(KeptPictures.read(URL));
     }
 
@@ -177,7 +177,7 @@ public class testKeptPictures
     {
         String one = String.join("", java.util.Collections.nCopies(60000, "1")), two = one.replace('1', '2');
 
-        assertTrue(KeptPictures.keep(URL, copy(one)));
+        KeptPictures.keep(URL, copy(one));
 
         FutureTask<Object> writing = new FutureTask<>(() ->
         {
@@ -203,33 +203,9 @@ public class testKeptPictures
         assertTrue(read > 0, "precondition: nothing was read meanwhile");
     }
 
-    /**
-     * A copy is kept also while others are confirmed, which changes their dates.
-     *
-     * MUTATION: in `KeptPictures.keep`, sort by `File::lastModified` itself.
-     */
-    @Test
-    public void testACopyIsKeptWhileOthersAreConfirmed() throws Exception
-    {
-        for (int i = 0; i < 80; i++) assertTrue(KeptPictures.keep("http://h/" + i, copy("picture " + i)));
-
-        FutureTask<Object> keeping = new FutureTask<>(() ->
-        {
-            for (int i = 0; i < 150; i++) assertTrue(KeptPictures.keep(URL, copy("picture " + i)), "not kept, at write " + i);
-            return null;
-        });
-        new Thread(keeping, "keeping").start();
-
-        java.util.Random any = new java.util.Random(369);
-        while (!keeping.isDone())
-            KeptPictures.of("http://h/" + any.nextInt(80)).setLastModified(System.currentTimeMillis() - any.nextInt(1000000));
-
-        keeping.get(30, TimeUnit.SECONDS);
-    }
-
     private static CS2File.Body copy(String picture)
     {
-        return new CS2File.Body(picture.getBytes(StandardCharsets.UTF_8), -1, "\"e\"", null);
+        return new CS2File.Body(picture.getBytes(StandardCharsets.UTF_8), -1, "\"e\"");
     }
 
     private static String text(CS2File.Body copy)

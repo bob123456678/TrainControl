@@ -5,21 +5,18 @@ import java.io.ByteArrayInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.HttpURLConnection;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
+import java.util.function.BiPredicate;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -41,13 +38,17 @@ public final class StationPictures
     /** The pauses after which a picture that failed is asked for again. */
     private static final long[] PAUSES_MS = {5000, 20000, 60000};
 
+    /** Each open window's answer to whether it shows the picture at an address, to be drawn again when `true` is said. */
+    public static final Map<Object, BiPredicate<String, Boolean>> WINDOWS = new ConcurrentHashMap<>();
+
     private static final Line HERE = new Line(4), STATION = new Line(2);
 
     private static final ScheduledExecutorService LATER = Executors.newSingleThreadScheduledExecutor(StationPictures::thread);
 
-    private static final Map<String, Picture> PICTURES = new ConcurrentHashMap<>();
+    /** The pictures this session has the station's answer about, or has asked about. */
+    private static final Set<String> ASKED = ConcurrentHashMap.newKeySet();
 
-    private static volatile Consumer<String> whenChanged = url -> { };
+    private static final Map<String, Integer> FAILURES = new ConcurrentHashMap<>();
 
     private static int reads;
     private static long lastAsked;
@@ -91,61 +92,108 @@ public final class StationPictures
         }
     }
 
-    /** Hears the address of a picture the station has changed or no longer has, before it is drawn again. */
-    public static void whenChanged(Consumer<String> heard)
-    {
-        whenChanged = heard;
-    }
-
-    /** Runs `work`, which shows a picture of the station's or of this PC, once its turn has come, `still` permitting. */
-    public static void load(Turn turn, boolean stations, BooleanSupplier still, Runnable work)
+    /** Runs `work`, which shows a picture of the station's or of this PC, once its turn has come. */
+    public static void load(Turn turn, boolean stations, Runnable work)
     {
         Line line = stations ? STATION : HERE;
 
-        line.waiting.get(turn).add(new Work(still, work));
+        line.waiting.get(turn).add(work);
         line.threads.execute(line::next);
     }
 
-    /**
-     * Runs `work`, which shows the picture at `url`: at once when it is `decoded` or on this PC, else in its turn at the
-     * station.  Again when the station turns out to have another, or answers after it had failed.
-     */
-    public static void show(Turn turn, String url, BooleanSupplier decoded, BooleanSupplier still, Runnable work)
+    /** Drops what still waits for this turn. */
+    public static void drop(Turn turn)
     {
-        load(turn, false, still, () ->
-        {
-            if (url == null || !url.startsWith("http"))
-            {
-                work.run();
-                return;
-            }
-
-            Picture picture = PICTURES.computeIfAbsent(url, Picture::new);
-            Work shown = new Work(still, work);
-
-            // Held while a copy is drawn: the station's answer about it is drawn after it
-            synchronized (picture)
-            {
-                if (decoded.getAsBoolean() || picture.copy() != null)
-                {
-                    picture.draw(shown);
-                    return;
-                }
-            }
-
-            load(turn, true, still, () -> picture.draw(shown));
-        });
+        HERE.waiting.get(turn).clear();
+        STATION.waiting.get(turn).clear();
     }
 
-    /** The picture at `url`, from this PC or the station; null when no reader knows its format.  Never on the event thread. */
+    /** Whether the picture at `url` is on this PC, itself or as a copy.  Never on the event thread, as `read`. */
+    public static boolean isHere(String url)
+    {
+        return !url.startsWith("http") || KeptPictures.read(url) != null;
+    }
+
+    /** The picture at `url`, from this PC or the station; null when no reader knows its format. */
     public static BufferedImage read(String url) throws IOException
     {
-        return url.startsWith("http") ? PICTURES.computeIfAbsent(url, Picture::new).read() : CS2File.readPicture(url);
+        return url.startsWith("http") ? read(url, KeptPictures.read(url), false) : CS2File.readPicture(url);
     }
 
-    private static BufferedImage pictureIn(byte[] bytes) throws IOException
+    /** The station's picture: its `copy`, else what the station sends, then kept here.  `asking`, null if `copy` is that. */
+    private static BufferedImage read(String url, CS2File.Body copy, boolean asking) throws IOException
     {
-        return ImageIO.read(new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes)));
+        CS2File.Body body = copy;
+
+        try
+        {
+            if (copy == null || asking)
+            {
+                awaitTheData();
+
+                HttpURLConnection station = (HttpURLConnection) CS2File.openWithTimeouts(url);
+
+                if (copy != null && !copy.version.isEmpty())
+                    station.setRequestProperty(copy.version.endsWith("\"") ? "If-None-Match" : "If-Modified-Since", copy.version);
+
+                int answer = station.getResponseCode();
+
+                if (copy != null) MarklinControlStation.logInDebug("Picture on this PC checked, the station answered " + answer + ": " + url);
+                if (answer == HttpURLConnection.HTTP_NOT_FOUND) ASKED.add(url);
+
+                body = CS2File.bodyOf(station);
+                ASKED.add(url);
+
+                if (answer == HttpURLConnection.HTTP_NOT_MODIFIED || copy != null && (body.isShort() || Arrays.equals(body.bytes, copy.bytes)))
+                {
+                    KeptPictures.of(url).setLastModified(System.currentTimeMillis());
+                    return null;
+                }
+            }
+            else if (ASKED.add(url)) load(Turn.CHECK, true, () -> check(url));
+
+            BufferedImage picture = ImageIO.read(new MemoryCacheImageInputStream(new ByteArrayInputStream(body.bytes)));
+
+            if (body != copy && picture != null && !body.isShort()) KeptPictures.keep(url, body);
+
+            return picture;
+        }
+        finally
+        {
+            if (!ASKED.contains(url)) askAgain(url);
+        }
+    }
+
+    /** Asks the station about a copy, or again for a picture that failed, and has the windows draw what has changed. */
+    private static void check(String url)
+    {
+        CS2File.Body copy = KeptPictures.read(url);
+
+        try
+        {
+            if (read(url, copy, true) == null) return;
+        }
+        catch (IOException | RuntimeException e)
+        {
+            if (copy == null || !(e instanceof FileNotFoundException)) return;
+
+            KeptPictures.drop(url);
+        }
+
+        // Not at once: the old copy may still be on its way to the screen
+        LATER.schedule(() -> WINDOWS.values().forEach(window -> window.test(url, true)), 1, TimeUnit.SECONDS);
+    }
+
+    /** Asks for a picture that failed after the next pause, if a window shows it then and it has not come meanwhile. */
+    private static void askAgain(String url)
+    {
+        int failures = FAILURES.merge(url, 1, Integer::sum);
+
+        if (failures <= PAUSES_MS.length) LATER.schedule(() ->
+        {
+            if (!ASKED.contains(url) && WINDOWS.values().stream().anyMatch(window -> window.test(url, false)))
+                load(Turn.CHECK, true, () -> check(url));
+        }, PAUSES_MS[failures - 1], TimeUnit.MILLISECONDS);
     }
 
     private static Thread thread(Runnable work)
@@ -158,22 +206,10 @@ public final class StationPictures
         return thread;
     }
 
-    private static final class Work
-    {
-        final BooleanSupplier still;
-        final Runnable work;
-
-        Work(BooleanSupplier still, Runnable work)
-        {
-            this.still = still;
-            this.work = work;
-        }
-    }
-
     /** What waits, by turn, and the threads that take it. */
     private static final class Line
     {
-        final Map<Turn, Queue<Work>> waiting = new EnumMap<>(Turn.class);
+        final Map<Turn, Queue<Runnable>> waiting = new EnumMap<>(Turn.class);
 
         final ExecutorService threads;
 
@@ -189,172 +225,15 @@ public final class StationPictures
         {
             if (this == STATION) awaitTheData();
 
-            for (Queue<Work> turn : this.waiting.values())
+            for (Queue<Runnable> turn : this.waiting.values())
             {
-                for (Work next; (next = turn.poll()) != null;)
-                {
-                    if (!next.still.getAsBoolean()) continue;
+                Runnable work = turn.poll();
 
-                    next.work.run();
-                    return;
-                }
+                if (work == null) continue;
+
+                work.run();
+                return;
             }
-        }
-    }
-
-    /** One of the station's pictures, by its address, and what this session knows of it. */
-    private static final class Picture
-    {
-        final String url;
-
-        /** Who has drawn it, or tried to, while the station is still to be asked. */
-        final List<Work> shown = new CopyOnWriteArrayList<>();
-
-        /** The station is to be asked; it has answered. */
-        volatile boolean asked, settled;
-
-        /** The copy is not what the station has, and the folder did not take that. */
-        volatile boolean stale;
-
-        /** How often it was asked for again after it failed. */
-        int tries;
-
-        Picture(String url)
-        {
-            this.url = url;
-        }
-
-        CS2File.Body copy()
-        {
-            return this.stale ? null : KeptPictures.read(this.url);
-        }
-
-        void draw(Work by)
-        {
-            this.shown.add(by);
-            by.work.run();
-            if (!this.asked) this.shown.remove(by);
-        }
-
-        BufferedImage read() throws IOException
-        {
-            CS2File.Body copy = copy();
-
-            if (copy != null)
-            {
-                if (!this.settled) askAfter(0);
-                return pictureIn(copy.bytes);
-            }
-
-            try
-            {
-                BufferedImage fetched = fetch(null);
-
-                this.settled = true;
-                return fetched;
-            }
-            catch (IOException e)
-            {
-                // Not there is an answer too
-                if (!(e instanceof FileNotFoundException)) failed();
-                throw e;
-            }
-        }
-
-        private synchronized void askAfter(long pause)
-        {
-            if (this.asked) return;
-
-            this.asked = true;
-            LATER.schedule(() -> load(Turn.CHECK, true, () -> true, this::ask), pause, TimeUnit.MILLISECONDS);
-        }
-
-        private synchronized void failed()
-        {
-            if (this.asked) return;
-            if (this.tries < PAUSES_MS.length) askAfter(PAUSES_MS[this.tries++]);
-            else this.shown.clear();
-        }
-
-        /** Asks about the copy, or again for a picture that failed while it is still shown, and draws what has changed. */
-        private void ask()
-        {
-            synchronized (this)
-            {
-                this.shown.removeIf(by -> !by.still.getAsBoolean());
-
-                if (this.tries > 0 && this.shown.isEmpty())
-                {
-                    this.asked = false;
-                    this.tries = 0;
-                    return;
-                }
-            }
-
-            CS2File.Body copy = copy();
-            boolean changed = copy != null && this.settled;
-
-            try
-            {
-                if (!changed) changed = fetch(copy) != null;
-            }
-            catch (FileNotFoundException e)
-            {
-                changed = copy != null;
-                this.stale = !KeptPictures.of(this.url).delete();
-            }
-            catch (IOException | RuntimeException e)
-            {
-                if (copy == null)
-                {
-                    this.asked = false;
-                    failed();
-                    return;
-                }
-            }
-
-            synchronized (this)
-            {
-                List<Work> again = new ArrayList<>(this.shown);
-
-                this.shown.clear();
-                this.asked = false;
-                this.settled = true;
-
-                if (!changed) return;
-
-                whenChanged.accept(this.url);
-
-                for (Work by : again) if (by.still.getAsBoolean()) draw(by);
-            }
-        }
-
-        /** The station's picture, kept here once whole; null when `copy` still is it, or no reader knows its format. */
-        private BufferedImage fetch(CS2File.Body copy) throws IOException
-        {
-            awaitTheData();
-
-            HttpURLConnection station = (HttpURLConnection) CS2File.openWithTimeouts(this.url);
-
-            if (copy != null && !copy.tag.isEmpty()) station.setRequestProperty("If-None-Match", copy.tag);
-            else if (copy != null && !copy.date.isEmpty()) station.setRequestProperty("If-Modified-Since", copy.date);
-
-            int answer = station.getResponseCode();
-
-            if (copy != null) MarklinControlStation.logInDebug("Picture on this PC checked, the station answered " + answer + ": " + this.url);
-
-            CS2File.Body body = copy != null && answer == HttpURLConnection.HTTP_NOT_MODIFIED ? copy : CS2File.bodyOf(station);
-
-            if (copy != null && (body.isShort() || Arrays.equals(body.bytes, copy.bytes)))
-            {
-                KeptPictures.of(this.url).setLastModified(System.currentTimeMillis());
-                return null;
-            }
-
-            BufferedImage picture = pictureIn(body.bytes);
-
-            if (picture != null && !body.isShort()) this.stale = !KeptPictures.keep(this.url, body);
-            return picture;
         }
     }
 }

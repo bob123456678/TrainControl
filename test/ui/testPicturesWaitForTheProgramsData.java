@@ -22,6 +22,11 @@ import javax.imageio.ImageIO;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JScrollBar;
+import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
+import javax.swing.JToggleButton;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
@@ -60,7 +65,7 @@ public class testPicturesWaitForTheProgramsData
     /** How long a picture that should wait is given to be asked for all the same; what proves the wait is the order. */
     private static final long CHANCE = 2000;
 
-    private static final String CS3_PICTURES = "/app/assets/lok/", CS2_PICTURES = "/icons/";
+    private static final String CS3_PICTURES = "/app/assets/lok/", CS2_PICTURES = "/icons/", CS2_FUNCTIONS = "/fcticons/";
 
     @BeforeClass
     public static void needsADisplay()
@@ -220,8 +225,8 @@ public class testPicturesWaitForTheProgramsData
      * others in front of it, and the window answers.  Once the Sync ends that comes too: the driven locomotive's and its
      * key's before the locomotive database's, and none for a key that has another locomotive by then.
      *
-     * MUTATION: in `TrainControlUI.loadPicture`, never say that a picture is decoded; in `repaintIcon` or `renderActiveLoc`, load with `Turn.DATABASE`; in `repaintIcon`, say
-     * that the picture is still shown.
+     * MUTATION: in `TrainControlUI.loadPicture`, always take the station's line; in `repaintIcon` or `renderActiveLoc`,
+     * load with `Turn.DATABASE`; in `repaintIcon`, leave out the first test of `pictureAsked`.
      */
     @Test
     public void testAKeyShowsWhatIsHereDuringASync() throws Exception
@@ -286,12 +291,14 @@ public class testPicturesWaitForTheProgramsData
     }
 
     /**
-     * At the second start the driven locomotive, its key, the locomotive database and Locomotive Settings have their
+     * At the second start the driven locomotive, its key and another, the locomotive database and Locomotive Settings have their
      * pictures while the data is still read and the station, at another address, is asked for none.  Then it is asked
-     * once for each, and the one it has changed is changed in all four, with nothing pressed (FR-369).
+     * once for each, and the one it has changed is changed in all five, with nothing pressed (FR-369): no place is blank
+     * meanwhile, the database stays where it was scrolled to and keeps its open menu, and the function tab its choice.
      *
-     * MUTATION: in `TrainControlUI.getLocImageMaxHeight`, read with `CS2File.readPicture`; in `Picture.ask`, draw nothing
-     * again; or leave `whenChanged` out of `TrainControlUI`.
+     * MUTATION: in `TrainControlUI.getLocImageMaxHeight`, read with `CS2File.readPicture`; in `showsPicture`, leave out
+     * any line of what is drawn, or that on the memory, or draw the list with `refreshLocSelectorList`; in `repaintIcon`,
+     * always call `noImageButton`.
      */
     @Test
     public void testTheSecondStartShowsThePicturesOfTheFirst() throws Exception
@@ -325,9 +332,10 @@ public class testPicturesWaitForTheProgramsData
             second.onItsWindow((rig, ui) ->
             {
                 Locomotive train = pictured(rig).stream().filter(l -> pathOf(l).equals(changed)).findFirst().get();
-                JButton key = MainWindow.key(ui, KeyEvent.VK_S);
+                JButton key = MainWindow.key(ui, KeyEvent.VK_S), other = MainWindow.key(ui, KeyEvent.VK_D);
 
                 put(ui, key, train);
+                put(ui, other, train);
                 Components.run(key::doClick);
                 ui.getLocSelector().refreshLocSelectorList();
                 assertTrue(SettingsWindow.open(ui, train, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "precondition: no settings");
@@ -336,17 +344,49 @@ public class testPicturesWaitForTheProgramsData
                 List<JLabel> places = Arrays.asList(MainWindow.drivenPicture(ui), SettingsWindow.part("settings.picture", JLabel.class),
                     inTheDatabase(ui, train));
                 java.util.function.Supplier<List<Integer>> sizes = () -> Components.onTheEventThread(() ->
-                    java.util.stream.Stream.concat(places.stream().map(JLabel::getIcon), java.util.stream.Stream.of(key.getIcon()))
+                    java.util.stream.Stream.concat(places.stream().map(JLabel::getIcon), java.util.stream.Stream.of(key.getIcon(), other.getIcon()))
                         .map(icon -> icon == null ? 0 : 1000 * icon.getIconWidth() + icon.getIconHeight()).collect(Collectors.toList()));
 
                 assertTrue(Components.waitFor(() -> !sizes.get().contains(0), WAIT / 2), "pictures while the data is read: " + sizes.get());
                 List<Integer> were = sizes.get();
+                List<String> blanks = Collections.synchronizedList(new ArrayList<>());
+                JPopupMenu menu = new JPopupMenu();
+                JScrollBar scroll = ((JScrollPane) Reflect.get(LocomotiveSelector.class, ui.getLocSelector(), "LocScroller")).getVerticalScrollBar();
+                JTabbedPane functions = MainWindow.part(ui, "FunctionTabs");
+
+                Components.run(() ->
+                {
+                    for (javax.swing.JComponent place : Arrays.asList(places.get(0), places.get(1), places.get(2), key, other))
+                        place.addPropertyChangeListener("icon", e -> { if (e.getNewValue() == null) blanks.add(place.toString()); });
+
+                    ui.getLocSelector().setVisible(true);
+                    menu.add("open");
+                });
+                Components.settle();
+                Components.run(() ->
+                {
+                    scroll.setValue(30);
+                    functions.setSelectedIndex(1);
+                    menu.show(places.get(2), 5, 5);
+                });
+                List<Integer> stood = Components.onTheEventThread(() -> Arrays.asList(scroll.getValue(), functions.getSelectedIndex()));
+                assertTrue(menu.isVisible() && stood.equals(Arrays.asList(30, 1)), "precondition: " + menu.isVisible() + ", " + stood);
                 assertEquals(asked(rig.station, CS3_PICTURES), 0L, "pictures asked of the station while the data is read");
 
                 StationPictures.release();
                 read.set(true);
-                assertTrue(Components.waitFor(() -> java.util.stream.IntStream.range(0, 4).noneMatch(i -> sizes.get().get(i).equals(were.get(i))),
+                assertTrue(Components.waitFor(() -> java.util.stream.IntStream.range(0, 5).noneMatch(i -> sizes.get().get(i).equals(were.get(i))),
                     WAIT), "the changed picture is not in every place: " + were + ", then " + sizes.get());
+                Components.settle();
+                assertEquals(blanks, Collections.emptyList(), "places blank on the way");
+                assertEquals(Components.onTheEventThread(() -> Arrays.asList(scroll.getValue(), functions.getSelectedIndex())), stood,
+                    "where the database was scrolled to, and the function tab");
+                assertTrue(menu.isVisible() && inTheDatabase(ui, train) == places.get(2), "the database was built anew");
+                Components.run(() ->
+                {
+                    menu.setVisible(false);
+                    ui.getLocSelector().setVisible(false);
+                });
                 assertTrue(Components.waitFor(() -> paths.stream().allMatch(p -> rig.station.requests(p) > 0), WAIT),
                     "not every picture was asked about: " + rig.station.log());
                 ui.getLocSelector().refreshLocSelectorList();
@@ -358,6 +398,42 @@ public class testPicturesWaitForTheProgramsData
         finally
         {
             if (!read.get()) StationPictures.release();
+        }
+    }
+
+    /**
+     * A function's icon is a CS2's own: one that failed comes by itself while its locomotive is driven (FR-369).
+     *
+     * MUTATION: in `TrainControlUI.showsPicture`, leave out the question to the function buttons, or draw only `trains`.
+     */
+    @Test
+    public void testAFunctionsIconThatFailedComesByItself() throws Exception
+    {
+        BiFunction<String, Integer, byte[]> data = withPictures(StandInStation.cs2());
+        StandInStation station = new StandInStation((path, n) -> path.startsWith(CS2_FUNCTIONS) ? png() : data.apply(path, n));
+
+        station.dropping = CS2_FUNCTIONS;
+
+        try (StationRig opened = new StationRig(folder(), station, true, true, null))
+        {
+            opened.onItsWindow((rig, ui) ->
+            {
+                Locomotive train = rig.model.getLocomotives().stream().findFirst().get();
+                JButton key = MainWindow.key(ui, KeyEvent.VK_S);
+                java.util.Map<Integer, JToggleButton> functions = MainWindow.part(ui, "rFunctionMapping");
+
+                // A simulation shows the icons of the program itself, so this one is named as a CS2's is
+                train.setLocalFunctionImageURL(0, "http://" + station.address() + CS2_FUNCTIONS + "FktIcon_a_we_01.png");
+                put(ui, key, train);
+                Components.run(key::doClick);
+                assertTrue(Components.waitFor(() -> asked(station, CS2_FUNCTIONS) > 0, WAIT), "precondition: no icon was asked for");
+                Components.settle();
+                assertNull(Components.onTheEventThread(functions.get(0)::getIcon), "precondition: the icon came");
+
+                station.dropping = null;
+                assertTrue(Components.waitFor(() -> Components.onTheEventThread(functions.get(0)::getIcon) != null, WAIT),
+                    "the icon never came: " + station.log());
+            });
         }
     }
 

@@ -7,18 +7,16 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.traincontrol.util.Util;
 
 /**
- * The station's pictures kept on this PC (FR-369).  A copy is found by the picture's path, so a station at another
- * address has it too, and its file's name is a hash of that path.  A folder that cannot be used is one without copies.
+ * The station's pictures kept on this PC (FR-369), each in a file named by a hash of its path, whatever the address.
  */
 final class KeptPictures
 {
@@ -28,22 +26,25 @@ final class KeptPictures
     /** The most bytes the folder holds; the copies confirmed longest ago go first. */
     private static final long LIMIT = 50L * 1024 * 1024;
 
+    /** Copies that are not what the station has, where the folder let them neither be replaced nor go. */
+    private static final Set<File> STALE = ConcurrentHashMap.newKeySet();
+
     /** The copy of the picture at `url`, or null; one that is not whole is removed. */
     static CS2File.Body read(String url)
     {
         File file = of(url);
 
-        if (!file.isFile()) return null;
+        if (STALE.contains(file) || !file.isFile()) return null;
 
         try
         {
             DataInputStream in = new DataInputStream(new ByteArrayInputStream(Files.readAllBytes(file.toPath())));
             int sum = in.readInt();
-            String tag = in.readUTF(), date = in.readUTF();
+            String version = in.readUTF();
             byte[] bytes = new byte[in.available()];
 
             in.readFully(bytes);
-            if (Arrays.hashCode(bytes) == sum) return new CS2File.Body(bytes, bytes.length, tag, date);
+            if (Arrays.hashCode(bytes) == sum) return new CS2File.Body(bytes, bytes.length, version);
         }
         catch (IOException e)
         {
@@ -54,40 +55,37 @@ final class KeptPictures
         return null;
     }
 
-    /** Whether the copy was written. */
-    static synchronized boolean keep(String url, CS2File.Body picture)
+    static synchronized void keep(String url, CS2File.Body picture)
     {
+        File file = of(url), folder = file.getParentFile();
+
         try
         {
-            File file = of(url), folder = file.getParentFile();
-
             Files.createDirectories(folder.toPath());
             Util.writeAtomically(file, to ->
             {
                 DataOutputStream out = new DataOutputStream(to);
 
                 out.writeInt(Arrays.hashCode(picture.bytes));
-                out.writeUTF(picture.tag);
-                out.writeUTF(picture.date);
+                out.writeUTF(picture.version);
                 out.write(picture.bytes);
             });
 
-            // Each date read once: another copy may be confirmed meanwhile
-            Map<File, Long> dates = new HashMap<>();
-            for (File each : folder.listFiles()) dates.put(each, each.lastModified());
+            File[] kept;
 
-            List<File> newestFirst = new ArrayList<>(dates.keySet());
-            long size = 0;
-
-            newestFirst.sort(Comparator.comparing(dates::get, Comparator.reverseOrder()));
-            for (File each : newestFirst) if ((size += each.length()) > LIMIT) each.delete();
-
-            return true;
+            do kept = folder.listFiles();
+            while (Arrays.stream(kept).mapToLong(File::length).sum() > LIMIT
+                && Collections.min(Arrays.asList(kept), Comparator.comparingLong(File::lastModified)).delete());
         }
         catch (IOException | RuntimeException e)
         {
-            return false;
+            drop(url);
         }
+    }
+
+    static void drop(String url)
+    {
+        if (!of(url).delete()) STALE.add(of(url));
     }
 
     /** The copy's file, there or not. */
