@@ -736,6 +736,7 @@ public final class MainWindow
             10000), "precondition: the render never ended");
 
         MainWindow.<ExecutorService>part(ui, "ImageLoaderLoc").submit(() -> null).get(10, TimeUnit.SECONDS);
+        Components.stationPictures().submit(() -> null).get(10, TimeUnit.SECONDS);
 
         Components.drain(2);
     }
@@ -755,11 +756,12 @@ public final class MainWindow
     /** Waits until no key's picture is loading and the event thread is past what the last one posted. */
     public static void awaitTheKeysPictures(TrainControlUI ui) throws Exception
     {
-        final ThreadPoolExecutor loader = part(ui, "ImageLoader");
+        final ThreadPoolExecutor loader = part(ui, "ImageLoader"), station = Components.stationPictures();
 
         Components.drain(2);
 
-        Assert.assertTrue(Components.waitFor(() -> loader.getActiveCount() == 0 && loader.getQueue().isEmpty(), 10000),
+        Assert.assertTrue(Components.waitFor(() -> loader.getActiveCount() == 0 && loader.getQueue().isEmpty()
+            && station.getActiveCount() == 0 && station.getQueue().isEmpty(), 10000),
             "precondition: the keys' pictures never finished loading");
 
         Components.drain(2);

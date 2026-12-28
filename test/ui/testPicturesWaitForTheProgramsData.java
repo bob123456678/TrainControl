@@ -253,7 +253,8 @@ public class testPicturesWaitForTheProgramsData
                 put(ui, f, leaves);
                 put(ui, f, waits);
                 Components.run(f::doClick);
-                MainWindow.awaitTheDrawingWithoutAPicture(ui);
+                assertTrue(Components.waitFor(() -> !Components.<Boolean>onTheEventThread(() ->
+                    MainWindow.part(ui, "locRenderInFlight")), WAIT), "precondition: the driven locomotive is not drawn");
                 put(ui, s, here);
 
                 assertTrue(Components.waitFor(() -> s.getIcon() != null && d.getIcon() != null, WAIT / 4),

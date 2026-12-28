@@ -1,7 +1,5 @@
 package org.traincontrol.marklin.file;
 
-import java.io.IOException;
-import java.io.InterruptedIOException;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Queue;
@@ -17,10 +15,10 @@ import org.traincontrol.marklin.MarklinControlStation;
  */
 public final class StationPictures
 {
-    /** Who goes first: the picture looked at now (the driven locomotive's), the keyboard page showing, the database. */
+    /** Who goes first: the picture looked at now, as the driven locomotive's, then the keyboard page, then the list. */
     public enum Turn { FIRST, PAGE, DATABASE }
 
-    /** Pictures stop waiting this long after the last file of data was asked for, so no fault keeps them away. */
+    /** The longest wait after the last file of data was asked for, so no fault keeps pictures away. */
     private static final long LIMIT_MS = 15000;
 
     private static final Map<Turn, Queue<Runnable>> WAITING = new EnumMap<>(Turn.class);
@@ -40,7 +38,6 @@ public final class StationPictures
         return thread;
     });
 
-    // Reads of the program's data under way, and when a file was last asked for; both under the class's lock
     private static int reads;
     private static long lastAsked;
 
@@ -48,7 +45,7 @@ public final class StationPictures
     {
     }
 
-    /** Pictures wait from now until as many `release` as `hold`. */
+    /** Pictures wait from now until each `hold` has its `release`. */
     public static synchronized void hold()
     {
         reads++;
@@ -61,14 +58,14 @@ public final class StationPictures
         StationPictures.class.notifyAll();
     }
 
-    /** A file of the program's data is asked for: the limit counts from here. */
+    /** The limit counts from here. */
     static synchronized void dataAsked()
     {
         lastAsked = System.nanoTime();
     }
 
-    /** Waits until no data is being read, or the limit is over; never called on the event thread. */
-    static synchronized void awaitTheData() throws IOException
+    /** Never on the event thread. */
+    static synchronized void awaitTheData()
     {
         long left;
 
@@ -79,34 +76,27 @@ public final class StationPictures
         }
         catch (InterruptedException e)
         {
-            throw new InterruptedIOException();
+            Thread.currentThread().interrupt();
         }
     }
 
-    /** Runs `work`, which fetches a picture of the station's, once it may and its turn has come. */
+    /** Runs `work`, which fetches a picture, once its turn has come. */
     public static void load(Turn turn, Runnable work)
     {
         WAITING.get(turn).add(work);
         THREADS.execute(StationPictures::next);
     }
 
-    /** Drops the pictures still waiting for this turn: what asked for them is no longer shown. */
+    /** Drops what still waits for this turn. */
     public static void drop(Turn turn)
     {
         WAITING.get(turn).clear();
     }
 
-    /** Runs the first of the works waiting, chosen only when it may run, so one asked for later can still go first. */
+    /** Chooses the work only once it may run, so one asked for later can still go first. */
     private static void next()
     {
-        try
-        {
-            awaitTheData();
-        }
-        catch (IOException e)
-        {
-            // Interrupted: the work's own read says so
-        }
+        awaitTheData();
 
         for (Queue<Runnable> turn : WAITING.values())
         {
