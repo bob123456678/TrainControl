@@ -79,6 +79,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.util.ControlHints;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.util.Preference;
@@ -102,7 +103,6 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.TileSelection;
 import org.traincontrol.gui.util.UiStyle;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 
 /**
  * Track diagram editor
@@ -3446,18 +3446,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     {
         try
         {
-            int confirmation = JOptionPane.showOptionDialog(
-                this,
-                I18n.t("layout.ui.confirmDeleteTrackDiagram"),
-                I18n.t("layout.ui.dialogPleaseConfirm"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                WrappingOptionPaneUI.YES_NO_OPTS[1] // NOT [0]: a reflexive Enter on this one destroys something // default selection = "Yes"
-            );
-
-            if (confirmation == JOptionPane.YES_OPTION)
+            // Default to No: a reflexive Enter on this one destroys something
+            if (Dialogs.yesNo(this, I18n.t("layout.ui.confirmDeleteTrackDiagram"),
+                I18n.t("layout.ui.dialogPleaseConfirm"), JOptionPane.PLAIN_MESSAGE, false))
             {
                 this.snapshotLayout();
                 
@@ -3800,18 +3791,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
         if (isAutonomyMode())
         {
-            int result = JOptionPane.showOptionDialog(
-                this,
-                undoPoint.withTheTrainsMovingBack(I18n.t("autosetup.ui.confirmExitWithoutSaving")),
-                I18n.t("layout.ui.dialogExitConfirmation"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                WrappingOptionPaneUI.YES_NO_OPTS[1] // NOT [0]: a reflexive Enter on this one destroys something
-            );
-
-            if (result != JOptionPane.YES_OPTION) return false;
+            // Default to No, here and below: a reflexive Enter destroys something
+            if (!Dialogs.yesNo(this, undoPoint.withTheTrainsMovingBack(I18n.t("autosetup.ui.confirmExitWithoutSaving")),
+                I18n.t("layout.ui.dialogExitConfirmation"), JOptionPane.PLAIN_MESSAGE, false)) return false;
 
             String failed = discardAutonomyWork();
 
@@ -3826,18 +3808,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             return true;
         }
 
-        int result = JOptionPane.showOptionDialog(
-            this,
-            I18n.t("layout.ui.confirmExitWithoutSaving"),
-            I18n.t("layout.ui.dialogExitConfirmation"),
-            JOptionPane.YES_NO_OPTION,
-            JOptionPane.PLAIN_MESSAGE,
-            null,
-            WrappingOptionPaneUI.YES_NO_OPTS,
-            WrappingOptionPaneUI.YES_NO_OPTS[1] // NOT [0]: a reflexive Enter on this one destroys something // default selection = "Yes"
-        );
-
-        return result == JOptionPane.YES_OPTION;
+        return Dialogs.yesNo(this, I18n.t("layout.ui.confirmExitWithoutSaving"),
+            I18n.t("layout.ui.dialogExitConfirmation"), JOptionPane.PLAIN_MESSAGE, false);
     }
 
     /**

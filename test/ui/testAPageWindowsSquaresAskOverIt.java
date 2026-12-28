@@ -1,9 +1,13 @@
 package ui;
 
+import java.awt.event.KeyEvent;
+import java.awt.event.WindowEvent;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
+import java.util.function.Consumer;
+import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
@@ -20,6 +24,7 @@ import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layout.LayoutPopupWindow;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
@@ -27,6 +32,7 @@ import org.traincontrol.util.I18n;
 import support.Answering;
 import support.ClosingTest;
 import support.Components;
+import support.Keys;
 import support.MainWindow;
 import support.Mouse;
 import support.PageWindow;
@@ -321,6 +327,45 @@ public class testAPageWindowsSquaresAskOverIt extends ClosingTest
 
         assertEquals(thrown, java.util.Collections.emptyList(), "closing the window threw");
         assertEquals(turnout.isSwitched(), was, "the closed question threw the turnout");
+    }
+
+    /**
+     * `Dialogs.yesNo`, the Yes/No question of every other door: its words, title, icon and window as given, Yes before
+     * No, starting on No unless told to start on Yes; and only Yes is Yes, whichever it starts on: No, Escape and the
+     * close box are No.
+     *
+     * MUTATION: in `Dialogs.yesNo`, swap the `YES : NO`; or a fixed title or message type; or `!= JOptionPane.NO_OPTION`
+     * for `== JOptionPane.YES_OPTION`; and this fails.
+     */
+    @Test
+    public void testOnlyYesIsYes()
+    {
+        for (boolean startsOnYes : new boolean[] {false, true})
+        {
+            assertTrue(answered(startsOnYes, Questions.YES, dialog -> { }), "Yes was not taken");
+            assertFalse(answered(startsOnYes, Questions.NO, dialog -> { }), "No was taken for Yes");
+
+            // Yes is pressed on a question that is still up after these
+            assertFalse(answered(startsOnYes, Questions.YES, dialog -> Keys.press(Questions.pane(dialog),
+                KeyEvent.VK_ESCAPE)), "Escape was taken for Yes");
+            assertFalse(answered(startsOnYes, Questions.YES, dialog -> dialog.dispatchEvent(
+                new WindowEvent(dialog, WindowEvent.WINDOW_CLOSING))), "the close box was taken for Yes");
+        }
+    }
+
+    /** What the question gives when `first` has its dialog before this button is pressed; it is read on the way. */
+    private static boolean answered(boolean startsOnYes, String button, Consumer<JDialog> first)
+    {
+        try (Answering answering = Answering.start(message -> Answering.press(button)).looking(first))
+        {
+            boolean yes = Components.onTheEventThread(() -> Dialogs.yesNo(page, "Clear it?", "Clearing",
+                JOptionPane.WARNING_MESSAGE, startsOnYes));
+
+            Questions.assertAsked(Questions.onlyQuestion(answering, "nothing was asked"), page, "Clearing", "Clear it?",
+                JOptionPane.WARNING_MESSAGE, startsOnYes ? Questions.YES : Questions.NO, Questions.YES, Questions.NO);
+
+            return yes;
+        }
     }
 
     /**

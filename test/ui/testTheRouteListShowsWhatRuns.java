@@ -1278,7 +1278,7 @@ public class testTheRouteListShowsWhatRuns
     /**
      * Delete Route, answered No, removes nothing.
      *
-     * MUTATION: in `RouteListPanel.deleteRoute`, `if (dialogResult == JOptionPane.YES_OPTION)` to `if (true)`.
+     * MUTATION: in `RouteListPanel.deleteRoute`, delete whatever the question gives.
      */
     @Test
     public void testDeleteRouteAnsweredNoKeepsIt() throws Exception
@@ -1752,7 +1752,7 @@ public class testTheRouteListShowsWhatRuns
     /**
      * Cancel over a change typed into the editor asks first, and No keeps the editor and what was typed.
      *
-     * MUTATION: in `RouteEditorWindow.closeIfThrowingNothingAway`, `if (answer == 0) dispose();` to `dispose();`.
+     * MUTATION: in `RouteEditorWindow.closeIfThrowingNothingAway`, `dispose()` whatever the question gives.
      */
     @Test
     public void testCancelOverATypedChangeAnsweredNoKeepsTheEditor() throws Exception

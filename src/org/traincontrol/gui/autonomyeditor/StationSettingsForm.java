@@ -51,12 +51,12 @@ import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.gui.autonomyeditor.StationWindowBase.Choice;
 import org.traincontrol.gui.autonomyeditor.StationWindowBase.RoomyLabel;
 import org.traincontrol.gui.autonomyeditor.StationWindowBase.RoomyPanel;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.util.TypedText;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.widgets.RowIcons;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 import static org.traincontrol.gui.autonomyeditor.StationSettingsWindow.REGULAR;
 import static org.traincontrol.gui.autonomyeditor.StationSettingsWindow.mixedLabel;
@@ -627,9 +627,8 @@ final class StationSettingsForm
     /** Yes to an X's question, which starts on No, with the window still free to change the square. */
     private boolean asked(String question)
     {
-        return JOptionPane.showOptionDialog(window.editor.owner(), question, window.getTitle(), JOptionPane.YES_NO_OPTION,
-            JOptionPane.QUESTION_MESSAGE, null, WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1])
-            == JOptionPane.YES_OPTION && !window.refused();
+        return Dialogs.yesNo(window.editor.owner(), question, window.getTitle(), JOptionPane.QUESTION_MESSAGE, false)
+            && !window.refused();
     }
 
     /** Asks to set a list in force back to All, naming the row, the list's kind and its first names. */

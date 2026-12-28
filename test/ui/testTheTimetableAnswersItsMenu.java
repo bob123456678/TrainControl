@@ -256,8 +256,7 @@ public class testTheTimetableAnswersItsMenu extends ClosingTest
     /**
      * Delete Entry, answered No, removes nothing.
      *
-     * MUTATION: in `TimetableTab.deleteTimetableEntry`, the `if (dialogResult != JOptionPane.YES_OPTION) return;`
-     * after the question to `if (false) return;`.
+     * MUTATION: in `TimetableTab.deleteTimetableEntry`, go on whatever the question gives.
      */
     @Test
     public void testDeleteEntryAnsweredNoRemovesNothing() throws Exception
@@ -422,8 +421,7 @@ public class testTheTimetableAnswersItsMenu extends ClosingTest
     /**
      * Clear Timetable, answered No, changes nothing.
      *
-     * MUTATION: in `TimetableTab.clearTimetable`, the `if (dialogResult != JOptionPane.YES_OPTION) return;` after the
-     * question to `if (false) return;`.
+     * MUTATION: in `TimetableTab.clearTimetable`, go on whatever the question gives.
      */
     @Test
     public void testClearTimetableAnsweredNoChangesNothing() throws Exception

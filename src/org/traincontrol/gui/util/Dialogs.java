@@ -5,6 +5,7 @@ import java.awt.Frame;
 import java.awt.Window;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import org.traincontrol.util.I18n;
 
 /**
  * The one door for message dialogs (OB-452); a new shape joins the dialog scans named at
@@ -12,6 +13,9 @@ import javax.swing.SwingUtilities;
  */
 public final class Dialogs
 {
+    /** In the program's language, unlike Swing's. */
+    public static final String YES = I18n.t("ui.yes"), NO = I18n.t("ui.no");
+
     private Dialogs()
     {
     }
@@ -31,5 +35,12 @@ public final class Dialogs
     {
         return JOptionPane.showOptionDialog(owner(asked, main), message, title, optionType, messageType, null, options,
             initial);
+    }
+
+    /** A Yes/No question over `over`: Escape and the close box are No, as is Enter unless it `startsOnYes`. */
+    public static boolean yesNo(Component over, Object message, String title, int messageType, boolean startsOnYes)
+    {
+        return JOptionPane.showOptionDialog(over, message, title, JOptionPane.YES_NO_OPTION, messageType, null,
+            new Object[] {YES, NO}, startsOnYes ? YES : NO) == JOptionPane.YES_OPTION;
     }
 }

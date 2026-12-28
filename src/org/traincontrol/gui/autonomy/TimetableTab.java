@@ -9,7 +9,6 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.gui.util.Dialogs;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
 
@@ -135,20 +134,9 @@ public final class TimetableTab
         {
             if (this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame())) return;
 
-            int dialogResult = JOptionPane.showOptionDialog(
-                this.ui.frame(),
-                I18n.t("timetable.ui.confirmRemoveAllEntries"),
-                I18n.t("ui.dialogConfirmDeletion"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                // Default to No - this clears the whole timetable, not one entry.
-                WrappingOptionPaneUI.YES_NO_OPTS[1]
-            );
-
-            // Anything but Yes: this wipes the whole captured timetable with no undo.
-            if (dialogResult != JOptionPane.YES_OPTION) return;
+            // Default to No - this clears the whole timetable, not one entry, with no undo.
+            if (!Dialogs.yesNo(this.ui.frame(), I18n.t("timetable.ui.confirmRemoveAllEntries"),
+                I18n.t("ui.dialogConfirmDeletion"), JOptionPane.PLAIN_MESSAGE, false)) return;
 
             // ASKED AGAIN AFTER THE QUESTION, as Delete Entry asks (OB-260): it can stay open as long as the
             // operator likes, and a run may have started meanwhile
@@ -200,24 +188,10 @@ public final class TimetableTab
                 // THE ENTRY SHOWN, so the one removed is it or none (OB-260)
                 final Object shown = this.ui.getTimetableEntryAtCursor(evt);
 
-                int dialogResult = JOptionPane.showOptionDialog(
-                    this.ui.frame(),
-                    I18n.f(
-                        "timetable.ui.confirmRemoveEntryContinue",
-                        index + 1,
-                        shown
-                    ),
-                    I18n.t("timetable.ui.dialogConfirmDeletion"),
-                    JOptionPane.YES_NO_OPTION,
-                    JOptionPane.PLAIN_MESSAGE,
-                    null,
-                    WrappingOptionPaneUI.YES_NO_OPTS,
-                    // Index 1 is No, so Enter on this confirmation does not delete the entry, which has no undo.
-                    WrappingOptionPaneUI.YES_NO_OPTS[1] // default selection = "No"
-                );
-
-                // Anything but Yes.
-                if (dialogResult != JOptionPane.YES_OPTION) return;
+                // Default to No, so Enter does not delete the entry, which has no undo.
+                if (!Dialogs.yesNo(this.ui.frame(),
+                    I18n.f("timetable.ui.confirmRemoveEntryContinue", index + 1, shown),
+                    I18n.t("timetable.ui.dialogConfirmDeletion"), JOptionPane.PLAIN_MESSAGE, false)) return;
 
                 // ASKED AGAIN AFTER THE QUESTION (OB-260): it can stay open as long as the operator likes, and a run may
                 // have started meanwhile
@@ -309,19 +283,8 @@ public final class TimetableTab
                 return;
             }
 
-            int dialogResult = JOptionPane.showOptionDialog(
-                this.ui.frame(),
-                I18n.t("timetable.ui.confirmRestartMarkEntriesUnvisited"),
-                I18n.t("timetable.ui.dialogConfirmRestart"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                WrappingOptionPaneUI.YES_NO_OPTS[0]
-            );
-
-            // Anything but Yes.
-            if (dialogResult != JOptionPane.YES_OPTION) return;
+            if (!Dialogs.yesNo(this.ui.frame(), I18n.t("timetable.ui.confirmRestartMarkEntriesUnvisited"),
+                I18n.t("timetable.ui.dialogConfirmRestart"), JOptionPane.PLAIN_MESSAGE, true)) return;
 
             // ASKED AGAIN AFTER THE QUESTION: a reset under a timetable started meanwhile would set back the
             // execution times its loop waits on
