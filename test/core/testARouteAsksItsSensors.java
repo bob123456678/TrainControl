@@ -289,6 +289,64 @@ public class testARouteAsksItsSensors
     }
 
     /**
+     * A sensor asked for one train and then for another: the first answer lets the second train go, and the answer to its
+     * own question, late, is no arrival either.
+     *
+     * MUTATION: in `NetworkProxy.dropAnswers`, `overtaken.replace` only for what is still in a pass.
+     */
+    @Test(timeOut = 120000)
+    public void testAnAnswerAfterAnothersIsNoArrival() throws Exception
+    {
+        onTheRailway(() ->
+        {
+            this.station.send(TcpStation.event(MINE, B, false));
+            everyFrameIsIn(true);
+            this.proxy.askSensors(Collections.singleton(B), contact -> false, 0);
+            assertComes(() -> queriesFor(B) == 1, "nothing was asked for the first train");
+            CompletableFuture<Boolean> journey = send(this.train, "RA", "RB");
+            assertComes(() -> queriesFor(B) == 2, "nothing was asked at the start");
+            this.station.send(TcpStation.answer(MINE, B, false));
+            assertComes(() -> this.layout.runs().isOnATrip(this.train), "the first answer did not let the train go");
+            this.station.send(TcpStation.answer(MINE, B, true));
+            everyFrameIsIn(false);
+            assertComes(() -> this.train.getSpeed() > 0 || journey.isDone(), "the train did not set off");
+
+            assertFalse(shows(B, true), "an answer older than the claim was taken");
+            assertFalse(journey.isDone(), "an answer was taken for the arrival: " + this.log);
+            this.station.send(TcpStation.event(MINE, B, true));
+            assertTrue(ended(journey), "the train's own press did not bring it in");
+        });
+    }
+
+    /**
+     * A sensor not asked yet when a train sets off over it is not asked any more: its answer would come with the train
+     * on its way.
+     *
+     * MUTATION: in `NetworkProxy.askOnce`, ask although `pass` no longer holds the contact.
+     */
+    @Test(timeOut = 120000)
+    public void testWhatIsNotAskedYetIsNotAskedOnceATrainSetsOff() throws Exception
+    {
+        onTheRailway(() ->
+        {
+            List<Integer> many = new ArrayList<>();
+            for (int contact = 820; contact < 880; contact++)
+            {
+                many.add(contact);
+                this.station.send(TcpStation.event(MINE, contact, false));
+            }
+            everyFrameIsIn(true);
+            int before = this.station.queries().size();
+            this.proxy.askSensors(many, contact -> false, 0);
+            assertComes(() -> this.station.queries().size() > before, "nothing was asked");
+            this.model.dropSensorAnswers(new java.util.HashSet<>(many));
+            assertComes(() -> !this.proxy.isAsking(), "the pass did not end");
+            everyFrameIsIn(false);
+            assertTrue(this.station.queries().size() < before + many.size(), "every sensor was asked after the train set off");
+        });
+    }
+
+    /**
      * A journey that ends does not ask for a sensor another train's journey waits for: its answer would be that train's
      * arrival.
      *

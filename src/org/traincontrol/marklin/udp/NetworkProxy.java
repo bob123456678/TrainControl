@@ -907,10 +907,9 @@ public class NetworkProxy
         if (isReplacing() || isAwaitingTheStation()) return;
         synchronized (this.resyncLock)
         {
-            for (Set<Integer> pass : this.openPasses) for (Integer contact : contacts)
-            {
-                if (pass.remove(contact)) this.overtaken.put(contact, System.nanoTime());
-            }
+            for (Set<Integer> pass : this.openPasses) pass.removeAll(contacts);
+            // Whichever was asked lately, as an older answer may have served its pass
+            for (Integer contact : contacts) this.overtaken.replace(contact, System.nanoTime());
             this.resyncLock.notifyAll();
         }
     }
