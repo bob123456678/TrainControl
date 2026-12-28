@@ -3286,11 +3286,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     public boolean isUnderWay()
     {
         final Layout layout = this.getAutoLayoutIfLoaded();
-        // With the power on, a speed above 0 is a moving train, which may be about to set off an armed route (FR-370)
-        return ViewListener.aRouteIsExecuting(this)
-            || (layout != null && layout.runs().isAnyTripOpen())
-            || (this.getPowerState() && this.locDB.getItems().stream().anyMatch(l -> l.getSpeed() > 0)
-                && this.routeDB.getItems().stream().anyMatch(r -> r.isEnabled() && r.hasS88()));
+        return ViewListener.aRouteIsExecuting(this) || (layout != null && layout.runs().isAnyTripOpen());
     }
 
     /** Logs the station's word; outside debug mode not one that changed nothing on a trip.  No railway lock (OB-780). */

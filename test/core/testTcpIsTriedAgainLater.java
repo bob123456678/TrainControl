@@ -19,6 +19,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterMethod;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Accessory;
@@ -251,11 +252,12 @@ public class testTcpIsTriedAgainLater
 
     /**
      * With the real pauses, a station that takes TCP only after the first try is on TCP within seconds: said once, new
-     * trips held until its sensors are read, a sensor changed unseen put right, and a command sent once, over TCP.  The
-     * change counts as a replacement, which gives back a trip dispatched before it.
+     * trips held until its sensors are read, a sensor changed unseen put right without its route, and a command sent once,
+     * over TCP.  The change counts as a replacement, which gives back a trip dispatched before it.
      *
      * MUTATION: in `NetworkProxy.readTcp`, `if (connection == null) return;`.  And: in `takesOver`, take out
      * `this.replacements.incrementAndGet()`.  And: in `nowOverTcp`, take out `this.unheard = true`, or `setUdpLive(false)`.
+     * And: in `resync`, take out `beginAsk(holding)`.
      */
     @Test(timeOut = 120000)
     public void testTcpTakesOverOnceTheStationTakesIt() throws Exception
@@ -264,6 +266,8 @@ public class testTcpIsTriedAgainLater
         {
             assertEquals(this.model.getProtocol(), "UDP", "precondition: not on UDP");
             int replacements = this.model.getReplacementEpoch();
+            this.model.newRoute("Later 7", Arrays.asList(RouteCommand.RouteCommandLocomotiveSpeed("Later 2", 0)), THERE,
+                MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
             this.station.sensorUnseen(THERE, true);
             this.station.answerLate(THERE, 800);
 
@@ -275,6 +279,7 @@ public class testTcpIsTriedAgainLater
             assertEquals(this.model.getProtocol(), "TCP", "the window's tooltip names the wrong way");
             assertEquals(said("network.tcpConnected"), 1, "the change is not said once: " + this.log);
             assertEquals(said("network.tcpUnavailable"), 1, "the first failure is not said once: " + this.log);
+            assertFalse(Components.waitFor(() -> said("route.s88Triggered") > 0, 500), "an answer set off a route");
 
             this.overUdp.clear();
             this.model.newMM2Locomotive("Later 2", 62).setSpeed(20);
@@ -388,66 +393,89 @@ public class testTcpIsTriedAgainLater
         });
     }
 
+    /** What the train does as TCP takes over, and when the contact it reaches is pressed. */
+    @DataProvider
+    public Object[][] trainsThatReachAnArmedRoute()
+    {
+        return new Object[][] {{"driven by hand", "with its query"}, {"driven by hand", "before UDP is set aside"},
+            {"driven by hand", "a moment after its route is enabled"}, {"stopped at the station", "before UDP is set aside"},
+            {"stopped at the station", "before a late answer"}, {"stopped at the station", "after its answer"},
+            {"stopped in TrainControl", "with its query"}, {"stopped in TrainControl", "after its answer"}};
+    }
+
     /**
-     * A route armed on a sensor runs for a train driven by hand that reaches it as TCP could take over: the change waits
-     * while the train moves, and comes once it stands.
+     * A route armed on a contact runs exactly once for a train that reaches it as TCP takes over and the sensors are asked,
+     * driven by hand or rolling out after its stop.  A speed above 0 does not hold the change back.
      *
-     * MUTATION: in `MarklinControlStation.isUnderWay`, take out the armed routes.
+     * MUTATION: in `NetworkProxy.takesOver`, `nowOverTcp("network.tcpConnected", true)`.  And: in
+     * `MarklinControlStation.isUnderWay`, `return true` while a locomotive has a speed.
      */
-    @Test(timeOut = 120000)
-    public void testARouteIsNotLostToATrainDrivenByHand() throws Exception
+    @Test(timeOut = 120000, dataProvider = "trainsThatReachAnArmedRoute")
+    public void testARouteRunsOnceForATrainThatReachesItAsTcpTakesOver(String train, String pressed) throws Exception
     {
         pausesDividedBy(50);
 
         onUdpFromTheStart(() ->
         {
-            MarklinLocomotive train = drivenTowardsAnArmedRoute();
-            this.station.answerLate(HERE, 800);
-            AtomicInteger looks = looks();
+            this.station.refuse();
+            MarklinLocomotive driven = this.model.newMM2Locomotive("Later 5", 65);
+            this.model.newRoute("Later 6", Arrays.asList(RouteCommand.RouteCommandLocomotiveSpeed("Later 5", 0)), THERE,
+                MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
+            driven.setSpeed(40);
+            if (train.equals("stopped in TrainControl")) driven.setSpeed(0);
+            if (train.equals("stopped at the station")) broadcast(new CS2Message(CS2Message.CMD_LOCO_VELOCITY, 0x7b34, true,
+                new byte[] {0, 0, 0, 65, 0, 0}).getRawMessage());
+            boolean moves = train.equals("driven by hand");
+            assertComes(() -> driven.getSpeed() > 0 == moves, 5000, "precondition: the train did not stop");
+
+            // The sensors are asked for as long as this one's answer takes
+            this.station.answerLate(HERE, 1000);
+            AtomicInteger speed = new AtomicInteger(-1);
+            Check reaches = () ->
+            {
+                speed.compareAndSet(-1, driven.getSpeed());
+                broadcast(TcpStation.event(TcpStation.LINK_S88, THERE, true));
+                this.station.sensor(THERE, true);
+            };
+            if (pressed.equals("before UDP is set aside")) afterTheLook(reaches);
+            if (pressed.equals("with its query")) this.station.onQuery(THERE, () -> assertRuns(reaches));
+            if (pressed.equals("before a late answer")) this.station.changeBeforeAnswering(THERE);
+            if (pressed.startsWith("a moment")) this.model.getRoute("Later 6").disable();
+
             this.station.reopen(STATION);
-            assertComes(() -> this.proxy.isOnTcp() || looks.get() >= 12, 30000, "precondition: no try came");
-
-            broadcast(TcpStation.event(TcpStation.LINK_S88, THERE, true));
-            if (this.proxy.isOnTcp()) this.station.sensor(THERE, true);
-            this.station.sensorUnseen(THERE, true);
-
-            assertComes(() -> said("route.s88Triggered") == 1 && train.getSpeed() == 0, 5000, "the route that stops the train"
-                + " did not run, the train's speed " + train.getSpeed());
             assertOnTcp(1);
+
+            if (pressed.startsWith("a moment"))
+            {
+                this.model.getRoute("Later 6").enable();
+                assertFalse(Components.waitFor(() -> said("route.s88Triggered") > 0, 300), "the route ran unpressed");
+            }
+            if (pressed.startsWith("a moment") || pressed.equals("after its answer"))
+            {
+                assertComes(() -> this.station.queries().stream().anyMatch(q -> q[1] == THERE), 5000, "precondition: not asked");
+                assertTrue(this.proxy.isAsking(), "precondition: the sensors were read before the contact was pressed");
+                reaches.run();
+            }
+
+            assertComes(() -> said("route.s88Triggered") > 0 && driven.getSpeed() == 0, 5000, "the route did not run, the"
+                + " train's speed " + driven.getSpeed());
+            assertTheHoldEnds();
+            assertEquals(said("route.s88Triggered"), 1, "the route did not run once: " + this.log);
+            assertTrue(speed.get() > 0 == moves || pressed.equals("before a late answer"), "precondition: the train's speed as"
+                + " it reached the contact: " + speed);
         });
     }
 
-    /**
-     * A speed left on a locomotive with the track power off moves no train, and does not hold TCP back.
-     *
-     * MUTATION: in `MarklinControlStation.isUnderWay`, take out `this.getPowerState() && `.
-     */
-    @Test(timeOut = 120000)
-    public void testASpeedLeftWithThePowerOffDoesNotHoldTcpBack() throws Exception
+    private static void assertRuns(Check check)
     {
-        pausesDividedBy(50);
-
-        onUdpFromTheStart(() ->
+        try
         {
-            MarklinLocomotive train = drivenTowardsAnArmedRoute();
-            this.onUdp = true;
-            this.model.stop();
-            assertComes(() -> !this.model.getPowerState(), 5000, "precondition: the power is on");
-            this.station.reopen(STATION);
-            assertOnTcp(1);
-            assertTrue(train.getSpeed() > 0, "precondition: the speed did not stay");
-        });
-    }
-
-    /** A train driven by hand, and a route armed on THERE that stops it; TCP refused until `reopen`. */
-    private MarklinLocomotive drivenTowardsAnArmedRoute() throws Exception
-    {
-        this.station.refuse();
-        MarklinLocomotive train = this.model.newMM2Locomotive("Later 5", 65);
-        this.model.newRoute("Later 6", Arrays.asList(RouteCommand.RouteCommandLocomotiveSpeed("Later 5", 0)), THERE,
-            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
-        train.setSpeed(40);
-        return train;
+            check.run();
+        }
+        catch (Exception e)
+        {
+            throw new AssertionError(e);
+        }
     }
 
     /**
