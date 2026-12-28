@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.json.JSONObject;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
@@ -73,9 +72,6 @@ public class testAdvancedRoutes
 
     private static final int FUNCTION = 3;
 
-    private static final String[] TEST_LOCS = {
-        "AR solo", "AR head", "AR member", "AR other" };
-
     private static final MarklinRoute.s88Triggers ON_OCCUPIED = MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED;
 
     @BeforeClass
@@ -83,15 +79,6 @@ public class testAdvancedRoutes
     {
         model = TestStation.simulated();
         model.stop();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        for (String name : TEST_LOCS)
-        {
-            if (model != null) model.deleteLoc(name);
-        }
     }
 
     /**

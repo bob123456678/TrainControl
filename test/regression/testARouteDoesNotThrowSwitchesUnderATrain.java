@@ -80,11 +80,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
-        if (model != null)
-        {
-            model.clearAutoLayout();
-            model.stop();
-        }
+        if (model != null) model.clearAutoLayout();
     }
 
     /** Discards the layout the claim built, its trains and its callbacks. */

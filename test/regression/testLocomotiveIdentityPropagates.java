@@ -6,7 +6,6 @@ import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -49,18 +48,6 @@ public class testLocomotiveIdentityPropagates
 
             model.setFeedbackState(Integer.toString(address), false);
         }
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        // The test locomotives are rows in the operator's own database
-        for (String name : new String[]{KEPT, GOING, GOING + " renamed"})
-        {
-            if (model != null && model.getLocByName(name) != null) model.deleteLoc(name);
-        }
-
-        if (model != null) model.stop();
     }
 
     // autonomy state

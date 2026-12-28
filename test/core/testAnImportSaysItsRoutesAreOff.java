@@ -72,8 +72,6 @@ public class testAnImportSaysItsRoutesAreOff extends ClosingTest
     public static void tearDownClass() throws Exception
     {
         if (tap != null) Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-
-        if (model != null) model.stop();
     }
 
     /** Two routes, one saved armed: both come in, and the log says they are off and where to turn them on. */

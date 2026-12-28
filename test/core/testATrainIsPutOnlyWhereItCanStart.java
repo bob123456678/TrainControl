@@ -8,7 +8,6 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
@@ -56,12 +55,6 @@ public class testATrainIsPutOnlyWhereItCanStart extends ClosingTest
         for (String page : model.getLayoutList()) pages.add(model.getLayout(page));
 
         assertNotNull(model.newMM2Locomotive(PROBE, 2396), "could not create this class's train");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (model != null) model.deleteLoc(PROBE);
     }
 
     /**
