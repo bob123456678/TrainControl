@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
@@ -52,6 +53,9 @@ public class testARouteAsksItsSensors
     /** The device of a contact this station does not answer for: the test does. */
     private static final int MINE = 7;
 
+    private static final BiFunction<String, Integer, byte[]> CS3 = StandInStation.cs3("260",
+        "{\"softwareVersion\":\"2.6.1 (Build 3)\"}");
+
     private final List<String> log = Collections.synchronizedList(new ArrayList<>());
 
     private TcpStation station;
@@ -83,11 +87,9 @@ public class testARouteAsksItsSensors
 
             TcpStation.forSimulations(tcp.port(), () ->
             {
-                try (StationRig rig = new StationRig(Files.createTempDirectory("tc-route-s88").toFile(),
-                    StandInStation.cs3("260", "{\"softwareVersion\":\"2.6.1 (Build 3)\"}"), false, true))
+                try (StationRig rig = new StationRig(Files.createTempDirectory("tc-route-s88").toFile(), CS3, false, true))
                 {
                     this.model = rig.model;
-                    this.proxy = (NetworkProxy) Reflect.get(MarklinControlStation.class, rig.model, "NetworkInterface");
                     assertComes(() -> tcp.connections() == 1 && !this.model.isConfirming(), "precondition: not on TCP");
 
                     for (int contact : new int[] {A, B, C, D, APART})
@@ -97,6 +99,7 @@ public class testARouteAsksItsSensors
                     }
 
                     assertComes(() -> shows(A, true) && shows(APART, false), "precondition: no contact was heard");
+                    this.proxy = (NetworkProxy) Reflect.get(MarklinControlStation.class, this.model, "NetworkInterface");
                     this.layout = new Layout(this.model);
                     this.layout.setSimulate(false);
                     this.layout.createPoint("RA", true, "" + A);
@@ -469,6 +472,36 @@ public class testARouteAsksItsSensors
             assertFalse(turnout.isSwitched(), "the route was set though the connection was lost");
             assertComes(() -> this.station.connections() == 2 && !this.model.isReplacingConnection(), "TCP did not come back");
             assertTrue(shows(B, true), "the reconnect did not ask for the route's sensors");
+        });
+    }
+
+    /**
+     * While a reconnect's own pass is under way a journey neither asks nor takes a sensor out of that pass: each sensor
+     * is asked, and its answer counts.
+     *
+     * MUTATION: in `NetworkProxy.dropAnswers`, take out its first line.  And: in `askSensors`, `isAwaitingTheStation()`.
+     */
+    @Test(timeOut = 120000)
+    public void testAReconnectsPassIsLeftAlone() throws Exception
+    {
+        NetworkProxy.setTcpTimeoutsForATest(2000, 3, 300);
+
+        onTheRailway(() ->
+        {
+            int before = queriesFor(B);
+            this.station.sensorUnseen(B, true);
+            this.station.answerLate(B, 900);
+            this.station.drop();
+            assertComes(() -> queriesFor(B) == before + 1 && queriesFor(C) == before + 1 && queriesFor(D) == before + 1
+                && queriesFor(APART) == before + 1 && queriesFor(A) == before + 1, "the reconnect did not ask them all");
+            assertTrue(this.model.isReplacingConnection(), "precondition: the hold is over");
+            this.model.askSensors(Collections.singleton(C), contact -> false, 0);
+            this.model.dropSensorAnswers(Collections.singleton(B));
+
+            assertComes(() -> !this.model.isReplacingConnection(), "the hold did not end");
+            assertTrue(shows(B, true), "a journey took a sensor out of the reconnect's pass");
+            assertComes(() -> !this.proxy.isAsking(), "a pass did not end");
+            assertEquals(queriesFor(C), before + 1, "a journey asked during the reconnect's pass");
         });
     }
 
