@@ -151,7 +151,7 @@ public class testWhyStuck
 
         String html = table.html(12);
 
-        assertTrue(html.contains(">Q&amp;A &lt;Yard></td>"), "the station's name is not escaped: " + html);
+        assertTrue(html.contains(">Q&amp;A &lt;Yard&gt;</td>"), "the station's name is not escaped: " + html);
 
         // The rows' own width, read without whatever comes before their table
         String rows = html.substring(html.lastIndexOf("<table", html.indexOf("<th")));

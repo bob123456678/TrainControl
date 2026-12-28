@@ -23,6 +23,7 @@ import java.util.Map;
 import javax.swing.JComponent;
 import javax.swing.ToolTipManager;
 import javax.swing.UIManager;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
 
@@ -219,29 +220,24 @@ public class UsageChartPanel extends JComponent
             ? b.first.toString() : I18n.f("stats.chart.dates", b.first.toString(), b.last.toString());
 
         // The date, how many ran and for how long, then a blank line and the most-run locomotives (Adam's layout)
-        StringBuilder html = new StringBuilder("<html>").append(escaped(dates)).append("<br>")
-            .append(escaped(I18n.f("stats.chart.tipTotals", Conversion.convertSecondsToHMm(b.millis), b.locs,
+        StringBuilder html = new StringBuilder("<html>").append(TooltipText.escaped(dates)).append("<br>")
+            .append(TooltipText.escaped(I18n.f("stats.chart.tipTotals", Conversion.convertSecondsToHMm(b.millis), b.locs,
                 b.locs == 1 ? I18n.t("stats.ui.labelLocomotiveSingular") : I18n.t("stats.ui.labelLocomotivePlural"))));
 
         if (!b.ran.isEmpty()) html.append("<br>");
 
         for (int k = 0; k < Math.min(TOP_LOCOMOTIVES, b.ran.size()); k++)
         {
-            html.append("<br>").append(escaped(I18n.f("stats.chart.topLoc", b.ran.get(k).getKey(),
+            html.append("<br>").append(TooltipText.escaped(I18n.f("stats.chart.topLoc", b.ran.get(k).getKey(),
                 Conversion.convertSecondsToHMm(b.ran.get(k).getValue()))));
         }
 
         if (b.ran.size() > TOP_LOCOMOTIVES)
         {
-            html.append("<br>").append(escaped(I18n.f("stats.chart.more", b.ran.size() - TOP_LOCOMOTIVES)));
+            html.append("<br>").append(TooltipText.escaped(I18n.f("stats.chart.more", b.ran.size() - TOP_LOCOMOTIVES)));
         }
 
         return html.append("</html>").toString();
-    }
-
-    private static String escaped(String text)
-    {
-        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private void hoverOver(int i)

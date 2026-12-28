@@ -9,6 +9,7 @@ import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileAnnotation.ToolMark;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.util.SettledQuestion;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.autonomy.DestinationTable;
 import org.traincontrol.gui.autonomy.DestinationTable.Status;
 import org.traincontrol.util.I18n;
@@ -100,7 +101,7 @@ final class EditorWhy extends SettledQuestion
         if (table.cannotStart != null)
         {
             return new WhyAnswer(I18n.f("autosetup.ui.whyCannotStart",
-                escape(standing.getName()), escape(table.cannotStart))
+                TooltipText.escaped(standing.getName()), TooltipText.escaped(table.cannotStart))
                 + unsavedWarning(), true, drawn, marks);
         }
 
@@ -170,7 +171,7 @@ final class EditorWhy extends SettledQuestion
         }
 
         // A count only, the table names them (D175)
-        String name = escape(standing.getName());
+        String name = TooltipText.escaped(standing.getName());
         String going = available == 0 ? I18n.f("autosetup.ui.whyReport", name, I18n.t("autosetup.ui.whyNowhere"), "")
             : I18n.f("autosetup.ui.whyCanGo" + I18n.countForm(available), name, available);
 
@@ -178,9 +179,9 @@ final class EditorWhy extends SettledQuestion
         // from "there were no stations to refuse it", which need opposite things done.  So when nothing was considered,
         // say what the setup holds.
         String detail = table.points().isEmpty()
-            ? "<br>" + escape(I18n.f("autosetup.ui.whyNothingConsidered",
+            ? "<br>" + TooltipText.escaped(I18n.f("autosetup.ui.whyNothingConsidered",
                 countStations(layout), countDestinations(layout),
-                escape(describeBlock(layout.getLocomotiveLocation(standing)))))
+                TooltipText.escaped(describeBlock(layout.getLocomotiveLocation(standing)))))
             : "<br>" + table.html(Integer.MAX_VALUE);
 
         // The reason behind the reason: "No track route leads there", said once per station, is what a severed railway
@@ -192,7 +193,7 @@ final class EditorWhy extends SettledQuestion
 
             if (blockingFindings > 0)
             {
-                detail = "<br><b>" + escape(I18n.f("autosetup.ui.whyBlockedBySetup", blockingFindings))
+                detail = "<br><b>" + TooltipText.escaped(I18n.f("autosetup.ui.whyBlockedBySetup", blockingFindings))
                     + "</b>" + detail;
             }
         }
@@ -375,7 +376,7 @@ final class EditorWhy extends SettledQuestion
     private String unsavedWarning()
     {
         return editor.session != null && editor.session.isDirty()
-            ? "<br><br>" + escape(I18n.t("autosetup.ui.whyUnsaved")) : "";
+            ? "<br><br>" + TooltipText.escaped(I18n.t("autosetup.ui.whyUnsaved")) : "";
     }
 
     @Override
@@ -602,23 +603,18 @@ final class EditorWhy extends SettledQuestion
 
         StringBuilder said = new StringBuilder();
 
-        for (String note : notes) said.append("<br>").append(escape(note));
+        for (String note : notes) said.append("<br>").append(TooltipText.escaped(note));
 
         // Named: the sensors it calls at say where it went.
         editor.answer(I18n.f("autosetup.ui.testBothWays",
-            escape(editor.describeTile(editor.testFrom)), escape(editor.describeTile(tile)),
-            leg(there), escape(via(there)), leg(back), legColor(thereByHand, true), legColor(backByHand, false)) + said,
+            TooltipText.escaped(editor.describeTile(editor.testFrom)), TooltipText.escaped(editor.describeTile(tile)),
+            leg(there), TooltipText.escaped(via(there)), leg(back), legColor(thereByHand, true), legColor(backByHand, false)) + said,
             true);
 
         editor.lastTestFrom = editor.testFrom;
         editor.lastTestTo = tile;
 
         editor.testFrom = null;
-    }
-
-    static String escape(String text)
-    {
-        return text.replace("&", "&amp;").replace("<", "&lt;");
     }
 
     private String leg(List<GraphReducer.ReducedEdge> run)

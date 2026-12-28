@@ -586,7 +586,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     {
         answering = false;
 
-        // To the window's banner, which has the width; the label is the fallback for a panel mounted without one.
+        // To the window's banner, which has the width; the label serves a panel mounted without one.
         if (messageBanner != null && label == hint)
         {
             messageBanner.show(text);
@@ -594,7 +594,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         }
 
         label.setText("<html><body style='width:" + (width - 30) + "px'>"
-            + text.replace("&", "&amp;").replace("<", "&lt;") + "</body></html>");
+            + TooltipText.escaped(text) + "</body></html>");
     }
 
     /** A refusal that leaves a pick on: once it fades, the pick's prompt comes back while `prompt` gives one (FR-283). */
