@@ -87,7 +87,7 @@ public class NetworkProxy
     private static volatile int laterDivisor = 1;
     /** A later try's limit to connect, TCP_ANSWER_LIMIT_MS more to be answered: nothing waits for it. */
     private static final int LATER_CONNECT_MS = 10000;
-    /** Nothing sent over UDP for this long: what goes over TCP next cannot overtake it (FR-370). */
+    /** Nothing but pings sent over UDP for this long: what goes over TCP next cannot overtake it (FR-370). */
     private static final long QUIET_NS = 1000L * 1000000L;
 
     /** For tests only: shortened connect timeout, tries and backoff; restoreTcpTimeoutsAfterATest undoes it. */
@@ -160,7 +160,7 @@ public class NetworkProxy
     private volatile java.util.concurrent.CountDownLatch stationAnswered = new java.util.concurrent.CountDownLatch(1);
     // A later connection is about to take over: no new trip from here, before the model is asked whether one is out
     private volatile boolean takingOver;
-    // System.nanoTime of the last frame sent over UDP
+    // System.nanoTime of the last frame but a ping sent over UDP
     private volatile long sentOverUdpAt = System.nanoTime();
     // The listener's own: how many connections were lost for UDP
     private int falls;
@@ -695,8 +695,9 @@ public class NetworkProxy
 	// Generate a packet containing the message
     	DatagramPacket packet = new DatagramPacket(message, message.length, 
             transmitIP, transmitPort);
+        // No command, so nothing is lost if the next one overtakes it
         if (command(message) == CS2Message.CAN_CMD_PING) this.pinged = true;
-        this.sentOverUdpAt = System.nanoTime();
+        else this.sentOverUdpAt = System.nanoTime();
 
     	// Transmit
         try
@@ -1201,7 +1202,7 @@ public class NetworkProxy
         return false;
     }
 
-    /** Whether nothing was sent over UDP in the last QUIET_NS. */
+    /** Whether nothing but pings was sent over UDP in the last QUIET_NS. */
     private boolean isQuiet()
     {
         return System.nanoTime() - this.sentOverUdpAt > QUIET_NS;

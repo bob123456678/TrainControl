@@ -389,6 +389,85 @@ public class testTcpIsTriedAgainLater
     }
 
     /**
+     * A route armed on a sensor runs for a train driven by hand that reaches it as TCP could take over: the change waits
+     * while the train moves, and comes once it stands.
+     *
+     * MUTATION: in `MarklinControlStation.isUnderWay`, take out the armed routes.
+     */
+    @Test(timeOut = 120000)
+    public void testARouteIsNotLostToATrainDrivenByHand() throws Exception
+    {
+        pausesDividedBy(50);
+
+        onUdpFromTheStart(() ->
+        {
+            MarklinLocomotive train = drivenTowardsAnArmedRoute();
+            this.station.answerLate(HERE, 800);
+            AtomicInteger looks = looks();
+            this.station.reopen(STATION);
+            assertComes(() -> this.proxy.isOnTcp() || looks.get() >= 12, 30000, "precondition: no try came");
+
+            broadcast(TcpStation.event(TcpStation.LINK_S88, THERE, true));
+            if (this.proxy.isOnTcp()) this.station.sensor(THERE, true);
+            this.station.sensorUnseen(THERE, true);
+
+            assertComes(() -> said("route.s88Triggered") == 1 && train.getSpeed() == 0, 5000, "the route that stops the train"
+                + " did not run, the train's speed " + train.getSpeed());
+            assertOnTcp(1);
+        });
+    }
+
+    /**
+     * A speed left on a locomotive with the track power off moves no train, and does not hold TCP back.
+     *
+     * MUTATION: in `MarklinControlStation.isUnderWay`, take out `this.getPowerState() && `.
+     */
+    @Test(timeOut = 120000)
+    public void testASpeedLeftWithThePowerOffDoesNotHoldTcpBack() throws Exception
+    {
+        pausesDividedBy(50);
+
+        onUdpFromTheStart(() ->
+        {
+            MarklinLocomotive train = drivenTowardsAnArmedRoute();
+            this.onUdp = true;
+            this.model.stop();
+            assertComes(() -> !this.model.getPowerState(), 5000, "precondition: the power is on");
+            this.station.reopen(STATION);
+            assertOnTcp(1);
+            assertTrue(train.getSpeed() > 0, "precondition: the speed did not stay");
+        });
+    }
+
+    /** A train driven by hand, and a route armed on THERE that stops it; TCP refused until `reopen`. */
+    private MarklinLocomotive drivenTowardsAnArmedRoute() throws Exception
+    {
+        this.station.refuse();
+        MarklinLocomotive train = this.model.newMM2Locomotive("Later 5", 65);
+        this.model.newRoute("Later 6", Arrays.asList(RouteCommand.RouteCommandLocomotiveSpeed("Later 5", 0)), THERE,
+            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
+        train.setSpeed(40);
+        return train;
+    }
+
+    /**
+     * Pings, which a window sends every 5 s, hold TCP back at no moment, here with one every few milliseconds.
+     *
+     * MUTATION: in `NetworkProxy.sendUdp`, note the time of a ping too.
+     */
+    @Test(timeOut = 120000)
+    public void testPingsDoNotHoldTcpBack() throws Exception
+    {
+        pausesDividedBy(50);
+
+        onUdpFromTheStart(() -> assertComes(() ->
+        {
+            this.model.sendPing(true);
+            return this.proxy.isOnTcp();
+        }, 20000, "TCP did not take over between pings"));
+    }
+
+    /**
      * A Stop pressed as a connection is about to take over goes out at once, over UDP and once, and that connection is
      * closed: what came next could have overtaken it.  A later one takes over.
      *
@@ -802,16 +881,22 @@ public class testTcpIsTriedAgainLater
 
             this.onUdp = true;
             this.station.sensorUnseen(THERE, true);
-            this.station.answerLate(THERE, 800);
+            this.station.answerLate(THERE, 300);
             this.station.drop();
             assertOnTcp(connection + 2);
             assertTheHoldEnds();
             assertTrue(this.model.getFeedbackState(Integer.toString(THERE)), "precondition: the change was not found");
-            assertEquals(said("route.s88Triggered"), 0, "a sensor read after a loss set off its route: " + this.log);
+            // The route runs on a thread of its own, so its absence takes a moment to see
+            assertFalse(Components.waitFor(() -> said("route.s88Triggered") > 0, 1000), "a sensor read after a loss set off"
+                + " its route: " + this.log);
 
-            this.station.sensor(THERE, false);
-            this.station.sensor(THERE, true);
-            assertComes(() -> said("route.s88Triggered") == 1, 5000, "the sensors' routes stayed held");
+            // Clear and occupied in turn, each longer than the 0.2 s a route wants to see it
+            long start = System.nanoTime();
+            assertComes(() ->
+            {
+                this.station.sensor(THERE, (System.nanoTime() - start) / 600000000L % 2 == 1);
+                return said("route.s88Triggered") > 0;
+            }, 8000, "the sensors' routes stayed held");
         });
     }
 }
