@@ -1,6 +1,8 @@
 package core;
 
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
@@ -8,13 +10,16 @@ import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.autonomy.DestinationTable;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
 
 /**
  * A train that cannot reverse may still be sent to a station trains MAY turn at (Adam, MT-367).
@@ -100,6 +105,71 @@ public class testAMayTurnStationIsNotATerminus
             + " a way through. Adam, MT-367: \"EN57-947 is not allowed to go to BottomMainB, even"
             + " though it 'may' reverse (is not a terminus)\" - OB-205 claim 1 asks isTerminus(), which"
             + " claims 2 and 3 of the same issue say cannot tell the two apart");
+    }
+
+    @DataProvider
+    public Object[][] refusalsToStart()
+    {
+        return new Object[][] {{"autolayout.why.paused"}, {"autolayout.ui.whyNotStartedByAutonomy"}};
+    }
+
+    /**
+     * What stops autonomy starting the train is the first reason in every row it leaves to a hand send, and nothing else
+     * in the table changes by it (OB-852).  A train that cannot turn at BottomMainB can go there now; paused, the row says
+     * so, not that every train must turn around there.  The other refusal is its own station, out of service.
+     *
+     * MUTATION: in `DestinationTable.file`, prefer the copy autonomy could choose only among those `NOT_NOW`; or in
+     * `reasonOf`, give the station's own reason alone, or the pause as "see above".
+     */
+    @Test(dataProvider = "refusalsToStart")
+    public void testWhatStopsTheStartIsTheFirstReasonOfAByHandRow(String first) throws Exception
+    {
+        final String byHand = DestinationTable.Status.BY_HAND + " ", canGo = DestinationTable.Status.CAN_GO + " ";
+        final Point was = layout.getLocomotiveLocation(train), at = named("BottomSecondary");
+        final Locomotive there = at.getCurrentLocomotive();
+
+        at.setLocomotive(null);
+        if (was != null) was.setLocomotive(null);
+        at.setLocomotive(train);
+
+        try
+        {
+            final Map<String, String> free = answers(), expected = new TreeMap<>();
+            assertEquals(free.get("BottomMainB"), canGo, "precondition: " + free);
+            assertTrue(free.toString().contains("=" + byHand), "precondition: no station is by hand only: " + free);
+
+            for (Map.Entry<String, String> row : free.entrySet())
+            {
+                expected.put(row.getKey(), row.getValue().equals(canGo) ? byHand + I18n.t(first)
+                    : row.getValue().replace(byHand, byHand + I18n.t(first) + "\n"));
+            }
+
+            if (first.equals("autolayout.why.paused")) train.setAutonomyPaused(true);
+            else at.setActive(false);
+
+            assertEquals(answers(), expected);
+        }
+        finally
+        {
+            train.setAutonomyPaused(false);
+            at.setActive(true);
+            at.setLocomotive(null);
+            if (was != null) was.setLocomotive(train);
+            if (there != null && there != train) at.setLocomotive(there);
+        }
+    }
+
+    /** Each station's answer and reason for the train where it stands, as both why doors show them. */
+    private static Map<String, String> answers()
+    {
+        final DestinationTable table = new DestinationTable(layout, train);
+        final Map<String, String> said = new TreeMap<>();
+
+        for (String point : table.points())
+            table.file(point, session.getStationIndex().describe(layout.getPoint(point)), "", point);
+        for (DestinationTable.Row row : table.rows()) said.put(row.station, row.status + " " + row.reason);
+
+        return said;
     }
 
     /**

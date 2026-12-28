@@ -783,6 +783,7 @@
         <test-one-class class="testStartingWithThePowerOff"/>
         <test-one-class class="testTheSessionsEndSavesWhatAClosingDoes"/>
         <test-one-class class="testTheDiagramDoesItsWorkOnce"/>
+        <test-one-class class="testTheMainWindowScrollsOnASmallScreen"/>
         <test-one-class class="testTheFacingInLocomotiveSettings"/>
     </target>
     <target name="package-for-store" depends="jar">

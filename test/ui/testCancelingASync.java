@@ -5,6 +5,7 @@ import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowEvent;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -773,12 +774,54 @@ public class testCancelingASync
     }
 
     /**
+     * Switch to Central Station Layout with a layout folder open and a station that has no layout says so once, over
+     * the folder as it was: its pages, page window, tab, title, loaded setup and standing trains, preferences, Edit and
+     * the item itself (FR-348).  With a layout on the station the same item then switches.
+     *
+     * MUTATION: in `TrainControlUI.fetchTheStationsPages`, leave `none` out of the first condition and the folder is let
+     * go; out of the second, and its pages are gone; answer true whatever `folderOpen` says, and nothing here fails:
+     * testSwitchToTheStationsLayoutLetsAHeldFolderGo's folder is not open.
+     */
+    @Test(timeOut = 180000)
+    public void testASwitchToAStationWithNoLayoutKeepsTheFolder() throws Exception
+    {
+        onARailwayWithTrains((rig, ui) ->
+        {
+            final String before = everythingOf(rig, ui) + theLayoutPreferences();
+
+            rig.station.instead.put("/config/gleisbild.cs2",
+                "[gleisbild]\nversion\n .major=1\n".getBytes(StandardCharsets.UTF_8));
+            pressTheItem(ui);
+
+            assertTrue(Components.waitFor(() -> !popups().isEmpty(), 60000), "nothing said");
+            assertEquals(popups(), Collections.singletonList(I18n.t("layout.ui.errorNoLayoutFromCentralStation")));
+            assertEquals(everythingOf(rig, ui) + theLayoutPreferences(), before, "under the message");
+            answer(popupWindows().get(0), "X");
+            Components.settle();
+            Settle.theDiagram(ui);
+            assertEquals(everythingOf(rig, ui) + theLayoutPreferences(), before, "after it");
+            assertEquals(popups(), new ArrayList<String>(), "more was said");
+
+            rig.station.instead.clear();
+            pressTheItem(ui);
+            assertTheStationsPages(rig, ui);
+        });
+    }
+
+    /** What the next start opens, and what Recent Layouts lists. */
+    private static String theLayoutPreferences()
+    {
+        return " next " + Preference.LAYOUT_FOLDER.text() + " last " + Preference.LAST_LOCAL_LAYOUT.text() + " recent "
+            + Preference.RECENT_LAYOUTS.text();
+    }
+
+    /**
      * That popup waits until the folder is drawn again, so that no Retry clears pages still being read; Retry with an
      * editor on its way says so and leaves the folder in use; Retry once the station answers shows the station's pages,
      * the folder's page window and trains gone, with no other popup (OB-624).
      *
      * MUTATION: in TrainControlUI.fetchTheStationsPages, run `say` before layoutEditingComplete for a failed sync too,
-     * and the popup shows while the diagram is drawn; have the Retry call `fetchTheStationsPages(putBack, tabWas)`,
+     * and the popup shows while the diagram is drawn; have the Retry call `fetchTheStationsPages(putBack, true, tabWas)`,
      * and an editor on its way does not refuse it; in followThePagesReadAgain, leave out updateLayoutLoaded, and Edit,
      * Manage Pages and the Autonomy menu stay gray.
      */

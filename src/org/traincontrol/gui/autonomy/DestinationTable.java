@@ -93,8 +93,8 @@ public final class DestinationTable
     }
 
     /**
-     * Autonomy's reason where only a hand send may go; else what stops a hand send, and autonomy's reason as well on a
-     * line of its own.
+     * Where only a hand send may go, what stops autonomy starting the train, then its reason against the station (OB-852);
+     * else what stops a hand send, then autonomy's reason.  Each on a line of its own.
      */
     private String reasonOf(String point, Status status)
     {
@@ -105,7 +105,10 @@ public final class DestinationTable
 
         if (status == Status.BY_HAND)
         {
-            String why = byAutonomy != null ? byAutonomy : I18n.t("autolayout.ui.whyNotStartedByAutonomy");
+            // The pause in full; the other refusals are long, and stand above the table
+            String paused = I18n.t("autolayout.why.paused");
+            String start = paused.equals(autonomyWillNotStart) ? paused : I18n.t("autolayout.ui.whyNotStartedByAutonomy");
+            String why = autonomyWillNotStart == null ? byAutonomy : byAutonomy == null ? start : start + "\n" + byAutonomy;
 
             // D177, Adam: "you can add a note of "return home only" if needed"
             return home.contains(point) ? why + "\n" + I18n.t("autolayout.ui.whyReturnHomeOnly") : why;
@@ -115,7 +118,7 @@ public final class DestinationTable
     }
 
     /**
-     * Files a copy under its station, which shows its best copy; among copies nothing reaches now, one autonomy could
+     * Files a copy under its station, which shows its best copy; among copies with the same answer, one autonomy could
      * choose.  Rows sort by answer, stations before berths (FR-080), then `group`, then `name` as read (MT-429).
      */
     public void file(String point, String station, String group, String name)
@@ -125,7 +128,7 @@ public final class DestinationTable
         boolean berth = auto.getBarred().contains(point);
 
         if (had == null || status.ordinal() < had.status.ordinal()
-            || (status == had.status && status == Status.NOT_NOW && had.berth && !berth))
+            || (status == had.status && had.berth && !berth))
         {
             rows.put(station, new Row(station, status, reasonOf(point, status), berth, group, name));
         }

@@ -3,6 +3,7 @@ package org.traincontrol.gui.util;
 import javax.swing.JComponent;
 import javax.swing.JMenuItem;
 import javax.swing.KeyStroke;
+import org.traincontrol.util.I18n;
 
 /** Keys shown on a menu item, and the tooltip a grayed control gives back. */
 public final class ControlHints
@@ -13,6 +14,12 @@ public final class ControlHints
 
     /** What a door that edits says while a run holds the setup. */
     public static final String NO_EDITS_WHILE_RUNNING = "ui.main.errorNoEditsWhileRunning";
+
+    /** Control as the bundles' tooltips name it. */
+    public static String control()
+    {
+        return "de".equals(I18n.getLocale().getLanguage()) ? "Strg" : "Ctrl";
+    }
 
     /** Shows keys on a menu item, unbound: the window's keys act; Hide Hover Tooltips takes them off an open menu. */
     public static void showShortcut(JMenuItem item, KeyStroke keys)

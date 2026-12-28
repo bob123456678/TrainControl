@@ -64,7 +64,8 @@ for that was removed (D184).
 
 **Why Not Moving? gives one answer for both tiers, as a table of destinations** (MT-434; Adam, asked which tool: *"Why
 Not Moving?"*): one row per station, saying whether the train **can go now** (green: autonomy may send it there), **by
-hand only** (purple: a hand send may, autonomy will not, with autonomy's reason, and "Return Home only" where it is the
+hand only** (purple: a hand send may, autonomy will not, with what stops it starting the train first, such as the pause (OB-852), then
+autonomy's reason against the station, and "Return Home only" where it is the
 train's home by `HomeStaging.atHome`; D177), or **not right now** (gray: neither may, with what stops a hand send, and
 autonomy's reason as well where it differs). A station shows the best of its copies, and the headline counts the green
 ones only (D175); the diagram marks each square as its row says, and draws autonomy's route to a green one and the hand
@@ -72,8 +73,8 @@ send's to a purple one. Rows run by answer, then stations before berths (FR-080)
 hand the reasons are the ones the right-click menu meets: autonomy's standing bars (not to be chosen, a reversing square
 on the way or at the end) are not reasons there. **What the menu itself leaves out is still a reason by hand**: a
 station that excludes the train, and a terminus autonomy may choose for a train that cannot reverse (OB-205), asked
-through `Layout.isOfferableToOperator`, so the list and its explanation cannot disagree. A switched-off station is still
-refused by hand and says it is switched off. Of several refused routes to a station the reason of one is told, the same
+through `Layout.isOfferableToOperator`, so the list and its explanation cannot disagree. A station out of service is still
+refused by hand and says so. Of several refused routes to a station the reason of one is told, the same
 each time (OB-786, `LayoutExplanations.rankOf`): a route only the traffic closes before one this train can never take,
 one that reverses after both, then the one with the fewest stretches, then by name. So *"Every route there runs through a
 reversing point."* is said only where every route does. `core.testWhyStuck`. Where only autonomy will not start the train (paused, say), the answer says
