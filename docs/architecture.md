@@ -91,8 +91,8 @@ neither holds Java.
   4,763, `StationSettingsWindow` 1,320, `StationSettingsForm` 1,235, `EditorTileMenus` 991.
 - `gui.layouteditor` (9 files, 8,564 lines): the track diagram editor.  `LayoutEditor` 5,430,
   `LayoutEditorSelection` 907, `LayoutEditorAddressPopup` 469, `LayoutEditorContextMenu` 418.
-- `gui.route` (7 files, 7,161 lines): the Routes tab and the route editor.  `RouteEditorWindow` 3,130,
-  `ConditionTable` 1,420, `RouteListPanel` 1,084, `CommandTable` 754.
+- `gui.route` (7 files, 6,888 lines): the Routes tab and the route editor.  `RouteEditorWindow` 2,876,
+  `ConditionTable` 1,408, `RouteListPanel` 1,070, `CommandTable` 761.
 - `gui.locomotive` (26 files, 12,721 lines): locomotive settings, functions, pictures, the keyboard pages, the
   selector, the sync windows.  `LocomotiveSettingsWindow` 1,917, `LocomotiveFunctionsTab` 1,397,
   `LocomotiveIconCropDialog` 1,105, `LocomotiveIconActions` 832.
