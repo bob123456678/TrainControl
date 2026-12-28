@@ -13,6 +13,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.logging.Handler;
 import java.util.logging.Logger;
@@ -555,7 +557,7 @@ public class testTheLocationInLocomotiveSettings
             found.putBack();
         }
 
-        assertEquals(left, Arrays.asList("saves: 1", "length: 5", "at: " + to.getPage() + ":" + to.getX() + "," + to.getY()));
+        assertEquals(left, Arrays.asList("answered: false", "saves: 1", "length: 5", "at: " + to.getPage() + ":" + to.getX() + "," + to.getY()));
     }
 
     private static void closeTrainControl()
@@ -577,8 +579,14 @@ public class testTheLocationInLocomotiveSettings
 
         try
         {
-            SwingUtilities.invokeLater(() -> Components.run(Questions::closeAll));
-            Thread.sleep(1000);
+            final CountDownLatch answered = new CountDownLatch(1);
+
+            SwingUtilities.invokeLater(() ->
+            {
+                Components.run(Questions::closeAll);
+                answered.countDown();
+            });
+            out.add("answered: " + answered.await(1, TimeUnit.SECONDS));
             out.add("saves: " + said.stream().filter(each -> LogTap.says(each, "log.savingDatabaseState")).count());
 
             for (MarklinSimpleComponent each : model.restoreState(Util.dataPath(MarklinControlStation.DATA_FILE_NAME)))
