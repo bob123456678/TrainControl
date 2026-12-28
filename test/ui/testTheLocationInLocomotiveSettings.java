@@ -380,7 +380,10 @@ public class testTheLocationInLocomotiveSettings
         assertEquals(says(), called(square), "the wheel over the closed box picked another place");
         assertFalse(SettingsWindow.saveIsLit(), "nothing is picked and Save is lit");
 
-        pick(free(at -> true));
+        final TileKey to = free(at -> true);
+
+        answered(to);
+        pick(to);
 
         assertTrue(SettingsWindow.saveIsLit(), "a place picked does not light Save");
         assertTrue(SettingsWindow.showing().holdsUnsavedAutonomyWork(), "a run may start over the place picked");
@@ -585,7 +588,7 @@ public class testTheLocationInLocomotiveSettings
      * The list holds "Not on the track diagram", the station the train is at and every free station the railway takes it
      * on, never one another train is on, on the railway or in the setup alone; and follows the railway while it is closed.
      *
-     * MUTATION: leave `isEmpty` or `canTrainLandOn` out of `AutonomyTab.fillLocation`, and this fails.
+     * MUTATION: leave `isEmpty` or `canTrainLandOn` out of `AutonomyTab.mayStandAt`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testTheListHoldsThePlacesItMayStandAt() throws Exception
@@ -610,6 +613,14 @@ public class testTheLocationInLocomotiveSettings
         SettingsWindow.tick();
 
         assertFalse(listed().contains(called(to)), "the list offers a station the setup has a train at");
+
+        // Renamed since the railway was built, which holds no place of that name
+        final TileKey stale = free(at -> true);
+
+        Components.run(() -> session.stations().setPointName(stale, "Renamed"));
+        SettingsWindow.tick();
+
+        assertFalse(listed().contains(called(stale)), "the list offers a station the railway has no place for");
     }
 
     private List<String> expected()
