@@ -78,7 +78,7 @@ public final class DiagramTrainKeys
         return lastSeenDirection;
     }
 
-    /** Lets go of the cut train when it is `l`, a locomotive being deleted, so a paste cannot bring it back. */
+    /** Lets go of the cut train when it is `l`, one placed or being deleted, so a paste cannot bring it back. */
     public void forgetCut(Locomotive l)
     {
         if (this.held != null && l.equals(this.held.train)) this.held = null;
@@ -361,7 +361,8 @@ public final class DiagramTrainKeys
             return true;
         }
 
-        if (!keepHeading) this.held = null;
+        // The clipboard's own train with Control+V; one that is still cut stays when Locomotive Settings places another
+        if (!keepHeading) forgetCut(placing);
 
         return remembered(point, aimed, keepHeading);
     }

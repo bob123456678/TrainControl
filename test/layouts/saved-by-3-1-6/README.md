@@ -17,3 +17,4 @@ build over these files, then reads back what that build saved.
 ## Used by
 
 - `core.testAGuardSavedByAddressOpensInAnOlderBuild`
+- `ui.testTheLocationInLocomotiveSettings`
