@@ -249,6 +249,7 @@ import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
+import org.traincontrol.marklin.file.StationPictures;
 
 /**
  * UI for controlling trains and switches using the keyboard
@@ -6316,7 +6317,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     private Image getLocImageMaxHeight(String url, int size, int maxHeight) throws IOException
     {
-        String key = maxHeight == NO_HEIGHT_LIMIT ? url + size : url + size + 'x' + maxHeight;
+        String key = pictureKey(url, size, maxHeight);
         if (!LayoutLabel.imageCache().containsKey(key))
         {
             Image img = CS2File.readPicture(url);
@@ -6338,6 +6339,23 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             }
         }
         return LayoutLabel.imageCache().get(key);
+    }
+
+    private static String pictureKey(String url, int size, int maxHeight)
+    {
+        return maxHeight == NO_HEIGHT_LIMIT ? url + size : url + size + 'x' + maxHeight;
+    }
+
+    /**
+     * Runs `work`, which shows the picture at `url` in this size, off the event thread: at once when the picture is on
+     * this PC, else in its turn at the station's door (FR-368).
+     */
+    @Override
+    public void loadPicture(StationPictures.Turn turn, String url, int size, int maxHeight, Runnable work)
+    {
+        if (url != null && url.startsWith("http") && !LayoutLabel.imageCache().containsKey(pictureKey(url, size, maxHeight)))
+            StationPictures.load(turn, work);
+        else (turn == StationPictures.Turn.FIRST ? ImageLoaderLoc : ImageLoader).execute(work);
     }
 
     /** The original kept for a screen at `scale` (D191): none at 1, else a copy within 3 x the largest picture's width. */
@@ -6381,8 +6399,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         final String text = b.getText();
         final Font plain = b.getFont();
 
-        ImageLoader.execute(() -> 
+        loadPicture(StationPictures.Turn.PAGE, l.getImageURL(), 66, NO_HEIGHT_LIMIT, () -> 
         {
+            // The page changed while it waited
+            if (b.getClientProperty("pictureAsked") != asked) return;
+
             ImageIcon ic = null;
             try 
             {
@@ -6935,14 +6956,15 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                 // Do this outside of the queue b/c otherwise it would be delayed for the currently selected loc at app startup
                                 repaintIcon(this.currentButton, this.activeLoc, currentButtonlocMappingNumber);
 
-                                ImageLoaderLoc.execute(() ->
+                                final String url = this.activeLoc.getImageURL();
+
+                                loadPicture(StationPictures.Turn.FIRST, url, LocomotiveIconActions.LOC_ICON_WIDTH, LocomotiveIconActions.LOC_ICON_HEIGHT, () ->
                                 {
                                     // Read once: the event thread can deselect it at any moment, and nothing is shown then
                                     Locomotive shown = this.activeLoc;
 
-                                    if (shown == null) return;
+                                    if (shown == null || !java.util.Objects.equals(url, shown.getImageURL())) return;
 
-                                    String url = shown.getImageURL();
                                     // A placeholder (FR-054): a blank panel reads as an icon that failed to load.
                                     ImageIcon icon = LocomotivePlaceholder.icon(LocomotiveIconActions.LOC_ICON_WIDTH);
 
@@ -7005,11 +7027,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                                     if (!drawn) continue;
 
-                                    ImageLoaderLoc.execute(() ->
+                                    final int width = LocomotiveFunctionsTab.BUTTON_ICON_WIDTH;
+
+                                    loadPicture(StationPictures.Turn.FIRST, targetURL, width, NO_HEIGHT_LIMIT, () ->
                                     {
                                         try
                                         {
-                                            int width = LocomotiveFunctionsTab.BUTTON_ICON_WIDTH;
                                             if (getLocImage(targetURL, width) == null) return;
                                             final ImageIcon icon = getLocIcon(targetURL, width);
 

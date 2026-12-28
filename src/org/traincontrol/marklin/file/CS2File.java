@@ -497,11 +497,13 @@ public final class CS2File
     {
         this.readThisSync.clear();
         this.syncing = Thread.currentThread();
+        StationPictures.hold();
     }
 
     /** Ends startSync: every fetch after this goes to the station. */
     public void endSync()
     {
+        StationPictures.release();
         this.syncing = null;
         this.readThisSync.clear();
     }
@@ -593,6 +595,7 @@ public final class CS2File
 
     private static Body readBody(String url) throws Exception
     {
+        StationPictures.dataAsked();
         URLConnection connection = openWithTimeouts(url);
         final long promised = connection.getContentLengthLong();
         java.io.ByteArrayOutputStream whole = new java.io.ByteArrayOutputStream();
@@ -623,10 +626,13 @@ public final class CS2File
 
     /**
      * The picture at `url`, a station's or a local file, or null when no reader knows its format.  A station that
-     * stops answering throws once the timeouts run out, as an unreadable picture does (OB-492).
+     * stops answering throws once the timeouts run out, as an unreadable picture does (OB-492).  A station's waits
+     * while the program's data is read (FR-368).
      */
     public static java.awt.image.BufferedImage readPicture(String url) throws IOException
     {
+        if (url.startsWith("http")) StationPictures.awaitTheData();
+
         try (InputStream in = openWithTimeouts(url).getInputStream())
         {
             return javax.imageio.ImageIO.read(in);

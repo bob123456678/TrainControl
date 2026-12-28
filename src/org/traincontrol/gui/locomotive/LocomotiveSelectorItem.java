@@ -9,6 +9,7 @@ import javax.swing.SwingUtilities;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.marklin.file.StationPictures;
 import org.traincontrol.util.I18n;
 
 /**
@@ -45,7 +46,7 @@ public final class LocomotiveSelectorItem extends javax.swing.JPanel
         // Set icon
         if (LOAD_IMAGES && loc.getImageURL() != null && loc.getImageURL().length() > 0)
         {
-            this.selector.getUI().getImageLoader().execute(() ->
+            this.selector.getUI().loadPicture(StationPictures.Turn.DATABASE, loc.getImageURL(), 142, Integer.MAX_VALUE, () ->
             {
                 try 
                 {

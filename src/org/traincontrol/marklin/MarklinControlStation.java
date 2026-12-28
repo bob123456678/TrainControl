@@ -58,6 +58,7 @@ import org.traincontrol.base.RenameProposals;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.file.CS2File;
+import org.traincontrol.marklin.file.StationPictures;
 import org.traincontrol.marklin.file.UnreadableAnswerException;
 import org.traincontrol.base.udp.CANMessage;
 import org.traincontrol.marklin.udp.CS2Message;
@@ -676,6 +677,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
     {
         if (this.fileParser == null) return;
 
+        StationPictures.hold();
+
         // Serialization lives inside syncLayoutsFromConfiguredSource, so that syncWithCS2 - which
         // replaces the pages the same way - is covered by the same lock.
         try
@@ -685,6 +688,10 @@ public class MarklinControlStation implements ViewListener, ModelListener
         catch (Exception e)
         {
             this.log(e);
+        }
+        finally
+        {
+            StationPictures.release();
         }
     }
 
@@ -1820,6 +1827,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         Thread reading = new Thread(task, "Central Station read");
         reading.setDaemon(true);
         reading.start();
+        StationPictures.hold();
         try
         {
             return task.get();
@@ -1834,6 +1842,10 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 if (failure instanceof Exception) throw (Exception) failure;
                 throw e;
             }).call();
+        }
+        finally
+        {
+            StationPictures.release();
         }
     }
 
@@ -5794,6 +5806,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // first frame (OB-098).  Set again below with the power.
         model.simulation = simulate;
         
+        // TCP for a CS3 the start-up sync found (FR-186): a CS2, or a station whose type is not known, runs on UDP
+        // exactly as before.  The window's pictures wait until that connection is made and the sensors asked (FR-368)
+        final boolean confirms = model.isCS3() && model.getNetworkCommState();
+        if (confirms) StationPictures.hold();
+
         // Set model
         if (showUI && theUI != null)
         {
@@ -5833,9 +5850,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
             }
         }
                         
-        // TCP for a CS3 the start-up sync found (FR-186): a CS2, or a station whose type is not known, runs on UDP
-        // exactly as before
-        final boolean confirms = model.isCS3() && model.getNetworkCommState();
         if (confirms) proxy.connectOverTcp(simulate ? NetworkProxy.simulationTcpPort() : NetworkProxy.TCP_PORT);
 
         // The start-up sync ran before the proxy had its model: its sensors are asked once it has (OB-418), and that
@@ -5844,7 +5858,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
         // Start execution
         proxy.setModel(model);
-        if (confirms) proxy.syncSensors();
+        if (confirms)
+        {
+            proxy.syncSensors();
+            StationPictures.release();
+        }
         
         // Connection failed - ask for IP on next run
         if (forgetsTheAddress(simulate, model.getNetworkCommState()))
