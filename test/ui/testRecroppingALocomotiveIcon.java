@@ -11,9 +11,11 @@ import java.awt.event.MouseEvent;
 import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Predicate;
@@ -31,6 +33,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.expectThrows;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
@@ -44,10 +47,12 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
+import support.Answering;
 import support.Components;
 import support.DiskState;
 import support.Display;
 import support.LayoutSandbox;
+import support.LogTap;
 import support.MainWindow;
 import support.Mouse;
 import support.Pixels;
@@ -425,10 +430,65 @@ public class testRecroppingALocomotiveIcon
         assertEquals(panelIn(back).source().getWidth(), PHOTO_WIDTH, "with the photograph back the crop was not cut from it");
     }
 
+    /**
+     * A photograph damaged since it was cropped is refused by name, the log says why it could not be read, and the train
+     * keeps its icon (OB-848).
+     *
+     * MUTATION: drop the `log` of the failure where `cropLocIcon` reads the picture, and this fails.
+     */
+    @Test
+    public void testADamagedPhotographIsLoggedWithTheReason() throws Exception
+    {
+        final String first = pressOk(openTheCrop(), "a crop", Util::isLocIconFile);
+        final byte[] whole = Files.readAllBytes(photograph.toPath());
+
+        // Cut off after the signature that makes it a PNG: a reader claims it, and fails
+        Files.write(photograph.toPath(), Arrays.copyOf(whole, 8));
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            String reason = expectThrows(IOException.class, () -> ImageIO.read(photograph)).getMessage();
+
+            List<String> logged = LogTap.during(() ->
+            {
+                clickTheCropMark();
+
+                assertTrue(answering.awaitAsked(1, WAIT), "a damaged photograph was refused without a word");
+
+                Components.settle();
+            });
+
+            assertEquals(answering.asked().get(0), I18n.f("loc.ui.errorPictureCouldNotBeRead", photograph.getName()),
+                "the refusal does not name the picture");
+            assertTrue(logged.stream().anyMatch(line -> line.contains(reason)), "the log does not say why the photograph"
+                + " could not be read (" + reason + "): " + logged);
+            assertEquals(loc.getLocalImageURL(), first, "a photograph that cannot be read changed the train's icon");
+        }
+        finally
+        {
+            Files.write(photograph.toPath(), whole);
+        }
+    }
+
     // The window
 
     /** Left-clicks the crop mark over the picture in Locomotive Settings, and the crop window that opens. */
     private static JDialog openTheCrop() throws Exception
+    {
+        clickTheCropMark();
+
+        JDialog[] found = new JDialog[1];
+
+        assertTrue(Components.waitFor(() -> (found[0] = Questions.titled(I18n.t("loc.ui.cropTitle"))) != null, WAIT),
+            "the crop mark opened no crop window");
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> panelIn(found[0]).getWidth() > 0), WAIT),
+            "the crop window never got a size");
+
+        return found[0];
+    }
+
+    private static void clickTheCropMark() throws Exception
     {
         SettingsWindow.closeIfOpen();
 
@@ -442,16 +502,6 @@ public class testRecroppingALocomotiveIcon
             "the crop mark is not shown over the picture");
 
         Mouse.click(overlay);
-
-        JDialog[] found = new JDialog[1];
-
-        assertTrue(Components.waitFor(() -> (found[0] = Questions.titled(I18n.t("loc.ui.cropTitle"))) != null, WAIT),
-            "the crop mark opened no crop window");
-
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> panelIn(found[0]).getWidth() > 0), WAIT),
-            "the crop window never got a size");
-
-        return found[0];
     }
 
     private static CropPanel panelIn(JDialog dialog)

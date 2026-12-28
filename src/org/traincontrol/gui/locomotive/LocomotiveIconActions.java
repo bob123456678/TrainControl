@@ -448,6 +448,7 @@ public final class LocomotiveIconActions
         }
         catch (IOException | RuntimeException e)
         {
+            this.ui.getModel().log(e);
             picture = null;
         }
 
