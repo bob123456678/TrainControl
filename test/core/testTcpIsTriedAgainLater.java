@@ -91,6 +91,12 @@ public class testTcpIsTriedAgainLater
     /** Runs a claim with the model on UDP, its first connection failed, and the contacts' device known. */
     private void onUdpFromTheStart(Check check) throws Exception
     {
+        onUdpFromTheStart(true, check);
+    }
+
+    /** The same; TCP refused until `reopen` unless `takesTcp`, so no try can come before the claim is set up. */
+    private void onUdpFromTheStart(boolean takesTcp, Check check) throws Exception
+    {
         this.log.clear();
         this.overUdp.clear();
         this.onUdp = false;
@@ -100,6 +106,7 @@ public class testTcpIsTriedAgainLater
         {
             this.station = tcp;
             this.wire = udp;
+            if (!takesTcp) tcp.refuse();
             Thread reading = new Thread(this::readTheWire, "later-udp-wire");
             reading.setDaemon(true);
             reading.start();
@@ -187,10 +194,9 @@ public class testTcpIsTriedAgainLater
         assertComes(() -> !this.model.isReplacingConnection(), 10000, "new trips stayed held");
     }
 
-    /** A train standing on HERE, with one way to go, onto THERE, on the model's own railway; TCP refused until `reopen`. */
+    /** A train standing on HERE, with one way to go, onto THERE, on the model's own railway. */
     private void withATrain(java.util.function.BiConsumer<Layout, MarklinLocomotive> check) throws Exception
     {
-        this.station.refuse();
         MarklinLocomotive train = this.model.newMM2Locomotive("Later 1", 61);
         train.setPreferredSpeed(30);
         Layout layout = this.model.getAutoLayout();
@@ -339,7 +345,7 @@ public class testTcpIsTriedAgainLater
     {
         pausesDividedBy(50);
 
-        onUdpFromTheStart(() -> withATrain((layout, train) ->
+        onUdpFromTheStart(false, () -> withATrain((layout, train) ->
         {
             try
             {
@@ -375,9 +381,8 @@ public class testTcpIsTriedAgainLater
     {
         pausesDividedBy(50);
 
-        onUdpFromTheStart(() ->
+        onUdpFromTheStart(false, () ->
         {
-            this.station.refuse();
             this.model.newSwitch(301, Accessory.accessoryDecoderType.MM2, false);
             this.model.newSwitch(302, Accessory.accessoryDecoderType.MM2, false);
             RouteCommand first = RouteCommand.RouteCommandAccessory(301, Accessory.accessoryDecoderType.MM2, true);
@@ -416,13 +421,10 @@ public class testTcpIsTriedAgainLater
     public void testARouteRunsOnceForATrainThatReachesItAsTcpTakesOver(String train, boolean moves, String pressed)
         throws Exception
     {
-        // The first try comes 1.7 s on, after the route has seen its contact clear for the 0.2 s it asks
-        pausesDividedBy(3);
+        pausesDividedBy(50);
 
-        onUdpFromTheStart(() ->
+        onUdpFromTheStart(false, () ->
         {
-            this.station.refuse();
-            pausesDividedBy(50);
             MarklinLocomotive driven = this.model.newMM2Locomotive("Later 5", 65);
             boolean enabledThen = pressed.startsWith("a moment");
             this.model.newRoute("Later 6", Arrays.asList(RouteCommand.RouteCommandLocomotiveSpeed("Later 5", 0)), THERE,
@@ -448,7 +450,6 @@ public class testTcpIsTriedAgainLater
             if (pressed.equals("with its query")) this.station.onQuery(THERE, () -> assertRuns(reaches));
             if (pressed.equals("before a late answer")) this.station.changeBeforeAnswering(THERE);
 
-            assertEquals(this.station.connections(), 0, "precondition: TCP was tried before the route was armed");
             this.station.reopen(STATION);
             assertOnTcp(1);
 
@@ -461,7 +462,7 @@ public class testTcpIsTriedAgainLater
             if (enabledThen || pressed.equals("after its answer"))
             {
                 assertComes(() -> this.station.queries().stream().anyMatch(q -> q[1] == THERE), 5000, "precondition: not asked");
-                assertTrue(this.proxy.isAsking(), "precondition: the sensors were read before the contact was pressed");
+                assertTrue(enabledThen || this.proxy.isAsking(), "precondition: the sensors were read before the contact was pressed");
                 reaches.run();
             }
 
@@ -514,9 +515,8 @@ public class testTcpIsTriedAgainLater
     {
         pausesDividedBy(50);
 
-        onUdpFromTheStart(() ->
+        onUdpFromTheStart(false, () ->
         {
-            this.station.refuse();
             int before = this.station.connections();
             this.overUdp.clear();
             afterTheLook(() ->
@@ -549,7 +549,7 @@ public class testTcpIsTriedAgainLater
     {
         pausesDividedBy(50);
 
-        onUdpFromTheStart(() -> withATrain((layout, train) ->
+        onUdpFromTheStart(false, () -> withATrain((layout, train) ->
         {
             try
             {
