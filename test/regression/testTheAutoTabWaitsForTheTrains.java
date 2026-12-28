@@ -53,6 +53,7 @@ import static support.MainWindow.WAITING_FOR_THE_TRAINS;
 import static support.MainWindow.control;
 import static support.MainWindow.showsSomethingRuns;
 import support.Pixels;
+import support.Prefs;
 import support.ProgramConstants;
 import support.Reflect;
 import support.SandboxedWindow;
@@ -576,8 +577,7 @@ public class testTheAutoTabWaitsForTheTrains
                 + " the operator's setting asks");
         }, ui ->
         {
-            if (onTopWas == null) TrainControlUI.getPrefs().remove(onTopKey);
-            else TrainControlUI.getPrefs().put(onTopKey, onTopWas);
+            Prefs.putBack(onTopKey, onTopWas);
 
             if (ui != null) thePages(ui).delete(failing);
         });
@@ -965,14 +965,7 @@ public class testTheAutoTabWaitsForTheTrains
     @SuppressWarnings("unchecked")
     private static <T> T part(AutonomyOverlayToggle strip, String name)
     {
-        try
-        {
-            return (T) Reflect.get(AutonomyOverlayToggle.class, strip, name);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(name + " is not on the strip: " + missing, missing);
-        }
+        return (T) Reflect.get(AutonomyOverlayToggle.class, strip, name);
     }
 
     /**

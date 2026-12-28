@@ -458,7 +458,7 @@ public class testTheSessionsEndSavesWhatAClosingDoes
 
         final CountDownLatch busy = new CountDownLatch(1);
 
-        SwingUtilities.invokeLater(() -> await(busy));
+        SwingUtilities.invokeLater(() -> Settle.await(busy, 20, TimeUnit.SECONDS));
 
         try
         {
@@ -501,12 +501,12 @@ public class testTheSessionsEndSavesWhatAClosingDoes
             synchronized (railway)
             {
                 held.countDown();
-                await(over);
+                Settle.await(over, 20, TimeUnit.SECONDS);
             }
         });
 
         holder.start();
-        await(held);
+        Settle.await(held, 20, TimeUnit.SECONDS);
 
         try
         {
@@ -517,19 +517,6 @@ public class testTheSessionsEndSavesWhatAClosingDoes
         {
             over.countDown();
             holder.join(10000);
-        }
-    }
-
-    /** Waits, a while at most. */
-    private static void await(CountDownLatch latch)
-    {
-        try
-        {
-            latch.await(20, TimeUnit.SECONDS);
-        }
-        catch (InterruptedException e)
-        {
-            Thread.currentThread().interrupt();
         }
     }
 

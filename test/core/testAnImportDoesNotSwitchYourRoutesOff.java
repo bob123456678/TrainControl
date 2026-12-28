@@ -14,6 +14,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
+import support.DiskState;
 
 /**
  * Importing a 2.7.4c graph does not switch your routes off (MT-297): `parseAuto` ends in
@@ -56,8 +57,7 @@ public class testAnImportDoesNotSwitchYourRoutesOff
 
         if (!file.exists()) throw new AssertionError("this fixture carries no legacy autonomy.json");
 
-        org.json.JSONObject legacy = new org.json.JSONObject(new String(
-            java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+        org.json.JSONObject legacy = new org.json.JSONObject(DiskState.text(file));
 
         model = support.TestStation.simulated();
 
@@ -80,9 +80,7 @@ public class testAnImportDoesNotSwitchYourRoutesOff
             throw new AssertionError("no route is enabled at all, so nothing here could be switched off");
         }
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         session.getStore().configurationFiles().createConfiguration("Imported", null);
         session.getStore().setActiveConfiguration("Imported");

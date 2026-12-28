@@ -453,15 +453,8 @@ public class testTheArrivalHonoursTheAnswer
 
             if (Boolean.TRUE.equals(underWay) && train == loc && reached != null && reached.contains(end))
             {
-                try
-                {
-                    Reflect.set(Layout.class, rail, "version", (Integer) Reflect.get(Layout.class, rail, "version") - 1000);
-                    retired.set(true);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                Reflect.set(Layout.class, rail, "version", (Integer) Reflect.get(Layout.class, rail, "version") - 1000);
+                retired.set(true);
             }
 
             return null;
@@ -589,14 +582,7 @@ public class testTheArrivalHonoursTheAnswer
             {
                 atTheEnd.countDown();
 
-                try
-                {
-                    letGo.await(10, TimeUnit.SECONDS);
-                }
-                catch (InterruptedException e)
-                {
-                    Thread.currentThread().interrupt();
-                }
+                Settle.await(letGo, 10, TimeUnit.SECONDS);
             });
 
             send(rail, Trips.answering(false, turning), "ICFS", "ICFT");

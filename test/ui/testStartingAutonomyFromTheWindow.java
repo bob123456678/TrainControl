@@ -344,7 +344,7 @@ public class testStartingAutonomyFromTheWindow
         awaitTheTriage();
         Components.settle();
 
-        List<String> log = logged(() -> control(KeyEvent.VK_H));
+        List<String> log = LogTap.during(() -> control(KeyEvent.VK_H));
         assertTrue(log.contains(why), "Control+H over a refused " + setting + " did not say so: " + log);
     }
 
@@ -719,14 +719,7 @@ public class testStartingAutonomyFromTheWindow
 
         SwingUtilities.invokeLater(() ->
         {
-            try
-            {
-                release.await(30, TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
+            Settle.await(release, 30, TimeUnit.SECONDS);
         });
 
         try
@@ -901,7 +894,7 @@ public class testStartingAutonomyFromTheWindow
                 assertTrue(Settle.until(() -> model.getPowerState(), 10000), "ON did not turn the power back on");
 
                 List<String> asked = new ArrayList<>();
-                List<String> log = logged(() ->
+                List<String> log = LogTap.during(() ->
                 {
                     asked.addAll(executeTimetable());
 
@@ -1025,7 +1018,7 @@ public class testStartingAutonomyFromTheWindow
 
             List<Integer> sent = sentSystemCommands();
             List<String> asked = new ArrayList<>();
-            List<String> log = logged(() ->
+            List<String> log = LogTap.during(() ->
             {
                 asked.addAll(forceEndAnswering(pressing("ui.ok"), 1));
 
@@ -1096,7 +1089,7 @@ public class testStartingAutonomyFromTheWindow
             assertTrue(item != null && item.isEnabled(), "Force End Autonomy is not live with the power off: "
                 + (item == null ? "absent" : item.getToolTipText()));
 
-            List<String> log = logged(() -> forceEndAnswering(pressing("ui.ok"), 1));
+            List<String> log = LogTap.during(() -> forceEndAnswering(pressing("ui.ok"), 1));
 
             assertTrue(log.contains(I18n.t("autolayout.log.runEndedNow")), "the log does not say the run was ended: "
                 + log);
@@ -1195,7 +1188,7 @@ public class testStartingAutonomyFromTheWindow
         try
         {
             List<String> asked = new ArrayList<>();
-            List<String> log = logged(() -> asked.addAll(forceEndAnswering(
+            List<String> log = LogTap.during(() -> asked.addAll(forceEndAnswering(
                 pressing("ui.cancel"), 1)));
 
             assertEquals(asked, Collections.singletonList(I18n.t("autosetup.ui.confirmForceEnd")),
@@ -1277,7 +1270,7 @@ public class testStartingAutonomyFromTheWindow
         {
             power(true);
 
-            List<String> log = logged(() ->
+            List<String> log = LogTap.during(() ->
             {
                 layout.runs().endTheRunNow();
             });
@@ -1329,7 +1322,7 @@ public class testStartingAutonomyFromTheWindow
         try
         {
             List<String> asked = new ArrayList<>();
-            List<String> log = logged(() -> asked.addAll(forceEndAnswering(message ->
+            List<String> log = LogTap.during(() -> asked.addAll(forceEndAnswering(message ->
             {
                 try
                 {
@@ -1374,7 +1367,7 @@ public class testStartingAutonomyFromTheWindow
         try
         {
             List<String> asked = new ArrayList<>();
-            List<String> log = logged(() ->
+            List<String> log = LogTap.during(() ->
             {
                 asked.addAll(powerOnAtThePlainQuestion(Answering.press(I18n.t("ui.ok")),
                     () -> !model.getPowerState() && !ui.isAutonomyBusy()));
@@ -2108,7 +2101,7 @@ public class testStartingAutonomyFromTheWindow
 
             try (Answering answering = Answering.start(message -> null))
             {
-                List<String> said = logged(() -> pressControlAnd(KeyEvent.VK_G));
+                List<String> said = LogTap.during(() -> pressControlAnd(KeyEvent.VK_G));
 
                 // Start's worker says its refusals a moment later
                 answering.awaitAsked(1, 3000);
@@ -2155,7 +2148,7 @@ public class testStartingAutonomyFromTheWindow
 
         List<String> asked = new ArrayList<>();
 
-        List<String> said = logged(() -> asked.addAll(control(KeyEvent.VK_H)));
+        List<String> said = LogTap.during(() -> asked.addAll(control(KeyEvent.VK_H)));
 
         assertEquals(asked, new ArrayList<String>(), "Control+H, not offered, asked something");
 
@@ -2234,7 +2227,7 @@ public class testStartingAutonomyFromTheWindow
 
         List<String> asked = new ArrayList<>();
 
-        List<String> said = logged(() -> asked.addAll(control(KeyEvent.VK_H)));
+        List<String> said = LogTap.during(() -> asked.addAll(control(KeyEvent.VK_H)));
 
         assertEquals(asked, new ArrayList<String>(), "Control+H during the run asked something");
 
@@ -2348,29 +2341,6 @@ public class testStartingAutonomyFromTheWindow
     private static String running()
     {
         return whyNotHome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING);
-    }
-
-    /** What the window logs while this runs. */
-    private static List<String> logged(Components.Action doThis) throws Exception
-    {
-        List<String> said = Collections.synchronizedList(new ArrayList<>());
-
-        Handler tap = LogTap.messagesInto(said);
-
-        Logger at = Logger.getLogger(MarklinControlStation.class.getName());
-
-        at.addHandler(tap);
-
-        try
-        {
-            doThis.run();
-        }
-        finally
-        {
-            at.removeHandler(tap);
-        }
-
-        return said;
     }
 
     /**
@@ -2848,7 +2818,7 @@ public class testStartingAutonomyFromTheWindow
 
         try
         {
-            List<String> log = logged(() -> forceEndAnswering(rule, 1));
+            List<String> log = LogTap.during(() -> forceEndAnswering(rule, 1));
 
             assertTrue(Settle.idle(layout, 10000), "Force End Autonomy did not end the run at once: trains under way "
                 + layout.getActiveLocomotives().keySet());

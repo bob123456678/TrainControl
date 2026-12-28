@@ -12,8 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import javax.swing.JDialog;
 import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
@@ -35,6 +33,7 @@ import support.Components;
 import support.DiskState;
 import support.LayoutSandbox;
 import support.LogTap;
+import support.Prefs;
 import support.Reflect;
 import support.TestStation;
 import support.Trees;
@@ -81,8 +80,8 @@ public class testANewLayoutNeverReplacesOne
         }
         finally
         {
-            putBack(Preference.RECENT_LAYOUTS, recentWas);
-            putBack(Preference.LAST_LOCAL_LAYOUT, lastLocalWas);
+            Prefs.putBack(Preference.RECENT_LAYOUTS.key, recentWas);
+            Prefs.putBack(Preference.LAST_LOCAL_LAYOUT.key, lastLocalWas);
             if (sandbox != null) sandbox.close();
         }
     }
@@ -130,10 +129,7 @@ public class testANewLayoutNeverReplacesOne
     {
         File taken = aLayout("taken with nobody there");
         List<String> logged = Collections.synchronizedList(new ArrayList<>());
-        Handler tap = LogTap.messagesInto(logged);
-        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
-
-        try
+        try (LogTap tap = LogTap.on(logged))
         {
             nothingChanges(taken, () ->
             {
@@ -141,10 +137,6 @@ public class testANewLayoutNeverReplacesOne
                 return null;
             });
             assertTrue(logged.contains(refusal(taken)), "not logged: " + logged);
-        }
-        finally
-        {
-            Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
         }
     }
 
@@ -447,11 +439,5 @@ public class testANewLayoutNeverReplacesOne
         Trees.copyForTheRun(new File("test/test_layout"), copy);
 
         return copy;
-    }
-
-    private static void putBack(Preference preference, String value)
-    {
-        if (value == null) Preference.node().remove(preference.key);
-        else Preference.node().put(preference.key, value);
     }
 }

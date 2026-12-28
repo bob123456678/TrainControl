@@ -7,6 +7,7 @@ import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -24,6 +25,7 @@ import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
+import support.Components;
 import support.Trees;
 
 /**
@@ -103,7 +105,7 @@ public class testAutonomyStoreSettingsMatrix
             (store, at) -> store.getTileDirection(at, ROUTE)),
 
         new Setting("which sides trains may arrive from", "barredArrivals",
-            (store, at) -> store.setBarredArrivals(at, sides(TilePorts.Side.N)),
+            (store, at) -> store.setBarredArrivals(at, Components.setOf(TilePorts.Side.N)),
             (store, at) -> store.getBarredArrivals(at)),
 
         // Key and value are both squares and the pairing is mutual: the far end must be rewritten whenever the near
@@ -187,7 +189,7 @@ public class testAutonomyStoreSettingsMatrix
 
             assertNotEquals(expected, absent(setting), "the fixture writes nothing: " + setting);
 
-            store.moveTiles(one(was, now));
+            store.moveTiles(Collections.singletonMap(was, now));
 
             assertEquals(setting.read.apply(store, now), expected,
                 setting + " did not travel with the tile - it is still on the square the track left");
@@ -214,7 +216,7 @@ public class testAutonomyStoreSettingsMatrix
 
             // A tile carrying nothing arrives on top of it: the mover only cleared a square it had something to write
             // on
-            store.moveTiles(one(at(1, 1), doomed));
+            store.moveTiles(Collections.singletonMap(at(1, 1), doomed));
 
             assertEquals(setting.read.apply(store, doomed), absent(setting),
                 setting + " survived its square being built over, and now describes track that has "
@@ -296,7 +298,7 @@ public class testAutonomyStoreSettingsMatrix
 
             Map<String, Object> before = store.snapshotPage(PAGE);
 
-            store.moveTiles(one(was, at(6, 7)));
+            store.moveTiles(Collections.singletonMap(was, at(6, 7)));
 
             assertEquals(setting.read.apply(store, was), absent(setting),
                 "the move did not happen, so the undo proves nothing: " + setting);
@@ -591,20 +593,6 @@ public class testAutonomyStoreSettingsMatrix
         if (!configuration.has("points")) configuration.put("points", new JSONObject());
 
         return configuration.getJSONObject("points");
-    }
-
-    private static Map<TileKey, TileKey> one(TileKey from, TileKey to)
-    {
-        Map<TileKey, TileKey> move = new LinkedHashMap<>();
-
-        move.put(from, to);
-
-        return move;
-    }
-
-    private static Set<TilePorts.Side> sides(TilePorts.Side... sides)
-    {
-        return new LinkedHashSet<>(Arrays.asList(sides));
     }
 
     /**

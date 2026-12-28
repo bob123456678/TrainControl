@@ -106,9 +106,7 @@ public class testASetupMovesToAOnePageLayout
             sandbox = LayoutSandbox.open(Scenario.folderFor("live-snapshot"));
             his = TestStation.simulated();
 
-            AutonomySession session = new AutonomySession(sandbox.getFolder());
-
-            session.open(LayoutSandbox.wiredPages(his));
+            AutonomySession session = LayoutSandbox.sessionOn(sandbox.getFolder(), LayoutSandbox.wiredPages(his));
 
             org.json.JSONObject bundle = session.getStore().bundles().exportBundle(session.getStore().getActiveConfiguration());
 

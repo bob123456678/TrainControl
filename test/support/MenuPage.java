@@ -43,9 +43,7 @@ public final class MenuPage implements AutoCloseable
 
         try
         {
-            session = new AutonomySession(folder);
-
-            session.open(java.util.Arrays.asList(pages));
+            session = LayoutSandbox.sessionOn(folder, java.util.Arrays.asList(pages));
         }
         catch (IOException | RuntimeException e)
         {

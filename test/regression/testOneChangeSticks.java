@@ -56,9 +56,7 @@ public class testOneChangeSticks
 
         model = support.TestStation.simulated();
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
     }
 
     @AfterClass(alwaysRun = true)
@@ -193,11 +191,8 @@ public class testOneChangeSticks
      */
     private AutonomySession reopened() throws Exception
     {
-        AutonomySession fresh = new AutonomySession(sandbox.getFolder());
-
-        fresh.open(support.LayoutSandbox.wiredPages(model));
-
-        return fresh;
+        return support.LayoutSandbox.sessionOn(sandbox.getFolder(),
+            support.LayoutSandbox.wiredPages(model));
     }
 
     /** A station this railway actually has: its square, or null. */

@@ -45,6 +45,7 @@ import support.AutonomyPanel;
 import support.DestinationRows;
 import support.MainWindow;
 import support.Railway;
+import support.Settle;
 
 /**
  * OB-192: the window froze while autonomy ran.  One test per half: the railway must not take the window's monitor
@@ -811,14 +812,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
             {
                 taken.countDown();
 
-                try
-                {
-                    release.await(HOLD_MS, TimeUnit.MILLISECONDS);
-                }
-                catch (InterruptedException interrupted)
-                {
-                    Thread.currentThread().interrupt();
-                }
+                Settle.await(release, HOLD_MS, TimeUnit.MILLISECONDS);
             }
         }, "OB-192 a driving thread");
 

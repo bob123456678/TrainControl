@@ -2,6 +2,8 @@ package support;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.traincontrol.base.Accessory;
+import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.udp.CS2Message;
 
 /** What accessory commands say, read off the messages handed to the control station (`setSentMessageObserver`). */
@@ -40,5 +42,11 @@ public final class AccessoryCommands
         }
 
         return positions;
+    }
+
+    /** The route command that turns the MM2 accessory at this address (red). */
+    public static RouteCommand turn(int address)
+    {
+        return RouteCommand.RouteCommandAccessory(address, Accessory.accessoryDecoderType.MM2, true);
     }
 }

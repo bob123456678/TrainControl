@@ -23,8 +23,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import javax.swing.JDialog;
@@ -495,19 +493,11 @@ public class testRestoreFromBackup
     {
         File good = backUp();
         final List<String> logged = Collections.synchronizedList(new ArrayList<>());
-        Handler listening = LogTap.everyMessageInto(logged);
-        Logger station = Logger.getLogger(MarklinControlStation.class.getName());
 
-        station.addHandler(listening);
-
-        try
+        try (LogTap listening = LogTap.on(logged))
         {
             restore(aBrokenDatabase(), RESTORE, 1, 2000);
             restore(good, I18n.t("ui.cancel"), 1, 2000);
-        }
-        finally
-        {
-            station.removeHandler(listening);
         }
 
         for (String key : new String[] {"log.databaseLoadedFromFile", "log.databaseInitDefault", "log.databaseBadDataFile"})

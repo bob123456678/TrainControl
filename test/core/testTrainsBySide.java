@@ -795,14 +795,7 @@ public class testTrainsBySide
 
         List<String> said = Collections.synchronizedList(new ArrayList<String>());
 
-        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
-
-        java.util.logging.Logger log =
-            java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName());
-
-        log.addHandler(tap);
-
-        try
+        try (support.LogTap tap = support.LogTap.on(said))
         {
             pathsFrom(railway, q, plainCopy);
             before = q.goingForward();
@@ -838,10 +831,6 @@ public class testTrainsBySide
                 q.getName())), "the send of a train moved meanwhile was not refused as not where it stands: " + said);
             assertEquals(railway.getLocomotiveLocation(q), railway.getPoint("WestEnd"), "the send moved Q");
             assertEquals(q.goingForward(), before, "the send turned Q");
-        }
-        finally
-        {
-            log.removeHandler(tap);
         }
     }
 

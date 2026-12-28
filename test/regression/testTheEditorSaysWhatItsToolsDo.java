@@ -1,7 +1,5 @@
 package regression;
 
-import java.awt.Component;
-import java.awt.Container;
 import java.awt.Dialog;
 import java.awt.Window;
 import java.io.File;
@@ -20,10 +18,8 @@ import java.util.Set;
 import java.util.stream.Stream;
 import java.util.TreeSet;
 import javax.swing.AbstractButton;
-import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JList;
-import javax.swing.JMenu;
 import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
@@ -65,6 +61,7 @@ import support.Components;
 import support.Diagrams;
 import support.LanguageFit;
 import support.LayoutSandbox;
+import support.Menus;
 import support.Questions;
 import support.Reflect;
 import support.Scenario;
@@ -932,9 +929,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
             List<LayoutDiagram> pages = LayoutSandbox.pagesIn(model, sandbox.getFolder());
 
-            AutonomySession railway = new AutonomySession(sandbox.getFolder());
-
-            railway.open(pages);
+            AutonomySession railway = LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
             claim.ask(railway, pages);
         }
@@ -1131,13 +1126,13 @@ public class testTheEditorSaysWhatItsToolsDo
 
                             for (AutonomyEditorPanel panel : new AutonomyEditorPanel[] {own, diagrams})
                             {
-                                tipsIn(panel.buildTileMenu(tile, null), tips);
+                                Menus.tipsIn(panel.buildTileMenu(tile, null), tips);
                                 JPopupMenu facing = new JPopupMenu();
 
                                 panel.addFacingItems(facing, tile);
 
-                                tipsIn(facing, tips);
-                                tipsIn(panel.buildArrivedFromMenu(tile), tips);
+                                Menus.tipsIn(facing, tips);
+                                Menus.tipsIn(panel.buildArrivedFromMenu(tile), tips);
                             }
                         }
 
@@ -1163,29 +1158,6 @@ public class testTheEditorSaysWhatItsToolsDo
                 I18n.setLocale(was);
             }
         });
-    }
-
-    /** Every tooltip on a menu, its items and its submenus. */
-    private static void tipsIn(Container menu, Set<String> into)
-    {
-        if (menu == null) return;
-
-        if (menu instanceof JComponent && ((JComponent) menu).getToolTipText() != null)
-        {
-            into.add(((JComponent) menu).getToolTipText());
-        }
-
-        Component[] items = menu instanceof JMenu
-            ? ((JMenu) menu).getMenuComponents() : menu.getComponents();
-
-        for (Component item : items)
-        {
-            if (item instanceof JMenu) tipsIn((JMenu) item, into);
-            else if (item instanceof JComponent && ((JComponent) item).getToolTipText() != null)
-            {
-                into.add(((JComponent) item).getToolTipText());
-            }
-        }
     }
 
     /**
@@ -1345,9 +1317,7 @@ public class testTheEditorSaysWhatItsToolsDo
         Diagrams.straight(out, 1, 1);
         out.setPageId("2");
 
-        AutonomySession setup = new AutonomySession(folder);
-
-        setup.open(Arrays.asList(row, out));
+        AutonomySession setup = LayoutSandbox.sessionOn(folder, Arrays.asList(row, out));
         setup.initialize("Doors");
         setup.stations().setStation(new TileKey("kinds", 1 + componentType.FEEDBACK.ordinal(), 1), true);
         setup.setPageExcluded("left out", true);

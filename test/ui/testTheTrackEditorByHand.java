@@ -40,6 +40,7 @@ import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.DiskState;
 import support.Display;
 import support.EditorWindow;
 import support.Mouse;
@@ -1662,8 +1663,7 @@ public class testTheTrackEditorByHand
         {
             if (file.getName().equals("setup.json") || file.getName().startsWith("configuration"))
             {
-                out.put(file.getName(), new String(java.nio.file.Files.readAllBytes(file.toPath()),
-                    java.nio.charset.StandardCharsets.UTF_8));
+                out.put(file.getName(), DiskState.text(file));
             }
         }
 
@@ -1785,7 +1785,7 @@ public class testTheTrackEditorByHand
 
             for (java.io.File file : new java.io.File(sandbox.getFolder(), "config/autonomy").listFiles())
             {
-                text.append(new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+                text.append(DiskState.text(file));
             }
 
             assertFalse(java.util.regex.Pattern.compile("[: ]-\\d+,-?\\d|\\d,-\\d").matcher(text).find(), "off the page: " + text);

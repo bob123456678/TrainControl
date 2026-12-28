@@ -21,6 +21,7 @@ import support.Diagrams;
 import support.EditorWindow;
 import support.FrozenEditor;
 import support.FrozenWindowTest;
+import support.LayoutSandbox;
 import support.Reflect;
 import support.SourceOf;
 
@@ -59,9 +60,8 @@ public class testTheAutonomyEditorKnowsWhichSquare extends FrozenWindowTest
         diagram.setEdit(true);
         diagram.checkBounds();
 
-        final AutonomySession itsSetup = new AutonomySession(Files.createTempDirectory("tc-which-square").toFile());
-
-        itsSetup.open(Arrays.asList(diagram));
+        final AutonomySession itsSetup = LayoutSandbox.sessionOn(Files.createTempDirectory("tc-which-square").toFile(),
+            Arrays.asList(diagram));
 
         Reflect.setRun(ui, "autonomySession", itsSetup);
 

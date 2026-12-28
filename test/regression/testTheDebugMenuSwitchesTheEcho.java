@@ -14,6 +14,7 @@ import org.traincontrol.util.I18n;
 import support.Display;
 import support.MainWindow;
 import support.Reflect;
+import support.Settle;
 import support.SourceOf;
 
 /**
@@ -238,14 +239,7 @@ public class testTheDebugMenuSwitchesTheEcho
 
             reached.countDown();
 
-            try
-            {
-                release.await(30, java.util.concurrent.TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
+            Settle.await(release, 30, java.util.concurrent.TimeUnit.SECONDS);
         });
 
         try (support.Answering answering = support.Answering.start(message -> message.equals(

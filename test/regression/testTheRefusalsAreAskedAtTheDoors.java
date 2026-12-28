@@ -413,8 +413,8 @@ public class testTheRefusalsAreAskedAtTheDoors
         // The rest that are no door: each interface's bodiless line (`ManualSync.Main` and the FR-259 ones), and the
         // window's two one-line delegators to `RunGates` (a declaration and a call each); `apply`, which calls one, is a door.
         int seam = 4 + interfaceLines(source, EDITOR) + interfaceLines(source, AUTONOMY) + interfaceLines(source, GATE);
-        int asked = occurrences(source, EDITOR) - 1 + occurrences(source, AUTONOMY) - 1 - seam
-            + occurrences(source, GATE) - 1;
+        int asked = SourceOf.count(source, EDITOR) - 1 + SourceOf.count(source, AUTONOMY) - 1 - seam
+            + SourceOf.count(source, GATE) - 1;
 
         // Counted inside the declared doors, not from the list's own arithmetic: two errors can cancel in a total,
         // while reading the bodies names a door that does not ask and counts one that asks twice as two.
@@ -424,7 +424,7 @@ public class testTheRefusalsAreAskedAtTheDoors
         {
             String body = code(door);
 
-            inDeclaredDoors += occurrences(body, EDITOR) + occurrences(body, AUTONOMY) + occurrences(body, GATE);
+            inDeclaredDoors += SourceOf.count(body, EDITOR) + SourceOf.count(body, AUTONOMY) + SourceOf.count(body, GATE);
         }
 
         assertEquals(inDeclaredDoors, asked,
@@ -451,7 +451,7 @@ public class testTheRefusalsAreAskedAtTheDoors
 
         String source = SourceOf.allCode();
 
-        int calls = occurrences(source, "moveLocomotive(");
+        int calls = SourceOf.count(source, "moveLocomotive(");
 
         int guarded = countGuarded(source);
 
@@ -521,7 +521,7 @@ public class testTheRefusalsAreAskedAtTheDoors
 
         for (Object[] place : places)
         {
-            int asks = occurrences(code((String) place[0]), "departableFacingsFor(");
+            int asks = SourceOf.count(code((String) place[0]), "departableFacingsFor(");
 
             assertTrue(asks >= (Integer) place[1], place[0] + " asks which headings a train can leave by " + asks
                 + " times, not " + place[1] + " (OB-284)");
@@ -622,15 +622,6 @@ public class testTheRefusalsAreAskedAtTheDoors
         int count = 0;
 
         while (line.find()) count++;
-
-        return count;
-    }
-
-    private static int occurrences(String source, String needle)
-    {
-        int count = 0;
-
-        for (int at = source.indexOf(needle); at >= 0; at = source.indexOf(needle, at + 1)) count++;
 
         return count;
     }

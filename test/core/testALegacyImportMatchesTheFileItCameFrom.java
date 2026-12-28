@@ -18,6 +18,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.DiskState;
 
 /**
  * A 2.7.4c import brings the settings across, and nothing else (MT-296).  The fixtures are Adam's own:
@@ -92,14 +93,11 @@ public class testALegacyImportMatchesTheFileItCameFrom
             return;
         }
 
-        legacy = new org.json.JSONObject(new String(
-            java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+        legacy = new org.json.JSONObject(DiskState.text(file));
 
         model = support.TestStation.simulated();
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         // A FRESH CONFIGURATION, as the entry's steps say: the import gap-fills, so importing over the setup this
         // snapshot already carries would skip every square that is already named and test nothing.

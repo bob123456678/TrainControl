@@ -10,7 +10,6 @@ import java.io.Closeable;
 import java.io.File;
 import java.io.RandomAccessFile;
 import java.lang.reflect.Method;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -92,6 +91,7 @@ import support.Reflect;
 import support.SavedData;
 import support.Scenario;
 import support.SettingsWindow;
+import support.Settle;
 import support.StandingTrain;
 
 /**
@@ -827,11 +827,11 @@ public class testLeavingWithUnsavedWork extends EditedPages
             if (!reads.add(Thread.currentThread())) return;
 
             // The first read's end is posted behind this, so it runs only once the second read is held
-            if (reads.size() == 1) SwingUtilities.invokeLater(() -> await(held));
+            if (reads.size() == 1) SwingUtilities.invokeLater(() -> Settle.await(held, 15, TimeUnit.SECONDS));
             else
             {
                 held.countDown();
-                await(letGo);
+                Settle.await(letGo, 15, TimeUnit.SECONDS);
             }
         };
 
@@ -890,19 +890,6 @@ public class testLeavingWithUnsavedWork extends EditedPages
             letGo.countDown();
 
             log.removeHandler(tap);
-        }
-    }
-
-    /** Waits at most 15 seconds for `latch`, so a claim that goes wrong ends by itself. */
-    private static void await(CountDownLatch latch)
-    {
-        try
-        {
-            latch.await(15, TimeUnit.SECONDS);
-        }
-        catch (InterruptedException stopped)
-        {
-            Thread.currentThread().interrupt();
         }
     }
 
@@ -1122,11 +1109,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
     /** The setup read from its files with the pages, as a start reads it. */
     private AutonomySession theRailwayOnDisk() throws Exception
     {
-        AutonomySession disk = new AutonomySession(sandbox.getFolder());
-
-        disk.open(LayoutSandbox.wiredPages(model));
-
-        return disk;
+        return LayoutSandbox.sessionOn(sandbox.getFolder(), LayoutSandbox.wiredPages(model));
     }
 
     /** The active configuration as its file has it. */
@@ -1667,7 +1650,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
 
         final Map<File, String> before = new LinkedHashMap<>();
 
-        for (File file : files) before.put(file, new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+        for (File file : files) before.put(file, DiskState.text(file));
 
         Files.write(files.get(0).toPath(), new byte[] {'{', '}'});
         assertTrue(files.get(1).delete());
@@ -1676,7 +1659,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
 
         for (File file : files)
         {
-            assertEquals(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8), before.get(file),
+            assertEquals(DiskState.text(file), before.get(file),
                 file.getName() + ", which another program changed or removed, was not written");
         }
     }
@@ -1887,7 +1870,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
 
     private static String textOf(File file) throws Exception
     {
-        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)
+        return DiskState.text(file)
             .replace("\r", "");
     }
 
@@ -2625,9 +2608,8 @@ public class testLeavingWithUnsavedWork extends EditedPages
         // The program ends with the cut held: the next start's save tells it
         if (pieces.isEmpty() && box == WITH_A_LINK)
         {
-            final AutonomySession next = new AutonomySession(sandbox.getFolder());
-
-            next.open(model.getLayoutList().stream().map(model::getLayout).collect(Collectors.toList()));
+            final AutonomySession next = LayoutSandbox.sessionOn(sandbox.getFolder(),
+                model.getLayoutList().stream().map(model::getLayout).collect(Collectors.toList()));
             assertTrue(next.save().getDroppedTileProperties().contains(MAIN + ":13,9"), "not told at the next start");
             return;
         }

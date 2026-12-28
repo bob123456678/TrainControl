@@ -192,8 +192,7 @@ public abstract class ChangeRouteIdWindow extends WindowPerClaimTest
     {
         File in = new File(sandbox.getFolder(), "config/autonomy/" + file);
 
-        return new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(in.toPath()),
-            java.nio.charset.StandardCharsets.UTF_8));
+        return new org.json.JSONObject(DiskState.text(in));
     }
 
     protected static List<Integer> idsIn(org.json.JSONObject configuration)

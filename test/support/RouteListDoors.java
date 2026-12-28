@@ -171,14 +171,7 @@ public final class RouteListDoors
     @SuppressWarnings("unchecked")
     private static <T> T held(TrainControlUI ui, String name)
     {
-        try
-        {
-            return (T) Reflect.get(RouteListPanel.class, ui.routeListPanel(), name);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError(e);
-        }
+        return (T) Reflect.get(RouteListPanel.class, ui.routeListPanel(), name);
     }
 
     /** What the panel does when a route it marked has ended. */

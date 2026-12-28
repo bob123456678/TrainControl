@@ -38,6 +38,7 @@ import support.Display;
 import support.LayoutSandbox;
 import support.MainWindow;
 import support.Pixels;
+import support.Prefs;
 import support.ProgramConstants;
 import support.Questions;
 import support.Reflect;
@@ -389,8 +390,7 @@ public class testDiagramExport
 
         return () ->
         {
-            if (was == null) TrainControlUI.getPrefs().remove(key);
-            else TrainControlUI.getPrefs().put(key, was);
+            Prefs.putBack(key, was);
         };
     }
 

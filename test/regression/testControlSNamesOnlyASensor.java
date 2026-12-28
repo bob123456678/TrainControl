@@ -1,6 +1,5 @@
 package regression;
 
-import java.io.File;
 import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
@@ -11,7 +10,6 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
 
 /**
  * Control+S names a sensor, and does nothing on plain track (MT-313): the panel owns the predicate and both doors ask
@@ -40,16 +38,9 @@ public class testControlSNamesOnlyASensor
         model = support.TestStation.simulated();
         model.stop();
 
-        String path = "file:///"
-            + sandbox.getFolder().getAbsolutePath().replace(File.separatorChar, '/') + "/";
+        pages = support.LayoutSandbox.pagesIn(model, sandbox.getFolder());
 
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        pages = support.LayoutSandbox.wired(model, parser);
-
-        session = new AutonomySession(sandbox.getFolder());
-        session.open(pages);
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
     }
 

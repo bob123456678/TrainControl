@@ -11,8 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import org.json.JSONObject;
 import org.testng.Assert;
@@ -1412,18 +1410,10 @@ public class testHomeStaging
     private static List<String> heardWhileLoading(String configuration)
     {
         List<String> heard = new CopyOnWriteArrayList<>();
-        Handler ear = LogTap.everyMessageInto(heard);
-        Logger modelLog = Logger.getLogger(MarklinControlStation.class.getName());
 
-        modelLog.addHandler(ear);
-
-        try
+        try (LogTap ear = LogTap.on(heard))
         {
             model.parseAuto(configuration);
-        }
-        finally
-        {
-            modelLog.removeHandler(ear);
         }
 
         return heard;

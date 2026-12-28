@@ -575,14 +575,7 @@ public final class RouteEditing
 
     private static Object field(RouteEditorWindow frame, String name)
     {
-        try
-        {
-            return Reflect.get(RouteEditorWindow.class, frame, name);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("precondition: the route editor has no " + name, e);
-        }
+        return Reflect.get(RouteEditorWindow.class, frame, name);
     }
 
     /** Puts the window on this screen with its taskbar there, as its constructor does with the real one. */

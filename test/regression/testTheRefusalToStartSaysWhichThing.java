@@ -87,7 +87,7 @@ public class testTheRefusalToStartSaysWhichThing
             "the wait-for-trains sentence is chosen in " + waits + " places, so a door can send"
             + " the operator to the trains again without the rule saying so");
 
-        assertEquals(count(menu, "errorUnableToStartAutonomyWaitForTrains"), 0,
+        assertEquals(SourceOf.count(menu, "errorUnableToStartAutonomyWaitForTrains"), 0,
             "the diagram menu still words the refusal itself, and that is the door that read 'one thing'"
             + " for any number of blocking problems");
 
@@ -96,7 +96,7 @@ public class testTheRefusalToStartSaysWhichThing
             && ui.contains("whyAutonomyWillNotStart(errors, blocking, broken)")),
             "the greyed Start item's tooltip does not come from the rule");
 
-        int singular = SourceOf.occurrences("errorCannotBuildDetailOne") - count(page, "errorCannotBuildDetailOne");
+        int singular = SourceOf.occurrences("errorCannotBuildDetailOne") - SourceOf.count(page, "errorCannotBuildDetailOne");
 
         assertEquals(singular, 1,
             "the singular sentence is chosen in " + singular + " places outside the autonomy page"
@@ -110,15 +110,5 @@ public class testTheRefusalToStartSaysWhichThing
             Reflect.method(TrainControlUI.class, "whyAutonomyWillNotStart", int.class, int.class, boolean.class);
 
         return (String) rule.invoke(null, errors, blocking, broken);
-    }
-
-    /** How many times a name appears in a file. */
-    private static int count(String source, String what)
-    {
-        int seen = 0;
-
-        for (int at = source.indexOf(what); at >= 0; at = source.indexOf(what, at + 1)) seen++;
-
-        return seen;
     }
 }

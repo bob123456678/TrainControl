@@ -25,6 +25,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.util.JarUpdater;
 import org.traincontrol.util.SelfUpdate;
+import support.DiskState;
 import support.Settle;
 
 /**
@@ -1318,7 +1319,7 @@ public class testTheUpdaterSwapsTheJar
     {
         try
         {
-            return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            return DiskState.text(file);
         }
         catch (java.io.IOException e)
         {

@@ -1,8 +1,6 @@
 package core;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.AbstractSet;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -41,6 +39,8 @@ import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.DiskState;
+import support.LayoutSandbox;
 import support.LogTap;
 import support.Reflect;
 import support.Scenario;
@@ -672,14 +672,7 @@ public class testATrainMustStopAndCannotPassThrough
             {
                 dispatch();
 
-                try
-                {
-                    assertTrue(this.legMarked.await(10, TimeUnit.SECONDS), "the leg never marked");
-                }
-                catch (InterruptedException e)
-                {
-                    throw new AssertionError(e);
-                }
+                assertTrue(Settle.await(this.legMarked, 10, TimeUnit.SECONDS), "the leg never marked");
             }
 
             return added;
@@ -879,9 +872,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         session.save();
 
-        AutonomySession reopened = new AutonomySession(scenario.getFolder());
-
-        reopened.open(scenario.getPages());
+        AutonomySession reopened = LayoutSandbox.sessionOn(scenario.getFolder(), scenario.getPages());
 
         assertTrue(reopened.stations().isStopOnly(approach), "the setting did not survive a save and a reopen");
 
@@ -1098,8 +1089,7 @@ public class testATrainMustStopAndCannotPassThrough
 
     private static JSONObject configurationIn(File railway) throws Exception
     {
-        return new JSONObject(new String(Files.readAllBytes(
-            new File(railway, "config/autonomy/configuration-Main.json").toPath()), StandardCharsets.UTF_8));
+        return new JSONObject(DiskState.text(new File(railway, "config/autonomy/configuration-Main.json")));
     }
 
     private static Map<TileKey, Set<TileKey>> reach()

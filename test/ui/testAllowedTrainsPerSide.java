@@ -38,6 +38,7 @@ import support.AutonomyPanel;
 import support.Components;
 import support.FrozenEditor;
 import support.FrozenWindowTest;
+import support.HeldState;
 import support.Questions;
 import support.StandingTrain;
 import support.StationDoors;
@@ -111,7 +112,7 @@ public class testAllowedTrainsPerSide extends FrozenWindowTest
     {
         Components.run(() -> session.stations().setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(Q)));
 
-        String before = setup();
+        String before = HeldState.setup(session);
         StationSettingsWindow window = opened();
 
         assertTrue(StationDoors.shows(window, "station.whichWhite") && StationDoors.on(window, "station.whichWhite"),
@@ -122,7 +123,7 @@ public class testAllowedTrainsPerSide extends FrozenWindowTest
 
         StationDoors.press(window, "station.whichPerSide");
 
-        assertEquals(setup(), before, "ticking Different per side wrote");
+        assertEquals(HeldState.setup(session), before, "ticking Different per side wrote");
         assertFalse(StationDoors.shows(window, "station.whichWhite") || StationDoors.shows(window, "station.whichChoose"),
             "the row's radios or pencil still show, set per side");
         assertTrue(StationDoors.shows(window, "station.whichSides"), "the row does not say it is set per side");
@@ -213,7 +214,7 @@ public class testAllowedTrainsPerSide extends FrozenWindowTest
 
         window = opened();
 
-        String differ = setup();
+        String differ = HeldState.setup(session);
         String named = Components.onTheEventThread(() -> AutonomyPanel.call(panel, "describeTile", approach));
         String asks = I18n.f("autosetup.ui.stationWhichOneList", named, I18n.t("autosetup.ui.stationWhichAll"));
         Answering.Question asked = StationDoors.pressAndAnswerOne(window, "station.whichPerSide", I18n.t("ui.no"));
@@ -221,7 +222,7 @@ public class testAllowedTrainsPerSide extends FrozenWindowTest
         assertEquals(asked.message, asks, "unticking asks otherwise");
         assertEquals(asked.startsOn, I18n.t("ui.no"), "unticking does not start on No");
         assertTrue(asked.owner == window, "the question does not hang off the window");
-        assertEquals(setup(), differ, "No changed the lists");
+        assertEquals(HeldState.setup(session), differ, "No changed the lists");
         assertTrue(StationDoors.on(window, "station.whichPerSide"), "No unticked the box");
         assertTrue(StationDoors.shows(window, "station.which.E.through"), "No hid the rows per side");
 
@@ -334,14 +335,14 @@ public class testAllowedTrainsPerSide extends FrozenWindowTest
         assertTrue(Components.onTheEventThread(() -> !session.edits().snapshotSetup().toString().contains("\"" + approach.getPage()
             + ":" + approach.getX() + "," + approach.getY() + "\"")), "precondition: Approach has an entry in the setup");
 
-        String never = setup();
+        String never = HeldState.setup(session);
         boolean dirty = Components.onTheEventThread(session::isDirty);
         StationSettingsWindow window = opened();
 
         StationDoors.press(window, "station.whichPerSide");
         StationDoors.pressAndAnswerOne(window, "station.whichSidesReset", I18n.t("ui.yes"));
 
-        assertEquals(setup(), never, "the line's X on a square never set wrote to the setup");
+        assertEquals(HeldState.setup(session), never, "the line's X on a square never set wrote to the setup");
         assertEquals((boolean) Components.onTheEventThread(session::isDirty), dirty,
             "the line's X changed whether the setup is dirty");
         assertFalse(StationDoors.on(window, "station.whichPerSide"), "the line's X left the box ticked");
@@ -620,7 +621,7 @@ public class testAllowedTrainsPerSide extends FrozenWindowTest
     {
         Components.run(() -> session.stations().setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(Q)));
 
-        String before = setup();
+        String before = HeldState.setup(session);
         StationSettingsWindow window = opened();
 
         StationDoors.press(window, "station.whichPerSide");
@@ -632,7 +633,7 @@ public class testAllowedTrainsPerSide extends FrozenWindowTest
         StationDoors.pick(window, "station.which.E.through", I18n.t("autosetup.ui.stationWhichAll"));
 
         assertFalse(hasListsPerSide(), "cells that agree kept the grid");
-        assertEquals(setup(), before, "cells set back to agree saved differently");
+        assertEquals(HeldState.setup(session), before, "cells set back to agree saved differently");
         assertTrue(StationDoors.on(window, "station.whichPerSide") && StationDoors.shows(window, "station.which.E.through"),
             "the rows per side went under a press");
 
@@ -910,10 +911,4 @@ public class testAllowedTrainsPerSide extends FrozenWindowTest
             return setup.toString();
         });
     }
-
-    private static String setup()
-    {
-        return Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
-    }
-
 }

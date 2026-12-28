@@ -270,12 +270,9 @@ public class testTheKeyboardAsksDuringAnAutonomyRun
         Layout layout = model.getAutoLayout();
         List<String> logged = Collections.synchronizedList(new ArrayList<>());
         java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
         java.lang.reflect.Field holding = Reflect.field(Point.class, "currentLoc");
 
-        log.addHandler(tap);
-
-        try
+        try (support.LogTap tap = support.LogTap.on(logged))
         {
             for (boolean comes : new boolean[] {true, false})
             {
@@ -329,7 +326,6 @@ public class testTheKeyboardAsksDuringAnAutonomyRun
         }
         finally
         {
-            log.removeHandler(tap);
             model.setSentMessageObserver(sent::add);
         }
     }

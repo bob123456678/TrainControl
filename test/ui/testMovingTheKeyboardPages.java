@@ -42,6 +42,7 @@ import support.Keys;
 import support.MainWindow;
 import support.Mouse;
 import support.OwnClipboard;
+import support.Prefs;
 import support.Reflect;
 import support.Restart;
 import support.WireRecorder;
@@ -97,8 +98,7 @@ public class testMovingTheKeyboardPages
         {
             STORED.forEach((each, was) ->
             {
-                if (was == null) TrainControlUI.getPrefs().remove(each.key);
-                else TrainControlUI.getPrefs().put(each.key, was);
+                Prefs.putBack(each.key, was);
             });
             OwnClipboard.giveBack();
         }

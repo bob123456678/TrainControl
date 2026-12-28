@@ -19,7 +19,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Logger;
 import javax.imageio.spi.IIORegistry;
 import javax.imageio.spi.ImageReaderSpi;
 import javax.swing.AbstractButton;
@@ -1485,12 +1484,8 @@ public class testTheLocomotiveSettingsFunctions
         loc.setLocalFunctionImageURL(F, missing);
 
         final List<String> logged = Collections.synchronizedList(new ArrayList<>());
-        final java.util.logging.Handler tap = LogTap.messagesInto(logged);
-        final Logger log = Logger.getLogger(MarklinControlStation.class.getName());
 
-        log.addHandler(tap);
-
-        try
+        try (LogTap tap = LogTap.on(logged))
         {
             open();
 
@@ -1519,10 +1514,6 @@ public class testTheLocomotiveSettingsFunctions
             }, WAIT), "the missing image was never tried");
 
             for (int i = 0; i < 4; i++) paint.run();
-        }
-        finally
-        {
-            log.removeHandler(tap);
         }
 
         long count = 0;

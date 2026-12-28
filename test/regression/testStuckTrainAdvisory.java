@@ -1,8 +1,6 @@
 package regression;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -22,6 +20,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.MarklinLocomotive;
 import support.Components;
+import support.DiskState;
 import support.LogTap;
 import support.Settle;
 import support.SourceOf;
@@ -382,7 +381,7 @@ public class testStuckTrainAdvisory
             // Locomotive declares both doors and delegates from one to the other, so its calls are the implementation.
             if (file.getName().equals("Locomotive.java")) continue;
 
-            String source = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            String source = DiskState.text(file);
 
             for (int at = source.indexOf("waitForOccupiedFeedback("); at >= 0;
                 at = source.indexOf("waitForOccupiedFeedback(", at + 1))

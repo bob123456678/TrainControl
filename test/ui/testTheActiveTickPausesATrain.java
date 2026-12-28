@@ -1093,9 +1093,7 @@ public class testTheActiveTickPausesATrain
     /** The setup as a new session reads it off the disk, for what Cancel or Save left saved. */
     private static Set<String> pausedInTheSavedSetup() throws Exception
     {
-        AutonomySession reread = new AutonomySession(opened.sandbox.getFolder());
-
-        reread.open(LayoutSandbox.wiredPages(model));
+        AutonomySession reread = LayoutSandbox.sessionOn(opened.sandbox.getFolder(), LayoutSandbox.wiredPages(model));
 
         return reread.fold().getPausedLocomotives();
     }

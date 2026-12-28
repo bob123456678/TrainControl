@@ -7,7 +7,6 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.ObjectOutputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -39,6 +38,7 @@ import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.DiskState;
 import support.MainWindow;
 import support.Packets;
 import support.Questions;
@@ -405,7 +405,7 @@ public class testTheLogIsStampedAndExports
 
             Components.settle();
 
-            assertEquals(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8),
+            assertEquals(DiskState.text(file),
                 shown.replace("\n", System.lineSeparator()), "the file is not the log as it showed");
 
             return answering.asked();

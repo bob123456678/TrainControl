@@ -359,11 +359,8 @@ public class testInvalidInput
         assertEquals(layout.getInvalidReason(), I18n.f("autolayout.errorMaxActiveTrainsNotANumber"));
 
         List<String> said = java.util.Collections.synchronizedList(new ArrayList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
-        java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
-        log.addHandler(tap);
 
-        try
+        try (support.LogTap tap = support.LogTap.on(said))
         {
             layout = Layout.fromJSON(config(POINT_A, "", ", 'maxActiveTrains': 4"), model);
             assertEquals(layout.getMaxActiveTrains(), 4);
@@ -383,10 +380,6 @@ public class testInvalidInput
             assertEquals(layout.getMaxActiveTrains(), 0, "a negative maxActiveTrains is read as 0");
             assertEquals(java.util.Collections.frequency(said, I18n.f("autolayout.warnMaxActiveTrainsNegative", -2)), 1,
                 "the negative value was not logged once: " + said);
-        }
-        finally
-        {
-            log.removeHandler(tap);
         }
     }
 

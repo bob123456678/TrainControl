@@ -33,6 +33,7 @@ import support.Components;
 import support.EditorWindow;
 import support.FrozenEditor;
 import support.FrozenWindowTest;
+import support.Prefs;
 
 /**
  * The autonomy editor's Test a Path button sits right under the window's heading, with only the form's own gap between,
@@ -426,15 +427,9 @@ public class testTheToolsSitUnderTheHeading extends FrozenWindowTest
         }
         finally
         {
-            putBack(prefs, captionKey, captionWas);
-            putBack(prefs, textKey, textWas);
+            Prefs.putBack(captionKey, captionWas);
+            Prefs.putBack(textKey, textWas);
         }
-    }
-
-    private static void putBack(Preferences prefs, String key, String was)
-    {
-        if (was == null) prefs.remove(key);
-        else prefs.put(key, was);
     }
 
     /**

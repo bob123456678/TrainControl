@@ -31,7 +31,6 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
 import support.DiskState;
 import support.LayoutSandbox;
 import support.TestStation;
@@ -96,15 +95,9 @@ public class testAutonomyDiagramSampleLayout
 
         assertTrue(folder.isDirectory(), "sample layout not found at " + folder.getAbsolutePath());
 
-        // The same URL shape syncLayoutsFromConfiguredSource builds for a local layout
-        String path = "file:///" + folder.getAbsolutePath().replace('\\', '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
         // This layout has no magnetartikel.cs2 - it ships only the diagram and its autonomy file - and
         // the accessory list is used solely to pick a decoder protocol, so an empty one is correct here.
-        pages = LayoutSandbox.wired(model, parser);
+        pages = LayoutSandbox.pagesIn(model, folder);
 
         wireAccessories(pages);
 

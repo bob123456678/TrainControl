@@ -10,6 +10,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.marklin.MarklinLocomotiveCsv;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.Util;
+import support.DiskState;
 
 /**
  * The jar still built for Java 8 remembers the same on Java 9 and later (FR-236): what Java 8 read in the machine's own
@@ -78,8 +79,7 @@ public class testANewerJavaKeepsWhatJava8Had
     @Test(timeOut = 60000)
     public void testBothJarsExportTheShellsFolders() throws Exception
     {
-        String build = new String(java.nio.file.Files.readAllBytes(new File("build.xml").toPath()),
-            StandardCharsets.UTF_8);
+        String build = DiskState.text(new File("build.xml"));
         int store = build.indexOf("<target name=\"package-for-store\"");
         int from = build.indexOf("<manifest>", store), to = build.indexOf("</manifest>", from);
 

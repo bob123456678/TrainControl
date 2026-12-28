@@ -178,8 +178,7 @@ public final class LayoutSandbox
         {
             if (!repairMarker().exists()) return;
 
-            String was = new String(java.nio.file.Files.readAllBytes(repairMarker().toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
+            String was = DiskState.text(repairMarker());
 
             String now = prefs.get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
 
@@ -502,5 +501,16 @@ public final class LayoutSandbox
                 return FileVisitResult.CONTINUE;
             }
         });
+    }
+
+    /** The setup in this folder, opened on these pages as the application opens it: a session of its own. */
+    public static org.traincontrol.automationui.AutonomySession sessionOn(File folder,
+        java.util.List<org.traincontrol.base.LayoutDiagram> pages) throws IOException
+    {
+        org.traincontrol.automationui.AutonomySession session = new org.traincontrol.automationui.AutonomySession(folder);
+
+        session.open(pages);
+
+        return session;
     }
 }

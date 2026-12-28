@@ -130,14 +130,7 @@ public class testTheWindowShowsTheConnection
 
     private static Object read(Class<?> owner, Object target, String field)
     {
-        try
-        {
-            return Reflect.get(owner, target, field);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return Reflect.get(owner, target, field);
     }
 
     /** A simulation begun or ended, as the window shows it. */

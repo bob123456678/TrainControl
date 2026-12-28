@@ -24,6 +24,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
+import support.LayoutSandbox;
 import support.Settle;
 import support.TestStation;
 import support.TrackPlan;
@@ -380,9 +381,7 @@ public class testTimetableOnDerivedGraph
         // configured (see testTheCheckerAgreesWithTheBuild).
         wireAccessories(pages);
 
-        AutonomySession session = new AutonomySession(folder);
-
-        session.open(pages);
+        AutonomySession session = LayoutSandbox.sessionOn(folder, pages);
 
         // The configuration Adam actually runs, as a GUARD and not a preference: a fixture without it would silently
         // fall back to whichever was active last, and the railway described would differ from one machine to the next.

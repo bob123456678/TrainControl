@@ -250,16 +250,7 @@ public final class Components
             ran.countDown();
         });
 
-        try
-        {
-            return ran.await(millis, java.util.concurrent.TimeUnit.MILLISECONDS) ? says : null;
-        }
-        catch (InterruptedException e)
-        {
-            Thread.currentThread().interrupt();
-
-            return null;
-        }
+        return Settle.await(ran, millis, java.util.concurrent.TimeUnit.MILLISECONDS) ? says : null;
     }
 
     /** Waits until no live thread has this name, so work a click handed to a background thread has finished. */
@@ -283,16 +274,7 @@ public final class Components
 
         org.traincontrol.gui.layout.LayoutLabel.submitSwitching(reached::countDown);
 
-        try
-        {
-            return reached.await(millis, java.util.concurrent.TimeUnit.MILLISECONDS);
-        }
-        catch (InterruptedException e)
-        {
-            Thread.currentThread().interrupt();
-
-            return false;
-        }
+        return Settle.await(reached, millis, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
     /**
@@ -459,5 +441,12 @@ public final class Components
         {
             for (Component child : ((Container) c).getComponents()) walk(child, type, which, found);
         }
+    }
+
+    /** These, in the order given. */
+    @SafeVarargs
+    public static <T> java.util.Set<T> setOf(T... members)
+    {
+        return new java.util.LinkedHashSet<>(java.util.Arrays.asList(members));
     }
 }

@@ -1268,11 +1268,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
     private static AutonomySession sessionOver(File folder, LayoutDiagram... pages) throws Exception
     {
-        AutonomySession next = new AutonomySession(folder);
-
-        next.open(Arrays.asList(pages));
-
-        return next;
+        return LayoutSandbox.sessionOn(folder, Arrays.asList(pages));
     }
 
     private static boolean stoodOn(Layout layout, String train, String square, String name)

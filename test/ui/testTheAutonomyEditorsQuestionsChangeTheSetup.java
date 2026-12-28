@@ -835,11 +835,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup extends FrozenWindowT
     /** The setup as its files have it now. */
     private static AutonomySession onDisk() throws Exception
     {
-        AutonomySession reread = new AutonomySession(sandbox.getFolder());
-
-        reread.open(LayoutSandbox.wiredPages(model));
-
-        return reread;
+        return LayoutSandbox.sessionOn(sandbox.getFolder(), LayoutSandbox.wiredPages(model));
     }
 
     /**

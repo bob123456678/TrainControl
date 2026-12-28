@@ -304,11 +304,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
     private static AutonomySession session() throws Exception
     {
-        AutonomySession session = new AutonomySession(sandbox.getFolder());
-
-        session.open(pages);
-
-        return session;
+        return support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
     }
 
     private static Layout build(AutonomySession session) throws Exception

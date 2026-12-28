@@ -3,6 +3,7 @@ package support;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -132,6 +133,21 @@ public final class Settle
     public static boolean until(BooleanSupplier condition, long atMostMs)
     {
         return Components.waitFor(condition, atMostMs) || condition.getAsBoolean();
+    }
+
+    /** Whether the latch came down within this time; an interrupt ends the wait and stays set. */
+    public static boolean await(CountDownLatch latch, long timeout, TimeUnit unit)
+    {
+        try
+        {
+            return latch.await(timeout, unit);
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+
+            return false;
+        }
     }
 
     /** True once the sync a press posted has ended; a wait of fixed length would let a slow sync outlive its claim. */

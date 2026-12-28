@@ -22,7 +22,7 @@ public final class GoldenCheck
     {
         File golden = new File(goldenPath);
         String expected = GoldenChanges.apply(!golden.isFile() ? ""
-            : new String(Files.readAllBytes(golden.toPath()), StandardCharsets.UTF_8).replace("\r\n", "\n"), changesPath);
+            : DiskState.text(golden).replace("\r\n", "\n"), changesPath);
 
         if (actual.equals(expected))
         {

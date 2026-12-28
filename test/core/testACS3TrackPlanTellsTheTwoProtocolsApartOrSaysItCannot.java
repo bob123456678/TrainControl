@@ -2,8 +2,6 @@ package core;
 
 import java.awt.Point;
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -15,6 +13,7 @@ import static org.testng.Assert.*;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.marklin.file.CS3TrackPlan;
+import support.DiskState;
 
 /**
  * The CS3's track plans (`/app/api/gbs`) read on their own, with no station and no CS2File: which articles each page
@@ -43,8 +42,7 @@ public class testACS3TrackPlanTellsTheTwoProtocolsApartOrSaysItCannot
 
     private static JSONObject fixture() throws Exception
     {
-        return new JSONObject(new String(Files.readAllBytes(new File("test/cs3_v261/app/api/gbs.json").toPath()),
-            StandardCharsets.UTF_8));
+        return new JSONObject(DiskState.text(new File("test/cs3_v261/app/api/gbs.json")));
     }
 
     private static JSONObject page(JSONObject gbs, String name)

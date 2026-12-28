@@ -1,6 +1,5 @@
 package regression;
 
-import java.util.prefs.Preferences;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
@@ -16,6 +15,7 @@ import support.Components;
 import support.Display;
 import support.LayoutSandbox;
 import support.MainWindow;
+import support.Prefs;
 import support.SandboxedWindow;
 import support.TestStation;
 
@@ -69,10 +69,8 @@ public class testFiftyLocomotiveMappingPages
 
             // AND THE STORE GOES BACK TO WHAT IT SAID, whether or not this class changed it: `alwaysRun`, so a
             // failed or mutated run undoes it too.
-            Preferences store = TrainControlUI.getPrefs();
 
-            if (storedWas == null) store.remove(Preference.LOC_MAPPING_PAGES.key);
-            else store.put(Preference.LOC_MAPPING_PAGES.key, storedWas);
+            Prefs.putBack(Preference.LOC_MAPPING_PAGES.key, storedWas);
         }
         finally
         {
