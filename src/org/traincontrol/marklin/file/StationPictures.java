@@ -5,6 +5,8 @@ import java.io.ByteArrayInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.HttpURLConnection;
+import java.nio.file.Files;
+import java.nio.file.attribute.FileTime;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Map;
@@ -119,29 +121,24 @@ public final class StationPictures
     private static BufferedImage read(String url, CS2File.Body copy, boolean asking) throws IOException
     {
         CS2File.Body body = copy;
-
         try
         {
             if (copy == null || asking)
             {
                 awaitTheData();
-
                 HttpURLConnection station = (HttpURLConnection) CS2File.openWithTimeouts(url);
-
                 if (copy != null && !copy.version.isEmpty())
                     station.setRequestProperty(copy.version.endsWith("\"") ? "If-None-Match" : "If-Modified-Since", copy.version);
 
                 int answer = station.getResponseCode();
-
                 if (copy != null) MarklinControlStation.logInDebug("Picture on this PC checked, the station answered " + answer + ": " + url);
                 if (answer == HttpURLConnection.HTTP_NOT_FOUND) ASKED.add(url);
 
                 body = CS2File.bodyOf(station);
                 ASKED.add(url);
-
                 if (answer == HttpURLConnection.HTTP_NOT_MODIFIED || copy != null && (body.isShort() || Arrays.equals(body.bytes, copy.bytes)))
                 {
-                    KeptPictures.of(url).setLastModified(System.currentTimeMillis());
+                    Files.setLastModifiedTime(KeptPictures.of(url).toPath(), FileTime.fromMillis(System.currentTimeMillis()));
                     return null;
                 }
             }
@@ -150,7 +147,6 @@ public final class StationPictures
             BufferedImage picture = ImageIO.read(new MemoryCacheImageInputStream(new ByteArrayInputStream(body.bytes)));
 
             if (body != copy && picture != null && !body.isShort()) KeptPictures.keep(url, body);
-
             return picture;
         }
         finally
@@ -163,7 +159,6 @@ public final class StationPictures
     private static void check(String url)
     {
         CS2File.Body copy = KeptPictures.read(url);
-
         try
         {
             if (read(url, copy, true) == null) return;
@@ -183,7 +178,6 @@ public final class StationPictures
     private static void askAgain(String url)
     {
         int failures = FAILURES.merge(url, 1, Integer::sum);
-
         if (failures <= PAUSES_MS.length) LATER.schedule(() ->
         {
             if (!ASKED.contains(url) && WINDOWS.values().stream().anyMatch(window -> window.test(url, false)))
@@ -194,10 +188,8 @@ public final class StationPictures
     private static Thread thread(Runnable work)
     {
         Thread thread = new Thread(work, "pictures");
-
         thread.setDaemon(true);
         thread.setUncaughtExceptionHandler(MarklinControlStation.THREAD_ERRORS);
-
         return thread;
     }
 
@@ -205,13 +197,11 @@ public final class StationPictures
     private static final class Line
     {
         final Map<Turn, Queue<Runnable>> waiting = new EnumMap<>(Turn.class);
-
         final ExecutorService threads;
 
         Line(int most)
         {
             for (Turn turn : Turn.values()) this.waiting.put(turn, new ConcurrentLinkedQueue<>());
-
             this.threads = Executors.newFixedThreadPool(most, StationPictures::thread);
         }
 
@@ -225,13 +215,10 @@ public final class StationPictures
         void next()
         {
             if (this == STATION) awaitTheData();
-
             for (Queue<Runnable> turn : this.waiting.values())
             {
                 Runnable work = turn.poll();
-
                 if (work == null) continue;
-
                 work.run();
                 return;
             }

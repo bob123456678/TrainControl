@@ -33,7 +33,6 @@ final class KeptPictures
     static CS2File.Body read(String url)
     {
         File file = of(url);
-
         if (STALE.contains(file) || !file.isFile()) return null;
 
         try
@@ -42,7 +41,6 @@ final class KeptPictures
             int sum = in.readInt();
             String version = in.readUTF();
             byte[] bytes = new byte[in.available()];
-
             in.readFully(bytes);
             if (Arrays.hashCode(bytes) == sum) return new CS2File.Body(bytes, bytes.length, version);
         }
@@ -51,28 +49,25 @@ final class KeptPictures
             // Not whole, as below
         }
 
-        file.delete();
+        drop(url);
         return null;
     }
 
     static synchronized void keep(String url, CS2File.Body picture)
     {
         File file = of(url), folder = file.getParentFile();
-
         try
         {
             Files.createDirectories(folder.toPath());
             Util.writeAtomically(file, to ->
             {
                 DataOutputStream out = new DataOutputStream(to);
-
                 out.writeInt(Arrays.hashCode(picture.bytes));
                 out.writeUTF(picture.version);
                 out.write(picture.bytes);
             });
 
             File[] kept;
-
             do kept = folder.listFiles();
             while (Arrays.stream(kept).mapToLong(File::length).sum() > LIMIT
                 && Collections.min(Arrays.asList(kept), Comparator.comparingLong(File::lastModified)).delete());
@@ -85,7 +80,8 @@ final class KeptPictures
 
     static void drop(String url)
     {
-        if (!of(url).delete()) STALE.add(of(url));
+        File file = of(url);
+        if (!file.delete() && file.exists()) STALE.add(file);
     }
 
     /** The copy's file, there or not. */
