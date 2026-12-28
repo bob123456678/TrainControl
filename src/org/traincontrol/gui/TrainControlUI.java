@@ -2065,11 +2065,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         HoverTooltips.install();
     }
 
-    public boolean hoverTooltipsHidden()
-    {
-        return HoverTooltips.hidden();
-    }
-
     public void refreshCaptionVisibility()
     {
         captionVisibility.refreshCaptionVisibility();
@@ -4846,7 +4841,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Puts the content behind scroll bars on a screen too small for the window, and back on a larger one (OB-801). */
     private void fitTheScreen()
     {
-        if (!isShowing() || (getExtendedState() & ICONIFIED) != 0) return;
+        if (contentBehindTheNotice != null || !isShowing() || (getExtendedState() & ICONIFIED) != 0) return;
 
         final Container shown = getContentPane();
         if (wholeContent == null) wholeContent = shown.getSize();
@@ -4969,19 +4964,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         letTheWholeWindowDriveTrains();
 
         saveIfTheSessionEnds(true);
+    }
 
-        // Asked again once a move has rested, as it may have ended on another screen
-        addComponentListener(new java.awt.event.ComponentAdapter()
-        {
-            private final javax.swing.Timer rested = new javax.swing.Timer(500, moved -> fitTheScreen());
-
-            @Override
-            public void componentMoved(java.awt.event.ComponentEvent e)
-            {
-                rested.setRepeats(false);
-                rested.restart();
-            }
-        });
+    /** The move may have ended on another screen. */
+    @Override
+    protected void moveHasRested()
+    {
+        super.moveHasRested();
+        fitTheScreen();
     }
 
     /** What saves if Windows ends the session, a shutdown hook, or null: a simulation's window, a closed one, a restore. */
@@ -5556,19 +5546,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         else
         {
             String into = new File(folderName).getAbsolutePath();
-            int dialogResult = JOptionPane.showOptionDialog(this, unread.isEmpty()
+            // Refused only to a Yes: with nobody asked, a layout already there is opened
+            proceed = Dialogs.yesNo(this, unread.isEmpty()
                 ? I18n.f("layout.ui.confirmInitializeTrackDiagram", into)
                 : I18n.f("layout.ui.confirmDemoLayoutFolderUnread", unread, into),
-                I18n.t("layout.ui.dialogCreateNewTrackDiagram"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                WrappingOptionPaneUI.YES_NO_OPTS[unread.isEmpty() ? 0 : 1]
-            );
-
-            // Refused only to a Yes: with nobody asked, a layout already there is opened
-            proceed = dialogResult == JOptionPane.YES_OPTION && !this.layoutFileActions.refuseOverALayout(folderName);
+                I18n.t("layout.ui.dialogCreateNewTrackDiagram"), JOptionPane.PLAIN_MESSAGE, unread.isEmpty())
+                && !this.layoutFileActions.refuseOverALayout(folderName);
         }
 
         if (proceed && refuseWhileASyncRuns()) proceed = false;
@@ -13639,19 +13622,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             {
                 // A warning and no train is touched: kept open, the run goes on; closed, the trains run on as they
                 // were.  Keeping it open is the default.
-                int dialogResult = JOptionPane.showOptionDialog(
-                    this,
-                    I18n.t("autolayout.ui.confirmExitAutonomyRunning"),
-                    I18n.t("autolayout.ui.dialogConfirmExit"),
-                    JOptionPane.YES_NO_OPTION,
-                    JOptionPane.WARNING_MESSAGE,
-                    null,
-                    WrappingOptionPaneUI.YES_NO_OPTS,
-                    WrappingOptionPaneUI.YES_NO_OPTS[1]
-                );
-                
-                // Anything but Yes (Escape, the close box) keeps the application open with trains at speed.
-                if (dialogResult != JOptionPane.YES_OPTION) return;
+                if (!Dialogs.yesNo(this, I18n.t("autolayout.ui.confirmExitAutonomyRunning"),
+                    I18n.t("autolayout.ui.dialogConfirmExit"), JOptionPane.WARNING_MESSAGE, false)) return;
             }
         }
         
@@ -13779,10 +13751,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.model.logf("layout.ui.errorLayoutPageDoesNotExist", page);
     }
         
-    public RouteConflict askAboutRouteConflict(org.traincontrol.marklin.MarklinRoute route,
-        java.awt.Component over, String[] known)
+    public void executeRoute(String route, java.awt.Window asked)
     {
-        return this.routeListPanel.askAboutRouteConflict(route, over, known);
+        this.routeListPanel.executeRoute(route, asked);
     }
 
     public void childWindowKeyEvent(java.awt.event.KeyEvent evt)
@@ -14228,19 +14199,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         javax.swing.SwingUtilities.invokeLater(() -> 
         {
-            int dialogResult = JOptionPane.showOptionDialog(
-                this,
-                I18n.t("loc.ui.confirmQueryCentralStationFunctions"),
-                I18n.t("ui.dialogSyncState"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                // Default to No: Enter must not start a read that takes minutes
-                WrappingOptionPaneUI.YES_NO_OPTS[1]
-            );
-
-            if (dialogResult != JOptionPane.YES_OPTION) return;
+            // Default to No: Enter must not start a read that takes minutes
+            if (!Dialogs.yesNo(this, I18n.t("loc.ui.confirmQueryCentralStationFunctions"), I18n.t("ui.dialogSyncState"),
+                JOptionPane.PLAIN_MESSAGE, false)) return;
 
             // Only reads, switching nothing off, and says how far it has got (FR-220).  Behind the modal spinner, which
             // shuts every door while it works (OB-140).
@@ -15526,9 +15487,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         askedByKey(() ->
         {
-            if (JOptionPane.showOptionDialog(dialogParent(), I18n.t("autolayout.ui.confirmReturnToHome"),
-                I18n.t("ui.dialogConfirm"), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-                WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == 0) requestReturnToHome();
+            if (Dialogs.yesNo(dialogParent(), I18n.t("autolayout.ui.confirmReturnToHome"), I18n.t("ui.dialogConfirm"),
+                JOptionPane.QUESTION_MESSAGE, false)) requestReturnToHome();
         });
     }
 
@@ -15746,24 +15706,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     
     /**
      * Asks a yes/no question on the event thread and waits, for worker threads that cannot go on until it is answered.
-     * NO_OPTION when the dialog could not be shown: refusing is the safe reading.
+     * No when the dialog could not be shown: refusing is the safe reading.
      */
-    private int confirmOnEventThread(String message, java.awt.Window asked)
+    private boolean confirmOnEventThread(String message, java.awt.Window asked)
     {
-        final int[] answer = new int[]{JOptionPane.NO_OPTION};
+        final boolean[] answer = new boolean[1];
 
         try
         {
-            Runnable ask = () -> answer[0] = JOptionPane.showOptionDialog(
-                stillShowing(asked),
-                message,
-                I18n.t("ui.dialogConfirm"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                WrappingOptionPaneUI.YES_NO_OPTS[0]
-            );
+            Runnable ask = () -> answer[0] = Dialogs.yesNo(stillShowing(asked), message, I18n.t("ui.dialogConfirm"),
+                JOptionPane.PLAIN_MESSAGE, true);
 
             if (javax.swing.SwingUtilities.isEventDispatchThread())
             {
@@ -15805,10 +15757,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             if (conditionalRouteWarningShown) continue;
 
-            // Anything but the first option: with a custom option array Escape returns -1, neither yes nor no, and
-            // dismissing a warning is not agreeing with it.
-            if (confirmOnEventThread(I18n.t("route.ui.confirmConditionalRoutesActiveProceed"), asked)
-                != JOptionPane.YES_OPTION) return false;
+            if (!confirmOnEventThread(I18n.t("route.ui.confirmConditionalRoutesActiveProceed"), asked)) return false;
 
             conditionalRouteWarningShown = true;
             break;
@@ -16403,22 +16352,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             final String going = this.LayoutList.getSelectedItem().toString();
 
-            int dialogResult = JOptionPane.showOptionDialog(
-                over,
-                I18n.f(
-                    "layout.ui.confirmDeleteLayoutPageAreYouSure",
-                    going
-                ),
-                I18n.t("layout.ui.dialogConfirmDeletion"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                // Default to No - this deletes a whole track diagram page.
-                WrappingOptionPaneUI.YES_NO_OPTS[1]
-            );
-
-            if (dialogResult == JOptionPane.YES_OPTION && !this.layoutFileActions.refusedForAHeldFile(over, going))
+            // Default to No - this deletes a whole track diagram page.
+            if (Dialogs.yesNo(over, I18n.f("layout.ui.confirmDeleteLayoutPageAreYouSure", going),
+                I18n.t("layout.ui.dialogConfirmDeletion"), JOptionPane.PLAIN_MESSAGE, false)
+                && !this.layoutFileActions.refusedForAHeldFile(over, going))
             {
                 if (from == null) this.layoutFileActions.deleteConfirmedPage(going, null);
                 else from.stepOutFor(() -> this.layoutFileActions.deleteConfirmedPage(going, from));
@@ -17838,8 +17775,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (!(r instanceof org.traincontrol.marklin.MarklinRoute)) return false;
 
         // known != null, so NOTHING_TO_CONFIRM cannot come back here.
-        return askAboutRouteConflict((org.traincontrol.marklin.MarklinRoute) r, stillShowing(routeStartedFrom.get()),
-            new String[] {accessory, reason}) == RouteConflict.OVERRIDE;
+        return this.routeListPanel.askAboutRouteConflict((org.traincontrol.marklin.MarklinRoute) r,
+            stillShowing(routeStartedFrom.get()), new String[] {accessory, reason}) == RouteConflict.OVERRIDE;
     }
 
     @Override

@@ -65,6 +65,7 @@ What changed in each version, newest first: the main additions, then every chang
             - `Save Changes` in the track diagram editor now stops, and names the file, when another program is using the page's file or the autonomy setup's.
             - The track diagram editor and the autonomy editor close faster when nothing was changed.
             - `Edit/Add Pages...` now always opens the track diagram editor, even when the autonomy editor was used last.
+            - Clicking a route on the track diagram now runs it the same way as the `Routes` tab: a second click right after the start is ignored, and a canceled route is noted in the log.
         - Routes
             - The log now says which commands of a Central Station 3 route could not be imported.
             - `Bulk Enable` and `Bulk Disable` are gray while there are no routes.
@@ -102,6 +103,8 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where changes to locomotives, keys and the trains' places were lost when Windows shut down, restarted or logged off with TrainControl open.
             - Fixed a bug where a name of exactly 30 characters was refused when adding a locomotive.
             - Fixed a bug where commands given in the first seconds were lost when TrainControl was started while the Central Station 3 was still starting up.
+            - Fixed a bug where the log did not say why a locomotive's picture could not be read when cropping it again in `Locomotive Settings`.
+            - Fixed a bug where a thin light line could stay across the main window, a track diagram window or the track diagram editor when it came back from beyond the edge of the screen, on a scaled display with Java 9 or later.
         - Automation API
             - Fixed a bug where a train stopped short of its destination when a program had taken one of its callbacks off with `null`.
             - Fixed a bug where one of two routes that join again was found only some of the time when the tracks named no switch settings on a railway built in code.

@@ -532,7 +532,8 @@ public class testEditorSurfaceRules
     @Test
     public void testEveryDoorThatRunsARouteAsksIfItIsAlreadyRunning() throws Exception
     {
-        String funnel = SourceOf.codeOf("    public void executeRoute(String route)");
+        String funnel = SourceOf.declarationIn(SourceOf.fileDeclaring("final class RouteListPanel"),
+            "public void executeRoute(String route, java.awt.Window asked)");
 
         assertTrue(funnel.contains("routesExecuting.contains(route)"),
             "executeRoute does not ask whether the route is already running, and it is the method "
@@ -2712,7 +2713,8 @@ public class testEditorSurfaceRules
         String[] needles =
         {
             "showOpenDialog(", "showSaveDialog(", "showInputDialog(",
-            "showMessageDialog(", "showConfirmDialog(", "showOptionDialog(", "Dialogs.option("
+            "showMessageDialog(", "showConfirmDialog(", "showOptionDialog(", "Dialogs.option(",
+            "Dialogs.yesNo("
         };
 
         // Where a member begins; not a Java parser: the shape caught is `new Thread(() -> { ... showSomethingDialog(
@@ -3172,7 +3174,7 @@ public class testEditorSurfaceRules
     @Test
     public void testNewMessageDialogsGoThroughTheHelper()
     {
-        final int pin = 324;
+        final int pin = 286;
         int old = 0;
 
         for (Map.Entry<String, String> each : SourceOf.code().entrySet())

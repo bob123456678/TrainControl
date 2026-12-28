@@ -58,6 +58,7 @@ import org.traincontrol.base.RouteCommand;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.ThreeWaySwitch;
 import org.traincontrol.gui.layout.DiagramHighlights;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.TooltipText;
@@ -66,7 +67,6 @@ import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.DetailsArea;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.NodeAnd;
@@ -712,11 +712,8 @@ public class RouteEditorWindow extends JFrame
 
         if (discardAnswerForTest != null) return discardAnswerForTest;
 
-        return JOptionPane.showOptionDialog(this,
-            I18n.t("route.ui.confirmDiscardChanges"),
-            I18n.t("route.ui.titleDiscardChanges"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == 0;
+        return Dialogs.yesNo(this, I18n.t("route.ui.confirmDiscardChanges"), I18n.t("route.ui.titleDiscardChanges"),
+            JOptionPane.QUESTION_MESSAGE, false);
     }
     /** Ends a cell edit in either table as Enter would, so what it shows is in the route. */
     private void commitOpenEdits()
@@ -739,13 +736,8 @@ public class RouteEditorWindow extends JFrame
             return;
         }
 
-        int answer = JOptionPane.showOptionDialog(this,
-            I18n.t("route.ui.confirmDiscardChanges"),
-            I18n.t("route.ui.titleDiscardChanges"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]);
-
-        if (answer == 0) dispose();
+        if (Dialogs.yesNo(this, I18n.t("route.ui.confirmDiscardChanges"), I18n.t("route.ui.titleDiscardChanges"),
+            JOptionPane.QUESTION_MESSAGE, false)) dispose();
     }
 
     /** Everything the window says, as one string: compared, never parsed. */
@@ -2853,13 +2845,7 @@ public class RouteEditorWindow extends JFrame
                     return;
                 }
 
-                if (!parent.getModel().newRoute(name, built, s88, trigger, enabledBox.isSelected(),
-                    expression))
-                {
-                    // Checked, as the edit path below is: a refusal says so rather than closing with nothing said.
-                    JOptionPane.showMessageDialog(this, I18n.f("route.ui.errorEditRouteFailed", name));
-                    return;
-                }
+                if (!written(null, name, built, s88, trigger, expression)) return;
             }
             else
             {
@@ -2887,35 +2873,21 @@ public class RouteEditorWindow extends JFrame
 
                     if (!confirmedMove(I18n.f("route.ui.confirmRouteRenamed", originalName, nowCalled), 1)) return;
 
-                    if (!parent.getModel().editRoute(nowCalled, saveAs, built, s88, trigger,
-                        enabledBox.isSelected(), expression))
-                    {
-                        JOptionPane.showMessageDialog(this, I18n.f("route.ui.errorEditRouteFailed", saveAs));
-                        return;
-                    }
+                    if (!written(nowCalled, saveAs, built, s88, trigger, expression)) return;
                 }
                 else if ("gone".equals(moved))
                 {
                     // Added back rather than lost: originalName is final, so editRoute would return false.
                     if (!confirmedMove(I18n.f("route.ui.confirmRouteGoneSaveAsNew", originalName), 0)) return;
 
-                    if (!parent.getModel().newRoute(name, built, s88, trigger, enabledBox.isSelected(), expression))
-                    {
-                        JOptionPane.showMessageDialog(this, I18n.f("route.ui.errorEditRouteFailed", name));
-                        return;
-                    }
+                    if (!written(null, name, built, s88, trigger, expression)) return;
                 }
                 else
                 {
                     if ("changed".equals(moved)
                         && !confirmedMove(I18n.f("route.ui.confirmRouteChangedUnderneath", originalName), 1)) return;
 
-                    if (!parent.getModel().editRoute(originalName, name, built, s88, trigger,
-                        enabledBox.isSelected(), expression))
-                    {
-                        JOptionPane.showMessageDialog(this, I18n.f("route.ui.errorEditRouteFailed", name));
-                        return;
-                    }
+                    if (!written(originalName, name, built, s88, trigger, expression)) return;
                 }
             }
 
@@ -2945,12 +2917,25 @@ public class RouteEditorWindow extends JFrame
         }
     }
 
+    /** Writes the route: `was` as `name`, or a new one for null; a refusal is said here and leaves the window open. */
+    private boolean written(String was, String name, List<RouteCommand> built, int s88, Route.s88Triggers trigger,
+        NodeExpression expression)
+    {
+        boolean enabled = enabledBox.isSelected();
+
+        if (was == null ? parent.getModel().newRoute(name, built, s88, trigger, enabled, expression)
+            : parent.getModel().editRoute(was, name, built, s88, trigger, enabled, expression)) return true;
+
+        JOptionPane.showMessageDialog(this, I18n.f("route.ui.errorEditRouteFailed", name));
+
+        return false;
+    }
+
     /** A route-moved question, true on Yes; `preselected` is the button Enter takes. */
     private boolean confirmedMove(String question, int preselected)
     {
-        return JOptionPane.showOptionDialog(this, question, I18n.t("route.ui.titleRouteMoved"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[preselected]) == 0;
+        return Dialogs.yesNo(this, question, I18n.t("route.ui.titleRouteMoved"), JOptionPane.QUESTION_MESSAGE,
+            preselected == 0);
     }
 
     /**

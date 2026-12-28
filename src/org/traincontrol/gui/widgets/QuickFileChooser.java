@@ -111,10 +111,9 @@ public class QuickFileChooser extends javax.swing.JFileChooser
                     getSelectedFile().getPath() + "." + ((FileNameExtensionFilter) type).getExtensions()[0]));
             }
 
-            if (getSelectedFile().isFile() && Dialogs.option(this, this,
+            if (getSelectedFile().isFile() && !Dialogs.yesNo(this,
                 I18n.f("ui.confirmReplaceFile", getSelectedFile().getName()), getUI().getDialogTitle(this),
-                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, WrappingOptionPaneUI.YES_NO_OPTS,
-                WrappingOptionPaneUI.YES_NO_OPTS[1]) != 0) return;
+                JOptionPane.WARNING_MESSAGE, false)) return;
         }
 
         super.approveSelection();

@@ -51,6 +51,7 @@ import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.HandPointer;
@@ -59,7 +60,6 @@ import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.QuickFileChooser;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.file.StationPictures;
 import org.traincontrol.util.I18n;
 
@@ -468,20 +468,10 @@ public final class LocomotiveFunctionsTab extends JPanel
     /** Asks, then marks every customization to go at Save and shows the table without them. */
     private void resetEverything()
     {
-        // NOT [0]: Yes here throws away every custom function and icon on this locomotive, so it is not the answer a
-        // reflexive Enter should give.
-        int answer = JOptionPane.showOptionDialog(
-            this,
-            I18n.t("loc.ui.confirmResetFunctionsToCentralStation"),
-            I18n.t("loc.ui.dialogConfirmReset"),
-            JOptionPane.YES_NO_OPTION,
-            JOptionPane.PLAIN_MESSAGE,
-            null,
-            WrappingOptionPaneUI.YES_NO_OPTS,
-            WrappingOptionPaneUI.YES_NO_OPTS[1]
-        );
-
-        if (answer != JOptionPane.YES_OPTION) return;
+        // Default to No: Yes here throws away every custom function and icon on this locomotive, so it is not the
+        // answer a reflexive Enter should give.
+        if (!Dialogs.yesNo(this, I18n.t("loc.ui.confirmResetFunctionsToCentralStation"),
+            I18n.t("loc.ui.dialogConfirmReset"), JOptionPane.PLAIN_MESSAGE, false)) return;
 
         reset = true;
         copied = false;

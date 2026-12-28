@@ -1278,7 +1278,7 @@ public class testTheRouteListShowsWhatRuns
     /**
      * Delete Route, answered No, removes nothing.
      *
-     * MUTATION: in `RouteListPanel.deleteRoute`, `if (dialogResult == JOptionPane.YES_OPTION)` to `if (true)`.
+     * MUTATION: in `RouteListPanel.deleteRoute`, delete whatever the question gives.
      */
     @Test
     public void testDeleteRouteAnsweredNoKeepsIt() throws Exception
@@ -1624,6 +1624,70 @@ public class testTheRouteListShowsWhatRuns
     }
 
     /**
+     * A save the route list will not take says so by the name it was saving, and leaves the editor open and the route as it
+     * was: over a route that is running, over one renamed elsewhere that is running, and of a gone route whose name another
+     * route has taken since.
+     *
+     * MUTATION: in `RouteEditorWindow.written`, leave out the message, name `was` in it, or return true after it; or in
+     * `onSave`, take `if (...) return;` off any of the three; and this fails.
+     */
+    @Test
+    public void testASaveTheRouteListRefusesIsSaidAndLeavesTheEditorOpen() throws Exception
+    {
+        for (String moved : new String[] {"", "renamed", "gone"})
+        {
+            final String route = aQuickRoute(PREFIX + "editor refused", 246);
+            final String saving = moved.equals("renamed") ? route + " elsewhere" : route;
+            final String refused = I18n.f("route.ui.errorEditRouteFailed", saving);
+
+            try
+            {
+                Window editor = RouteListDoors.edit(ui, route);
+
+                if (moved.equals("renamed")) renameElsewhere(route, saving);
+
+                if (moved.equals("gone"))
+                {
+                    model.deleteRoute(route);
+
+                    assertTrue(model.newRoute(route, 99246, new ArrayList<>(Arrays.asList(turning(247))), 0,
+                        MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null), "precondition: the name was not taken");
+                }
+                else assertTrue(model.getRoute(saving).setExecuting(), "precondition: the route is not running");
+
+                final String before = model.getRoute(saving).toCSV();
+                final int id = model.getRouteId(saving);
+
+                try (Answering answering = Answering.start(message -> message.equals(refused) ? null
+                    : Answering.press(I18n.t("ui.yes"))))
+                {
+                    Components.press(Components.withText(editor, I18n.t("route.ui.frameSave")));
+
+                    assertTrue(until(() -> answering.asked().contains(refused), 10000), "a refused save said nothing ("
+                        + moved + "): " + answering.asked());
+
+                    assertEquals(answering.asked().size(), moved.isEmpty() ? 1 : 2, "the questions of a refused save ("
+                        + moved + "): " + answering.asked());
+                }
+
+                Components.settle();
+
+                assertTrue(editor.isShowing(), "a refused save closed the editor (" + moved + ")");
+                assertEquals(model.getRoute(saving).toCSV(), before, "a refused save changed the route (" + moved + ")");
+                assertEquals(model.getRouteId(saving), id, "a refused save gave the route another id (" + moved + ")");
+            }
+            finally
+            {
+                if (model.getRoute(saving) != null) model.getRoute(saving).stopExecuting();
+
+                RouteEditing.closeEditors();
+                disarm(saving);
+                disarm(route);
+            }
+        }
+    }
+
+    /**
      * The route's own settings each count as a change: typed into the editor (name, sensor, trigger, Fire
      * Automatically), the editor holds unsaved work until it is put back; saved elsewhere (sensor, trigger, Fire Automatically),
      * the editor sees the route changed until it is put back.
@@ -1752,7 +1816,7 @@ public class testTheRouteListShowsWhatRuns
     /**
      * Cancel over a change typed into the editor asks first, and No keeps the editor and what was typed.
      *
-     * MUTATION: in `RouteEditorWindow.closeIfThrowingNothingAway`, `if (answer == 0) dispose();` to `dispose();`.
+     * MUTATION: in `RouteEditorWindow.closeIfThrowingNothingAway`, `dispose()` whatever the question gives.
      */
     @Test
     public void testCancelOverATypedChangeAnsweredNoKeepsTheEditor() throws Exception

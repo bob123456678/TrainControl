@@ -537,18 +537,9 @@ public final class AutonomyLifecycle
 
         if (ui.getModel().hasAutoLayout() && ui.isAutonomyBusy())
         {
-            int result = JOptionPane.showOptionDialog(
-                ui.frame(),
-                I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives"),
-                I18n.t("loc.ui.dialogConfirmReset"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.WARNING_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                WrappingOptionPaneUI.YES_NO_OPTS[1] // default to leaving the running layout alone
-            );
-
-            if (result != JOptionPane.YES_OPTION) return false;
+            // No leaves the running layout alone
+            if (!Dialogs.yesNo(ui.frame(), I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives"),
+                I18n.t("loc.ui.dialogConfirmReset"), JOptionPane.WARNING_MESSAGE, false)) return false;
 
             // The autonomy stop below does not stop a route (an s88 route can fire from an autonomy train).
             if (ViewListener.aRouteIsExecuting(ui.getModel()))

@@ -969,21 +969,22 @@ public class NetworkProxy
 
     /**
      * Asks each sensor the model knows (deviceOf) for its state on the transport just made live, as frames missed
-     * meanwhile are gone.  `passes` above 1 asks again RESYNC_AGAIN_NS after each start, for a late UDP copy.  Runs on
-     * a thread of its own that stops when the live transport changes.  Over TCP its end lets new trips start (OB-627).
+     * meanwhile are gone; over UDP again RESYNC_AGAIN_NS later, for a late copy.  Runs on a thread of its own that stops
+     * when the live transport changes.  Over TCP its end lets new trips start (OB-627).  `holding` after a loss: a change
+     * then only puts the state right (D133), else it sets off its route.
      */
-    private void resync(boolean overTcp, int passes)
+    private void resync(boolean overTcp, boolean holding)
     {
         int epoch = this.liveEpoch.get();
 
         // Counted here, not on the thread, so no frame between this call and the thread's start fires a route (D133)
-        beginAsk(true);
+        beginAsk(holding);
 
         Thread asking = new Thread(() ->
         {
             try
             {
-                ask(null, overTcp, epoch, passes, "network.sensorsResynced", true);
+                ask(null, overTcp, epoch, overTcp ? 1 : 2, "network.sensorsResynced", holding);
                 if (overTcp) model.awaitSensorsApplied();
             }
             finally
@@ -1208,7 +1209,7 @@ public class NetworkProxy
             // As recover does on its own move to UDP: what changed while UDP was set aside is asked again
             setUdpLive(true);
             awaitTheStation();
-            resync(false, 2);
+            resync(false, true);
             model.logf(Level.WARNING, "network.tcpLostUsingUdp", reasonOf(e));
 
             throw e;
@@ -1269,7 +1270,7 @@ public class NetworkProxy
                 this.replacements.incrementAndGet();
             }
 
-            nowOverTcp("network.tcpConnected");
+            nowOverTcp("network.tcpConnected", false);
             return true;
         }
         finally
@@ -1279,8 +1280,8 @@ public class NetworkProxy
     }
 
     /** Sets UDP aside for a new connection, not read yet and so holding every frame, and asks the sensors on it, new trips
-     * held until then (OB-627). */
-    private void nowOverTcp(String key)
+     * held until then (OB-627), and the sensors' routes when `holding`. */
+    private void nowOverTcp(String key, boolean holding)
     {
         setUdpLive(false);
         synchronized (this)
@@ -1289,7 +1290,7 @@ public class NetworkProxy
             this.replacing = false;
         }
         model.logf(key);
-        resync(true, 1);
+        resync(true, holding);
     }
 
     /** Delivers one connection's frames, reassembled at 13 bytes however the reads split them; returns why it ended. */
@@ -1386,7 +1387,7 @@ public class NetworkProxy
 
         if (cutOff > 0) model.logf(Level.WARNING, "network.framesMayNotHaveArrived", cutOff);
 
-        resync(false, 2);
+        resync(false, true);
 
         IOException failed = null;
 
@@ -1409,7 +1410,7 @@ public class NetworkProxy
                     useTcp(fresh);
                 }
 
-                nowOverTcp("network.tcpReconnected");
+                nowOverTcp("network.tcpReconnected", true);
                 return;
             }
             catch (IOException e)

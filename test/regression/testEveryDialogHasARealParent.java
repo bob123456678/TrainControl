@@ -45,10 +45,11 @@ public class testEveryDialogHasARealParent
         "return", "new");
 
     /**
-     * No dialog call passes null or a freshly made component as its parent (a `Dialogs` call as its `main`), nor
+     * No dialog call passes null or a freshly made component as its parent (a `Dialogs.option` call as its `main`), nor
      * builds a `JDialog` with no owner.
      *
-     * MUTATION: pass null as `LocomotiveCsvImport`'s chooser parent and this names its line.
+     * MUTATION: pass null as `LocomotiveCsvImport`'s chooser parent, or as a `Dialogs.yesNo`'s first argument, and this
+     * names its line.
      */
     @Test
     public void testNoDialogOpensWithoutAParent()
@@ -84,6 +85,53 @@ public class testEveryDialogHasARealParent
             + " it hangs off Swing's hidden shared frame; pass the window that asked: " + found);
     }
 
+    /**
+     * Every `Dialogs.yesNo` starts on No, so a reflexive Enter deletes, replaces and discards nothing, except these, by
+     * their title.  A new one that takes work away never joins them.
+     *
+     * MUTATION: pass true at any other question, as at `LocomotiveKeyboardPages.clearCurrentPage`, and this names it.
+     */
+    @Test
+    public void testOnlyTheseQuestionsStartOnYes()
+    {
+        List<String> found = new ArrayList<>();
+        int asked = 0;
+
+        for (Map.Entry<String, String> file : SourceOf.code().entrySet())
+        {
+            Matcher call = Pattern.compile("\\bDialogs\\s*\\.\\s*yesNo\\s*\\(").matcher(file.getValue());
+
+            while (call.find())
+            {
+                List<String> given = new ArrayList<>();
+
+                for (int from = call.end(), end; given.size() < 5; from = end + 1)
+                {
+                    end = argumentEnd(file.getValue(), from);
+                    given.add(file.getValue().substring(from, end).trim());
+                }
+
+                asked++;
+                if (!given.get(4).equals("false")) found.add(SourceOf.nameOf(file.getKey()) + " " + given.get(2) + " " + given.get(4));
+            }
+        }
+
+        assertTrue(asked >= 40, "the scan read only " + asked + " questions");
+        assertEquals(found, Arrays.asList(
+            // Nothing in the folder yet; with files it could not read there, it starts on No
+            "TrainControlUI.java I18n.t(\"layout.ui.dialogCreateNewTrackDiagram\") unread.isEmpty()",
+            // Conditional routes are on: a warning before a start
+            "TrainControlUI.java I18n.t(\"ui.dialogConfirm\") true",
+            // The timetable from its start again
+            "TimetableTab.java I18n.t(\"timetable.ui.dialogConfirmRestart\") true",
+            // The home moves here from another station
+            "AutonomyEditorPanel.java I18n.t(\"autolayout.ui.dialogSetHomeLocomotive\") true",
+            // Yes only where the route is gone and Save would add it back (ui.testTheRouteListShowsWhatRuns)
+            "RouteEditorWindow.java I18n.t(\"route.ui.titleRouteMoved\") preselected == 0",
+            // A route clicked to run it
+            "RouteListPanel.java I18n.t(\"route.ui.dialogExecution\") true"), "a question starts on another button");
+    }
+
     /** The scan finds each shape in text written to have it, and passes over a listener's dialog. */
     @Test
     public void testTheScanSeesEachShape()
@@ -94,7 +142,8 @@ public class testEveryDialogHasARealParent
         assertEquals(withoutAParent("A.java", "void a() { " + pane + "showMessageDialog(null, \"x\"); new " + dialog + "); }"
             + " void b() { fc.showSaveDialog(new JPanel()); " + pane + "showConfirmDialog(frame, \"y\"); }"
             + " void c() { pane.createDialog(title(1, 2)); pane.createDialog(frame, \"t\"); }"
-            + " void d() { Dialogs.option(asked, null, \"m\"); Dialogs.message(null, frame, \"m\"); }").size(), 5);
+            + " void d() { Dialogs.option(asked, null, \"m\"); Dialogs.message(null, frame, \"m\"); }"
+            + " void e() { Dialogs.yesNo(null, frame, \"t\"); Dialogs.yesNo(frame, null, \"t\"); }").size(), 6);
 
         assertEquals(overItself("P.java", "class P extends JPanel { P(Frame owner) { init(); new " + dialog + "owner, \"t\");"
             + " button.addActionListener(e -> " + pane + "showMessageDialog(this, \"later\")); }"
@@ -269,12 +318,12 @@ public class testEveryDialogHasARealParent
         return code.substring(from, argumentEnd(code, from)).trim();
     }
 
-    /** The arguments that name the call's window: a `Dialogs` call's `asked` and `main` (OB-452), any other's first. */
+    /** The arguments that name the call's window: `Dialogs.option`'s `asked` and `main` (OB-452), any other's first. */
     private static List<String> parents(String code, Matcher call)
     {
         int end = argumentEnd(code, call.end());
 
-        return !call.group(1).startsWith("Dialogs") || end == code.length() || code.charAt(end) != ','
+        return !call.group(1).startsWith("Dialogs") || call.group(1).endsWith("yesNo") || end == code.length() || code.charAt(end) != ','
             ? Arrays.asList(firstArgument(code, call.end()))
             : Arrays.asList(firstArgument(code, call.end()), firstArgument(code, end + 1));
     }

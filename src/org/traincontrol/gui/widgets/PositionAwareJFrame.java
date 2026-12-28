@@ -61,10 +61,14 @@ public class PositionAwareJFrame extends JFrame
         // Add a listener to save the position, size, and state when the window is moved, resized, or state changes
         this.addComponentListener(new ComponentAdapter()
         {
+            private final javax.swing.Timer rested = new javax.swing.Timer(500, moved -> moveHasRested());
+
             @Override
             public void componentMoved(ComponentEvent e)
             {
                 saveWindowBounds();
+                rested.setRepeats(false);
+                rested.restart();
             }
 
             @Override
@@ -85,6 +89,13 @@ public class PositionAwareJFrame extends JFrame
         });  
 
         this.addWindowStateListener(e -> saveWindowBounds());
+    }
+
+    /** Half a second after the window's last move.  Java 9 and later can leave a white row where a part of it comes back
+     * from beyond the screen's edge (OB-853). */
+    protected void moveHasRested()
+    {
+        repaint();
     }
 
     /**
