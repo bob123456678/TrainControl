@@ -285,8 +285,7 @@ public class testTheDebugMenuSwitchesTheEcho extends ClosingTest
     /**
      * The same question answered No changes nothing and asks the station nothing.
      *
-     * MUTATION: in `TrainControlUI.syncFullLocStateMenuItemActionPerformed`,
-     * `if(dialogResult == JOptionPane.YES_OPTION)` to `if(true)`.
+     * MUTATION: in `TrainControlUI.syncFullLocStateMenuItemActionPerformed`, go on whatever the question gives.
      */
     @Test
     public void testSyncFullFunctionStateAnsweredNoChangesNothing() throws Exception

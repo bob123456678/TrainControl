@@ -24,6 +24,7 @@ import org.traincontrol.automationui.ConfigurationFiles;
 import org.traincontrol.automationui.SetupTrains;
 import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.util.SystemClipboard;
 import org.traincontrol.gui.widgets.QuickFileChooser;
@@ -619,13 +620,9 @@ public class AutonomyConfigurationsPanel
             String question = format != SessionImport.ImportFormat.LEGACY_GRAPH ? "autosetup.ui.confirmImportOverwrites"
                 : intoTheOneInUse ? "autosetup.ui.confirmImportFillsGapsInUse" : "autosetup.ui.confirmImportFillsGaps";
 
-            // What counts as not set (a default, a home taken off, an emptied list) is Automation.md's, not the question's.
-            int replace = JOptionPane.showOptionDialog(ui.frame(), I18n.f(question, name.trim()),
-                I18n.t("autosetup.ui.title"), JOptionPane.YES_NO_OPTION,
-                JOptionPane.QUESTION_MESSAGE, null,
-                WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]);
-
-            if (replace != 0) return;
+            // What counts as not set is Automation.md's, not the question's.
+            if (!Dialogs.yesNo(ui.frame(), I18n.f(question, name.trim()), I18n.t("autosetup.ui.title"),
+                JOptionPane.QUESTION_MESSAGE, false)) return;
         }
 
         ui.autonomyLifecycle().run().importing = intoTheOneInUse;
@@ -1101,10 +1098,9 @@ public class AutonomyConfigurationsPanel
             if (!withTrains || from == null || name.equals(from) || name.equals(ui.getActiveDiagramConfiguration())
                 || !session().getStore().getConfigurationNames().contains(name)) break;
 
-            // No is the default; it goes back to the name prompt with the name still typed
-            if (JOptionPane.showOptionDialog(ui.frame(), I18n.f("autosetup.ui.confirmReplaceConfiguration", name),
-                I18n.t(titleKey), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-                WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == 0)
+            // No goes back to the prompt, the name still typed
+            if (Dialogs.yesNo(ui.frame(), I18n.f("autosetup.ui.confirmReplaceConfiguration", name), I18n.t(titleKey),
+                JOptionPane.WARNING_MESSAGE, false))
             {
                 replacing = true;
                 break;
@@ -1203,13 +1199,9 @@ public class AutonomyConfigurationsPanel
 
         if (name == null) return;
 
-        // Named in the question, because the list and the running configuration can differ and deleting
-        // is not undoable.
-        if (JOptionPane.showOptionDialog(ui.frame(),
-            I18n.f("autosetup.ui.confirmDeleteConfiguration", name),
-            I18n.t("autosetup.ui.titleDeleteConfiguration"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) != 0) return;
+        // Named, as the list and what runs can differ
+        if (!Dialogs.yesNo(ui.frame(), I18n.f("autosetup.ui.confirmDeleteConfiguration", name),
+            I18n.t("autosetup.ui.titleDeleteConfiguration"), JOptionPane.WARNING_MESSAGE, false)) return;
 
         boolean wasRunning = name.equals(ui.getActiveDiagramConfiguration());
 

@@ -15,8 +15,8 @@ import javax.swing.event.MenuListener;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.util.ControlHints;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.TooltipText;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
 /**
@@ -542,15 +542,9 @@ public class AutonomyMenu extends JMenu
 
         int names = session.getStore().getConfigurationNames().size();
 
-        // TrainControl's own button text - see the note in AutonomyEditorPanel.  An INDEX comes back,
-        // and defaulting to No matters more here than anywhere: this deletes a whole setup.
-        int answer = JOptionPane.showOptionDialog(ui.frame(),
-            I18n.f("autosetup.ui.confirmDeleteSetup", names),
-            I18n.t("autosetup.ui.menuDeleteSetup"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]);
-
-        if (answer != 0) return;
+        // Defaulting to No matters more here than anywhere: this deletes a whole setup.
+        if (!Dialogs.yesNo(ui.frame(), I18n.f("autosetup.ui.confirmDeleteSetup", names),
+            I18n.t("autosetup.ui.menuDeleteSetup"), JOptionPane.WARNING_MESSAGE, false)) return;
 
         try
         {
@@ -607,13 +601,9 @@ public class AutonomyMenu extends JMenu
                 {
                     List<String> moving = ui.locomotivesMoving();
 
-                    if (!moving.isEmpty()
-                        && JOptionPane.showOptionDialog(ui.frame(),
-                            I18n.f("autosetup.ui.confirmExcludeStopsTrains",
-                                String.valueOf(moving.size())),
-                            I18n.t("ui.dialogConfirm"), JOptionPane.YES_NO_OPTION,
-                            JOptionPane.WARNING_MESSAGE, null,
-                            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) != 0)
+                    if (!moving.isEmpty() && !Dialogs.yesNo(ui.frame(),
+                        I18n.f("autosetup.ui.confirmExcludeStopsTrains", String.valueOf(moving.size())),
+                        I18n.t("ui.dialogConfirm"), JOptionPane.WARNING_MESSAGE, false))
                     {
                         box.setSelected(!box.isSelected());
                         return;
