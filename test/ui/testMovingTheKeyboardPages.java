@@ -40,6 +40,7 @@ import support.Answering;
 import support.Components;
 import support.Keys;
 import support.MainWindow;
+import support.Menus;
 import support.Mouse;
 import support.OwnClipboard;
 import support.Prefs;
@@ -416,7 +417,8 @@ public class testMovingTheKeyboardPages
      * Move Page Left and Move Page Right move the page showing by one, and each is gray, saying why, at its end.
      *
      * MUTATION: in `KeyboardPageContextMenu.addMove`, take `- by` for `+ by`, and the items go the wrong way; leave out
-     * the `canMovePage` test, and the items are lit at the ends.
+     * the `canMovePage` test, and the items are lit at the ends; in `showPopup`, leave out `wrapTheTooltips`, and
+     * `Menus.assertTipsWrapped` fails.
      */
     @Test
     public void testTheMenuMovesThePageByOneAndIsGrayAtTheEnds() throws Exception
@@ -627,6 +629,7 @@ public class testMovingTheKeyboardPages
     {
         JPopupMenu menu = Mouse.rightClickAt(tabs, over(ui.getLocMappingNumber(), 0.5), 3000);
         assertNotNull(menu, "the right-click opened no page menu");
+        Menus.assertTipsWrapped(menu);
         AbstractButton item = Components.withText(menu, I18n.t(key));
         assertNotNull(item, "the page menu has no " + key);
         return item;

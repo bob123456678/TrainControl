@@ -135,9 +135,11 @@ public class testTheTimetableAnswersItsMenu extends ClosingTest
     }
 
     /**
-     * Change Delay on an entry, answered with a number of seconds, sets that entry's delay and no other.
+     * Change Delay on an entry, answered with a number of seconds, sets that entry's delay and no other; the menu's
+     * tooltips are wrapped (`Menus.assertTipsWrapped`, as every claim here that opens it).
      *
-     * MUTATION: in `TimetableTab.updateTimetableDelay`, `Long.parseLong(input) * 1000` to `Long.parseLong(input) * 100`.
+     * MUTATION: in `TimetableTab.updateTimetableDelay`, `Long.parseLong(input) * 1000` to `Long.parseLong(input) * 100`;
+     * in `TimetableContextMenu.showPopup`, leave out `wrapTheTooltips`.
      */
     @Test
     public void testChangeDelaySetsTheTypedDelayOnThatEntry() throws Exception
@@ -1432,6 +1434,7 @@ public class testTheTimetableAnswersItsMenu extends ClosingTest
         final JPopupMenu menu = Mouse.rightClickAt(table, new java.awt.Point(cell.x + 4, (int) cell.getCenterY()), PATIENCE_MS);
 
         assertTrue(menu != null, "a right-click on row " + row + " of the timetable opened no menu");
+        Menus.assertTipsWrapped(menu);
 
         return menu;
     }
