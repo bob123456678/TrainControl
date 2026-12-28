@@ -134,9 +134,8 @@ A blind spot nobody has written down is found the expensive way, by a defect wal
 Adam's design: *"hand-authored for topology, lengths in code."*  One folder per SHAPE, each with a `README.md` stating
 what a test may rely on and what it may not, opened in one call by `support.Scenario`:
 
-    scenario = support.Scenario.open("single-switch");   // copies to a sandbox, builds model + session
-    Layout built = scenario.build();                     // and again after any change
-    scenario.close();
+    use(support.Scenario.open("single-switch"));         // in a ScenarioTest: copies to a sandbox, builds model + session
+    Layout built = scenario.build();                     // and again after any change; closed after the last claim
 
 | Scenario | What shape it is | What it made possible |
 |---|---|---|

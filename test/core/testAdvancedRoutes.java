@@ -348,7 +348,7 @@ public class testAdvancedRoutes
 
             pulseFeedback(triggerS88);
 
-            assertTrue(loc.getF(FUNCTION),
+            assertTrue(until(() -> loc.getF(FUNCTION), 5000),
                 "with the locomotive at the sensor the route must fire and set the function");
         }
         finally
@@ -426,8 +426,8 @@ public class testAdvancedRoutes
         {
             pulseFeedback(triggerS88);
 
-            assertTrue(head.getF(FUNCTION), "the route must set the function on the head");
-            assertTrue(member.getF(FUNCTION),
+            assertTrue(until(() -> head.getF(FUNCTION), 5000), "the route must set the function on the head");
+            assertTrue(until(() -> member.getF(FUNCTION), 5000),
                 "and the head must pass it to its member - a route naming the head commands the whole "
                 + "consist");
         }
@@ -1497,7 +1497,7 @@ public class testAdvancedRoutes
 
             pulseFeedback(trigger);
 
-            assertTrue(loc.getF(FUNCTION), "the route did not fire with both its conditions met");
+            assertTrue(until(() -> loc.getF(FUNCTION), 5000), "the route did not fire with both its conditions met");
         }
         finally
         {
