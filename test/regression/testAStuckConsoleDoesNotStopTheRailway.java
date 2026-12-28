@@ -88,14 +88,7 @@ public class testAStuckConsoleDoesNotStopTheRailway extends ClosingTest
     {
         console.release();
 
-        if (model != null)
-        {
-            model.debug(false);
-
-            if (model.getLocByName(TRAIN) != null) model.deleteLoc(TRAIN);
-
-            model.stop();
-        }
+        if (model != null) model.debug(false);
     }
 
     /**

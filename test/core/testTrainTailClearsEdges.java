@@ -5,7 +5,6 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.DataProvider;
@@ -74,17 +73,6 @@ public class testTrainTailClearsEdges extends ClosingTest
     public static void clearTheRailway()
     {
         model.clearAutoLayout();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (model != null)
-        {
-            model.stop();
-            model.deleteLoc(TRAIN);
-            model.deleteLoc(OTHER);
-        }
     }
 
     // ---------------------------------------------------------------- the rule

@@ -55,13 +55,6 @@ public class testTheDailyStatisticsHaveOneEntryPerCalendarDay extends ClosingTes
     public static void tearDownClass() throws Exception
     {
         if (zone != null) TimeZone.setDefault(zone);
-
-        if (model != null)
-        {
-            if (model.getLocByName(NAME) != null) model.deleteLoc(NAME);
-
-            model.stop();
-        }
     }
 
     /**

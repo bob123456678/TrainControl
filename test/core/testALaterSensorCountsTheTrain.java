@@ -57,8 +57,6 @@ public class testALaterSensorCountsTheTrain extends ClosingTest
     {
         Layout.COUNT_LATER_SENSORS = false;
         java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-
-        if (model != null) model.stop();
     }
 
     /**

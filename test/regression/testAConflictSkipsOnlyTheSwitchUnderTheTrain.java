@@ -68,11 +68,7 @@ public class testAConflictSkipsOnlyTheSwitchUnderTheTrain extends ClosingTest
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        if (model != null)
-        {
-            model.clearAutoLayout();
-            model.stop();
-        }
+        if (model != null) model.clearAutoLayout();
     }
 
     /**

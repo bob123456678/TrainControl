@@ -9,7 +9,6 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -93,12 +92,6 @@ public class testATailPastASwitchIsAskedAbout extends ScenarioTest
     public void putTheDialogBack()
     {
         TailCrossedPrompt.answerForTests(null);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public void tearDownClass()
-    {
-        if (model != null) model.deleteLoc("MT477 train");
     }
 
     /** Past the switch and short of both sensors, he is asked, offered both ways; short of the switch he is not. */

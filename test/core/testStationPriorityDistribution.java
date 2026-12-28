@@ -7,7 +7,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -73,11 +72,6 @@ public class testStationPriorityDistribution extends ClosingTest
         model = TestStation.simulatedInDebug();
     }
 
-    @AfterClass(alwaysRun = true)
-    public void disconnect() throws Exception
-    {
-        if (model != null) model.stop();
-    }
     /** `init()` opens Adam's own locomotive database, which the sandbox does not freeze: a length would outlive the run. */
     @AfterMethod(alwaysRun = true)
     public void giveTheLengthBack()

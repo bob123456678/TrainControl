@@ -87,12 +87,6 @@ public class testWhatTheStationSendsIsHeard extends ClosingTest
                 }
             }
 
-            for (String name : new ArrayList<>(model.getLocList()))
-            {
-                if (name.startsWith(PREFIX)) model.deleteLoc(name);
-            }
-
-            model.stop();
         }
     }
 

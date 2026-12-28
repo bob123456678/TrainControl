@@ -36,7 +36,6 @@ public class testTheAutonomyEditorOpensOnItsPage extends ClosingTest
     private static final String PAGE = "1 - Main";
     private static final String OTHER_PAGE = "2 - Bottom";
 
-    private static support.LayoutSandbox sandbox;
     private static TrainControlUI ui;
     private static boolean opensAutonomy;
 
@@ -45,7 +44,7 @@ public class testTheAutonomyEditorOpensOnItsPage extends ClosingTest
     {
         Railway opened = Railway.open("live-snapshot");
 
-        sandbox = closing(opened.sandbox);
+        closing(opened.sandbox);
         ui = opened.ui;
         // The menu's door remembers the editor chosen; put back after
         opensAutonomy = TrainControlUI.getPrefs().getBoolean(Preference.EDIT_OPENS_AUTONOMY.key, false);

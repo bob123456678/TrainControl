@@ -103,13 +103,6 @@ public class testAPausedTrainStaysPaused extends ClosingTest
     public static void tearDownClass() throws Exception
     {
         Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(listening);
-
-        if (model != null)
-        {
-            for (String name : new String[] {ALPHA, BRAVO, SETUP_TRAIN}) model.deleteLoc(name);
-
-            model.stop();
-        }
     }
 
     /** Every train set going again, so no claim inherits another's pause. */

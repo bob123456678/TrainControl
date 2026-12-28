@@ -4,7 +4,6 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -47,12 +46,6 @@ public class testAStationClosedOnEverySideCannotBeSentTo extends ClosingTest
         model.stop();
 
         model.newMM2Locomotive(LOC, 93);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (model != null) model.deleteLoc(LOC);
     }
 
     /** Whether any offered route from the train's square ends at a copy of Beta. */

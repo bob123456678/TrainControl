@@ -1,7 +1,6 @@
 package core;
 
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
@@ -39,16 +38,6 @@ public class testALocomotiveDoesNotEvictItself extends ClosingTest
         model.stop();
 
         model.newMM2Locomotive(NAME, ADDRESS);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (model != null)
-        {
-            try { model.deleteLoc(RENAMED); } catch (Exception ignored) { }
-            try { model.deleteLoc(NAME); } catch (Exception ignored) { }
-        }
     }
 
     /** The sweep leaves the locomotive it was asked about where it is. */

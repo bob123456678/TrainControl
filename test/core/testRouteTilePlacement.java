@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileGraph;
@@ -33,12 +32,6 @@ public class testRouteTilePlacement extends ClosingTest
         closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulatedInDebug();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public void disconnect() throws Exception
-    {
-        if (model != null) model.stop();
     }
 
     /**

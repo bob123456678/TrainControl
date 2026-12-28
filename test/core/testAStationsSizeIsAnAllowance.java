@@ -9,7 +9,6 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -99,19 +98,6 @@ public class testAStationsSizeIsAnAllowance extends ScenarioTest
         for (Point point : layout.getPoints())
         {
             if (point.getCurrentLocomotive() != null) layout.moveLocomotive(null, point.getName(), true);
-        }
-    }
-
-    /** Takes this class's train away and puts the layout preference back. */
-    @AfterClass(alwaysRun = true)
-    public void tearDownClass()
-    {
-        try
-        {
-            if (model != null) model.deleteLoc(OUR_TRAIN);
-        }
-        catch (Exception alreadyGone)
-        {
         }
     }
 

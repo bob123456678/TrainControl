@@ -73,9 +73,6 @@ public class testReturnHomeSaysWhy extends ClosingTest
     {
         Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(listening);
 
-        if (model != null) model.deleteLoc(LOC);
-
-        if (model != null) model.deleteLoc(OTHER);
     }
 
     @BeforeMethod

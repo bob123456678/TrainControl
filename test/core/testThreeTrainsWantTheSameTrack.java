@@ -60,8 +60,6 @@ public class testThreeTrainsWantTheSameTrack extends ClosingTest
     public static void tearDownClass() throws Exception
     {
         if (model != null && model.hasAutoLayout()) model.getAutoLayout().stopLocomotives();
-
-        if (model != null) for (String name : TRAINS) model.deleteLoc(name);
     }
 
     /**

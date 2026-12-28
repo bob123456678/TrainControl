@@ -3,7 +3,6 @@ package core;
 import java.util.List;
 import java.util.Set;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -49,12 +48,6 @@ public class testLockEdgesSurviveTheFile extends ClosingTest
         model.stop();
 
         train = model.newMM2Locomotive(LOC, 78);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (model != null) model.deleteLoc(LOC);
     }
 
     /** The locks named in the file are on the graph, and they refuse a path. */

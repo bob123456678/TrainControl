@@ -10,7 +10,6 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -61,21 +60,6 @@ public class testACopiedCustomizationBringsTheIcons extends ClosingTest
         assertNotNull(source, "the source locomotive was not created");
         assertNotNull(target, "the target locomotive was not created");
         assertNotNull(mfx, "the MFX locomotive was not created");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (model != null)
-        {
-            if (source != null) model.deleteLoc(source.getName());
-
-            if (target != null) model.deleteLoc(target.getName());
-
-            if (mfx != null) model.deleteLoc(mfx.getName());
-
-            model.stop();
-        }
     }
 
     /** All three plain, so no claim reads what another left behind. */

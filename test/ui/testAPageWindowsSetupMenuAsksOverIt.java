@@ -48,7 +48,6 @@ public class testAPageWindowsSetupMenuAsksOverIt extends ClosingTest
     private static final String YES = Questions.YES;
     private static final String NO = Questions.NO;
 
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
@@ -62,7 +61,7 @@ public class testAPageWindowsSetupMenuAsksOverIt extends ClosingTest
     {
         Railway opened = Railway.open("live-snapshot");
 
-        sandbox = closing(opened.sandbox);
+        closing(opened.sandbox);
         model = opened.model;
         ui = opened.ui;
 

@@ -50,13 +50,7 @@ public class testStagingSkipsALegWithNoSpeed extends ClosingTest
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        if (model != null)
-        {
-            if (model.getAutoLayout() != null) model.getAutoLayout().stopLocomotives();
-
-            model.deleteLoc(LOC_STUCK);
-            model.deleteLoc(LOC_MOVING);
-        }
+        if (model != null && model.hasAutoLayout()) model.getAutoLayout().stopLocomotives();
     }
 
     /**

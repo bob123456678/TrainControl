@@ -107,12 +107,8 @@ public class testATurnedTrainIsNotSentIntoAnotherTail extends ScenarioTest
     @AfterClass(alwaysRun = true)
     public void tearDownClass() throws Exception
     {
-        if (scenario == null) return;
-
         if (turned != null) turned.setTrainLength(turnedWas);
         if (parked != null) parked.setTrainLength(parkedWas);
-
-        scenario.getModel().stop();
     }
 
     @AfterMethod(alwaysRun = true)

@@ -7,7 +7,6 @@ import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinLocomotive;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import support.ClosingTest;
@@ -16,8 +15,6 @@ public class testTwoCentralStationMultiUnitsShareAMember extends ClosingTest
 {
     private static MarklinControlStation model;
 
-    private static final String[] TEST_LOCS = { "X8 member", "X8 mu one", "X8 mu two", "X8 linked" };
-
     @BeforeClass
     public void setUpClass() throws Exception
     {
@@ -25,15 +22,6 @@ public class testTwoCentralStationMultiUnitsShareAMember extends ClosingTest
 
         model = support.TestStation.simulated();
         model.stop();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        for (String name : TEST_LOCS)
-        {
-            if (model != null) model.deleteLoc(name);
-        }
     }
 
     private static MarklinLocomotive loco(String name, int address) throws Exception

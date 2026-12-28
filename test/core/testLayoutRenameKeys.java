@@ -68,13 +68,6 @@ public class testLayoutRenameKeys
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        for (String name : new String[] {
-            "RK excluded", "RK excluded 2", "RK export", "RK export 2", "RK torun", "RK torun 2",
-            "RK addr", "RK deleted", "RK drifted", "RK drifted renamed" })
-        {
-            if (model != null) model.deleteLoc(name);
-        }
-
         // attach() installs a hand-built Layout into the shared model by reflection, and
         // nothing put back what was there before - so whatever this class ran last stayed installed as
         // model.getAutoLayout() for every class that shares this JVM after it.

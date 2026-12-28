@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -88,20 +87,6 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain extends ScenarioTest
         platform.setArrivedAlong(null);
 
         train.setTrainLength(12);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public void tearDownClass()
-    {
-        try
-        {
-            if (platform != null) platform.setLocomotive(null);
-
-            if (model != null) model.deleteLoc(OUR_TRAIN);
-        }
-        catch (Exception alreadyGone)
-        {
-        }
     }
 
     /**

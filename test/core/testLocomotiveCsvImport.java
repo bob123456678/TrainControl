@@ -18,7 +18,6 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
@@ -29,13 +28,14 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinLocomotiveCsv;
 import org.traincontrol.marklin.MarklinLocomotiveCsv.Why;
 import org.traincontrol.marklin.MarklinSimpleComponent;
+import support.ClosingTest;
 import support.Reflect;
 
 /**
  * Locomotives > Import from CSV (FR-049), at the model: the file `exportLocsToCSV` writes is read whole, and a locomotive
  * is added or merged from each row.  The door itself is `regression.testLocomotiveCsvImportDoor`.
  */
-public class testLocomotiveCsvImport
+public class testLocomotiveCsvImport extends ClosingTest
 {
     /** An export's text read with the window's name limit, as the Import door reads it. */
     static MarklinLocomotiveCsv read(String text)
@@ -51,33 +51,12 @@ public class testLocomotiveCsvImport
 
     private static MarklinControlStation model;
 
-    private static final List<String> made = new ArrayList<>();
-
-    private static support.LayoutSandbox sandbox;
-
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        try
-        {
-            sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
-            model = support.TestStation.simulated();
-        }
-        catch (Exception e)
-        {
-            if (sandbox != null) sandbox.close();
-
-            throw e;
-        }
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (model != null) for (String name : made) model.deleteLoc(name);
-
-        if (sandbox != null) sandbox.close();
+        model = support.TestStation.simulated();
     }
 
     /** A locomotive as the file can say it. */
@@ -118,8 +97,6 @@ public class testLocomotiveCsvImport
 
     private static MarklinLocomotive make(String name, decoderType type, int address)
     {
-        made.add(name);
-
         return type == decoderType.MFX ? model.newMFXLocomotive(name, address)
             : type == decoderType.DCC ? model.newDCCLocomotive(name, address) : model.newMM2Locomotive(name, address);
     }
@@ -294,8 +271,6 @@ public class testLocomotiveCsvImport
     {
         String name = "FR049 new one";
         String bare = "FR049 new no day";
-        made.add(name);
-        made.add(bare);
 
         MarklinLocomotiveCsv.Result result = importText(HEADER
             + name + ",Page 2 Key 5;Page 3 Key 1,DCC,77,40,10:00:00,1962,1975,SNCF,Fast,2023-05-05\n"
@@ -403,8 +378,6 @@ public class testLocomotiveCsvImport
     {
         String old = "FR049 dated";
         make(old, decoderType.MM2, 17);
-        made.add("FR049 dated new");
-        made.add("FR049 undated new");
 
         MarklinLocomotiveCsv.Result result = importText(HEADER
             + old + ",,MM2,17,0,2:00:00,0,0,,,2999-01-01\n"
@@ -561,7 +534,6 @@ public class testLocomotiveCsvImport
     {
         String longest = "FR049 xxxxxxxxxxxxxxxxxxxxxxxx";
         String tooLong = longest + "y";
-        made.add(longest);
 
         MarklinLocomotiveCsv.Result result = importText(OLD + longest + ",,MM2,23,0,0:00:00,0,0,,\n" + tooLong
             + ",,MM2,24,0,0:00:00,0,0,,\n");
@@ -582,7 +554,6 @@ public class testLocomotiveCsvImport
     public void testAFileWithSemicolonsIsRead()
     {
         String name = "FR049 semi";
-        made.add(name);
 
         MarklinLocomotiveCsv.Result result = importText(OLD.replace(',', ';')
             + name + ";;MM2;25;0;1:00:00;0;0;Rail, with comma;\"Note; with semicolon\"\n");
@@ -602,7 +573,6 @@ public class testLocomotiveCsvImport
     public void testBlankRowsAndACarriageReturnFileAreRead()
     {
         String name = "FR049 padded";
-        made.add(name);
 
         MarklinLocomotiveCsv.Result result = importText(OLD.replace(',', ';') + name + ";;MM2;26;0;0:00:00;0;0;;\n;;;;;;;;;\n;;;;;;;;;\n");
 
@@ -610,7 +580,6 @@ public class testLocomotiveCsvImport
         assertTrue(result.skipped.isEmpty(), "blank rows were counted: " + result.skipped);
 
         String old = "FR049 cr only";
-        made.add(old);
 
         assertEquals(importText((OLD + old + ",,MM2,27,0,0:00:00,0,0,,\n").replace('\n', '\r')).added, 1,
             "a file with carriage returns for line ends was not read");
@@ -813,7 +782,6 @@ public class testLocomotiveCsvImport
     public void testTheLocomotivesThatWouldShareAnAddressAreNamed()
     {
         make("FR049 sits on 50", decoderType.MM2, 50);
-        made.addAll(Arrays.asList("FR049 arrives on 50", "FR249 pair a", "FR249 pair b"));
 
         MarklinLocomotiveCsv csv = read(OLD + "FR049 arrives on 50,,MM2,50,0,0:00:00,0,0,,\n"
             + "FR249 pair a,,DCC,2041,0,0:00:00,0,0,,\nFR249 pair b,,DCC,2041,0,0:00:00,0,0,,\n");
@@ -837,7 +805,6 @@ public class testLocomotiveCsvImport
     {
         make("FR249 sits", decoderType.MFX, 15051);
         make("FR249 moves", decoderType.MFX, 15052);
-        made.add("FR249 twin");
 
         MarklinLocomotiveCsv csv = read(OLD + "FR249 moves,,MFX,15051,0,0:00:00,0,0,,\n"
             + "FR249 twin,,MFX,15051,0,0:00:00,0,0,,\n");
@@ -864,8 +831,6 @@ public class testLocomotiveCsvImport
     @Test
     public void testAnAnswerThatCannotBeCarriedOutIsSaid()
     {
-        made.addAll(Arrays.asList("FR249 gone new", "FR249 gone old", "FR249 gone replace"));
-
         MarklinLocomotiveCsv csv = read(OLD + "FR249 gone new,,MFX,15061,0,0:00:00,0,0,,\n"
             + "FR249 gone old,,MFX,15062,0,0:00:00,0,0,,\nFR249 gone replace,,MFX,15063,0,0:00:00,0,0,,\n");
         MarklinLocomotiveCsv.Result result = answered(csv, "FR249 gone new", MarklinLocomotiveCsv.Choice.MERGE,
@@ -891,8 +856,6 @@ public class testLocomotiveCsvImport
     {
         String ok1 = "FR049 ok one";
         String ok2 = "FR049 ok two";
-        made.add(ok1);
-        made.add(ok2);
 
         String csv = HEADER
             + ok1 + ",,MFX,41,0,0:00:00,0,0,,\"a\nb\nc\",\n"                          // line 2, to line 4
@@ -920,8 +883,6 @@ public class testLocomotiveCsvImport
         int locsBefore = model.getLocomotives().size();
 
         MarklinLocomotiveCsv.Result result = csv0.apply(model, csv0.plan(model));
-
-        made.add("FR049 bad runtime");
 
         assertEquals(new ArrayList<>(result.skipped.keySet()), expected, "the lines the result names are not the unusable ones");
         assertEquals(result.skipped.get(6), Why.ADDRESS);
@@ -967,7 +928,6 @@ public class testLocomotiveCsvImport
     public void testWindowsLineEndingsAndAByteOrderMarkRead()
     {
         String name = "FR049 crlf";
-        made.add(name);
 
         importText("\uFEFF" + OLD.replace("\n", "\r\n") + name + ",,MFX,52,10,0:01:00,1900,1910,GWR,Plain\r\n");
 
@@ -1084,7 +1044,6 @@ public class testLocomotiveCsvImport
             "routeEnabled", "s88", "s88TriggerType", "state", "syncIgnored", "trainLength", "type")), "the saved record's fields changed");
 
         String name = "FR049 saved";
-        made.add(name);
 
         importText(HEADER + name + ",,MFX,61,20,2:00:00,1930,1940,LNER,Saved,2024-04-04\n");
 
@@ -1323,7 +1282,6 @@ public class testLocomotiveCsvImport
         renamed.setFunctionType(3, 7, 0);
         renamed.raiseTotalRuntimeTo(3600000L, "2026-01-02");
         head.setLinkedLocomotives(java.util.Collections.singletonMap(renamed.getName(), 1.0));
-        made.addAll(Arrays.asList("FR249 both", "FR249 old", "FR249 new"));
 
         assertTrue(head.hasLinkedLocomotives(), "precondition: the multi-unit was not made");
 
@@ -1374,7 +1332,6 @@ public class testLocomotiveCsvImport
         here.setStructuredNotes(1900, 1950, "DR", "kept here");
         here.raiseTotalRuntimeTo(3600000L, "2026-01-02");
         head.setLinkedLocomotives(java.util.Collections.singletonMap(here.getName(), 1.0));
-        made.add("FR249 replaced");
 
         MarklinLocomotiveCsv.Result result = answered(read(HEADER
             + "FR249 replaced,,MFX,15015,25,0:00:00,1960,0,,,\n"), "FR249 replaced", MarklinLocomotiveCsv.Choice.REPLACE);
@@ -1412,8 +1369,6 @@ public class testLocomotiveCsvImport
         make("FR249 listed", decoderType.MFX, 15022);
         MarklinLocomotive rolling = make("FR249 rolling", decoderType.MFX, 15023);
         MarklinLocomotive held = make("FR249 held once", decoderType.MFX, 15024);
-
-        made.addAll(Arrays.asList("FR249 s new", "FR249 l new", "FR249 r new", "FR249 t1", "FR249 t2"));
 
         MarklinLocomotiveCsv csv = read(OLD + "FR249 s new,,MFX,15021,0,0:00:00,0,0,,\n"
             + "FR249 l new,,MFX,15022,0,0:00:00,0,0,,\nFR249 listed,,MFX,15022,0,0:00:00,0,0,,\n"

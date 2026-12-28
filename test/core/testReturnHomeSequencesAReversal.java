@@ -1,6 +1,5 @@
 package core;
 
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -53,14 +52,6 @@ public class testReturnHomeSequencesAReversal extends ClosingTest
         second = model.newMM2Locomotive("RH second", 2612);
 
         swtch = model.newSwitch(SWITCH_ADDRESS, Accessory.accessoryDecoderType.MM2, false).getName();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (model != null) model.deleteLoc("RH first");
-
-        if (model != null) model.deleteLoc("RH second");
     }
 
     @BeforeMethod

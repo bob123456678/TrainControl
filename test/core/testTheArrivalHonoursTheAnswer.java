@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
@@ -120,12 +119,6 @@ public class testTheArrivalHonoursTheAnswer extends ClosingTest
         journey = null;
 
         if (layout != null) layout.runs().makeCurrent();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (loc != null) model.deleteLoc(loc.getName());
     }
 
     /** The railway in use, with no pauses, and the claim playing its sensors, which a simulation would do (FR-267). */

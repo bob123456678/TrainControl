@@ -70,7 +70,6 @@ public class testAPageWindowsSquaresAskOverIt extends ClosingTest
     private static boolean echoWas;
     private static TrainControlUI ui;
     private static MarklinControlStation model;
-    private static support.LayoutSandbox sandbox;
 
     @BeforeClass
     public void setUpClass() throws Exception
@@ -92,7 +91,7 @@ public class testAPageWindowsSquaresAskOverIt extends ClosingTest
             }
         });
 
-        sandbox = closing(railway.sandbox);
+        closing(railway.sandbox);
         model = railway.model;
         ui = railway.ui;
 

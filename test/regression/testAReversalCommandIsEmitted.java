@@ -1,7 +1,6 @@
 package regression;
 
 import java.util.List;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -45,12 +44,6 @@ public class testAReversalCommandIsEmitted extends ClosingTest
         // A train that can reverse, the one the operator is asked about: a new locomotive is not, and one that cannot
         // is not turned where its destination has a copy it can stand on facing on (MT-368), which is every claim here.
         model.getLocByName(DRIVER).setReversible(true);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (model != null) model.deleteLoc(DRIVER);
     }
 
     /**
