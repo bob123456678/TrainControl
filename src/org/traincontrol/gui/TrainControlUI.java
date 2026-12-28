@@ -248,7 +248,6 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.marklin.file.StationPictures;
 
 /**
@@ -6339,11 +6338,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     @Override
     public void loadPicture(StationPictures.Turn turn, String url, int size, int maxHeight, Runnable work)
     {
-        StationPictures.load(turn, false, () ->
-        {
-            if (url == null || LayoutLabel.imageCache().containsKey(pictureKey(url, size, maxHeight)) || StationPictures.isHere(url)) work.run();
-            else StationPictures.load(turn, true, work);
-        });
+        StationPictures.load(turn, url, () -> LayoutLabel.imageCache().containsKey(pictureKey(url, size, maxHeight)), work);
     }
 
     /** Whether the picture at `url` is shown here; a `changed` one is drawn again, the old one staying until then (FR-369). */

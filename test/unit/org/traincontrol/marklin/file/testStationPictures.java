@@ -34,6 +34,9 @@ public class testStationPictures
 {
     private static final long WAIT_S = 30;
 
+    /** Any picture of a station's, none of which is here. */
+    private static final String STATIONS = "http://h/any.png";
+
     /** Longer than the pause before the windows draw a changed picture. */
     private static final long SETTLED = 1500;
 
@@ -73,13 +76,14 @@ public class testStationPictures
         StationPictures.hold();
 
         // Runs first and keeps one of the two threads, so the other runs the rest one after another
-        StationPictures.load(StationPictures.Turn.FIRST, true, () ->
+        StationPictures.load(StationPictures.Turn.FIRST, STATIONS, () -> false, () ->
         {
             blocked.countDown();
             await(busy);
         });
 
-        StationPictures.load(StationPictures.Turn.DATABASE, true, () -> ran.add("of the list before"));
+        StationPictures.load(StationPictures.Turn.DATABASE, STATIONS, () -> false, () -> ran.add("of the list before"));
+        Components.waitFor(() -> false, 300);
         StationPictures.drop(StationPictures.Turn.DATABASE);
 
         for (String name : Arrays.asList("database", "page 1", "page 2", "driven"))
@@ -87,11 +91,12 @@ public class testStationPictures
             StationPictures.Turn turn = name.equals("database") ? StationPictures.Turn.DATABASE
                 : name.equals("driven") ? StationPictures.Turn.FIRST : StationPictures.Turn.PAGE;
 
-            StationPictures.load(turn, true, () ->
+            StationPictures.load(turn, STATIONS, () -> false, () ->
             {
                 ran.add(name);
                 ended.countDown();
             });
+            Components.waitFor(() -> false, 100);
         }
 
         assertEquals(ran.size(), 0, "a picture was fetched while data was being read");
@@ -111,7 +116,7 @@ public class testStationPictures
     /**
      * A read that never ends keeps pictures away for the limit, not for good; a picture on this PC does not wait at all.
      *
-     * MUTATION: in `StationPictures.awaitTheData`, wait with no limit; or in `CS2File.readPicture`, wait for a file too.
+     * MUTATION: in `StationPictures.awaitTheData`, wait with no limit; or in `StationPictures.load`, take the station's line for a file too.
      */
     @Test
     public void testAReadThatNeverEndsHoldsPicturesOnlyForTheLimit() throws Exception
@@ -121,10 +126,10 @@ public class testStationPictures
         try
         {
             long start = System.nanoTime();
-            FutureTask<Object> here = new FutureTask<>(() -> CS2File.readPicture(new File("build.xml").toURI().toString()));
+            FutureTask<Object> here = new FutureTask<>(() -> StationPictures.read(new File("build.xml").toURI().toString()));
             CountDownLatch fetched = new CountDownLatch(1);
 
-            StationPictures.load(StationPictures.Turn.DATABASE, true, fetched::countDown);
+            StationPictures.load(StationPictures.Turn.DATABASE, STATIONS, () -> false, fetched::countDown);
             new Thread(here, "a picture on this PC").start();
 
             assertNull(here.get(WAIT_S, TimeUnit.SECONDS), "precondition: that file is no picture");
@@ -158,7 +163,7 @@ public class testStationPictures
             {
                 boolean stations = i < 2;
 
-                StationPictures.load(StationPictures.Turn.DATABASE, stations, () ->
+                StationPictures.load(StationPictures.Turn.DATABASE, stations ? STATIONS : null, () -> false, () ->
                 {
                     if (stations) return;
 
@@ -169,12 +174,12 @@ public class testStationPictures
 
             assertTrue(held.await(5, TimeUnit.SECONDS), "a picture on this PC waited behind two of the station's");
 
-            for (int i = 0; i < 8; i++) StationPictures.load(StationPictures.Turn.DATABASE, false, () ->
+            for (int i = 0; i < 8; i++) StationPictures.load(StationPictures.Turn.DATABASE, null, () -> false, () ->
             {
                 ran.add("list");
                 ended.countDown();
             });
-            StationPictures.load(StationPictures.Turn.FIRST, false, () ->
+            StationPictures.load(StationPictures.Turn.FIRST, null, () -> false, () ->
             {
                 ran.add("driven");
                 ended.countDown();
@@ -209,7 +214,7 @@ public class testStationPictures
      * At a second start, the station at another address, a picture is drawn from this PC while the data is still read and
      * nothing is asked.  Then the station is asked about it once, and only another picture, or none, draws it again.
      *
-     * MUTATION: in `StationPictures.isHere`, say false; in `read`, check whatever `ASKED` says, or never, leave out
+     * MUTATION: in `StationPictures.load`, ask no `KeptPictures`; in `read`, check whatever `ASKED` says, or never, leave out
      * the comparison of the bytes, or keep what is no picture; in `check`, return on every exception, or draw again on
      * every answer.
      */
@@ -387,17 +392,13 @@ public class testStationPictures
                 }
             };
 
-            // As the window's `loadPicture` and `showsPicture`
+            // As the window's `showsPicture`
             StationPictures.WINDOWS.put(this, (changed, again) ->
             {
                 if (again && changed.equals(url)) show(station, path);
                 return this.still && changed.equals(url);
             });
-            StationPictures.load(StationPictures.Turn.PAGE, false, () ->
-            {
-                if (StationPictures.isHere(url)) work.run();
-                else StationPictures.load(StationPictures.Turn.PAGE, true, work);
-            });
+            StationPictures.load(StationPictures.Turn.PAGE, url, () -> false, work);
         }
 
         void drew(Integer... widths)

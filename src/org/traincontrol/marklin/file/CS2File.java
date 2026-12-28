@@ -632,15 +632,9 @@ public final class CS2File
         return connection;
     }
 
-    /**
-     * The picture at `url`, a station's or a local file, or null when no reader knows its format.  A station that
-     * stops answering throws once the timeouts run out, as an unreadable picture does (OB-492).  A station's waits
-     * while the program's data is read (FR-368), and is asked of it whatever `StationPictures` keeps.
-     */
-    public static java.awt.image.BufferedImage readPicture(String url) throws IOException
+    /** The picture at `url`, a file of this PC, or null when no reader knows its format: `StationPictures.read` is for all. */
+    static java.awt.image.BufferedImage readPicture(String url) throws IOException
     {
-        if (url.startsWith("http")) StationPictures.awaitTheData();
-
         try (InputStream in = openWithTimeouts(url).getInputStream())
         {
             return javax.imageio.ImageIO.read(in);

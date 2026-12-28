@@ -17,6 +17,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -92,13 +93,14 @@ public final class StationPictures
         }
     }
 
-    /** Runs `work`, which shows a picture of the station's or of this PC, once its turn has come. */
-    public static void load(Turn turn, boolean stations, Runnable work)
+    /** The one way to ask for a picture: runs `work`, which shows the one at `url`, `decoded` or not, once its turn has come. */
+    public static void load(Turn turn, String url, BooleanSupplier decoded, Runnable work)
     {
-        Line line = stations ? STATION : HERE;
-
-        line.waiting.get(turn).add(work);
-        line.threads.execute(line::next);
+        HERE.add(turn, () ->
+        {
+            if (url == null || !url.startsWith("http") || decoded.getAsBoolean() || KeptPictures.read(url) != null) work.run();
+            else STATION.add(turn, work);
+        });
     }
 
     /** Drops what still waits for this turn. */
@@ -108,13 +110,7 @@ public final class StationPictures
         STATION.waiting.get(turn).clear();
     }
 
-    /** Whether the picture at `url` is on this PC, itself or as a copy.  Never on the event thread, as `read`. */
-    public static boolean isHere(String url)
-    {
-        return !url.startsWith("http") || KeptPictures.read(url) != null;
-    }
-
-    /** The picture at `url`, from this PC or the station; null when no reader knows its format. */
+    /** The picture at `url`, from this PC or the station; null when no reader knows its format.  Never on the event thread. */
     public static BufferedImage read(String url) throws IOException
     {
         return url.startsWith("http") ? read(url, KeptPictures.read(url), false) : CS2File.readPicture(url);
@@ -150,7 +146,7 @@ public final class StationPictures
                     return null;
                 }
             }
-            else if (ASKED.add(url)) load(Turn.CHECK, true, () -> check(url));
+            else if (ASKED.add(url)) STATION.add(Turn.CHECK, () -> check(url));
 
             BufferedImage picture = ImageIO.read(new MemoryCacheImageInputStream(new ByteArrayInputStream(body.bytes)));
 
@@ -192,7 +188,7 @@ public final class StationPictures
         if (failures <= PAUSES_MS.length) LATER.schedule(() ->
         {
             if (!ASKED.contains(url) && WINDOWS.values().stream().anyMatch(window -> window.test(url, false)))
-                load(Turn.CHECK, true, () -> check(url));
+                STATION.add(Turn.CHECK, () -> check(url));
         }, PAUSES_MS[failures - 1], TimeUnit.MILLISECONDS);
     }
 
@@ -218,6 +214,12 @@ public final class StationPictures
             for (Turn turn : Turn.values()) this.waiting.put(turn, new ConcurrentLinkedQueue<>());
 
             this.threads = Executors.newFixedThreadPool(most, StationPictures::thread);
+        }
+
+        void add(Turn turn, Runnable work)
+        {
+            this.waiting.get(turn).add(work);
+            this.threads.execute(this::next);
         }
 
         /** Chooses the work only once it may run, so one asked for later can still go first. */

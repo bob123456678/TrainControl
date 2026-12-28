@@ -170,7 +170,7 @@ public class testKeptPictures
     /**
      * Read while it is written, as by a second program on the folder, a copy is the one or the other, never a mix.
      *
-     * MUTATION: in `KeptPictures.keep`, write the file in place.
+     * MUTATION: in `KeptPictures.keep`, write the file in place, and in `read` leave out the comparison of the sums.
      */
     @Test
     public void testACopyReadWhileItIsWrittenIsWhole() throws Exception

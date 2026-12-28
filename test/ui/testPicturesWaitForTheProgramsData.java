@@ -42,7 +42,6 @@ import org.traincontrol.gui.locomotive.LocomotiveSelector;
 import org.traincontrol.gui.locomotive.LocomotiveSelectorItem;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.marklin.file.StationPictures;
 import support.Components;
 import support.Display;
@@ -123,7 +122,7 @@ public class testPicturesWaitForTheProgramsData
             });
             assertTrue(rig.station.awaitHeld(), "precondition: " + what + " never asked for " + held);
 
-            FutureTask<BufferedImage> picture = started(() -> CS2File.readPicture("http://" + pictures.address() + "/a.png"));
+            FutureTask<BufferedImage> picture = started(() -> StationPictures.read("http://" + pictures.address() + "/a.png"));
             Components.waitFor(() -> !asked.isEmpty(), CHANCE);
             released.set(true);
             rig.station.release();
@@ -205,7 +204,7 @@ public class testPicturesWaitForTheProgramsData
     public void testASimulationDoesNotWait() throws Exception
     {
         try (StandInStation other = new StandInStation(withPictures((path, n) -> null));
-            AtLines lines = new AtLines(() -> CS2File.readPicture("http://" + other.address() + "/icons/a.png") != null, "ui.rendering"))
+            AtLines lines = new AtLines(() -> StationPictures.read("http://" + other.address() + "/icons/a.png") != null, "ui.rendering"))
         {
             long start = System.nanoTime();
 
@@ -296,7 +295,7 @@ public class testPicturesWaitForTheProgramsData
      * once for each, and the one it has changed is changed in all five, with nothing pressed (FR-369): no place is blank
      * meanwhile, the database stays where it was scrolled to and keeps its open menu, and the function tab its choice.
      *
-     * MUTATION: in `TrainControlUI.getLocImageMaxHeight`, read with `CS2File.readPicture`; in `showsPicture`, leave out
+     * MUTATION: in `TrainControlUI.getLocImageMaxHeight`, read past `KeptPictures`; in `showsPicture`, leave out
      * any line of what is drawn, or that on the memory, or draw the list with `refreshLocSelectorList`; in `repaintIcon`,
      * always call `noImageButton`.
      */

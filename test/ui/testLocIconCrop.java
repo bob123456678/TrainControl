@@ -765,9 +765,13 @@ public class testLocIconCrop
                         LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "the settings window did not open");
 
                     final LocomotiveSettingsWindow window = SettingsWindow.awaited();
-                    final Runnable press = () -> ui.locIconActions().recropLocIcon(loc, window);
+                    // Another picture each time: one that came is kept, also after a Cancel, and not fetched again (FR-369)
+                    final Runnable press = () ->
+                    {
+                        loc.setImageURL("http://127.0.0.1:" + station.getAddress().getPort() + "/ob812-" + asked.get() + ".png");
+                        ui.locIconActions().recropLocIcon(loc, window);
+                    };
 
-                    loc.setImageURL("http://127.0.0.1:" + station.getAddress().getPort() + "/ob812.png");
                     SwingUtilities.invokeLater(press);
 
                     final BusyDialog sign = await(() -> busySign(), 10000);
