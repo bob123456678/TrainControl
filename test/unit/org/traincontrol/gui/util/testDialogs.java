@@ -8,8 +8,8 @@ import org.testng.annotations.Test;
 
 /**
  * `Dialogs.owner` on its own (OB-452): which component a dialog opens over, on components that only say they show, so
- * no window or dialog appears.  Its integration tests are `ui.testAPageWindowsSquaresAskOverIt`'s power and protection
- * questions, which `LayoutLabel` asks through `Dialogs.option`.
+ * no window or dialog appears.  Its integration tests are in `ui.testAPageWindowsSquaresAskOverIt`: the power and
+ * protection questions, which `LayoutLabel` asks through `Dialogs.option`, and `Dialogs.yesNo` on screen.
  */
 public class testDialogs
 {

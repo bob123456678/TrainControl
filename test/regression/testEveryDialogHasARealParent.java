@@ -45,10 +45,11 @@ public class testEveryDialogHasARealParent
         "return", "new");
 
     /**
-     * No dialog call passes null or a freshly made component as its parent (a `Dialogs` call as its `main`), nor
+     * No dialog call passes null or a freshly made component as its parent (a `Dialogs.option` call as its `main`), nor
      * builds a `JDialog` with no owner.
      *
-     * MUTATION: pass null as `LocomotiveCsvImport`'s chooser parent and this names its line.
+     * MUTATION: pass null as `LocomotiveCsvImport`'s chooser parent, or as a `Dialogs.yesNo`'s first argument, and this
+     * names its line.
      */
     @Test
     public void testNoDialogOpensWithoutAParent()
@@ -94,7 +95,8 @@ public class testEveryDialogHasARealParent
         assertEquals(withoutAParent("A.java", "void a() { " + pane + "showMessageDialog(null, \"x\"); new " + dialog + "); }"
             + " void b() { fc.showSaveDialog(new JPanel()); " + pane + "showConfirmDialog(frame, \"y\"); }"
             + " void c() { pane.createDialog(title(1, 2)); pane.createDialog(frame, \"t\"); }"
-            + " void d() { Dialogs.option(asked, null, \"m\"); Dialogs.message(null, frame, \"m\"); }").size(), 5);
+            + " void d() { Dialogs.option(asked, null, \"m\"); Dialogs.message(null, frame, \"m\"); }"
+            + " void e() { Dialogs.yesNo(null, frame, \"t\"); Dialogs.yesNo(frame, null, \"t\"); }").size(), 6);
 
         assertEquals(overItself("P.java", "class P extends JPanel { P(Frame owner) { init(); new " + dialog + "owner, \"t\");"
             + " button.addActionListener(e -> " + pane + "showMessageDialog(this, \"later\")); }"
@@ -269,12 +271,12 @@ public class testEveryDialogHasARealParent
         return code.substring(from, argumentEnd(code, from)).trim();
     }
 
-    /** The arguments that name the call's window: a `Dialogs` call's `asked` and `main` (OB-452), any other's first. */
+    /** The arguments that name the call's window: `Dialogs.option`'s `asked` and `main` (OB-452), any other's first. */
     private static List<String> parents(String code, Matcher call)
     {
         int end = argumentEnd(code, call.end());
 
-        return !call.group(1).startsWith("Dialogs") || end == code.length() || code.charAt(end) != ','
+        return !call.group(1).startsWith("Dialogs") || call.group(1).endsWith("yesNo") || end == code.length() || code.charAt(end) != ','
             ? Arrays.asList(firstArgument(code, call.end()))
             : Arrays.asList(firstArgument(code, call.end()), firstArgument(code, end + 1));
     }

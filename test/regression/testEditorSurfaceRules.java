@@ -2712,7 +2712,8 @@ public class testEditorSurfaceRules
         String[] needles =
         {
             "showOpenDialog(", "showSaveDialog(", "showInputDialog(",
-            "showMessageDialog(", "showConfirmDialog(", "showOptionDialog(", "Dialogs.option("
+            "showMessageDialog(", "showConfirmDialog(", "showOptionDialog(", "Dialogs.option(",
+            "Dialogs.yesNo("
         };
 
         // Where a member begins; not a Java parser: the shape caught is `new Thread(() -> { ... showSomethingDialog(
