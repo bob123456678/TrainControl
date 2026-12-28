@@ -2,6 +2,7 @@ package ui;
 
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseWheelEvent;
+import java.security.Permission;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -13,6 +14,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.swing.JButton;
@@ -44,15 +47,19 @@ import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.marklin.MarklinSimpleComponent;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Util;
 import support.Answering;
 import support.Components;
 import support.DiskState;
+import support.LogTap;
 import support.MainWindow;
 import support.Questions;
 import support.Railway;
 import support.Reflect;
 import support.RunningRoute;
+import support.SavedData;
 import support.SettingsWindow;
 import support.StandingTrain;
 
@@ -445,7 +452,7 @@ public class testTheLocationInLocomotiveSettings
      * Save, answered to the question about unsaved changes, places the train too, once the window is closed or shows the
      * other locomotive: what is typed there while the placement's own question waits on the diagram stays.
      *
-     * MUTATION: leave `place` out of `settleUnsaved` or `maySettleBeforeExit` in `LocomotiveSettingsWindow`, or run it in
+     * MUTATION: leave `place` out of `LocomotiveSettingsWindow.settleUnsaved`, or run it in
      * `settleUnsaved` at once, and this fails.
      */
     @Test(dataProvider = "doors", timeOut = 180000)
@@ -490,6 +497,111 @@ public class testTheLocationInLocomotiveSettings
         assertEquals(SettingsWindow.showing().getLocomotive(), next, "the answer closed or turned the window");
         assertEquals(Components.onTheEventThread(() -> SettingsWindow.part("settings.name", javax.swing.JTextField.class).getText()),
             name + " x", "what was typed is gone");
+    }
+
+    /**
+     * TrainControl closed a second time, while the tail question of the first close waits on the diagram, ends with its data
+     * saved once and the name, the length and the train's new place in the files, and an answer after that saves nothing
+     * more.  Looked at inside `System.exit`, from which the event thread never returns.
+     *
+     * MUTATION: leave `place()` out of `LocomotiveSettingsWindow.maySettleBeforeExit`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testASecondCloseWhileTheQuestionWaitsSavesAllOnce() throws Exception
+    {
+        final SavedData found = SavedData.take();
+        final List<String> said = Collections.synchronizedList(new ArrayList<>()), left = new ArrayList<>();
+        final Handler tap = LogTap.messagesInto(said);
+        final Logger log = Logger.getLogger(MarklinControlStation.class.getName());
+
+        to = free(testTheLocationInLocomotiveSettings::tunnel).get(0);
+        MainWindow.showPage(ui, to.getPage());
+        open();
+        typeANameAndALength();
+        pick(called(to));
+        MainWindow.answerThePlacement("N", Side.S, null);
+        LocomotiveSettingsWindow.unsavedAnswerForTest = 0;
+        log.addHandler(tap);
+        System.setSecurityManager(new SecurityManager()
+        {
+            @Override
+            public void checkExit(int status)
+            {
+                if (left.isEmpty()) left.addAll(whatTheExitLeaves(said));
+
+                throw new SecurityException("no exit in a test");
+            }
+
+            @Override
+            public void checkPermission(Permission permission)
+            {
+            }
+        });
+
+        try
+        {
+            SwingUtilities.invokeLater(testTheLocationInLocomotiveSettings::closeTrainControl);
+            assertTrue(Components.waitFor(() -> !MainWindow.sensorsLitForTheTail().isEmpty(), 10000), "no question on the diagram");
+            assertEquals(left.toString(), "[]", "the first close did not wait for the answer");
+            Components.run(testTheLocationInLocomotiveSettings::closeTrainControl);
+        }
+        finally
+        {
+            Components.settle();
+            System.setSecurityManager(null);
+            log.removeHandler(tap);
+            LocomotiveSettingsWindow.unsavedAnswerForTest = null;
+            closeTheRailway();
+            found.putBack();
+        }
+
+        assertEquals(left, Arrays.asList("saves: 1", "length: 5", "at: " + to.getPage() + ":" + to.getX() + "," + to.getY()));
+    }
+
+    private static void closeTrainControl()
+    {
+        try
+        {
+            MainWindow.call(ui, "WindowClosed", (Object) null);
+        }
+        catch (SecurityException refused)
+        {
+            // The exit of the test's own guard
+        }
+    }
+
+    /** How often the database was saved, an answer waiting for a second, and what the files say of the renamed train. */
+    private List<String> whatTheExitLeaves(List<String> said)
+    {
+        final List<String> out = new ArrayList<>();
+
+        try
+        {
+            SwingUtilities.invokeLater(() -> Components.run(Questions::closeAll));
+            Thread.sleep(1000);
+            out.add("saves: " + said.stream().filter(each -> LogTap.says(each, "log.savingDatabaseState")).count());
+
+            for (MarklinSimpleComponent each : model.restoreState(Util.dataPath(MarklinControlStation.DATA_FILE_NAME)))
+            {
+                if (each.getName().equals(name + " x")) out.add("length: " + each.getTrainLength());
+            }
+
+            JSONObject points = new JSONObject(DiskState.setup(opened.sandbox.getFolder())
+                .get("configuration-" + session.getStore().getActiveConfiguration() + ".json")).getJSONObject("points");
+
+            for (String each : points.keySet())
+            {
+                JSONObject there = points.getJSONObject(each).optJSONObject("loc");
+
+                if (there != null && there.optString("name").startsWith(name)) out.add("at: " + each);
+            }
+        }
+        catch (Exception e)
+        {
+            out.add("" + e);
+        }
+
+        return out;
     }
 
     /** The questions of a placement there answered: the side it came in by last offered, facing the first way it can. */
