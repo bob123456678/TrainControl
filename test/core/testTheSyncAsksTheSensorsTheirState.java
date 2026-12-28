@@ -252,13 +252,8 @@ public class testTheSyncAsksTheSensorsTheirState
     @Test(timeOut = 120000)
     public void testASensorAJourneyPutsRightFiresNoRoute() throws Exception
     {
-        connected((rig, station) ->
-        {
-            // Asked by a journey only once it has answered
-            station.send(TcpStation.answer(2, 2805, false));
-            aCorrectionFiresNoRoute(rig, station, 2805, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
-                () -> rig.model.askSensors(java.util.Collections.singleton(2805), s88 -> null, WAIT_MS));
-        });
+        connected((rig, station) -> aCorrectionFiresNoRoute(rig, station, 2805, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            () -> rig.model.askSensors(java.util.Collections.singleton(2805), s88 -> null, WAIT_MS)));
     }
 
     /**

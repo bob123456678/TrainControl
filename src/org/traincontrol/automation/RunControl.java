@@ -245,11 +245,8 @@ public final class RunControl
     {
         if (!owner.isSimulate() && owner.isCurrentLayout()) owner.control.askSensors(path.stream().flatMap(e -> Stream
             .of(e.getStart(), e.getEnd())).filter(Point::hasS88).map(p -> Integer.valueOf(p.getS88().trim()))
-            .collect(Collectors.toSet()), s88 ->
-        {
-            Locomotive train = whoseJourneyAwaits(Integer.toString(s88), null);
-            return train == null ? null : owner.trips.get(train);
-        }, waitMs);
+            .collect(Collectors.toSet()), s88 -> java.util.Optional.ofNullable(whoseJourneyAwaits(Integer.toString(s88),
+            null)).map(owner.trips::get).orElse(null), waitMs);
     }
 
     /** The route each train is still locking, a copy.  Ask it BEFORE activeLocomotives: the hand-over drops a claim

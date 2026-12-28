@@ -231,10 +231,7 @@ public interface ViewListener
     public boolean isReplacingConnection();
 
     /** Asks a CS3 for these sensors' states, not one a trip is `awaiting` (null for none), and waits up to `waitMs`. */
-    public default void askSensors(java.util.Set<Integer> s88, java.util.function.Function<Integer, Object> awaiting,
-        long waitMs)
-    {
-    }
+    public void askSensors(java.util.Set<Integer> s88, java.util.function.Function<Integer, Object> awaiting, long waitMs);
 
     /** How many replacements of that connection have begun: two reads tell whether one began and ended in between. */
     public int getReplacementEpoch();

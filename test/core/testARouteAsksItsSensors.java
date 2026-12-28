@@ -85,8 +85,7 @@ public class testARouteAsksItsSensors
         NetworkProxy.restoreTcpTimeoutsAfterATest();
     }
 
-    /** A CS3 over TCP that has shown A occupied and the others clear, and has answered for each, and a train on A of the
-     * railway A - B - C - D. */
+    /** A CS3 over TCP that has shown A occupied and the others clear, and a train on A of the railway A - B - C - D. */
     private void onTheRailway(Claim claim) throws Exception
     {
         this.log.clear();
@@ -106,7 +105,6 @@ public class testARouteAsksItsSensors
                     {
                         tcp.sensor(contact, true);
                         if (contact != A) tcp.sensor(contact, false);
-                        tcp.send(TcpStation.answer(TcpStation.LINK_S88, contact, contact == A));
                     }
 
                     assertComes(() -> shows(A, true) && shows(APART, false), "precondition: no contact was heard");
@@ -189,12 +187,7 @@ public class testARouteAsksItsSensors
     /** The contacts, clear, on a device this station does not answer for: their answers go when the claim says. */
     private void answeredByTheClaim(int... contacts) throws Exception
     {
-        for (int contact : contacts)
-        {
-            this.station.send(TcpStation.event(MINE, contact, false));
-            this.station.send(TcpStation.answer(MINE, contact, false));
-        }
-
+        for (int contact : contacts) this.station.send(TcpStation.event(MINE, contact, false));
         everyFrameIsIn(true);
     }
 
@@ -304,6 +297,27 @@ public class testARouteAsksItsSensors
             assertTrue(this.log.stream().anyMatch(line -> line.contains(
                 I18n.f("autolayout.errorFeedbackNotClear", "" + C))),
                 "the refusal does not name the sensor: " + this.log);
+        });
+    }
+
+    /**
+     * The station's word counts over a click on the track diagram, to clear or to occupied (D594).
+     *
+     * MUTATION: as above.
+     */
+    @Test(timeOut = 120000, dataProvider = "skipMissed")
+    public void testAClickedSensorIsPutBackAsARouteStarts(boolean occupied) throws Exception
+    {
+        onTheRailway(() ->
+        {
+            this.station.sensor(C, occupied);
+            assertComes(() -> shows(C, occupied), "precondition: C was not heard");
+            this.model.setFeedbackState("" + C, !occupied);
+            CompletableFuture<Boolean> journey = send(this.train, "RA", "RB", "RC");
+            assertComes(() -> this.train.getSpeed() > 0 || journey.isDone(), "no answer to the start");
+
+            assertEquals(journey.isDone(), occupied, "the click counted over the station");
+            assertTrue(shows(C, occupied), "the sensor still shows what was clicked");
         });
     }
 
@@ -514,7 +528,7 @@ public class testARouteAsksItsSensors
     /**
      * A Sync's answer still brings a train in, however late, as a reconnect's does: its press may have been lost.
      *
-     * MUTATION: in `NetworkProxy.askOnce`, take out `syncAsked.compute`.
+     * MUTATION: in `NetworkProxy.askOnce`, take out `askedFor.compute`.
      */
     @Test(timeOut = 120000, dataProvider = "late")
     public void testASyncsAnswerBringsATrainIn(boolean skipMissed, long lateMs) throws Exception
@@ -544,7 +558,7 @@ public class testARouteAsksItsSensors
      * the same train on its next journey, the first one ended by hand.  And one answer only: the next may be the late one to
      * the start's own question.
      *
-     * MUTATION: in `NetworkProxy.learn`, `asked == null` for `trip != asked`.  And: `syncAsked.get` for `syncAsked.remove`.
+     * MUTATION: in `NetworkProxy.learn`, `asked == null` for `trip != asked`.  And: `askedFor.get` for `askedFor.remove`.
      */
     @Test(timeOut = 120000, dataProvider = "skipMissed")
     public void testASyncsAnswerIsForTheJourneyItFoundOnly(boolean skipMissed) throws Exception
@@ -589,23 +603,20 @@ public class testARouteAsksItsSensors
     }
 
     /**
-     * A route asks no sensor whose answer could not be told from a press: one that has not changed yet, whose frame of no
-     * change may be a press and brings the train in, or one that has never sent such a frame, as its station's answers
-     * may look like changes.
+     * A route asks no sensor that has not changed yet: its frame of no change may be a press, and brings the train in.
      *
-     * MUTATION: in `NetworkProxy.askSensors`, take out either half of `pass.removeIf`.  And: in `learn`,
+     * MUTATION: in `NetworkProxy.askSensors`, take out `pass.retainAll`.  And: in `learn`,
      * `sensorDevice.containsKey(contact)`.
      */
     @Test(timeOut = 120000, dataProvider = "skipMissed")
-    public void testASensorNotKnownToAnswerIsNotAskedAndItsPressCounts(boolean skipMissed) throws Exception
+    public void testASensorThatHasNotChangedIsNotAskedAndItsPressCounts(boolean skipMissed) throws Exception
     {
         int contact = 911;
 
-        for (boolean changed : new boolean[] {false, true}) onTheRailway(() ->
+        onTheRailway(() ->
         {
-            byte[] clear = changed ? TcpStation.event(MINE, contact, false) : TcpStation.answer(MINE, contact, false);
             this.proxy.knowDevices(Collections.singletonMap(contact, MINE), Collections.emptyMap());
-            this.station.send(clear);
+            this.station.send(TcpStation.answer(MINE, contact, false));
             assertComes(() -> shows(contact, false), "the contact was not heard");
             this.layout.createPoint("RX", true, "" + contact);
             this.layout.createEdge("RA", "RX");
@@ -614,16 +625,16 @@ public class testARouteAsksItsSensors
             CompletableFuture<Boolean> journey = send(this.train, "RA", "RX");
             assertComes(() -> this.train.getSpeed() > 0, "the train was not sent");
             assertEquals(queriesFor(contact), 0, "it was asked");
-            this.station.send(changed ? TcpStation.event(MINE, contact, true) : TcpStation.answer(MINE, contact, true));
+            this.station.send(TcpStation.answer(MINE, contact, true));
             assertTrue(ended(journey), "the press did not bring the train in");
         });
     }
 
     /**
      * A sensor not asked yet when a train sets off over it is not asked any more: its answer would come with the train
-     * on its way.
+     * on its way.  Nor does a start wait for it.
      *
-     * MUTATION: in `NetworkProxy.askOnce`, take out `awaiting.apply(contact) != null`.
+     * MUTATION: in `NetworkProxy.askOnce`, take out `awaiting.apply(contact) != null`.  And: its last `notifyAll`.
      */
     @Test(timeOut = 120000)
     public void testWhatIsNotAskedYetIsNotAskedOnceATrainSetsOff() throws Exception
@@ -635,7 +646,6 @@ public class testARouteAsksItsSensors
             {
                 many.add(contact);
                 this.station.send(TcpStation.event(MINE, contact, false));
-                this.station.send(TcpStation.answer(MINE, contact, false));
             }
             everyFrameIsIn(true);
             int before = this.station.queries().size();
@@ -646,6 +656,10 @@ public class testARouteAsksItsSensors
             assertComes(() -> !asking(), "the pass did not end");
             everyFrameIsIn(false);
             assertTrue(this.station.queries().size() < before + many.size(), "every sensor was asked after the train set off");
+
+            long from = System.nanoTime();
+            this.proxy.askSensors(Collections.singleton(B), contact -> this.train, WAIT_MS);
+            assertTrue(System.nanoTime() - from < WAIT_MS * 500000L, "a start waited for a sensor that is not asked");
         });
     }
 
@@ -700,8 +714,7 @@ public class testARouteAsksItsSensors
      * answered at once.  And an answer due since before an event loses against the event though the sensor was asked
      * again meanwhile (OB-418).
      *
-     * MUTATION: in `NetworkProxy.askOnce`, hold `pacing` for the whole pass.  And: `overtaken.put` for the
-     * `putIfAbsent`.  And: take out `this.askEnded = System.nanoTime()`.
+     * MUTATION: in `NetworkProxy.askOnce`, hold `pacing` for the whole pass.  And: `overtaken.put` for the `merge`.  And: take out `this.askEnded = System.nanoTime()`.
      */
     @Test(timeOut = 120000)
     public void testTwoPassesDoNotDisturbEachOther() throws Exception
@@ -710,7 +723,6 @@ public class testARouteAsksItsSensors
         {
             int silent = 801;
             this.station.send(TcpStation.event(MINE, silent, false));
-            this.station.send(TcpStation.answer(MINE, silent, false));
             assertComes(() -> shows(silent, false), "precondition: the contact was not heard");
             // No pass lately, by which its marks would be kept anyway
             after(1100);
@@ -737,7 +749,7 @@ public class testARouteAsksItsSensors
      * sensor or the connection, which a sensor's or the power's frame may need.
      *
      * MUTATION: in `Journeys.executePathInternal`, `synchronized (loc)` around `askTheSensors`.  And: in
-     * `NetworkProxy.askSensors`, `synchronized (this)` around `asking.join(waitMs)`.
+     * `NetworkProxy.askSensors`, `synchronized (this)` around `waitFor`.
      */
     @Test(timeOut = 120000)
     public void testNoLockIsHeldWhileTheStartWaits() throws Exception
@@ -773,7 +785,7 @@ public class testARouteAsksItsSensors
             {
                 if (!each.getThreadName().equals("asks-send") && !each.getThreadName().equals("cs2-s88-route")) continue;
 
-                waits |= Arrays.stream(each.getStackTrace()).anyMatch(frame -> frame.getMethodName().equals("join"));
+                waits |= Arrays.stream(each.getStackTrace()).anyMatch(frame -> frame.getMethodName().equals("waitFor"));
                 // Not the lock it waits on, which a wait gives back
                 for (MonitorInfo lock : each.getLockedMonitors())
                 {
