@@ -652,7 +652,8 @@ public class testTheAutoTabKeepsItsCards extends WindowPerClaimTest
         Object actions = ui.locomotiveActions();
 
         Components.run(() -> assertTrue(Reflect.<Boolean>call(actions.getClass(), actions, "writeNameAndAddress", ui, train,
-            name, null, null, (java.util.function.BooleanSupplier) () -> true), "the rename was refused"));
+            name, null, null, (java.util.function.Predicate<java.util.function.BooleanSupplier>)
+                java.util.function.BooleanSupplier::getAsBoolean), "the rename was refused"));
 
         Settle.theCards(ui);
     }

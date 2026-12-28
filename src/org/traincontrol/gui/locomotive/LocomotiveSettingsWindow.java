@@ -135,7 +135,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         void faceTrain(Component over, TileKey tile, Side facing);
         boolean canTrainLandOn(String locomotive, TileKey to);
         /** The diagram's own placement, or its take-off where `to` is null; false where nothing was changed (FR-366). */
-        boolean placeAtSave(Locomotive train, TileKey to, int length, BooleanSupplier stillMay);
+        boolean placeAtSave(Locomotive train, TileKey to, int length, BooleanSupplier write);
         boolean refuseWhileEditorOpen(java.awt.Window asked);
         /** The setup as it is now, never built here: null until built, and while it cannot be read. */
         AutonomySession autonomySession();
@@ -805,8 +805,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             return false;
 
         // A Central Station multi-unit takes no members: changeLocAddress's refusal, asked before anything is written
-        if (locomotiveTab.decoderToWrite() == decoderType.MULTI_UNIT
-            && (members && !multiUnitTab.chosen().isEmpty() || identity && loc.hasLinkedLocomotives()))
+        if (members && !multiUnitTab.chosen().isEmpty() && locomotiveTab.decoderToWrite() == decoderType.MULTI_UNIT)
         {
             JOptionPane.showMessageDialog(this, I18n.t("loc.changeToMultiUnitNotAllowed"));
 
@@ -837,17 +836,15 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             return false;
         }
 
-        // The train's move is asked about last and made first, so whatever stops it leaves the whole Save undone
-        BooleanSupplier move = autonomyTab::move;
-
         // Only what the operator changed from the loaded values: another door may have changed the rest since
-        if (identity ? !main.locomotiveActions().writeNameAndAddress(this, loc,
-            locomotiveTab.nameChanged() ? locomotiveTab.name.getText() : null,
-            address, locomotiveTab.decoderToWrite(), move) : !move.getAsBoolean())
-        {
-            return false;
-        }
+        return !identity ? autonomyTab.move(() -> writeTheRest(members)) : main.locomotiveActions().writeNameAndAddress(this, loc,
+            locomotiveTab.nameChanged() ? locomotiveTab.name.getText() : null, address, locomotiveTab.decoderToWrite(),
+            write -> autonomyTab.move(() -> write.getAsBoolean() && writeTheRest(members)));
+    }
 
+    /** Writes every field but the name, the address and the train's place; false where something was refused. */
+    private boolean writeTheRest(boolean members)
+    {
         setTitle(I18n.f("loc.ui.settingsTitle", loc.getName()));
 
         if (locomotiveTab.speedChanged())
@@ -2004,18 +2001,23 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             return twice.contains(name) ? I18n.f("autosetup.ui.whyStationOnPage", name, station.getPage()) : name;
         }
 
-        /** Moves the train to the place picked, as the diagram does; false where that was refused or not answered. */
-        boolean move()
+        /**
+         * Has `write` save the other fields and moves the train to the place picked, as the diagram does.  Where that is
+         * refused or not answered nothing is written, and it is false.
+         */
+        boolean move(BooleanSupplier write)
         {
-            if (!isPicked()) return true;
+            if (!isPicked()) return write.getAsBoolean();
 
             final Place to = picked;
             final Layout railway = main.getModel().getAutoLayoutIfLoaded();
             final Point from = railway == null ? null : railway.getLocomotiveLocation(loc);
             final boolean[] moved = new boolean[1];
 
+            if (!mayGo(to, railway, from)) return false;
+
             main.pressFromWindow(LocomotiveSettingsWindow.this, () -> moved[0] = main.placeAtSave(loc, to.square,
-                lengthValue(), () -> mayGo(to, railway, from)));
+                lengthValue(), () -> mayGo(to, railway, from) && write.getAsBoolean()));
             refresh();
             return moved[0];
         }

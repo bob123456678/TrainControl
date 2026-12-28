@@ -17,6 +17,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JList;
@@ -64,8 +65,9 @@ import support.StandingTrain;
 public class testTheLocationInLocomotiveSettings
 {
     private static final String LIVE = "live-snapshot", EVERY = "every free station, then off", TYPED = "with a name and a length",
-        CUT = "a cut train", NOT_FREE = "loc.ui.errorLocationNotFree", NO_SETUP = "layout.ui.hintNoAutonomyToEdit",
-        AN_EDITOR = "autosetup.ui.menuEditorOpen";
+        CUT = "a cut train", ADDRESS = "no longer on the address of another train", MEMBER = "another train no longer its member",
+        NOT_FREE = "loc.ui.errorLocationNotFree", NO_SETUP = "layout.ui.hintNoAutonomyToEdit",
+        AN_EDITOR = "autosetup.ui.menuEditorOpen", MEMBERS = "loc.ui.errorLocomotiveEditException";
 
     /** The farthest sensor a train of five units at Tunnel can have crossed, coming from the north. */
     private static final String CROSSED = "1 - Main 12,7";
@@ -347,22 +349,24 @@ public class testTheLocationInLocomotiveSettings
     @DataProvider(name = "placed")
     public Object[][] placed()
     {
-        return new Object[][] {{LIVE, EVERY}, {LIVE, TYPED}, {LIVE, CUT}, {"saved-by-3-1-0", EVERY}, {"saved-by-3-1-6", EVERY}};
+        return new Object[][] {{LIVE, EVERY}, {LIVE, TYPED}, {LIVE, CUT}, {LIVE, ADDRESS}, {LIVE, MEMBER},
+            {"saved-by-3-1-0", EVERY}, {"saved-by-3-1-6", EVERY}};
     }
 
     /**
      * Save leaves, to the byte, what Control+V with the same answers does, or Delete: at every free station of three
      * frozen setups; with a new name and a length in the same Save, which counts for the question how far back the tail
-     * lies, as saved first and placed after; and for a train cut with Control+X, which both let go of.
+     * lies, as saved first and placed after; for a train cut with Control+X, which both let go of; and for one that could
+     * not stand beside another train before this Save, which leaves the other where it is.
      *
      * MUTATION: in `DiagramTrainKeys.placeAtSave`, place with `keepHeading`, or take off with `cut`; ask with the train's
-     * own length in `place`, or leave the answer out of `recordTheTail`; leave `forgetCut` out of `place`; or leave
-     * `move` out of `LocomotiveSettingsWindow.write` where the name changes; and this fails.
+     * own length in `place`, or leave the answer out of `recordTheTail`; leave `forgetCut` out of `place`; or save the
+     * other fields after the move in `place`; and this fails.
      */
     @Test(dataProvider = "placed", timeOut = 540000)
     public void testSaveLeavesWhatTheDiagramsKeysLeave(String setup, String what) throws Exception
     {
-        final boolean typed = what.equals(TYPED), cut = what.equals(CUT);
+        final boolean typed = what.equals(TYPED), cut = what.equals(CUT), apart = what.equals(ADDRESS) || what.equals(MEMBER);
         final List<TileKey> places = free(what.equals(EVERY) ? at -> true : typed
             ? testTheLocationInLocomotiveSettings::tunnel : testTheLocationInLocomotiveSettings::ordinary);
 
@@ -372,7 +376,7 @@ public class testTheLocationInLocomotiveSettings
         assertFalse(places.isEmpty(), "precondition: " + setup + " has no such free station");
         if (what.equals(EVERY)) places.add(null);
 
-        for (TileKey at : cut ? places.subList(0, 1) : places)
+        for (TileKey at : cut || apart ? places.subList(0, 1) : places)
         {
             Map<String, Object> byKeys = null;
 
@@ -386,10 +390,22 @@ public class testTheLocationInLocomotiveSettings
                 if (cut) assertEquals(MainWindow.keyOver(ui, square, KeyEvent.VK_X, true), Boolean.TRUE);
                 if (cut) assertEquals(MainWindow.cutTrain(ui), train, "precondition: Control+X cut nothing");
 
-                if (typed || !keys)
+                final int address = train.getAddress();
+                final Locomotive.decoderType type = train.getDecoderType();
+
+                if (apart) assertEquals(MainWindow.keyOver(ui, square, KeyEvent.VK_DELETE, false), Boolean.TRUE);
+                if (what.equals(ADDRESS)) model.changeLocAddress(name, other.getAddress(), other.getDecoderType());
+                if (what.equals(MEMBER)) assertEquals(((MarklinLocomotive) train).setLinkedLocomotives(
+                    Collections.singletonMap(other.getName(), 1.0)), 1, "precondition: no member was linked");
+
+                if (typed || apart || !keys)
                 {
                     open();
                     if (typed) typeANameAndALength();
+                    if (what.equals(ADDRESS)) Components.select(SettingsWindow.part("settings.decoder", JComboBox.class), type);
+                    if (what.equals(ADDRESS)) SettingsWindow.type("settings.address", "" + address);
+                    if (what.equals(MEMBER)) Components.run(() -> Components.all(SettingsWindow.showing(), JCheckBox.class,
+                        box -> other.getName().equals(box.getText())).get(0).doClick());
                     if (cut) assertEquals(says(), called(null), "a cut train still stands somewhere");
                     if (!keys) pick(called(at));
 
@@ -405,6 +421,7 @@ public class testTheLocationInLocomotiveSettings
 
                 Map<String, Object> now = left();
 
+                if (apart) assertNotNull(model.getAutoLayout().getLocomotiveLocation(other), other.getName() + " was put off");
                 if (keys) byKeys = now;
                 else assertSame(now, byKeys, called(at));
             }
@@ -470,7 +487,7 @@ public class testTheLocationInLocomotiveSettings
             {"an editor", one, anEditor, null, 1, AN_EDITOR},
             {"an editor, taking it off", null, anEditor, null, 1, AN_EDITOR},
             {"a taken name", one, takenName, null, 1, "loc.ui.errorLocomotiveAlreadyExists"},
-            {"a multi-unit with members", one, members, null, 1, "loc.changeToMultiUnitNotAllowed"},
+            {"a multi-unit with members", one, members, null, 2, MEMBERS},
             {"the side closed", both, null, null, 1, null},
             {"the facing closed", both, null, null, 2, null},
             {"the tail closed", tail, null, null, 1, null},
@@ -496,9 +513,9 @@ public class testTheLocationInLocomotiveSettings
      * open with what was typed: what came after the pick, asked before the questions and once more after, and said; or the
      * last question asked, closed.
      *
-     * MUTATION: leave `stillMay` out of either place in `DiagramTrainKeys`, the run, the editor or `mayStandAt` out of
-     * `AutonomyTab.mayGo`, `wasDismissed` out of `place`, or `pressFromWindow` out of `AutonomyTab.move`; or move first or
-     * last in `LocomotiveActions.writeNameAndAddress`; and its row fails.
+     * MUTATION: leave `mayGo` out of either place in `AutonomyTab.move`, the run, the editor or `mayStandAt` out of
+     * `AutonomyTab.mayGo`, `wasDismissed` out of `place`, or `pressFromWindow` out of `AutonomyTab.move`; or move before
+     * the other fields are saved in `DiagramTrainKeys.place`; and its row fails.
      */
     @Test(dataProvider = "stopped", timeOut = 180000)
     public void testAStoppedSaveLeavesAllAsItWas(String what, Predicate<TileKey> where, Components.Action before,
@@ -528,8 +545,8 @@ public class testTheLocationInLocomotiveSettings
             if (said == null && count[0] == questions) dialog.dispose();
         }));
 
-        if (said != null) assertEquals(asked.get(questions - 1).replaceAll("\\s+", " "),
-            I18n.f(said, said.equals(NOT_FREE) ? called(to) : other.getName()).replaceAll("\\s+", " "));
+        if (said != null) assertEquals(asked.get(questions - 1).replaceAll("\\s+", " "), I18n.f(said, said.equals(NOT_FREE)
+            ? called(to) : said.equals(MEMBERS) ? I18n.t("loc.changeToMultiUnitNotAllowed") : other.getName()).replaceAll("\\s+", " "));
 
         assertSame(left(), was.get(0), what);
         assertEquals(says(), called(to), "the pick is gone");

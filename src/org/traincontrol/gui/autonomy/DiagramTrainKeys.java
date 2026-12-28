@@ -231,36 +231,36 @@ public final class DiagramTrainKeys
     {
         /** The length the same Save writes, which the question about the tail goes by. */
         private final int length;
-        private final BooleanSupplier stillMay;
+        private final BooleanSupplier write;
         private TailCrossedPrompt.Answer tail;
         private boolean moved;
 
-        private Save(int length, BooleanSupplier stillMay)
+        private Save(int length, BooleanSupplier write)
         {
             this.length = length;
-            this.stillMay = stillMay;
+            this.write = write;
         }
     }
 
     /**
      * Locomotive Settings' Save (FR-366): places the train as Control+V does, or takes it off as Delete does where `to` is
-     * null.  Every question comes before the move, over the window whose door this is, and closing one changes nothing;
-     * `stillMay` is asked before them and again in one turn with the move.
+     * null.  Every question comes first, over the window whose door this is, and closing one changes nothing; then `write`
+     * saves the other fields, and the train moves only if it could: with the address and members it has from now on.
      *
      * @return whether the train was moved
      */
-    public boolean placeAtSave(Locomotive train, TileGraph.TileKey to, int length, BooleanSupplier stillMay)
+    public boolean placeAtSave(Locomotive train, TileGraph.TileKey to, int length, BooleanSupplier write)
     {
-        if (!stillMay.getAsBoolean()) return false;
-
         if (to == null)
         {
+            if (!write.getAsBoolean()) return false;
+
             Point from = ui.getModel().getAutoLayout().getLocomotiveLocation(train);
-            takeOff(from, ui.getAutonomySession().getStationIndex().squareOf(from), false, false);
-            return from.getCurrentLocomotive() == null;
+            if (from != null) takeOff(from, ui.getAutonomySession().getStationIndex().squareOf(from), false, false);
+            return ui.getModel().getAutoLayout().getLocomotiveLocation(train) == null;
         }
 
-        final Save save = new Save(length, stillMay);
+        final Save save = new Save(length, write);
         this.saving = save;
 
         try
@@ -412,7 +412,7 @@ public final class DiagramTrainKeys
             this.saving.tail = TailCrossedPrompt.askAfterPlacement(ui.getModel().getAutoLayout(), point, this.tailAtTheLanding,
                 this.saving.length, placing.getName(), ui.dialogParent(), onto.stations()::baseNameOf, this.roadBeforeTheLanding);
 
-            if (this.saving.tail.wasDismissed() || !this.saving.stillMay.getAsBoolean()) return true;
+            if (this.saving.tail.wasDismissed() || !this.saving.write.getAsBoolean()) return true;
         }
 
         if (!ui.getModel().getAutoLayout().moveLocomotive(placing.getName(), point.getName(), false, true))

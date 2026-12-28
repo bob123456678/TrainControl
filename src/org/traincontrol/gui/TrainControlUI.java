@@ -3475,9 +3475,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     @Override
-    public boolean placeAtSave(Locomotive train, TileGraph.TileKey to, int length, java.util.function.BooleanSupplier stillMay)
+    public boolean placeAtSave(Locomotive train, TileGraph.TileKey to, int length, java.util.function.BooleanSupplier write)
     {
-        return this.diagramLocGestures.placeAtSave(train, to, length, stillMay);
+        return this.diagramLocGestures.placeAtSave(train, to, length, write);
     }
 
     /** For a key that acts: a menu left open would go on offering what the key has just changed (OB-706). */
