@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
@@ -32,6 +33,7 @@ import org.traincontrol.model.ModelListener;
 import support.Components;
 import support.FastSimulation;
 import support.LogTap;
+import support.Packets;
 import support.Reflect;
 import support.StandInStation;
 import support.StationRig;
@@ -183,9 +185,10 @@ public class testTcpIsTriedAgainLater
         assertComes(() -> !this.model.isReplacingConnection(), 10000, "new trips stayed held");
     }
 
-    /** A train standing on HERE, with one way to go, onto THERE, on the model's own railway. */
+    /** A train standing on HERE, with one way to go, onto THERE, on the model's own railway; TCP refused until `reopen`. */
     private void withATrain(java.util.function.BiConsumer<Layout, MarklinLocomotive> check) throws Exception
     {
+        this.station.refuse();
         MarklinLocomotive train = this.model.newMM2Locomotive("Later 1", 61);
         train.setPreferredSpeed(30);
         Layout layout = this.model.getAutoLayout();
@@ -290,7 +293,7 @@ public class testTcpIsTriedAgainLater
      * Tries that fail say nothing and leave UDP the live way: a refused one, and a connection the station takes but does
      * not answer on, which could swallow commands.  Once it answers, TCP takes over.
      *
-     * MUTATION: in `NetworkProxy.connectLater`, take out `answers(fresh) && `, or log in its catch.
+     * MUTATION: in `NetworkProxy.connectTcp`, take out `awaitTheAnswer(...)`.  And: in `connectLater`, log in its catch.
      */
     @Test(timeOut = 120000)
     public void testAFailedTrySaysNothingAndLeavesUdpLive() throws Exception
@@ -334,7 +337,6 @@ public class testTcpIsTriedAgainLater
         {
             try
             {
-                this.station.refuse();
                 sendByHand(layout, train);
                 assertComes(() -> train.getSpeed() > 0, 10000, "precondition: the train was not sent");
                 int before = this.station.connections();
@@ -437,6 +439,7 @@ public class testTcpIsTriedAgainLater
             try
             {
                 afterTheLook(() -> sendByHand(layout, train).join(3000));
+                this.station.reopen(STATION);
                 assertComes(() -> said("network.tcpConnected") == 1, 30000, "TCP did not take over");
                 assertEquals(said("autolayout.log.notSentReconnecting"), 1, "the send was not refused: " + this.log);
                 assertEquals(train.getSpeed(), 0, "a train set off as TCP took over");
@@ -522,8 +525,8 @@ public class testTcpIsTriedAgainLater
     /**
      * Closing ends the tries at once in a pause, and in a try closes its connection.
      *
-     * MUTATION: in `NetworkProxy.connectLater`, wait the pause out whatever comes.  And: in `answers` and `takesOver`,
-     * take no notice of a stop.
+     * MUTATION: in `NetworkProxy.connectLater`, wait the pause out whatever comes.  And: in `awaitTheAnswer` and
+     * `takesOver`, take no notice of a stop.
      */
     @Test(timeOut = 120000)
     public void testClosingEndsTheTries() throws Exception
@@ -538,7 +541,7 @@ public class testTcpIsTriedAgainLater
             int before = this.station.connections();
             assertComes(() -> this.station.connections() > before, 30000, "precondition: no try");
             int tried = this.station.connections();
-            assertClosingEndsThem(5000);
+            assertClosingEndsThem(1500);
             assertComes(() -> this.station.ended(tried), 5000, "the try's connection was left open");
         });
     }
@@ -548,5 +551,267 @@ public class testTcpIsTriedAgainLater
         assertFalse(Components.waitForThreadsNamed(LISTENER, 0), "precondition: nothing tries");
         this.proxy.stopListening();
         assertTrue(Components.waitForThreadsNamed(LISTENER, ms), "closing left the tries running");
+    }
+
+    /**
+     * Runs a claim on a proxy with no control station, not connected yet, whose station's UDP and TCP are both read; its
+     * log lines' keys go to `log` and the frames it hands on to `heard`.
+     */
+    private void onAProxyAlone(Check check) throws Exception
+    {
+        this.log.clear();
+        this.overUdp.clear();
+        this.heard.clear();
+        this.onUdp = true;
+
+        try (TcpStation tcp = new TcpStation(STATION).answering(true);
+            DatagramSocket udp = new DatagramSocket(new InetSocketAddress(InetAddress.getByName(STATION), NetworkProxy.TX_PORT)))
+        {
+            this.station = tcp;
+            this.wire = udp;
+            Thread reading = new Thread(this::readTheWire, "later-udp-wire");
+            reading.setDaemon(true);
+            reading.start();
+            this.proxy = new NetworkProxy(InetAddress.getByName(STATION));
+
+            try
+            {
+                this.proxy.setModel((ModelListener) Proxy.newProxyInstance(ModelListener.class.getClassLoader(),
+                    new Class<?>[] {ModelListener.class}, (self, called, args) ->
+                {
+                    switch (called.getName())
+                    {
+                        case "initMessageBuffer": return new byte[CS2Message.MESSAGE_LENGTH];
+                        case "createMessage": return new CS2Message((byte[]) args[0]);
+                        case "knownSensors": return new ArrayList<Integer>();
+                        case "isUnderWay": return false;
+                        case "logf":
+                            this.log.add((String) args[args[0] instanceof String ? 0 : 1]);
+                            return null;
+                        case "receiveMessage":
+                            this.heard.add(((CS2Message) args[0]).getRawMessage());
+                            return null;
+                        default: return null;
+                    }
+                }));
+                check.run();
+            }
+            finally
+            {
+                this.proxy.stopListening();
+            }
+        }
+    }
+
+    private final List<byte[]> heard = Collections.synchronizedList(new ArrayList<>());
+
+    private static int times(List<byte[]> frames, byte[] frame)
+    {
+        synchronized (frames)
+        {
+            return (int) frames.stream().filter(f -> Arrays.equals(f, frame)).count();
+        }
+    }
+
+    /** Gives a command every 100 ms, the pace being the point: speeds from `first` up, and a Stop after 0.5, 1.5 and 2.5 s. */
+    private List<byte[]> commandsFor(int tenths, int first)
+    {
+        List<byte[]> given = new ArrayList<>();
+        long start = System.nanoTime();
+
+        for (int n = 0; n < tenths; n++)
+        {
+            long due = start + n * 100000000L;
+            Components.waitFor(() -> System.nanoTime() - due >= 0, 1000);
+            CS2Message command = n % 10 == 5 && n < 30 ? Packets.powerStop()
+                : new CS2Message(CS2Message.CMD_LOCO_VELOCITY, new byte[] {0, 0, 0, 70, 0, (byte) (first + n)});
+            given.add(command.getRawMessage());
+            this.proxy.sendMessage(command);
+        }
+
+        return given;
+    }
+
+    /** Every command reached the station as often as it was given, over UDP and TCP together. */
+    private void assertEachArrivedOnce(List<byte[]> given)
+    {
+        List<byte[]> lost = new ArrayList<>();
+        Components.waitFor(() -> given.stream().allMatch(f -> arrived(f) >= times(given, f)), 5000);
+        for (byte[] f : given) if (arrived(f) != times(given, f)) lost.add(f);
+        assertEquals(lost.size(), 0, "of " + given.size() + " commands, these did not arrive as often as given, Stops among"
+            + " them " + count(lost, CS2Message.CMD_SYSTEM) + ": " + this.log);
+    }
+
+    private int arrived(byte[] frame)
+    {
+        return times(this.overUdp, frame) + (int) this.station.received().stream().filter(f -> Arrays.equals(f.bytes, frame))
+            .count();
+    }
+
+    /**
+     * A station that takes the connection as TrainControl starts, and does not read it yet, loses no command and no Stop:
+     * they go over UDP, once each.  The start waits no longer than for a connect that hangs, and once the station
+     * answers, TCP takes over, the first try being no fall back.
+     *
+     * MUTATION: in `NetworkProxy.connectTcp`, take out `awaitTheAnswer(...)`, or give it TCP_ANSWER_LIMIT_MS alone.
+     */
+    @Test(timeOut = 120000)
+    public void testNoCommandIsLostToAStationStillStartingUp() throws Exception
+    {
+        onAProxyAlone(() ->
+        {
+            this.station.reading(false);
+            long start = System.nanoTime();
+            long[] took = new long[1];
+            Thread starting = new Thread(() ->
+            {
+                this.proxy.connectOverTcp(this.station.port());
+                took[0] = (System.nanoTime() - start) / 1000000L;
+            }, "later-start");
+            starting.start();
+            assertComes(() -> this.station.connections() == 1, 5000, "precondition: no connection was taken");
+
+            assertEachArrivedOnce(commandsFor(40, 1));
+            starting.join(5000);
+            assertTrue(took[0] >= 1500 && took[0] < 2900, "the start waited " + took[0] + " ms for a silent station");
+            assertEquals(this.log.stream().filter(key -> key.startsWith("network.tcp")).toArray(),
+                new Object[] {"network.tcpUnavailable"}, "a connection nobody answered on was used");
+
+            this.station.reading(true);
+            assertOnTcp(2);
+            assertEquals(Reflect.get(NetworkProxy.class, this.proxy, "falls"), 0, "a connection never used counts as lost");
+        });
+    }
+
+    /**
+     * The same when the station comes back from a loss, takes the connection and does not read it yet, whichever quick try
+     * it is; the first one it answers on is used.
+     *
+     * MUTATION: as testNoCommandIsLostToAStationStillStartingUp, the first one.
+     */
+    @Test(timeOut = 120000)
+    public void testNoCommandIsLostToAStationBackButNotServing() throws Exception
+    {
+        onAProxyAlone(() ->
+        {
+            this.proxy.connectOverTcp(this.station.port());
+            assertOnTcp(1);
+            // A connection that carried nothing is not reconnected
+            this.proxy.sendMessage(new CS2Message(CS2Message.CAN_CMD_PING, new byte[0]));
+            assertComes(() -> !this.heard.isEmpty(), 5000, "precondition: nothing was carried");
+            this.station.reading(false);
+            this.station.drop();
+            assertComes(this.proxy::isReplacing, 5000, "precondition: the loss was not found");
+
+            assertEachArrivedOnce(commandsFor(50, 1));
+            assertTrue(this.station.connections() >= 2, "precondition: no new connection was taken");
+            assertFalse(this.proxy.isOnTcp(), "a connection nobody answers on is used: " + this.log);
+
+            this.station.reading(true);
+            assertComes(this.proxy::isOnTcp, 15000, "TCP did not come back");
+            assertEachArrivedOnce(commandsFor(5, 101));
+        });
+    }
+
+    /**
+     * What the station sends as it takes a connection is heard once, at the start, after a loss and at a later try: before
+     * its answer over UDP, which it uses as well, and right after it over TCP.
+     *
+     * MUTATION: in `NetworkProxy.connectTcp`, wait for the answer with `getInputStream().available()`, reading nothing.
+     */
+    @Test(timeOut = 120000)
+    public void testWhatTheStationSendsAsItTakesTcpIsHeardOnce() throws Exception
+    {
+        pausesDividedBy(10);
+        NetworkProxy.setTcpTimeoutsForATest(2000, 1, 100);
+
+        onAProxyAlone(() ->
+        {
+            AtomicInteger pings = new AtomicInteger();
+            Predicate<byte[]> eventsAroundTheAnswer = f ->
+            {
+                if (count(Arrays.asList(f), CS2Message.CAN_CMD_PING) == 0) return true;
+
+                try
+                {
+                    int contact = 1000 + pings.incrementAndGet() * 10;
+                    broadcast(TcpStation.event(TcpStation.LINK_S88, contact, true));
+                    this.station.send(TcpStation.event(TcpStation.LINK_S88, contact, true));
+                    f[1] |= 1;
+                    this.station.send(f);
+                    this.station.send(TcpStation.event(TcpStation.LINK_S88, contact + 1, true));
+                    return false;
+                }
+                catch (Exception e)
+                {
+                    throw new IllegalStateException(e);
+                }
+            };
+            this.station.answering(false).answeringOnly(eventsAroundTheAnswer);
+
+            this.proxy.connectOverTcp(this.station.port());
+            assertHeardOnce(1, "at the start");
+
+            this.station.drop();
+            assertComes(() -> this.station.connections() == 2 && this.proxy.isOnTcp(), 10000, "no new connection");
+            assertHeardOnce(2, "after a loss");
+
+            this.station.refuse();
+            this.station.drop();
+            assertComes(() -> this.log.contains("network.tcpReconnectFailed"), 10000, "precondition: TCP was not given up");
+            this.station.reopen(STATION);
+            assertOnTcp(3);
+            assertHeardOnce(3, "at a later try");
+        });
+    }
+
+    private void assertHeardOnce(int connection, String when)
+    {
+        byte[] before = TcpStation.event(TcpStation.LINK_S88, 1000 + connection * 10, true);
+        byte[] after = TcpStation.event(TcpStation.LINK_S88, 1000 + connection * 10 + 1, true);
+        assertComes(() -> times(this.heard, before) > 0 && times(this.heard, after) > 0, 5000, "a change was lost " + when);
+        assertEquals(times(this.heard, before), 1, "a change before the station's answer was heard twice " + when);
+        assertEquals(times(this.heard, after), 1, "a change after the station's answer was heard twice " + when);
+    }
+
+    /**
+     * After TCP came back before the station was heard over UDP, a further loss holds the sensors' routes while its
+     * sensors are asked, and no longer: the wait for UDP leaves nothing behind.
+     *
+     * MUTATION: in `NetworkProxy.awaitAnAnswerAndAsk`, take out `if (answer.getCount() > 0) return;`.  And: in
+     * `setUdpLive`, take out `this.heeding = false`.
+     */
+    @Test(timeOut = 120000)
+    public void testAWaitForUdpThatTcpEndedLeavesNoHoldBehind() throws Exception
+    {
+        pausesDividedBy(10);
+        NetworkProxy.setTcpTimeoutsForATest(2000, 1, 100);
+
+        onUdpFromTheStart(() ->
+        {
+            this.model.newSwitch(303, Accessory.accessoryDecoderType.MM2, false);
+            this.model.newRoute("Later 4", Arrays.asList(RouteCommand.RouteCommandAccessory(303,
+                Accessory.accessoryDecoderType.MM2, true)), THERE, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
+            assertOnTcp(1);
+            assertTheHoldEnds();
+            int connection = fall(1);
+            this.station.reopen(STATION);
+            assertOnTcp(connection + 1);
+            assertTheHoldEnds();
+            assertTrue(Components.waitForThreadsNamed("cs2-udp-answer", 10000), "precondition: UDP is still waited for");
+
+            this.onUdp = true;
+            this.station.sensorUnseen(THERE, true);
+            this.station.answerLate(THERE, 800);
+            this.station.drop();
+            assertOnTcp(connection + 2);
+            assertTheHoldEnds();
+            assertTrue(this.model.getFeedbackState(Integer.toString(THERE)), "precondition: the change was not found");
+            assertEquals(said("route.s88Triggered"), 0, "a sensor read after a loss set off its route: " + this.log);
+
+            this.station.sensor(THERE, false);
+            this.station.sensor(THERE, true);
+            assertComes(() -> said("route.s88Triggered") == 1, 5000, "the sensors' routes stayed held");
+        });
     }
 }

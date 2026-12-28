@@ -70,6 +70,7 @@ What changed in each version, newest first: the main additions, then every chang
             - The question for the Central Station's address has a link to try TrainControl in a simulation, without a Central Station.
             - On a screen too small for it, the main window now has scroll bars.
             - The mouse pointer now changes as soon as you start to drag the tab of a locomotive page.
+            - Locomotive pictures appear at once from the second start on, and no longer slow down reading the Central Station's data.
             - TrainControl connects better to a Central Station 3 on a slow network.
     - Bug Fixes
         - Autonomy
@@ -98,6 +99,7 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where saved locomotives, window settings or a layout page could be missing at the next start when TrainControl was ended in the middle of a save.
             - Fixed a bug where changes to locomotives, keys and the trains' places were lost when Windows shut down, restarted or logged off with TrainControl open.
             - Fixed a bug where a name of exactly 30 characters was refused when adding a locomotive.
+            - Fixed a bug where commands given in the first seconds were lost when TrainControl was started while the Central Station 3 was still starting up.
         - Automation API
             - Fixed a bug where a train stopped short of its destination when a program had taken one of its callbacks off with `null`.
             - Fixed a bug where one of two routes that join again was found only some of the time when the tracks named no switch settings on a railway built in code.

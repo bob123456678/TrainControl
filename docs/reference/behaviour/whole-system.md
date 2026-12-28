@@ -343,7 +343,9 @@ minute, five times as long apart after a second fall back, and not at all after 
 a connection is used only once the station has answered a ping on it, no train is on a trip, no route is running and
 nothing was sent over UDP for a second; otherwise it is closed again. New trips are then held until the sensors have been
 asked, as after a reconnect, and a trip dispatched just before the change is given back. The first failure is logged,
-later ones are not, and the change is. Known limit: a railway a program built for itself, not the one TrainControl has
+later ones are not, and the change is. At the start and at each quick try after a loss, too, a connection is used only
+once the station has answered on it, within 2 s of the try; until then UDP carries every command, and what the station
+sent on the connection before its answer counts as heard over UDP (OB-854). Known limit: a railway a program built for itself, not the one TrainControl has
 loaded, is not asked about its trips. `core.testTcpIsTriedAgainLater`.
 
 **A journey asks a CS3 for its route's sensors as it starts and as it ends** (FR-372). Before the route is checked and

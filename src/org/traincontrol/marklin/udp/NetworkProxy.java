@@ -68,7 +68,7 @@ public class NetworkProxy
     /** The receive buffer asked for: about 80,000 frames, minutes of the station's busiest traffic (OB-421). */
     private static final int RECEIVE_BUFFER_BYTES = 1024 * 1024;
     
-    /** Short, because a station that will not take TCP holds the start-up up by this much. */
+    /** To connect and be answered.  Short, because a station that will not take TCP holds the start-up up by this much. */
     private static final int TCP_CONNECT_TIMEOUT_MS = 2000;
 
     private static volatile int tcpConnectTimeoutMs = TCP_CONNECT_TIMEOUT_MS;
@@ -89,7 +89,7 @@ public class NetworkProxy
     private static final int LAST_FALL = 3;
     /** By how much a test shortens those pauses. */
     private static volatile int laterDivisor = 1;
-    /** A later try's connect limit: nothing waits for it. */
+    /** A later try's limit to connect, TCP_ANSWER_LIMIT_MS more to be answered: nothing waits for it. */
     private static final int LATER_CONNECT_MS = 10000;
     /** Nothing sent over UDP for this long: what goes over TCP next cannot overtake it (FR-370). */
     private static final long QUIET_NS = 1000L * 1000000L;
@@ -181,7 +181,7 @@ public class NetworkProxy
     private volatile long lastHeardAt;
     private volatile long firstUnansweredAt;
 
-    // Whether the current connection has carried a frame; one that never has is not worth reconnecting
+    // Whether the current connection has carried a frame since it was taken; one that never has is not worth reconnecting
     private volatile boolean carried;
 
     // The listener's own: the first unanswered send it has probed for, so a suspect spell draws one ping
@@ -315,8 +315,6 @@ public class NetworkProxy
     /** Connects and starts the TCP listener, logging a failure; UDP stays live until connected. */
     private void startTcp()
     {
-        awaitTheBacklog();
-
         try
         {
             Socket connected = connectTcp(tcpConnectTimeoutMs);
@@ -362,16 +360,24 @@ public class NetworkProxy
         }
     }
 
-    /** A connection to the station's TCP port; keepalive is on, though Java 8 cannot shorten its 2 hours. */
-    private Socket connectTcp(int timeoutMs) throws IOException
+    /**
+     * A connection to the station's TCP port, once the station has answered a ping on it, both within `limitMs` (OB-854).
+     * UDP carries and hears everything meanwhile: what comes on the connection before that answer was heard there and is
+     * left out, and what comes after it waits to be read.  Keepalive is on, though Java 8 cannot shorten its 2 hours.
+     */
+    private Socket connectTcp(int limitMs) throws IOException
     {
         Socket opened = new Socket();
+        long until = System.nanoTime() + limitMs * 1000000L;
 
         try
         {
             opened.setTcpNoDelay(true);
             opened.setKeepAlive(true);
-            opened.connect(new InetSocketAddress(this.transmitIP, this.tcpPort), timeoutMs);
+            opened.connect(new InetSocketAddress(this.transmitIP, this.tcpPort), Math.min(limitMs, LATER_CONNECT_MS));
+            opened.getOutputStream().write(PROBE);
+            awaitTheAnswer(opened, Math.min(until - System.nanoTime(), TCP_ANSWER_LIMIT_MS * 1000000L));
+            awaitTheBacklog();
             opened.setSoTimeout(TCP_READ_WAKE_MS);
             return opened;
         }
@@ -379,6 +385,33 @@ public class NetworkProxy
         {
             opened.close();
             throw e;
+        }
+    }
+
+    /** Reads a new connection's frames up to the answer to a ping; throws after `limitNs`, on a stop and at its end. */
+    private void awaitTheAnswer(Socket fresh, long limitNs) throws IOException
+    {
+        long start = System.nanoTime();
+        byte[] frame = new byte[PROBE.length];
+
+        for (int filled = 0; filled < frame.length || command(frame) != CS2Message.CAN_CMD_PING || (frame[1] & 1) == 0; )
+        {
+            if (filled == frame.length) filled = 0;
+
+            long left = (limitNs - (System.nanoTime() - start)) / 1000000L;
+            if (left <= 0 || this.stopRequested) throw new IOException(I18n.f("network.tcpNoAnswer", Math.round(limitNs / 1e9)));
+
+            try
+            {
+                fresh.setSoTimeout((int) Math.min(left, 100));
+                int read = fresh.getInputStream().read(frame, filled, frame.length - filled);
+                if (read < 0) throw new IOException(I18n.t("network.tcpClosedByStation"));
+                filled += read;
+            }
+            catch (SocketTimeoutException quiet)
+            {
+                // Until the limit
+            }
         }
     }
 
@@ -1216,12 +1249,11 @@ public class NetworkProxy
                 if (!pause(TCP_READ_WAKE_MS / 4)) return false;
             }
 
-            awaitTheBacklog();
             Socket fresh = null;
             try
             {
-                fresh = connectTcp(LATER_CONNECT_MS);
-                if (answers(fresh) && takesOver(fresh)) return true;
+                fresh = connectTcp(LATER_CONNECT_MS + (int) TCP_ANSWER_LIMIT_MS);
+                if (takesOver(fresh)) return true;
             }
             catch (IOException e)
             {
@@ -1231,18 +1263,6 @@ public class NetworkProxy
         }
 
         return false;
-    }
-
-    /** Whether the station answers a ping on a new connection within the limit; what it sends is left to be read. */
-    private boolean answers(Socket fresh) throws IOException
-    {
-        fresh.getOutputStream().write(PROBE);
-        for (long until = System.nanoTime() + TCP_ANSWER_LIMIT_MS * 1000000L; fresh.getInputStream().available() == 0; )
-        {
-            if (System.nanoTime() - until > 0 || !pause(20)) return false;
-        }
-
-        return true;
     }
 
     /** Whether nothing was sent over UDP in the last QUIET_NS. */
