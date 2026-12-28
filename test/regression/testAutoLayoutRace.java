@@ -305,5 +305,4 @@ public class testAutoLayoutRace
 
         model.newMM2Locomotive("Race loc A", 2);
     }
-
 }

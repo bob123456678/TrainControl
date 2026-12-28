@@ -72,7 +72,6 @@ public class testReturnHomeSaysWhy extends ClosingTest
     public static void tearDownClass() throws Exception
     {
         Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(listening);
-
     }
 
     @BeforeMethod

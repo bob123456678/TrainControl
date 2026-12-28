@@ -34,7 +34,6 @@ public class testAnOldSetupReadsAsItDid extends ScenarioTest
         use(Scenario.open("live-snapshot"));
 
         model.stop();
-
     }
 
     private JSONObject pointsOfTheConfiguration()
