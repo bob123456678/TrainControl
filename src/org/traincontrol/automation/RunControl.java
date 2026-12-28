@@ -174,8 +174,8 @@ public final class RunControl
         {
             Trip trip = each.getValue();
             String awaited = owner.locomotivePendingS88.get(each.getKey());
-            if (awaited == null || trip.milestones == null) continue;
             if (s88.equals(owner.getLatestMilestoneS88(each.getKey()))) return true;
+            if (awaited == null || trip.milestones == null) continue;
             for (Edge e : trip.path.subList(trip.milestones.size() - 1, trip.path.size()))
             {
                 String next = e.getEnd().getS88();

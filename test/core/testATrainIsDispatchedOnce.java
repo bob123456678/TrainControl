@@ -155,6 +155,8 @@ public class testATrainIsDispatchedOnce extends ClosingTest
 
         everySensorReads(true);
         for (Thread thread : THREADS) thread.join(DEADLINE_SECONDS * 1000L);
+        // A timetable's and autonomy's journeys too, or one stops the next claim's train
+        until(() -> Settle.noThreadIn("executePathInternal"), 10000);
         everySensorReads(false);
 
         for (Runnable back : TRAINS.values()) back.run();
@@ -4079,6 +4081,8 @@ public class testATrainIsDispatchedOnce extends ClosingTest
         model.awaitSensorsApplied();
         assertTrue(rail.isAutoRunning(), "an occupied sensor reported again ended the run: " + said);
 
+        // Twice, as clearing a clear one is no trip either
+        model.setFeedbackState("2909", false);
         model.setFeedbackState("2909", false);
         assertTrue(rail.isAutoRunning(), "a sensor cleared by a click ended the run: " + said);
     }
@@ -4196,6 +4200,50 @@ public class testATrainIsDispatchedOnce extends ClosingTest
         }
         if (tripped.equals("RLD")) assertTrue(until(() -> rail.getPoint("RLD").getCurrentLocomotive() == t
             && t.getSpeed() == 0, 10000), "the train did not arrive at its last sensor");
+    }
+
+    /**
+     * Nor does the next axle of a train that has just reached its station; any other sensor ends the run (FR-373).
+     *
+     * MUTATION: in `RunControl.isNextOfATrain`, ask what the train waits for before the last sensor it was counted at.
+     */
+    @Test
+    public void testTheNextAxleAtItsStationEndsNoRun() throws Exception
+    {
+        final Locomotive t = train(3);
+        final Layout rail = aLoadedLine(3041, t, "REA", "REB");
+        final List<String> said = tapped();
+        final CountDownLatch arrived = new CountDownLatch(1), goesOn = aHold();
+        final Consumer<Locomotive> atItsEnd = t.getCallback(Layout.CB_ROUTE_END);
+
+        t.setCallback(Layout.CB_ROUTE_END, train ->
+        {
+            arrived.countDown();
+            Settle.await(goesOn, 20, TimeUnit.SECONDS);
+        });
+
+        try
+        {
+            aTrainRollsFor(600000);
+            startsARun("a timetable", rail, t, "REA", "REB");
+            assertTrue(until(() -> isUnderWay(rail, t), 10000), "precondition: the train was not sent");
+            sensor(rail, "REB", true);
+            assertTrue(arrived.await(10, TimeUnit.SECONDS), "precondition: the train did not arrive");
+            sensor(rail, "REB", false);
+            thePowerIsHeardGoing(false);
+
+            sensor(rail, "REB", true);
+            assertTrue(rail.isAutoRunning(), "the next axle at its station ended the run: " + said);
+
+            sensor(rail, "REA", false);
+            sensor(rail, "REA", true);
+            assertFalse(rail.isAutoRunning(), "another sensor, tripped as the train arrived, did not end the run");
+        }
+        finally
+        {
+            goesOn.countDown();
+            t.setCallback(Layout.CB_ROUTE_END, atItsEnd);
+        }
     }
 
     @DataProvider(name = "itsLastAndItsNext")

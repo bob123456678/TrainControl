@@ -17,6 +17,7 @@ import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import static org.testng.Assert.*;
 import org.json.JSONObject;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomyCompanionStore;
@@ -336,18 +337,52 @@ public class testAutonomyStoreSettingsMatrix
         }
     }
 
-    /**
-     * Every setting survives being written to disk and read back, with page ids set (the store keys by page NAME in
-     * memory and by page ID on disk; without `setPageIds` the translation layer is off).
-     *
-     * MUTATION: making `fromStored` return its argument unchanged fails this test.  Making `toStored` return its
-     * argument does NOT fail this or the renumber test: only a RENAME exposes it (the third test below).
-     */
-    @Test
-    public void testEverySettingSurvivesASaveAndLoad() throws IOException
+    /** What happens to the page before the load: its name and first number then, and whether TrainControl renamed it. */
+    @DataProvider(name = "pagesOnDisk")
+    public static Object[][] pagesOnDisk()
     {
+        return new Object[][]
+        {
+            {"nothing happens to it", PAGE, 3, false, " was not written to the file, or was not read back from it"},
+
+            {"it is renumbered", PAGE, 7, false, " did not survive its page being renumbered.  It is keyed by page ID on"
+                + " disk, so a setup read through the wrong number lands on whatever track holds that number today -"
+                + " which is the MT-135 loss"},
+
+            // As the menu item does it: renamePage in memory, the save, the load under the new name
+            {"it is renamed", "main renamed", 3, true, " did not survive its page being renamed on disk.  Its entries"
+                + " are keyed by page id in the file precisely so that a rename cannot orphan them - which is the loss"
+                + " MT-135 was"},
+
+            // The file holds the OLD name, the index offers only the new one, and only the id can reunite them
+            {"it is renamed and nothing saw it", "main renamed", 3, false, " did not survive a rename the application"
+                + " never saw.  setup.json is keyed by page ID for exactly this: the name in the file is gone, and the"
+                + " id is the only thing that can find these entries again"},
+        };
+    }
+
+    /**
+     * Every setting survives being written to disk and read back, whatever happened to its page's name and number in
+     * between.  Page ids are set (the store keys by page NAME in memory and by page ID on disk; without `setPageIds` the
+     * translation layer is off).
+     *
+     * MUTATION: `fromStored` returning its argument unchanged fails every row; `toStored` returning its argument fails
+     * only "it is renamed and nothing saw it"; `resolvePage` going by the number alone fails "it is renumbered".
+     */
+    @Test(dataProvider = "pagesOnDisk")
+    public void testEverySettingSurvivesTheFile(String what, String page, int firstId, boolean renamedHere, String why)
+        throws IOException
+    {
+        // A configuration is keyed by page NAME on disk by design, and every path that renames a page rekeys it first
+        boolean unseen = !renamedHere && !page.equals(PAGE);
+        int checked = 0;
+
         for (Setting setting : SETTINGS)
         {
+            if (unseen && "configurations".equals(setting.field)) continue;
+
+            checked++;
+
             File folder = Files.createTempDirectory("tc-matrix").toFile();
 
             try
@@ -356,21 +391,27 @@ public class testAutonomyStoreSettingsMatrix
                 AutonomyCompanionStore store = aStoreHolding(setting, folder, was);
                 Object expected = setting.read.apply(store, was);
 
+                if (renamedHere) store.renamePage(PAGE, page);
+
                 store.save();
 
                 AutonomyCompanionStore reloaded = new AutonomyCompanionStore(folder);
 
-                reloaded.pages().setPageIds(pageIds());
+                reloaded.pages().setPageIds(pageIds(page, firstId));
                 reloaded.load();
 
-                assertEquals(setting.read.apply(reloaded, was), expected,
-                    setting + " was not written to the file, or was not read back from it");
+                assertEquals(setting.read.apply(reloaded, on(page, 4, 4)),
+                    page.equals(PAGE) ? expected : renamed(expected), setting + why);
             }
             finally
             {
                 Trees.delete(folder);
             }
         }
+
+        assertEquals(checked, SETTINGS.size() - (unseen ? 1 : 0),
+            "this test skipped more than the one setting it means to skip, so it is checking less "
+            + "than it claims");
     }
 
     /** A non-default value for every key of a station's setup, by key; facing and homeFacing live outside the constant. */
@@ -596,175 +637,22 @@ public class testAutonomyStoreSettingsMatrix
     }
 
     /**
-     * Every setting survives its page being RENUMBERED while the file sits on disk (the MT-135 loss in miniature): the
-     * save-and-load test above translates through the same numbering both ways, so a store that wrote names would pass.
-     *
-     * MUTATION: making `fromStored` return its argument unchanged fails this test and NOT the save-and-load test above.
-     */
-    @Test
-    public void testEverySettingSurvivesItsPageBeingRenumbered() throws IOException
-    {
-        for (Setting setting : SETTINGS)
-        {
-            File folder = Files.createTempDirectory("tc-matrix-renumber").toFile();
-
-            try
-            {
-                TileKey was = at(4, 4);
-                AutonomyCompanionStore store = aStoreHolding(setting, folder, was);
-                Object expected = setting.read.apply(store, was);
-
-                store.save();
-
-                // The layout index is rewritten and every page comes back under a different number; the names are
-                // unchanged.
-                Map<String, String> renumbered = new LinkedHashMap<>();
-
-                renumbered.put(PAGE, "7");
-                renumbered.put(OTHER_PAGE, "8");
-                renumbered.put(UNRELATED_PAGE, "9");
-
-                AutonomyCompanionStore reloaded = new AutonomyCompanionStore(folder);
-
-                reloaded.pages().setPageIds(renumbered);
-                reloaded.load();
-
-                assertEquals(setting.read.apply(reloaded, was), expected,
-                    setting + " did not survive its page being renumbered.  It is keyed by page ID on "
-                    + "disk, so a setup read through the wrong number lands on whatever track holds "
-                    + "that number today - which is the MT-135 loss");
-            }
-            finally
-            {
-                Trees.delete(folder);
-            }
-        }
-    }
-
-    /**
-     * Every setting survives its page being RENAMED while the file sits on disk, driven as the application drives it:
-     * `renamePage` in memory, then a save, then a load under the new name.  Skipping `renamePage` orphans the
-     * configuration (keyed by page NAME on disk, never translated).
-     *
-     * MUTATION: this does NOT catch `toStored` returning its argument unchanged (renaming IN MEMORY first puts the new
-     * name in the keys; `testEveryIdKeyedSettingSurvivesARenameNothingSaw` catches that); it catches a setting that
-     * does not survive a rename at all.
-     */
-    @Test
-    public void testEverySettingSurvivesItsPageBeingRenamedOnDisk() throws IOException
-    {
-        for (Setting setting : SETTINGS)
-        {
-            File folder = Files.createTempDirectory("tc-matrix-rename").toFile();
-
-            try
-            {
-                TileKey was = at(4, 4);
-                AutonomyCompanionStore store = aStoreHolding(setting, folder, was);
-                Object expected = setting.read.apply(store, was);
-
-                // The rename, then the save, then the load - the order the menu item does it in.
-                store.renamePage(PAGE, "main renamed");
-
-                store.save();
-
-                // Same id, different name: what the index reports after a rename.
-                Map<String, String> afterRename = new LinkedHashMap<>();
-
-                afterRename.put("main renamed", "3");
-                afterRename.put(OTHER_PAGE, "4");
-                afterRename.put(UNRELATED_PAGE, "5");
-
-                AutonomyCompanionStore reloaded = new AutonomyCompanionStore(folder);
-
-                reloaded.pages().setPageIds(afterRename);
-                reloaded.load();
-
-                Object now = setting.read.apply(reloaded, new TileKey("main renamed", 4, 4));
-
-                assertEquals(String.valueOf(now), String.valueOf(renamed(expected)),
-                    setting + " did not survive its page being renamed on disk.  Its entries are "
-                    + "keyed by page id in the file precisely so that a rename cannot orphan them - "
-                    + "which is the loss MT-135 was");
-            }
-            finally
-            {
-                Trees.delete(folder);
-            }
-        }
-    }
-
-    /**
-     * Every id-keyed setting survives a rename that happened while nothing was running: setup.json holds keys under
-     * the OLD name, the index offers only the new one, and only the id can reunite them.  The configuration row is
-     * excluded: it is keyed by page NAME and every path that renames a page rekeys it first.
-     *
-     * MUTATION: making `toStored` return its argument unchanged fails this test on the eleven id-keyed settings, and
-     * none of the other three columns.
-     */
-    @Test
-    public void testEveryIdKeyedSettingSurvivesARenameNothingSaw() throws IOException
-    {
-        int checked = 0;
-
-        for (Setting setting : SETTINGS)
-        {
-            // See the javadoc: this one is name-keyed on disk by design.
-            if ("configurations".equals(setting.field)) continue;
-
-            checked++;
-
-            File folder = Files.createTempDirectory("tc-matrix-offline").toFile();
-
-            try
-            {
-                TileKey was = at(4, 4);
-                AutonomyCompanionStore store = aStoreHolding(setting, folder, was);
-                Object expected = setting.read.apply(store, was);
-
-                store.save();
-
-                // No renamePage: nothing was running, so only the index changed, giving id 3 a different name.
-                Map<String, String> afterRename = new LinkedHashMap<>();
-
-                afterRename.put("main renamed", "3");
-                afterRename.put(OTHER_PAGE, "4");
-                afterRename.put(UNRELATED_PAGE, "5");
-
-                AutonomyCompanionStore reloaded = new AutonomyCompanionStore(folder);
-
-                reloaded.pages().setPageIds(afterRename);
-                reloaded.load();
-
-                Object now = setting.read.apply(reloaded, new TileKey("main renamed", 4, 4));
-
-                assertEquals(String.valueOf(now), String.valueOf(renamed(expected)),
-                    setting + " did not survive a rename the application never saw.  setup.json is "
-                    + "keyed by page ID for exactly this: the name in the file is gone, and the id is "
-                    + "the only thing that can find these entries again");
-            }
-            finally
-            {
-                Trees.delete(folder);
-            }
-        }
-
-        assertEquals(checked, SETTINGS.size() - 1,
-            "this test skipped more than the one setting it means to skip, so it is checking less "
-            + "than it claims");
-    }
-
-    /**
      * The numbering this matrix saves and loads through: three pages numbered from something other than one, so an
      * identity translation is not mistaken for one that works.
      */
     private static Map<String, String> pageIds()
     {
+        return pageIds(PAGE, 3);
+    }
+
+    /** The same with the settings' page under this name, numbered from here. */
+    private static Map<String, String> pageIds(String page, int first)
+    {
         Map<String, String> ids = new LinkedHashMap<>();
 
-        ids.put(PAGE, "3");
-        ids.put(OTHER_PAGE, "4");
-        ids.put(UNRELATED_PAGE, "5");
+        ids.put(page, "" + first);
+        ids.put(OTHER_PAGE, "" + (first + 1));
+        ids.put(UNRELATED_PAGE, "" + (first + 2));
 
         return ids;
     }
