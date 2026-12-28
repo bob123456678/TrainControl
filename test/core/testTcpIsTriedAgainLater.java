@@ -36,6 +36,7 @@ import support.FastSimulation;
 import support.LogTap;
 import support.Packets;
 import support.Reflect;
+import support.RouteMonitor;
 import support.StandInStation;
 import support.StationRig;
 import support.TcpStation;
@@ -415,14 +416,19 @@ public class testTcpIsTriedAgainLater
     public void testARouteRunsOnceForATrainThatReachesItAsTcpTakesOver(String train, boolean moves, String pressed)
         throws Exception
     {
-        pausesDividedBy(50);
+        // The first try comes 1.7 s on, after the route has seen its contact clear for the 0.2 s it asks
+        pausesDividedBy(3);
 
         onUdpFromTheStart(() ->
         {
             this.station.refuse();
+            pausesDividedBy(50);
             MarklinLocomotive driven = this.model.newMM2Locomotive("Later 5", 65);
+            boolean enabledThen = pressed.startsWith("a moment");
             this.model.newRoute("Later 6", Arrays.asList(RouteCommand.RouteCommandLocomotiveSpeed("Later 5", 0)), THERE,
-                MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
+                MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, !enabledThen, null);
+            MarklinRoute route = this.model.getRoute("Later 6");
+            assertComes(() -> enabledThen || RouteMonitor.watching(route), 5000, "precondition: the route does not watch");
             driven.setSpeed(40);
             if (train.equals("stopped in TrainControl")) driven.setSpeed(0);
             if (train.equals("stopped at the station")) broadcast(new CS2Message(CS2Message.CMD_LOCO_VELOCITY, 0x7b34, true,
@@ -441,18 +447,18 @@ public class testTcpIsTriedAgainLater
             if (pressed.equals("before UDP is set aside")) afterTheLook(reaches);
             if (pressed.equals("with its query")) this.station.onQuery(THERE, () -> assertRuns(reaches));
             if (pressed.equals("before a late answer")) this.station.changeBeforeAnswering(THERE);
-            if (pressed.startsWith("a moment")) this.model.getRoute("Later 6").disable();
 
+            assertEquals(this.station.connections(), 0, "precondition: TCP was tried before the route was armed");
             this.station.reopen(STATION);
             assertOnTcp(1);
 
-            if (pressed.startsWith("a moment"))
+            if (enabledThen)
             {
-                this.model.getRoute("Later 6").enable();
-                this.model.getRoute("Later 6").executeAutoRoute();
-                assertFalse(Components.waitFor(() -> said("route.s88Triggered") > 0, 300), "the route ran unpressed");
+                route.enable();
+                route.executeAutoRoute();
+                assertComes(() -> RouteMonitor.watching(route), 5000, "precondition: the route does not watch once enabled");
             }
-            if (pressed.startsWith("a moment") || pressed.equals("after its answer"))
+            if (enabledThen || pressed.equals("after its answer"))
             {
                 assertComes(() -> this.station.queries().stream().anyMatch(q -> q[1] == THERE), 5000, "precondition: not asked");
                 assertTrue(this.proxy.isAsking(), "precondition: the sensors were read before the contact was pressed");
