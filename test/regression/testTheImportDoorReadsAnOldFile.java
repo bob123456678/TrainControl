@@ -1926,8 +1926,8 @@ public class testTheImportDoorReadsAnOldFile
             final boolean forward = sent.goingForward();
 
             railway.setSimulate(false);
-            railway.setMaxDelay(program ? 1 : 5);
-            railway.setMinDelay(program ? 1 : 5);
+            railway.setMaxDelay(5);
+            railway.setMinDelay(5);
 
             final List<String> said;
             try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
@@ -1936,6 +1936,7 @@ public class testTheImportDoorReadsAnOldFile
                 assertTrue(Components.waitFor(() -> sent.goingForward() != forward, 30000), "precondition: it was not turned");
                 // The send's own question is answered by then
                 final int asked = answering.asked().size();
+                assertEquals(sent.getSpeed(), 0, "precondition: its pause was over");
 
                 if (program)
                 {
