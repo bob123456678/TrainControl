@@ -9,10 +9,10 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiFunction;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
@@ -61,36 +61,64 @@ public class testPicturesWaitForTheProgramsData
     }
 
     @DataProvider
-    public Object[][] stations()
+    public Object[][] reads()
     {
-        return new Object[][] {{withPictures(StandInStation.cs3("260", null)), "/app/api/automatics"},
-            {withPictures(StandInStation.cs2()), "/config/fahrstrassen.cs2"}};
+        BiFunction<String, Integer, byte[]> cs3 = withPictures(StandInStation.cs3("260", null)),
+            cs2 = withPictures(StandInStation.cs2());
+        Read sync = model -> assertTrue(model.syncWithCS2() >= 0, "precondition: the Sync failed"),
+            names = model -> model.getRenameProposals(true), layout = MarklinControlStation::refreshLayouts;
+
+        return new Object[][] {{"a CS3's Sync", cs3, "/app/api/automatics", sync},
+            {"a CS2's Sync", cs2, "/config/fahrstrassen.cs2", sync},
+            {"the names a pressed Sync asks about", cs2, "/config/lokomotive.cs2", names},
+            {"the layout alone", cs2, "/config/gleisbild.cs2", layout}};
+    }
+
+    private interface Read
+    {
+        void of(MarklinControlStation model) throws Exception;
     }
 
     /**
-     * A picture asked for during a Sync, of either station, is asked of it only after the last file of data.
+     * A picture asked for while the station's data is read is asked of it only after the last file.
      *
-     * MUTATION: leave `StationPictures.hold()` and `release()` out of `CS2File.startSync` and `endSync`.
+     * MUTATION: leave `StationPictures.hold()` and `release()` out of `CS2File.startSync` and `endSync`, of
+     * `MarklinControlStation.firstAnswer`, or of `refreshLayouts`.
      */
-    @Test(dataProvider = "stations")
-    public void testNoPictureIsAskedForDuringASync(BiFunction<String, Integer, byte[]> answer, String held) throws Exception
+    @Test(dataProvider = "reads")
+    public void testNoPictureIsAskedForWhileDataIsRead(String what, BiFunction<String, Integer, byte[]> answer, String held,
+        Read read) throws Exception
     {
-        try (StationRig rig = new StationRig(folder(), answer))
+        AtomicBoolean released = new AtomicBoolean();
+        List<String> asked = Collections.synchronizedList(new ArrayList<>());
+
+        // The picture lies on a second station, as the held one answers nothing else meanwhile
+        try (StationRig rig = new StationRig(folder(), answer); StandInStation pictures = new StandInStation((path, n) ->
         {
+            asked.add(released.get() + ", after " + rig.station.log().size() + " files");
+            return png();
+        }))
+        {
+            rig.station.sync(rig.model);
+            rig.station.forget();
             rig.station.hold(held);
 
-            FutureTask<Integer> sync = started(rig.model::syncWithCS2);
-            assertTrue(rig.station.awaitHeld(), "precondition: the Sync never asked for " + held);
+            FutureTask<Object> reading = started(() ->
+            {
+                read.of(rig.model);
+                return null;
+            });
+            assertTrue(rig.station.awaitHeld(), "precondition: " + what + " never asked for " + held);
 
-            FutureTask<BufferedImage> picture = started(() -> CS2File.readPicture("http://" + rig.station.address() + "/icons/a.png"));
-            Components.waitFor(() -> rig.station.requests("/icons/a.png") > 0, CHANCE);
+            FutureTask<BufferedImage> picture = started(() -> CS2File.readPicture("http://" + pictures.address() + "/a.png"));
+            Components.waitFor(() -> !asked.isEmpty(), CHANCE);
+            released.set(true);
             rig.station.release();
 
-            assertTrue(sync.get(WAIT, TimeUnit.MILLISECONDS) >= 0, "precondition: the Sync failed");
+            reading.get(WAIT, TimeUnit.MILLISECONDS);
             assertNotNull(picture.get(WAIT, TimeUnit.MILLISECONDS), "the picture never came");
-
-            List<String> asked = rig.station.log();
-            assertEquals(asked.indexOf("/icons/a.png"), asked.size() - 1, "the picture was not last: " + asked);
+            assertEquals(asked, Collections.singletonList("true, after " + rig.station.log().size() + " files"),
+                "whether the station had answered " + what + " when the picture was asked for");
         }
     }
 
@@ -181,11 +209,12 @@ public class testPicturesWaitForTheProgramsData
 
     /**
      * During a Sync a key shows a picture of this computer's, and one fetched before, while the station's own waits with
-     * others in front of it, and the window answers; once the Sync ends that comes too, and the driven locomotive's and
-     * the page's before the locomotive database's.
+     * others in front of it, and the window answers.  Once the Sync ends that comes too: the driven locomotive's and its
+     * key's before the locomotive database's, and none for a key that has another locomotive by then.
      *
      * MUTATION: in `TrainControlUI.loadPicture`, hand every picture to `StationPictures.load`, or only ask whether it is
-     * the station's; in `repaintIcon`, load with `Turn.DATABASE`.
+     * the station's; in `repaintIcon` or `renderActiveLoc`, load with `Turn.DATABASE`; in `repaintIcon`, leave out the
+     * check before the picture is fetched.
      */
     @Test
     public void testAKeyShowsWhatIsHereDuringASync() throws Exception
@@ -203,7 +232,7 @@ public class testPicturesWaitForTheProgramsData
                     .values().stream().sorted(java.util.Comparator.comparing(Locomotive::getName)).collect(Collectors.toList());
                 assertTrue(trains.size() > 5, "precondition: too few pictures at the station: " + trains.size());
 
-                Locomotive here = trains.get(0), before = trains.get(1), waits = trains.get(trains.size() - 1);
+                Locomotive here = trains.get(0), before = trains.get(1), waits = trains.get(trains.size() - 1), leaves = trains.get(trains.size() - 2);
                 JButton s = MainWindow.key(ui, KeyEvent.VK_S), d = MainWindow.key(ui, KeyEvent.VK_D), f = MainWindow.key(ui, KeyEvent.VK_F);
 
                 here.setLocalImageURL(own.toURI().toString());
@@ -221,7 +250,10 @@ public class testPicturesWaitForTheProgramsData
 
                 // Before S, whose picture then says that D was drawn again too
                 Components.run(() -> ui.repaintMappings(Collections.singletonList(before), true));
+                put(ui, f, leaves);
                 put(ui, f, waits);
+                Components.run(f::doClick);
+                MainWindow.awaitTheDrawingWithoutAPicture(ui);
                 put(ui, s, here);
 
                 assertTrue(Components.waitFor(() -> s.getIcon() != null && d.getIcon() != null, WAIT / 4),
@@ -231,13 +263,13 @@ public class testPicturesWaitForTheProgramsData
 
                 rig.station.release();
                 assertTrue(sync.get(WAIT, TimeUnit.MILLISECONDS) >= 0, "precondition: the Sync failed");
-                assertTrue(Components.waitFor(() -> f.getIcon() != null && asked(rig.station, CS3_PICTURES) > 3, WAIT),
-                    "the station's pictures never came: F shows " + f.getIcon() + ", asked " + rig.station.log() + " for "
-                    + waits.getImageURL());
+                assertTrue(Components.waitFor(() -> f.getIcon() != null && rig.station.requests(pathOf(leaves)) > 0, WAIT),
+                    "the station's pictures never came: F shows " + f.getIcon() + ", asked " + rig.station.log());
 
                 List<String> pictures = rig.station.log().stream().filter(p -> p.startsWith(CS3_PICTURES)).collect(Collectors.toList());
-                assertTrue(new HashSet<>(pictures.subList(0, 2)).stream().anyMatch(p -> waits.getImageURL().replace("%20", " ").endsWith(p)),
-                    "the page's picture " + waits.getImageURL() + " did not come first: " + pictures);
+                assertEquals(pictures.subList(0, 2), Arrays.asList(pathOf(waits), pathOf(waits)),
+                    "the first pictures asked for, of " + pictures);
+                assertEquals(rig.station.requests(pathOf(leaves)), 1, "requests for a picture only the database shows now");
             });
         }
         finally
@@ -251,6 +283,11 @@ public class testPicturesWaitForTheProgramsData
         Components.run(() -> MainWindow.keyPages(ui).get(ui.getLocMappingNumber() - 1).put(key, train));
         ui.repaintMappings();
         Components.settle();
+    }
+
+    private static String pathOf(Locomotive train)
+    {
+        return java.net.URI.create(train.getImageURL()).getPath();
     }
 
     /** How many requests for a path starting so the station has had. */
