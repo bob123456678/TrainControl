@@ -474,7 +474,7 @@ public final class StationRig implements AutoCloseable
         TestStationAddress.set(this.addressWas);
 
         // Stopped while the data folder is still this rig's, so whatever the model saves stays there
-        StandInStation.tearDown(this.station, this.model, this.sandbox);
+        StandInStation.tearDown(this.station, this.model, null);
         this.layoutsWere.run();
 
         if (this.dataDir == null)
@@ -485,6 +485,9 @@ public final class StationRig implements AutoCloseable
         {
             System.setProperty(Util.DATA_DIR_PROPERTY, this.dataDir);
         }
+
+        // After that, so this rig's folder keeps its pictures for the next start on it
+        if (this.sandbox != null) this.sandbox.close();
     }
 
     /** What a claim does with a window on this station. */

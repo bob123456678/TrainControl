@@ -367,7 +367,6 @@ final class StationMatrixPanel extends JPanel
         if (cells == null || cells.isEmpty())
         {
             out.add(line(Answer.NO, I18n.t("autosetup.ui.stationAnswerNo")));
-
             out.setToolTipText(TooltipText.wrapped(error == null ? title : title + ": " + error));
 
             tipOnChildren(out);

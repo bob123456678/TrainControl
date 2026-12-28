@@ -3233,7 +3233,6 @@ public class Layout
 
             // No delay: held back only by the path being occupied
             entry.setSecondsToNext(0);
-
             entry.setReturnHome(true);
 
             staged.add(entry);

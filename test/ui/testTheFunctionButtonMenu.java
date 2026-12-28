@@ -38,6 +38,7 @@ import org.traincontrol.gui.locomotive.LocomotiveFunctionsTab;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.marklin.file.StationPictures;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
@@ -643,12 +644,12 @@ public class testTheFunctionButtonMenu
     /**
      * An error that ends a picture-loading task is written to the log window, naming the thread.
      *
-     * MUTATION: drop `thread.setUncaughtExceptionHandler(...)` from `TrainControlUI.pictureLoader`.
+     * MUTATION: drop `thread.setUncaughtExceptionHandler(...)` from `StationPictures`.
      */
     @Test
     public void testAnErrorInAPictureTaskReachesTheLogWindow() throws Exception
     {
-        ui.getImageLoader().execute(() -> { throw new IllegalStateException("picture task boom"); });
+        StationPictures.load(StationPictures.Turn.PAGE, null, () -> { throw new IllegalStateException("picture task boom"); });
 
         assertTrue(theLogWindowSays("picture task boom", WAIT),
             "an error that ended a picture task never reached the log window");

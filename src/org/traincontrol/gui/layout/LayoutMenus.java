@@ -222,7 +222,6 @@ public final class LayoutMenus
             JMenuItem item = (JMenuItem) child;
 
             item.putClientProperty(SAID_BEFORE_THE_EDITOR, new String[] {item.getToolTipText()});
-
             item.setToolTipText(why);
         }
     }
@@ -269,7 +268,6 @@ public final class LayoutMenus
             }
 
             item.setEnabled(false);
-
             item.setToolTipText(TooltipText.wrapped(why));
 
             return false;
@@ -323,7 +321,6 @@ public final class LayoutMenus
         final JCheckBoxMenuItem echo = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.echoCommands"));
 
         echo.setToolTipText(TooltipText.wrapped(I18n.t("ui.main.toolbar.tooltip.echoCommands")));
-
         echo.setSelected(MarklinControlStation.DEBUG_SIMULATE_PACKETS);
         echo.setEnabled(false);
 
@@ -354,7 +351,6 @@ public final class LayoutMenus
         this.managePagesItem = new JMenuItem(I18n.t("ui.main.toolbar.managePages"));
 
         this.managePagesItem.setToolTipText(I18n.t("ui.main.toolbar.tooltip.modifyLayout"));
-
         this.managePagesItem.addActionListener(e -> openManagePages());
 
         int at = indexOnLayoutMenu(controls.modifyLocalLayoutMenu);
@@ -612,7 +608,6 @@ public final class LayoutMenus
         JMenuItem active = new JMenuItem(I18n.t("layout.ui.menuExportActiveDiagram"));
 
         active.setToolTipText(TooltipText.wrappedIfLong(I18n.t("layout.ui.tooltipExportActiveDiagram")));
-
         active.addActionListener(event -> exportDiagram(activeLayoutPage()));
 
         // At the foot; mountLayoutHeadings puts it below the Central Station section.
@@ -801,7 +796,6 @@ public final class LayoutMenus
             JMenuItem item = new JMenuItem(++number + ". " + recentLabel(path, shown));
 
             item.setToolTipText(TooltipText.wrappedIfLong(path));
-
             item.addActionListener(e -> openRecentLayout(path));
 
             recentLayoutsMenu.add(item);

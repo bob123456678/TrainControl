@@ -234,7 +234,6 @@ public class AutonomyMenu extends JMenu
                 JMenuItem create = new JMenuItem(I18n.t("ui.main.toolbar.createLayout"));
 
                 create.setEnabled(ui.canCreateNewLayout());
-
                 create.addActionListener(event -> ui.createNewLayout());
 
                 offer.add(download);

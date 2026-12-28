@@ -248,7 +248,7 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
+import org.traincontrol.marklin.file.StationPictures;
 
 /**
  * UI for controlling trains and switches using the keyboard
@@ -288,12 +288,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /** This computer's last layout folder, kept when switching to the Central Station's layout (OB-308). */
     public static final String LAST_LOCAL_LAYOUT_PREF = Preference.LAST_LOCAL_LAYOUT.key;
-
     private static final String SLIDER_SETTING_PREF = Preference.SLIDERS_CHANGE_ACTIVE_LOC.key;
 
     /** Mapping pages in this installation, per FOLDER: the count must agree with that folder's UIState.data */
     private static final String LOC_MAPPING_PAGES_PREF = Preference.LOC_MAPPING_PAGES.key;
-
     private static final String ROUTE_SORT_PREF = Preference.ROUTES_BY_NAME.key;
     private static final String ONTOP_SETTING_PREF = Preference.ALWAYS_ON_TOP.key;
     private static final String MENUBAR_SETTING_PREF = Preference.MENU_BAR.key;
@@ -301,7 +299,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // Keys no longer read have no constant (AutoSave, ShowCoordinates, HideReversingEdges, ShowHomeLocomotives,
     // HideReversing, HideInactive, ShowStationLength); their stored values remain, so none may take another meaning.
     public static final String LAST_USED_FOLDER = Preference.LAST_USED_FOLDER.key;
-
     private static final String KEYBOARD_LAYOUT = Preference.KEYBOARD_LAYOUT.key;
     private static final String SHOW_KEYBOARD_HINTS_PREF = Preference.KEYBOARD_HINTS.key;
     private static final String ACTIVE_LOC_IN_TITLE = Preference.ACTIVE_LOC_IN_TITLE.key;
@@ -319,7 +316,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     // Keyboard layout constants
     private static final String KEYBOARD_QWERTY = "QWERTY", KEYBOARD_QWERTZ = "QWERTZ", KEYBOARD_AZERTY = "AZERTY";
-
     private static final String[] KEYBOARD_TYPES = {KEYBOARD_QWERTY, KEYBOARD_QWERTZ, KEYBOARD_AZERTY};
     
     // Adjustable constants /////////////
@@ -349,9 +345,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // Pages in THIS installation; a saved state with more grows it, never truncates it (see setViewListener).
     // Event thread only; a plain field, no lock.
     private int numLocMappings = (Integer) Preference.LOC_MAPPING_PAGES.fallback;
-    
     private JCheckBoxMenuItem showPageNumbersMenuItem;
-
     private JMenuItem importLocsFromCSVMenuItem;
 
     // Internal fields /////////////
@@ -361,7 +355,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     // From a Graceful Stop's press until its trains have stopped; the flag above outlives the stop.
     private volatile boolean stopUnderWay = false;
-
     private final UpdateFlow updateFlow;
     
     // Graph viewer instance
@@ -375,9 +368,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     
     // Page where the current button was selected
     private int currentButtonlocMappingNumber;
-
     private CurrentKeyRow currentKeyRow;
-    
     private final HashMap<Integer, JButton> buttonMapping;
     private final HashMap<JButton, JTextField> labelMapping;
     private final HashMap<JButton, JSlider> sliderMapping;
@@ -398,27 +389,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // Custom labels for mapping pages
     // Event thread only; a plain field, no lock.
     private Map<Integer, String> pageNames;
-
     private LayoutGrid trainGrid;
     private ExecutorService LayoutGridRenderer = Executors.newFixedThreadPool(1);
     private ExecutorService AutonomyRenderer = Executors.newFixedThreadPool(1);
     private ExecutorService MappingRenderer = Executors.newFixedThreadPool(1);
     private ExecutorService LocRenderer = Executors.newFixedThreadPool(1);
-    private ExecutorService ImageLoader = pictureLoader(4);
-    private ExecutorService ImageLoaderLoc = pictureLoader(2);
-
-    /** A pool for locomotive pictures: an error that ends a task is reported to the log window like the other pools'. */
-    private static ExecutorService pictureLoader(int threads)
-    {
-        return Executors.newFixedThreadPool(threads, runnable ->
-        {
-            Thread thread = Executors.defaultThreadFactory().newThread(runnable);
-
-            thread.setUncaughtExceptionHandler(MarklinControlStation.THREAD_ERRORS);
-
-            return thread;
-        });
-    }
     // Decodes/scales layout tile images off the EDT so the diagram can paint while tiles load
     private ExecutorService TileImageLoader = Executors.newFixedThreadPool(Math.max(2, Runtime.getRuntime().availableProcessors()));
     /**
@@ -437,7 +412,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     // A panel refresh is on its way (a burst repaints once); cleared in a finally, so a failure cannot freeze them.
     private final AtomicBoolean autoRefreshInFlight = new AtomicBoolean(false);
-
     private List<Future<?>> locFutures = new LinkedList<>();
 
     // The keyboard being displayed
@@ -462,7 +436,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     // Layout cache (speeds up rendering)
     private HashMap<String, JPanel> layoutCache = new HashMap<>();
-    
     private boolean conditionalRouteWarningShown = false;
     
     // Locomotive clipboard 
@@ -2480,7 +2453,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             this.startAutonomy.addPropertyChangeListener("enabled", sync);
             this.startAutonomy.addPropertyChangeListener("text", sync);
-
             this.startAutonomy.addPropertyChangeListener("icon", sync);
             this.gracefulStop.addPropertyChangeListener("enabled", sync);
             this.gracefulStop.addPropertyChangeListener("text", sync);
@@ -3825,7 +3797,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /** Whether the strip's copy of the run buttons already follows the real ones, apart from the strip existing. */
     private boolean listeningToRunButtons;
-
     private final DiagramHighlights diagramHighlights = new DiagramHighlights(this);
 
     public DiagramHighlights diagramHighlights()
@@ -4651,6 +4622,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         selector.init();
         
         selector.setLocationRelativeTo(this);
+        StationPictures.WINDOWS.put(this, this::showsPicture);
         
         // Add list of routes to tab
         this.routeListPanel.refreshRouteList();
@@ -5102,7 +5074,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     private KeyEvent theKeyTheMapAlreadySaw;
-
     private java.awt.KeyEventPostProcessor theMapForTheWholeWindow;
 
     /**
@@ -5192,7 +5163,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     final List<Runnable> afterTheNotice = new ArrayList<>();
-
     final List<JMenu> menusGreyedByTheNotice = new ArrayList<>();
 
     boolean theNoticeHoldsTheMenus;
@@ -6329,7 +6299,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         String key = maxHeight == NO_HEIGHT_LIMIT ? url + size : url + size + 'x' + maxHeight;
         if (!LayoutLabel.imageCache().containsKey(key))
         {
-            Image img = CS2File.readPicture(url);
+            Image img = StationPictures.read(url);
             if (img != null)
             {
                 float aspect = (float) img.getHeight(null) / (float) img.getWidth(null);
@@ -6348,6 +6318,28 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             }
         }
         return LayoutLabel.imageCache().get(key);
+    }
+
+    /** Whether the picture at `url` is shown here; a `changed` one is drawn again, the old one staying until then (FR-369). */
+    private boolean showsPicture(String url, boolean changed)
+    {
+        List<Locomotive> trains = this.model.getLocomotives();
+
+        trains.removeIf(train -> !url.equals(train.getImageURL()));
+
+        if (changed) SwingUtilities.invokeLater(() ->
+        {
+            LayoutLabel.imageCache().keySet().removeIf(key -> key.startsWith(url));
+
+            // Without locomotives it is a function's icon
+            renderActiveLoc(true, trains.isEmpty() ? null : trains);
+            repaintMappings(trains, true);
+            for (Component item : this.selector.getMainLocList().getComponents()) ((LocomotiveSelectorItem) item).pictureChanged(url);
+            if (this.locomotiveSettings != null) this.locomotiveSettings.pictureChanged(url);
+        });
+
+        return !trains.isEmpty()
+            || this.rFunctionMapping.values().stream().anyMatch(b -> url.equals(b.getClientProperty(FUNCTION_ICON_REQUEST)));
     }
 
     /** The original kept for a screen at `scale` (D191): none at 1, else a copy within 3 x the largest picture's width. */
@@ -6382,8 +6374,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // The button shows the page showing: for a key of another page there is nothing to draw (OB-696)
         if (this.locMappingNumber != correspondingLocMappingNumber) return;
 
-        noImageButton(b); // makes icons appear consistent on slow networks
-        final Object asked = new Object();
+        // Blank until its picture comes, on slow networks too; the picture it shows stays while that is drawn again
+        final Object asked = Arrays.asList(l, l == null ? null : l.getImageURL());
+        if (!asked.equals(b.getClientProperty("pictureAsked"))) noImageButton(b);
         b.putClientProperty("pictureAsked", asked);
 
         if (l == null || !LocomotiveSelectorItem.LOAD_IMAGES || l.getImageURL() == null || l.getImageURL().isEmpty()) return;
@@ -6391,8 +6384,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         final String text = b.getText();
         final Font plain = b.getFont();
 
-        ImageLoader.execute(() -> 
+        StationPictures.load(StationPictures.Turn.PAGE, l.getImageURL(), () -> 
         {
+            // The page changed while it waited
+            if (b.getClientProperty("pictureAsked") != asked) return;
+
             ImageIcon ic = null;
             try 
             {
@@ -6439,11 +6435,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         });
     }
     
-    public ExecutorService getImageLoader()
-    {
-        return this.ImageLoader;
-    }
-
     private final CaptionVisibility captionVisibility = new CaptionVisibility(this, coveredTrackView);
 
     /** Puts the worker's answer on every caption the diagram holds, on the event thread. */
@@ -6868,7 +6859,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     private boolean locRenderInFlight;
-
     private boolean locRenderPending;
     private boolean locRenderPendingForce;
     private boolean locRenderPendingEveryLoc;
@@ -6945,14 +6935,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                 // Do this outside of the queue b/c otherwise it would be delayed for the currently selected loc at app startup
                                 repaintIcon(this.currentButton, this.activeLoc, currentButtonlocMappingNumber);
 
-                                ImageLoaderLoc.execute(() ->
+                                final String url = this.activeLoc.getImageURL();
+
+                                // Another train's picture does not stay while this one's waits for the station
+                                if (!StationPictures.isHere(url) && !url.equals(locIcon.getClientProperty(FUNCTION_ICON_REQUEST)))
+                                    locIcon.setIcon(null);
+
+                                StationPictures.load(StationPictures.Turn.FIRST, url, () ->
                                 {
                                     // Read once: the event thread can deselect it at any moment, and nothing is shown then
                                     Locomotive shown = this.activeLoc;
 
-                                    if (shown == null) return;
+                                    if (shown == null || !java.util.Objects.equals(url, shown.getImageURL())) return;
 
-                                    String url = shown.getImageURL();
                                     // A placeholder (FR-054): a blank panel reads as an icon that failed to load.
                                     ImageIcon icon = LocomotivePlaceholder.icon(LocomotiveIconActions.LOC_ICON_WIDTH);
 
@@ -6980,6 +6975,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                         if (this.activeLoc == null || !java.util.Objects.equals(url, this.activeLoc.getImageURL())) return;
 
                                         locIcon.setIcon(picture);
+                                        locIcon.putClientProperty(FUNCTION_ICON_REQUEST, url);
                                         locIcon.setText("");
                                         locIcon.setVisible(picture != null);
                                         showIconWrench();
@@ -7015,11 +7011,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                                     if (!drawn) continue;
 
-                                    ImageLoaderLoc.execute(() ->
+                                    final int width = LocomotiveFunctionsTab.BUTTON_ICON_WIDTH;
+
+                                    StationPictures.load(StationPictures.Turn.FIRST, targetURL, () ->
                                     {
                                         try
                                         {
-                                            int width = LocomotiveFunctionsTab.BUTTON_ICON_WIDTH;
                                             if (getLocImage(targetURL, width) == null) return;
                                             final ImageIcon icon = getLocIcon(targetURL, width);
 
@@ -16337,6 +16334,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public void dispose()
     {
         this.disposed = true;
+        StationPictures.WINDOWS.remove(this);
         saveIfTheSessionEnds(false);
         if (JOptionPane.getRootFrame() == this) JOptionPane.setRootFrame(null);
         super.dispose();
@@ -16344,7 +16342,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (diagramMonitorDriver != null) diagramMonitorDriver.stop();
         if (pinging != null) pinging.cancel();
         for (ExecutorService pool : Arrays.asList(LayoutGridRenderer, AutonomyRenderer, MappingRenderer, LocRenderer,
-            ImageLoader, ImageLoaderLoc, TileImageLoader, coveredTrackView.pool(), returnHomeController.pool()))
+            TileImageLoader, coveredTrackView.pool(), returnHomeController.pool()))
         {
             java.util.concurrent.ThreadPoolExecutor threads = (java.util.concurrent.ThreadPoolExecutor) pool;
             threads.setKeepAliveTime(1, java.util.concurrent.TimeUnit.SECONDS);
