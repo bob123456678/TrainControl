@@ -323,11 +323,11 @@ Journeys already under way carry on. Once TCP is back the hold lasts until every
 train is sent into a station that became occupied meanwhile (OB-627, D514 A): about half a second when they answer, and 1 s
 after the last query, a little more with many sensors, when one does not. Commands go over TCP meanwhile, and the window no
 longer says `Reconnecting...`. A connection lost again during those questions is held as a loss. When TCP does not come
-back, and UDP takes over for the rest of the session, the hold lasts until the station has answered on UDP and its
+back, and UDP takes over, the hold lasts until the station has answered on UDP and its
 sensors have been asked again (OB-625, D509 A):
 an answer is a frame with the response bit from the station's own address, received after UDP took over, and the sensors'
 two passes end about 2 s later, a little more with many sensors, answered or not. TrainControl pings every 6 s when no window does. A station that
-never answers holds new trips until TrainControl is restarted; Stop, Power Off and every other command still go out. Either
+never answers holds new trips until TCP is back or TrainControl is restarted; Stop, Power Off and every other command still go out. Either
 hold ends only once every answer received has set its sensor, waiting for that at most 5 s (OB-629). Once
 the hold has ended a later silence does not start it again. A CS2, a CS3 on UDP from the start and a simulation are never
 held. A hung connection, one that has answered nothing for 3 s since a command was sent, is held only once it is found,
@@ -336,6 +336,15 @@ and the station's own routes still fire.
 `core.testATrainIsDispatchedOnce.testAHandSendIsRefusedWhileTheConnectionIsReplaced`,
 `core.testATrainIsDispatchedOnce.testASendWhoseConnectionIsLostWhileItsRouteIsSetIsGivenBack`,
 `core.testATrainIsDispatchedOnce.testReturnHomeSpendsNoAttemptOnAHeldSend`, `core.testAutonomyRidesOutADroppedConnection`.
+
+**A CS3 on UDP is tried over TCP again, and changes over only between trips, routes and commands** (FR-370, D587 A). When
+the first connection fails, or a lost one falls back to UDP, TrainControl tries again after 5, 10 and 30 s and then every
+minute, five times as long apart after a second fall back, and not at all after the third. A try takes nothing from UDP:
+a connection is used only once the station has answered a ping on it, no train is on a trip, no route is running and
+nothing was sent over UDP for a second; otherwise it is closed again. New trips are then held until the sensors have been
+asked, as after a reconnect, and a trip dispatched just before the change is given back. The first failure is logged,
+later ones are not, and the change is. Known limit: a railway a program built for itself, not the one TrainControl has
+loaded, is not asked about its trips. `core.testTcpIsTriedAgainLater`.
 
 **Nothing is held or sent again after a lost connection** (FR-186; Adam: *"I don't think we can do careful resend since
 we have to assume we don't know what is going on."*). The handset or another copy of TrainControl may have commanded the

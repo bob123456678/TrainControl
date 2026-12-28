@@ -178,6 +178,12 @@ public final class RunControl
             train -> train == loc || train.getLinkedLocomotives().containsKey(loc));
     }
 
+    /** Whether any train is on a trip, its route still being set included.  Takes no lock of the railway's. */
+    public boolean isAnyTripOpen()
+    {
+        return !owner.trips.isEmpty();
+    }
+
     /** Whether the route of a trip, until its end, has this switch or signal.  Takes no lock of the railway's. */
     public boolean isOnATrip(Accessory accessory)
     {

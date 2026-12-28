@@ -68,6 +68,7 @@ What changed in each version, newest first: the main additions, then every chang
             - The question for the Central Station's address has a link to try TrainControl in a simulation, without a Central Station.
             - On a screen too small for it, the main window now has scroll bars.
             - The mouse pointer now changes as soon as you start to drag the tab of a locomotive page.
+            - TrainControl connects better to a Central Station 3 on a slow network.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where trains were shown at the stations they had left when TrainControl was not closed properly after a run in autonomy.

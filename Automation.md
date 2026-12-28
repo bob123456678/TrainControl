@@ -837,5 +837,5 @@ While the Central Station does not answer, `Reconnecting...` is shown at the low
 - A CS3 is connected over TCP. If the connection drops, TrainControl sends commands over UDP while it tries to get TCP back.
 - New trips, and routes set off by a sensor, start again once the state of every sensor has been read.
 - The log says how many commands may not have arrived. They are not sent again.
-- If TCP does not come back, TrainControl stays on UDP. The station line on the keyboard tab shows which one is in use. Restart TrainControl when you can, as over UDP it does not notice if the connection is lost a second time.
+- If TCP does not come back, TrainControl uses UDP and tries TCP again now and then. It changes back only while no train is on a trip and no route is running, and stays on UDP after the third loss. The station line on the keyboard tab shows which one is in use. Over UDP TrainControl does not notice if the connection is lost again, so restart it when you can if it stays there.
 - If the Central Station does not answer at all, check the network cable, and that CAN broadcasting is on in its settings.
