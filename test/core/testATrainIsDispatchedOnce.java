@@ -146,6 +146,7 @@ public class testATrainIsDispatchedOnce
         replacing(false);
         powerBackOn();
         Reflect.set(MarklinControlStation.class, model, "autoLayout", null);
+        model.setFeedbackState("2909", false);
 
         for (CountDownLatch hold : HOLDS) hold.countDown();
         for (Layout rail : RAILWAYS) rail.stopLocomotives();
@@ -3911,7 +3912,6 @@ public class testATrainIsDispatchedOnce
         finally
         {
             Layout.COUNT_LATER_SENSORS = countedLater;
-            model.setFeedbackState("2909", false);
         }
     }
 
@@ -3992,43 +3992,46 @@ public class testATrainIsDispatchedOnce
             + said);
     }
 
+    @DataProvider(name = "sensorThenPower")
+    public static Object[][] sensorThenPower()
+    {
+        return new Object[][] {{true}, {false}};
+    }
+
     /**
      * What counts is the order the station said it in: a sensor heard just before the power comes back ends the run
      * before it sends a train, and one heard just after does not (FR-373).
      *
-     * MUTATION: work the power's frames off on `locMessageProcessor` again, and both halves fail.
+     * MUTATION: work the power's frames off on `locMessageProcessor` again, and both rows fail.
      */
-    @Test
-    public void testASensorAndThePowerCountInTheOrderTheStationSaidThem() throws Exception
+    @Test(dataProvider = "sensorThenPower")
+    public void testASensorAndThePowerCountInTheOrderTheStationSaidThem(boolean tripFirst) throws Exception
     {
-        for (boolean tripFirst : new boolean[] {true, false})
-        {
-            final Locomotive t = train(3);
-            final Layout rail = aLoadedLine(tripFirst ? 2941 : 2951, t, "TOA", "TOB");
-            final List<String> said = tapped();
-            final CountDownLatch hold = aHold();
+        final Locomotive t = train(3);
+        final Layout rail = aLoadedLine(tripFirst ? 2941 : 2951, t, "TOA", "TOB");
+        final List<String> said = tapped();
+        final CountDownLatch hold = aHold();
 
-            model.receiveMessage(Packets.s88(2909, false));
-            thePowerIsHeardGoing(false);
-            startsARun("autonomy", rail, t, "TOA", "TOB");
+        model.receiveMessage(Packets.s88(2909, false));
+        thePowerIsHeardGoing(false);
+        startsARun("autonomy", rail, t, "TOA", "TOB");
 
-            // The one thread is behind, the other is not
-            ((ExecutorService) Reflect.get(MarklinControlStation.class, model,
-                tripFirst ? "feedbackMessageProcessor" : "locMessageProcessor")).submit(() -> hold.await(20, TimeUnit.SECONDS));
+        // The one thread is behind, the other is not
+        ((ExecutorService) Reflect.get(MarklinControlStation.class, model,
+            tripFirst ? "feedbackMessageProcessor" : "locMessageProcessor")).submit(() -> hold.await(20, TimeUnit.SECONDS));
 
-            model.receiveMessage(tripFirst ? Packets.s88(2909, true) : Packets.powerGo());
-            model.receiveMessage(tripFirst ? Packets.powerGo() : Packets.s88(2909, true));
+        model.receiveMessage(tripFirst ? Packets.s88(2909, true) : Packets.powerGo());
+        model.receiveMessage(tripFirst ? Packets.powerGo() : Packets.s88(2909, true));
 
-            if (tripFirst) assertFalse(until(() -> isSetGoing(rail, t), 1500), "a train was sent at the power's return,"
-                + " past a sensor tripped before it");
-            else model.awaitSensorsApplied();
+        if (tripFirst) assertFalse(until(() -> isSetGoing(rail, t), 1500), "a train was sent at the power's return,"
+            + " past a sensor tripped before it");
+        else model.awaitSensorsApplied();
 
-            hold.countDown();
-            assertTrue(until(() -> tripFirst ? !rail.isRunning() : isSetGoing(rail, t), 5000), "sensor first " + tripFirst
-                + ": the run " + (tripFirst ? "goes on" : "sent no train") + ": " + said);
-            assertEquals(linesSaying(said, STOPPING), tripFirst ? 1 : 0, "sensor first " + tripFirst + ": " + said);
-            assertEquals(rail.isAutoRunning(), !tripFirst, "sensor first " + tripFirst);
-        }
+        hold.countDown();
+        assertTrue(until(() -> tripFirst ? !rail.isRunning() : isSetGoing(rail, t), 5000), "sensor first " + tripFirst
+            + ": the run " + (tripFirst ? "goes on" : "sent no train") + ": " + said);
+        assertEquals(linesSaying(said, STOPPING), tripFirst ? 1 : 0, "sensor first " + tripFirst + ": " + said);
+        assertEquals(rail.isAutoRunning(), !tripFirst, "sensor first " + tripFirst);
     }
 
     /**
