@@ -2845,13 +2845,7 @@ public class RouteEditorWindow extends JFrame
                     return;
                 }
 
-                if (!parent.getModel().newRoute(name, built, s88, trigger, enabledBox.isSelected(),
-                    expression))
-                {
-                    // Checked, as the edit path below is: a refusal says so rather than closing with nothing said.
-                    JOptionPane.showMessageDialog(this, I18n.f("route.ui.errorEditRouteFailed", name));
-                    return;
-                }
+                if (!written(null, name, built, s88, trigger, expression)) return;
             }
             else
             {
@@ -2879,35 +2873,21 @@ public class RouteEditorWindow extends JFrame
 
                     if (!confirmedMove(I18n.f("route.ui.confirmRouteRenamed", originalName, nowCalled), 1)) return;
 
-                    if (!parent.getModel().editRoute(nowCalled, saveAs, built, s88, trigger,
-                        enabledBox.isSelected(), expression))
-                    {
-                        JOptionPane.showMessageDialog(this, I18n.f("route.ui.errorEditRouteFailed", saveAs));
-                        return;
-                    }
+                    if (!written(nowCalled, saveAs, built, s88, trigger, expression)) return;
                 }
                 else if ("gone".equals(moved))
                 {
                     // Added back rather than lost: originalName is final, so editRoute would return false.
                     if (!confirmedMove(I18n.f("route.ui.confirmRouteGoneSaveAsNew", originalName), 0)) return;
 
-                    if (!parent.getModel().newRoute(name, built, s88, trigger, enabledBox.isSelected(), expression))
-                    {
-                        JOptionPane.showMessageDialog(this, I18n.f("route.ui.errorEditRouteFailed", name));
-                        return;
-                    }
+                    if (!written(null, name, built, s88, trigger, expression)) return;
                 }
                 else
                 {
                     if ("changed".equals(moved)
                         && !confirmedMove(I18n.f("route.ui.confirmRouteChangedUnderneath", originalName), 1)) return;
 
-                    if (!parent.getModel().editRoute(originalName, name, built, s88, trigger,
-                        enabledBox.isSelected(), expression))
-                    {
-                        JOptionPane.showMessageDialog(this, I18n.f("route.ui.errorEditRouteFailed", name));
-                        return;
-                    }
+                    if (!written(originalName, name, built, s88, trigger, expression)) return;
                 }
             }
 
@@ -2935,6 +2915,20 @@ public class RouteEditorWindow extends JFrame
         {
             JOptionPane.showMessageDialog(this, String.valueOf(e.getMessage()));
         }
+    }
+
+    /** Writes the route: `was` as `name`, or a new one for null; a refusal is said here and leaves the window open. */
+    private boolean written(String was, String name, List<RouteCommand> built, int s88, Route.s88Triggers trigger,
+        NodeExpression expression)
+    {
+        boolean enabled = enabledBox.isSelected();
+
+        if (was == null ? parent.getModel().newRoute(name, built, s88, trigger, enabled, expression)
+            : parent.getModel().editRoute(was, name, built, s88, trigger, enabled, expression)) return true;
+
+        JOptionPane.showMessageDialog(this, I18n.f("route.ui.errorEditRouteFailed", name));
+
+        return false;
     }
 
     /** A route-moved question, true on Yes; `preselected` is the button Enter takes. */

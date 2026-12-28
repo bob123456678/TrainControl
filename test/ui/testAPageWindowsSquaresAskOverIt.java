@@ -33,6 +33,7 @@ import support.Answering;
 import support.ClosingTest;
 import support.Components;
 import support.Keys;
+import support.LogTap;
 import support.MainWindow;
 import support.Mouse;
 import support.PageWindow;
@@ -126,6 +127,10 @@ public class testAPageWindowsSquaresAskOverIt extends ClosingTest
 
         MainWindow.awaitTileIn(ui, page, TURNOUT);
         MainWindow.awaitTileIn(ui, page, SIGNAL);
+
+        // The claim before may have run the route: a second start within 0.6 s is refused
+        assertTrue(Components.waitFor(() -> !ui.routeListPanel().isRouteExecuting(ROUTE), PATIENCE_MS),
+            "precondition: the route is still held");
     }
 
     /** Power on, autonomy stopped, no train at the platform, nothing left open, the main window back up. */
@@ -717,7 +722,7 @@ public class testAPageWindowsSquaresAskOverIt extends ClosingTest
     /**
      * A route tile's conflict question hangs off the page's window, and OK runs the route over the conflict.
      *
-     * MUTATION: `tcUI` for `tcUI.stillShowing(asked)` at `askAboutRouteConflict` in `LayoutLabel`, and it hangs off the
+     * MUTATION: `null` for `asked` at `executeRoute` in `LayoutLabel`, and it hangs off the
      * main window.
      */
     @Test
@@ -728,6 +733,49 @@ public class testAPageWindowsSquaresAskOverIt extends ClosingTest
         assertTheRouteQuestion(page, signal, I18n.t("ui.ok"));
 
         assertTrue(Components.waitFor(() -> !signal.isSwitched(), PATIENCE_MS), "OK did not run the route");
+    }
+
+    /**
+     * A click on a route's tile runs the route as the Routes tab does: its button there is held at once, and a second click
+     * within the 0.6 s it is held is refused, with a line in the log.  Both clicks come from one event, so the button is
+     * still held at the second however slow the computer: what gives it back runs on the event thread too.
+     *
+     * MUTATION: in `LayoutLabel`, run the tile's own route (`component.getRoute().execRoute(false)`) for `executeRoute`; or
+     * in `RouteListPanel.executeRoute`, leave out the refusal or its log line, and this fails.
+     */
+    @Test
+    public void testASecondClickOnARouteTileIsRefused() throws Exception
+    {
+        theRouteDoes(commandFor(MainWindow.tileIn(ui, page, TURNOUT).getComponent().getAccessory()));
+
+        final LayoutLabel tile = MainWindow.awaitTileIn(ui, page, ROUTE_TILE);
+        final String ran = I18n.f("route.executing", ROUTE), refused = I18n.f("route.ui.infoAlreadyRunning", ROUTE);
+        final java.util.List<String> logged = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final boolean[] held = new boolean[1];
+
+        try (LogTap tap = LogTap.on(logged))
+        {
+            clickThen(tile, () -> SwingUtilities.invokeLater(() ->
+            {
+                long until = System.currentTimeMillis() + PATIENCE_MS;
+
+                while (!(logged.contains(ran) && !model.getRoute(ROUTE).isExecuting())
+                    && System.currentTimeMillis() < until) Thread.yield();
+
+                held[0] = ui.routeListPanel().isRouteExecuting(ROUTE);
+
+                clickThen(tile, () -> { });
+            }));
+
+            Components.waitFor(() -> logged.contains(refused), PATIENCE_MS);
+
+            switchingHasFinished();
+        }
+
+        assertEquals(java.util.Collections.frequency(logged, ran), 1, "the second click ran the route again: " + logged);
+        assertEquals(java.util.Collections.frequency(logged, refused), 1, "the second click was not refused in the log: "
+            + logged);
+        assertTrue(held[0], "the Routes tab's button is not held for a route started from its tile");
     }
 
     /**

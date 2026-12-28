@@ -27,7 +27,6 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.HandPointer;
-import org.traincontrol.gui.util.RouteConflict;
 import org.traincontrol.gui.util.TrackPower;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.ImageUtil;
@@ -415,12 +414,6 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                         }                                
                                     }
 
-                                    // A route tile has no accessory of its own; only a MarklinRoute knows the autonomy graph
-                                    final org.traincontrol.marklin.MarklinRoute onTile =
-                                        component.isRoute()
-                                            && component.getRoute() instanceof org.traincontrol.marklin.MarklinRoute
-                                        ? (org.traincontrol.marklin.MarklinRoute) component.getRoute() : null;
-
                                     lastClicked = System.currentTimeMillis();
 
                                     // On one worker: turning the power on waits, and a three-way sleeps between its drives.
@@ -431,31 +424,14 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                     {
                                         if (powerOn) TrackPower.turnOnToSwitch(tcUI.getModel(), component.getAddress());
 
-                                        // Asked here, once the power is on, or the route would run into dead track.
-                                        if (onTile != null)
+                                        // As the Routes tab runs it, its conflict asked over the window clicked in; once
+                                        // the power is on, or the route would run into dead track.
+                                        if (component.isRoute())
                                         {
-                                            // Off this worker before anything can block on a person: submitSwitching
-                                            // has one thread shared by every tile.
-                                            new Thread(() ->
+                                            if (component.getRoute() != null)
                                             {
-                                                tcUI.routesStartHereFrom(asked);
-
-                                                // Three answers: a conflict that cleared before the dialog must not
-                                                // come back as "override", which runs the route unguarded.
-                                                RouteConflict answer =
-                                                    tcUI.askAboutRouteConflict(onTile, tcUI.stillShowing(asked), null);
-
-                                                if (answer == RouteConflict.OVERRIDE)
-                                                {
-                                                    onTile.execRouteOverridingConflicts();
-
-                                                    return;
-                                                }
-
-                                                if (answer == RouteConflict.REFUSED) return;
-
-                                                component.execSwitching();
-                                            }, ROUTE_CONFLICT_THREAD).start();
+                                                tcUI.executeRoute(component.getRoute().getName(), asked);
+                                            }
 
                                             return;
                                         }
