@@ -8,8 +8,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import static org.testng.Assert.*;
@@ -21,7 +19,6 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.util.HandPointer;
-import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
 import support.LogTap;
 import support.Railway;
@@ -57,8 +54,6 @@ public class testTheDiagramDoesItsWorkOnce extends WindowPerClaimTest
         final byte[] good = Files.readAllBytes(setup);
         final LayoutDiagram page = model.getLayout(PAGE);
         final List<String> said = Collections.synchronizedList(new ArrayList<>());
-        final Handler tap = LogTap.messagesInto(said);
-        final Logger log = Logger.getLogger(MarklinControlStation.class.getName());
         final int[] reads = new int[2];
 
         // In one event, so nothing else asks for the setup in between
@@ -66,9 +61,7 @@ public class testTheDiagramDoesItsWorkOnce extends WindowPerClaimTest
         {
             Files.write(setup, new byte[] {'{'});
             Reflect.setRun(ui, "autonomySession", null);
-            log.addHandler(tap);
-
-            try
+            try (LogTap tap = LogTap.on(said))
             {
                 LayoutGrid grid = Rendered.grid(page, 30, new JPanel(), null, ui);
 
@@ -79,7 +72,6 @@ public class testTheDiagramDoesItsWorkOnce extends WindowPerClaimTest
             }
             finally
             {
-                log.removeHandler(tap);
                 Files.write(setup, good);
             }
 

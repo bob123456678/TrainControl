@@ -84,9 +84,7 @@ public class testAStationsSizeIsAnAllowance
 
         assertNotNull(standing, "could not create this class's train");
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         // NOT HIS: TopMainR1 and TopMainR1Pre, which he left unmeasured, so the walk has a second edge to reach.
         session.lengths().setTileLength(TWO_HOPS, 2);

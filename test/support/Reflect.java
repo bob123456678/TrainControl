@@ -4,9 +4,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 /**
- * A declared member of the program, whatever its visibility, for a test to read, write or call.  Each throws exactly
- * what the `getDeclaredField` / `getDeclaredMethod` and `setAccessible(true)` it stands for throw, so a caller's catch
- * keeps its meaning; `call` alone throws unchecked, for a lambda.
+ * A declared member of the program, whatever its visibility, for a test to read, write or call.  `get` and `set` fail
+ * the claim when the field is not there, naming it, and `call` throws unchecked, for a lambda; the others throw exactly
+ * what the `getDeclaredField` / `getDeclaredMethod` and `setAccessible(true)` they stand for throw.
  */
 public final class Reflect
 {
@@ -26,9 +26,15 @@ public final class Reflect
 
     /** The value of the field `owner` declares, on `target` (null for a static field). */
     public static Object get(Class<?> owner, Object target, String name)
-        throws NoSuchFieldException, IllegalAccessException
     {
-        return field(owner, name).get(target);
+        try
+        {
+            return field(owner, name).get(target);
+        }
+        catch (ReflectiveOperationException missing)
+        {
+            throw new AssertionError(owner.getSimpleName() + " has no " + name + ": " + missing, missing);
+        }
     }
 
     /** The autonomy run's state the window holds, whose flags tests set and read by name. */
@@ -98,9 +104,15 @@ public final class Reflect
 
     /** Sets the field `owner` declares, on `target` (null for a static field). */
     public static void set(Class<?> owner, Object target, String name, Object value)
-        throws NoSuchFieldException, IllegalAccessException
     {
-        field(owner, name).set(target, value);
+        try
+        {
+            field(owner, name).set(target, value);
+        }
+        catch (ReflectiveOperationException missing)
+        {
+            throw new AssertionError(owner.getSimpleName() + " has no " + name + ": " + missing, missing);
+        }
     }
 
     /** The method `owner` declares with these parameter types, made accessible. */

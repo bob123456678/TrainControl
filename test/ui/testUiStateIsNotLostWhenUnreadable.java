@@ -11,6 +11,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.DiskState;
 import support.Display;
 import support.Reflect;
 
@@ -34,14 +35,7 @@ public class testUiStateIsNotLostWhenUnreadable
 
     private static String dataFileName()
     {
-        try
-        {
-            return (String) Reflect.get(org.traincontrol.gui.app.BackupAction.class, null, "DATA_FILE_NAME");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new ExceptionInInitializerError(e);
-        }
+        return (String) Reflect.get(org.traincontrol.gui.app.BackupAction.class, null, "DATA_FILE_NAME");
     }
 
     /**
@@ -151,7 +145,7 @@ public class testUiStateIsNotLostWhenUnreadable
 
             assertTrue(copy.length() > 0, "the copy that was kept is empty, which keeps nothing");
 
-            assertEquals(new String(Files.readAllBytes(copy.toPath()), StandardCharsets.UTF_8),
+            assertEquals(DiskState.text(copy),
                 "this is not a serialised anything",
                 "the copy is not what the file held, so it is a copy of the wrong thing");
         }

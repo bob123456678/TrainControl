@@ -21,6 +21,7 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.Components;
 
 /**
  * A train at BottomSecondary whose tail has passed switch 51 without reaching a sensor is asked which way it lies, and
@@ -80,9 +81,7 @@ public class testATailPastASwitchIsAskedAbout
 
         for (String page : model.getLayoutList()) pages.add(model.getLayout(page));
 
-        AutonomySession session = new AutonomySession(sandbox.getFolder());
-
-        session.open(pages);
+        AutonomySession session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
         // THE DISTANCES THESE CLAIMS ARE ABOUT, SET HERE (FR-136): his measurements on the two rails into
         // BottomSecondary from the east and the two into Tunnel from the north, nothing answered 0.  The railway's own
@@ -136,7 +135,7 @@ public class testATailPastASwitchIsAskedAbout
 
         List<TailCrossedPrompt.Choice> choices = TailCrossedPrompt.choicesFor(layout, platform, "E", 3, null);
 
-        assertEquals(towards(choices), setOf("RampDown", "BottomCrossover"), "a three-unit train at " + PLATFORM + " has"
+        assertEquals(towards(choices), Components.setOf("RampDown", "BottomCrossover"), "a three-unit train at " + PLATFORM + " has"
             + " passed switch 51 and reached neither RampDown nor BottomCrossover, and the list offers something else: "
             + labels(choices));
 
@@ -162,7 +161,7 @@ public class testATailPastASwitchIsAskedAbout
     {
         List<TailCrossedPrompt.Choice> choices = TailCrossedPrompt.choicesFor(layout, platform(), "E", 4, null);
 
-        assertEquals(towards(choices), setOf("RampDown", "BottomCrossover"), "a four-unit train at " + PLATFORM + " has"
+        assertEquals(towards(choices), Components.setOf("RampDown", "BottomCrossover"), "a four-unit train at " + PLATFORM + " has"
             + " reached RampDown on the straight rail or lies four units up the turned one, and the list offers "
             + labels(choices) + " - one entry, where the train could as well be on the rail it leaves out");
 
@@ -503,11 +502,6 @@ public class testATailPastASwitchIsAskedAbout
         }
 
         return names;
-    }
-
-    private static Set<String> setOf(String... names)
-    {
-        return new LinkedHashSet<>(java.util.Arrays.asList(names));
     }
 
     private static List<String> labels(List<TailCrossedPrompt.Choice> choices)

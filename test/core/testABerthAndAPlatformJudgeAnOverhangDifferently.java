@@ -72,9 +72,7 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently
 
         model = support.TestStation.simulated();
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         // HIS MEASUREMENTS, AND NOT THE BERTH'S CAPACITY: the capacity refuses every overhang first, so the berth rule
         // would never be reached.  Nothing else is changed.

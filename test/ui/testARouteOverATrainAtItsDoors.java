@@ -29,6 +29,7 @@ import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
+import support.AccessoryCommands;
 import support.Answering;
 import support.Components;
 import support.Display;
@@ -300,7 +301,7 @@ public class testARouteOverATrainAtItsDoors
         try
         {
             add(stop, 84911, "the stop route was not added", RouteCommand.RouteCommandStop());
-            add(split, 84912, "the split route was not added", turning(SWITCH_B), RouteCommand.RouteCommandRoute(stop));
+            add(split, 84912, "the split route was not added", AccessoryCommands.turn(SWITCH_B), RouteCommand.RouteCommandRoute(stop));
             add(top, 84913, "the chain's top was not added", RouteCommand.RouteCommandRoute(split));
 
             switchAt(SWITCH_B).setSwitched(false);
@@ -432,7 +433,7 @@ public class testARouteOverATrainAtItsDoors
      */
     private static RouteCommand[] commands(boolean stop) throws Exception
     {
-        if (!stop) return new RouteCommand[] {turning(SWITCH_A), turning(SWITCH_B)};
+        if (!stop) return new RouteCommand[] {AccessoryCommands.turn(SWITCH_A), AccessoryCommands.turn(SWITCH_B)};
 
         if (model.getRoute(STOP_ROUTE) == null)
         {
@@ -440,12 +441,7 @@ public class testARouteOverATrainAtItsDoors
                 RouteCommand.RouteCommandStop());
         }
 
-        return new RouteCommand[] {turning(SWITCH_A), turning(SWITCH_B), RouteCommand.RouteCommandRoute(STOP_ROUTE)};
-    }
-
-    private static RouteCommand turning(int address)
-    {
-        return RouteCommand.RouteCommandAccessory(address, Accessory.accessoryDecoderType.MM2, true);
+        return new RouteCommand[] {AccessoryCommands.turn(SWITCH_A), AccessoryCommands.turn(SWITCH_B), RouteCommand.RouteCommandRoute(STOP_ROUTE)};
     }
 
     /** Puts a route of these commands, fired by hand only, in the route list; `missing` is said when it is refused. */

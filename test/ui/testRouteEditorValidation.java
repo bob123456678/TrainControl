@@ -79,6 +79,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
+import support.AccessoryCommands;
 import support.Answering;
 import support.Components;
 import support.Contrast;
@@ -180,7 +181,7 @@ public class testRouteEditorValidation
     {
         editing(frame ->
         {
-            append(frame, turned(3));
+            append(frame, AccessoryCommands.turn(3));
             Components.run(() -> frame.setCommandKindForTest(0, CommandRow.Kind.LOCOMOTIVE_SPEED));
 
             CommandRow row = frame.commandRowForTest(0);
@@ -222,7 +223,7 @@ public class testRouteEditorValidation
     {
         editing(frame ->
         {
-            append(frame, turned(3));
+            append(frame, AccessoryCommands.turn(3));
             Components.run(() -> frame.setCommandKindForTest(0, CommandRow.Kind.THREE_WAY));
 
             assertEquals(frame.commandRowForTest(0).getDelay(), ThreeWaySwitch.SETTLE,
@@ -588,7 +589,7 @@ public class testRouteEditorValidation
     {
         editing(frame ->
         {
-            setRows(frame, flat(turned(40), "AND", 5));
+            setRows(frame, flat(AccessoryCommands.turn(40), "AND", 5));
 
             final String[] before = { shown(frame, 0), shown(frame, 2) };
 
@@ -614,7 +615,7 @@ public class testRouteEditorValidation
     {
         editing(frame ->
         {
-            setRows(frame, flat(turned(40)));
+            setRows(frame, flat(AccessoryCommands.turn(40)));
 
             final String before = shown(frame, 0);
 
@@ -908,7 +909,7 @@ public class testRouteEditorValidation
         {
             setRows(frame, " 0:21 0OR 0:22");
             Components.run(() -> frame.setCapturingIntoConditions(true));
-            append(frame, turned(23));
+            append(frame, AccessoryCommands.turn(23));
 
             assertTrue(levels(frame).startsWith(" 0:21 0OR 0:22 0OR 0:"), "a capture after \"21 or 22\" does not join"
                 + " with its level's 'or': " + levels(frame));
@@ -2474,7 +2475,7 @@ public class testRouteEditorValidation
 
             // The condition under test is a switch, which has a Protocol; the last one is a sensor, which has none
             outline.set(2, ConditionOutline.Row.condition(1,
-                turned(22)));
+                AccessoryCommands.turn(22)));
 
             final JTable table = showRows(frame, outline);
             final int line = screen(table, 2);
@@ -3482,7 +3483,7 @@ public class testRouteEditorValidation
 
             seen.add(targets(frame));
 
-            append(frame, turned(16));
+            append(frame, AccessoryCommands.turn(16));
             seen.add(targets(frame));
 
             target(table, 0, "15");
@@ -3846,15 +3847,9 @@ public class testRouteEditorValidation
     {
         List<RouteCommand> out = new ArrayList<>();
 
-        for (int address : addresses) out.add(turned(address));
+        for (int address : addresses) out.add(AccessoryCommands.turn(address));
 
         return out;
-    }
-
-    /** The command that turns the switch at an address. */
-    private static RouteCommand turned(int address)
-    {
-        return RouteCommand.RouteCommandAccessory(address, Accessory.accessoryDecoderType.MM2, true);
     }
 
     private static void target(final JTable table, final int row, final String typed) throws Exception

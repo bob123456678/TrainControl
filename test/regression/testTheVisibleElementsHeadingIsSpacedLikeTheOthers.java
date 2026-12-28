@@ -54,6 +54,7 @@ import support.Components;
 import support.EditorWindow;
 import support.FrozenEditor;
 import support.FrozenWindowTest;
+import support.Prefs;
 
 /**
  * Under Visible Elements, the first control is as far from the heading as under the editor's other headings (OB-289),
@@ -104,14 +105,8 @@ public class testTheVisibleElementsHeadingIsSpacedLikeTheOthers extends FrozenWi
         }
         finally
         {
-            putBack(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, rememberedWas);
+            Prefs.putBack(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, rememberedWas);
         }
-    }
-
-    private static void putBack(String preference, String was)
-    {
-        if (was == null) TrainControlUI.getPrefs().remove(preference);
-        else TrainControlUI.getPrefs().put(preference, was);
     }
 
     /**
@@ -669,7 +664,7 @@ public class testTheVisibleElementsHeadingIsSpacedLikeTheOthers extends FrozenWi
 
             for (String each : new String[] {"x", "y", "width", "height", "state"}) prefs.remove(entry + each);
 
-            putBack(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, rememberWas);
+            Prefs.putBack(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, rememberWas);
         }
     }
 

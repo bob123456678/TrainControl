@@ -1853,14 +1853,7 @@ public class testNoSetupEditDuringARun
     @SuppressWarnings("unchecked")
     private static <T> T ofTheRailway(Layout railway, String name)
     {
-        try
-        {
-            return (T) Reflect.get(Layout.class, railway, name);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return (T) Reflect.get(Layout.class, railway, name);
     }
 
     /** How many threads wait for the stop lock at the railway's claim. */
@@ -1979,14 +1972,7 @@ public class testNoSetupEditDuringARun
         final boolean[] seen = new boolean[2];
         final Runnable waitForLet = () ->
         {
-            try
-            {
-                let.await(30, TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
+            Settle.await(let, 30, TimeUnit.SECONDS);
         };
 
         takeUpTheGap(waitForLet);
@@ -2130,14 +2116,7 @@ public class testNoSetupEditDuringARun
         {
             takeUpTheGap(() ->
             {
-                try
-                {
-                    stopped.await(10, TimeUnit.SECONDS);
-                }
-                catch (InterruptedException e)
-                {
-                    Thread.currentThread().interrupt();
-                }
+                Settle.await(stopped, 10, TimeUnit.SECONDS);
             });
 
             try (Answering answering = sayingYesPastTheRoutes(ui))

@@ -86,6 +86,7 @@ import support.PageWindow;
 import support.Reflect;
 import support.SettingsFixture;
 import support.SettingsWindow;
+import support.Settle;
 import support.StandInStation;
 
 /**
@@ -2404,14 +2405,7 @@ public class testTheLocomotiveSettingsWindow
             String name = path.substring(path.lastIndexOf('-') + 1).replace(".png", "");
             CountDownLatch release = held.get(name);
 
-            try
-            {
-                if (release != null) release.await(2 * WAIT, TimeUnit.MILLISECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
+            if (release != null) Settle.await(release, 2 * WAIT, TimeUnit.MILLISECONDS);
 
             return png;
         });

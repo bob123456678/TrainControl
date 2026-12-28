@@ -223,7 +223,7 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
         asThePowerIsSent = () ->
         {
             sent.countDown();
-            await(answered);
+            Settle.await(answered, PATIENCE_MS, TimeUnit.MILLISECONDS);
         };
 
         final int before = claims();
@@ -835,11 +835,11 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
             synchronized (railway)
             {
                 held.countDown();
-                await(planned);
+                Settle.await(planned, PATIENCE_MS, TimeUnit.MILLISECONDS);
             }
         });
         holder.start();
-        await(held);
+        Settle.await(held, PATIENCE_MS, TimeUnit.MILLISECONDS);
 
         try
         {
@@ -1051,14 +1051,7 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
     /** The railway's number of run claims made and taken up. */
     private static int claims()
     {
-        try
-        {
-            return (Integer) Reflect.get(Layout.class, railway(), "claims");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError(e);
-        }
+        return (Integer) Reflect.get(Layout.class, railway(), "claims");
     }
 
     private static void thePower(boolean on) throws Exception
@@ -1067,17 +1060,5 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
         else model.stop();
 
         assertTrue(model.waitForPowerState(on, PATIENCE_MS), "precondition: the power did not go " + (on ? "on" : "off"));
-    }
-
-    private static void await(CountDownLatch latch)
-    {
-        try
-        {
-            latch.await(PATIENCE_MS, TimeUnit.MILLISECONDS);
-        }
-        catch (InterruptedException e)
-        {
-            Thread.currentThread().interrupt();
-        }
     }
 }

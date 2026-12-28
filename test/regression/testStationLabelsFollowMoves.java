@@ -4,8 +4,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import static org.testng.Assert.*;
@@ -14,6 +14,7 @@ import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
+import support.Components;
 import support.Diagrams;
 import support.Trees;
 
@@ -89,7 +90,7 @@ public class testStationLabelsFollowMoves
         AutonomyCompanionStore store = named(at(4, 4), at(4, 5), "Platform3");
 
         // Something else moves on top of the platform, from a square nobody has labeled
-        store.moveTiles(one(at(9, 9), at(4, 4)));
+        store.moveTiles(Collections.singletonMap(at(9, 9), at(4, 4)));
 
         assertNull(store.getCaptionTarget(at(4, 5)),
             "the label is still naming a square that now holds somebody else's track");
@@ -104,7 +105,7 @@ public class testStationLabelsFollowMoves
     {
         AutonomyCompanionStore store = named(at(4, 4), at(4, 5), "Platform3");
 
-        store.moveTiles(one(at(9, 9), at(4, 5)));
+        store.moveTiles(Collections.singletonMap(at(9, 9), at(4, 5)));
 
         assertNull(store.getCaptionTarget(at(4, 5)),
             "a label that has been built over by track from somewhere else is still there, naming a "
@@ -183,7 +184,7 @@ public class testStationLabelsFollowMoves
         store.setPointName(at(2, 3), "Platform3");
         store.setCaption(at(7, 3), at(2, 3));
 
-        moveColumnTwoToSeven(store, 6, occupied(3));
+        moveColumnTwoToSeven(store, 6, Components.setOf(3));
 
         assertEquals(store.getCaptionTarget(at(7, 3)), at(7, 3),
             "the label was in the column being written over, so it was dropped - and the station it "
@@ -201,7 +202,7 @@ public class testStationLabelsFollowMoves
         store.setStation(at(2, 3), true);
         store.setCaption(at(7, 3), at(9, 9));
 
-        moveColumnTwoToSeven(store, 6, occupied(3));
+        moveColumnTwoToSeven(store, 6, Components.setOf(3));
 
         assertNull(store.getCaptionTarget(at(7, 3)),
             "a label naming a square nothing in this edit touched has been built over, and is still "
@@ -225,7 +226,7 @@ public class testStationLabelsFollowMoves
         // (2, 8), not the station it names
         store.setCaption(at(7, 8), at(2, 3));
 
-        moveColumnTwoToSeven(store, 10, occupied(3, 8));
+        moveColumnTwoToSeven(store, 10, Components.setOf(3, 8));
 
         assertNull(store.getCaptionTarget(at(7, 8)),
             "a label was spared because the station it names happened to be moving somewhere - and "
@@ -274,7 +275,7 @@ public class testStationLabelsFollowMoves
                 page.addComponent(null, 1, 1);
                 Diagrams.feedback(page, to[0], to[1], 5, 11);
 
-                session.moveTiles(one(station, at(to[0], to[1])));
+                session.moveTiles(Collections.singletonMap(station, at(to[0], to[1])));
 
                 TileKey where = session.getStore().getCaptionTarget(at(1, 2)) == null
                     ? session.getStore().getCaptionTarget(at(to[0], to[1]))
@@ -301,7 +302,7 @@ public class testStationLabelsFollowMoves
 
         AutonomyCompanionStore store = named(station, label, "Platform3");
 
-        store.moveTiles(one(station, to));
+        store.moveTiles(Collections.singletonMap(station, to));
 
         assertTrue(store.isStation(to), "the station did not arrive: " + where);
 
@@ -324,26 +325,12 @@ public class testStationLabelsFollowMoves
         return store;
     }
 
-    private static Map<TileKey, TileKey> one(TileKey from, TileKey to)
-    {
-        Map<TileKey, TileKey> move = new LinkedHashMap<>();
-
-        move.put(from, to);
-
-        return move;
-    }
-
     /** Moves column 2 to column 7 on the page, which is `rows` squares tall and occupied at the given rows. */
     private static void moveColumnTwoToSeven(AutonomyCompanionStore store, int rows, Set<Integer> occupied)
     {
         support.TileLine plan = support.TileLine.of(PAGE, true, 2, 7, rows, occupied, true);
 
         store.moveTiles(plan.moves, plan.builtOver);
-    }
-
-    private static Set<Integer> occupied(Integer... indices)
-    {
-        return new LinkedHashSet<>(Arrays.asList(indices));
     }
 
     private static TileKey at(int x, int y)

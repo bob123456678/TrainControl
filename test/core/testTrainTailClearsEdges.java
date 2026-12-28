@@ -335,14 +335,7 @@ public class testTrainTailClearsEdges
 
     private static int occupancy(Edge edge)
     {
-        try
-        {
-            return (Integer) Reflect.get(Edge.class, edge, "occupancy");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException("Edge has no occupancy count to read", e);
-        }
+        return (Integer) Reflect.get(Edge.class, edge, "occupancy");
     }
 
     /**

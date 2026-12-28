@@ -23,6 +23,7 @@ import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinLocomotive;
+import support.LayoutSandbox;
 
 /**
  * What a run leaves behind (FR-136 Phase 6; Adam: "Don't limit this to UI interactions, it can also be state
@@ -161,9 +162,7 @@ public class testARunLeavesItsStateBehind
         session.fold().captureFromLayout(autonomy.toJSON());
         session.saveWithoutReconciling();
 
-        AutonomySession reread = new AutonomySession(scenario.getFolder());
-
-        reread.open(scenario.getPages());
+        AutonomySession reread = LayoutSandbox.sessionOn(scenario.getFolder(), scenario.getPages());
 
         savedPlacements = reread.trains().placementsAutonomyWillWrite();
         savedFacing = reread.facingOf(TRAIN);
@@ -235,9 +234,7 @@ public class testARunLeavesItsStateBehind
         session.fold().captureFromLayout(homeRun.toJSON());
         session.saveWithoutReconciling();
 
-        AutonomySession reread = new AutonomySession(scenario.getFolder());
-
-        reread.open(scenario.getPages());
+        AutonomySession reread = LayoutSandbox.sessionOn(scenario.getFolder(), scenario.getPages());
 
         savedAfterHome = reread.trains().placementsAutonomyWillWrite();
     }

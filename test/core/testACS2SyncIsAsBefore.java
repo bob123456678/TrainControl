@@ -21,6 +21,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.Util;
+import support.DiskState;
 import support.Reflect;
 import support.StandInStation;
 
@@ -72,7 +73,7 @@ public class testACS2SyncIsAsBefore
     {
         String actual = support.SavedProtocol.inSyncDump(String.join("\n", syncAll()) + "\n");
         String golden = support.GoldenChanges.apply(!new File(GOLDEN).isFile() ? ""
-            : new String(Files.readAllBytes(new File(GOLDEN).toPath()), StandardCharsets.UTF_8).replace("\r\n", "\n"),
+            : DiskState.text(new File(GOLDEN)).replace("\r\n", "\n"),
             CHANGES);
 
         if (!actual.equals(golden))
@@ -231,7 +232,7 @@ public class testACS2SyncIsAsBefore
 
     private static String read(File f) throws Exception
     {
-        return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).replace("\r", "");
+        return DiskState.text(f).replace("\r", "");
     }
 
     /** Adds lines to a file, on a line of their own. */

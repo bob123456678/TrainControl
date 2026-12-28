@@ -198,11 +198,7 @@ public final class FrozenEditor implements AutoCloseable
 
         StationDoors.pressAndAnswer(save, message -> null);
 
-        AutonomySession reread = new AutonomySession(sandbox.getFolder());
-
-        reread.open(LayoutSandbox.wiredPages(model));
-
-        return reread;
+        return LayoutSandbox.sessionOn(sandbox.getFolder(), LayoutSandbox.wiredPages(model));
     }
 
     /** Closes an editor a claim opened. */

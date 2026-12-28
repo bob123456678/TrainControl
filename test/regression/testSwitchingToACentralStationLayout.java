@@ -6,6 +6,7 @@ import java.util.*;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.base.LayoutDiagram;
+import support.DiskState;
 import support.Reflect;
 import support.SourceOf;
 
@@ -517,8 +518,7 @@ public class testSwitchingToACentralStationLayout
 
         for (java.io.File f : filesUnder(root))
         {
-            String body = new String(java.nio.file.Files.readAllBytes(f.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
+            String body = DiskState.text(f);
 
             // The support class itself is what does the pointing.
             if (f.getName().equals("LayoutSandbox.java")) continue;
@@ -581,8 +581,7 @@ public class testSwitchingToACentralStationLayout
         // Each helper a class may call to get a window opens its sandbox before the call that builds the window.
         for (String[] helper : WINDOW_HELPERS)
         {
-            String source = withoutStringsAndComments(new String(java.nio.file.Files.readAllBytes(
-                new java.io.File("test/support/" + helper[0]).toPath()), java.nio.charset.StandardCharsets.UTF_8));
+            String source = withoutStringsAndComments(DiskState.text(new java.io.File("test/support/" + helper[0])));
 
             int start = source.indexOf(helper[1]);
 
@@ -621,8 +620,7 @@ public class testSwitchingToACentralStationLayout
             // The station's own helper: its callers are counted, each against its own sandbox.
             if (f.getName().equals("TestStation.java")) continue;
 
-            String raw = new String(java.nio.file.Files.readAllBytes(f.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
+            String raw = DiskState.text(f);
 
             // ONE SCAN FOR BOTH INDICES: they are compared with each other, so they must come from the same string.
             String code = withoutStringsAndComments(raw);
@@ -1028,8 +1026,7 @@ public class testSwitchingToACentralStationLayout
             // The support class is what does the opening and closing.
             if (f.getName().equals("LayoutSandbox.java")) continue;
 
-            String raw = new String(java.nio.file.Files.readAllBytes(f.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
+            String raw = DiskState.text(f);
 
             if (!raw.contains("LayoutSandbox.open(")) continue;
 

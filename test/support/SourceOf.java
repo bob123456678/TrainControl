@@ -663,4 +663,14 @@ public final class SourceOf
                 .map(java.nio.file.Path::toFile).collect(java.util.stream.Collectors.toList());
         }
     }
+
+    /** How many times one text is in another, counted without overlaps. */
+    public static int count(String text, String needle)
+    {
+        int found = 0;
+
+        for (int at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + needle.length())) found++;
+
+        return found;
+    }
 }

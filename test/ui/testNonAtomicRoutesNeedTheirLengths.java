@@ -337,14 +337,14 @@ public class testNonAtomicRoutesNeedTheirLengths
 
         // ONCE EACH, IN THE WHOLE METHOD: a sentence logged above the first branch sits in neither span and so in
         // neither check.
-        assertEquals(occurrences(body, trackKey), 1,
-            "the track sentence is logged " + occurrences(body, trackKey) + " times in this method."
+        assertEquals(SourceOf.count(body, trackKey), 1,
+            "the track sentence is logged " + SourceOf.count(body, trackKey) + " times in this method."
             + "  Once, from the branch that found unmeasured track - a second one is either a"
             + " duplicate or a line outside both branches, which reports a fault the door has not"
             + " found");
 
-        assertEquals(occurrences(body, trainKey), 1,
-            "the train sentence is logged " + occurrences(body, trainKey) + " times in this method,"
+        assertEquals(SourceOf.count(body, trainKey), 1,
+            "the train sentence is logged " + SourceOf.count(body, trainKey) + " times in this method,"
             + " and it belongs only to the branch that found a train with no length");
 
         // AND EACH SENTENCE IS GIVEN ITS OWN HALF TO NAME, count AND list: swapping just the lists leaves every span
@@ -497,16 +497,6 @@ public class testNonAtomicRoutesNeedTheirLengths
 
         assertTrue(asks > power && asks > none, "Start asks the Atomic Routes gate before it refuses - so a refused press"
             + " still switches the running railway's setting (TDU-C8, GUI-A1)");
-    }
-
-    /** How many times one string occurs in another. */
-    private static int occurrences(String text, String needle)
-    {
-        int count = 0;
-
-        for (int at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + 1)) count++;
-
-        return count;
     }
 
     // ---------------------------------------------------------------- the railway

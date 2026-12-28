@@ -47,6 +47,7 @@ import support.Pixels;
 import support.Reflect;
 import support.Rendered;
 import support.SandboxedWindow;
+import support.Settle;
 import support.Teardown;
 import support.TestStation;
 
@@ -742,14 +743,7 @@ public class testTheFunctionButtonsFollowTheConsist
     /** Holds this thread until `release` opens, ten seconds at most. */
     private static void awaitRelease()
     {
-        try
-        {
-            release.await(10, TimeUnit.SECONDS);
-        }
-        catch (InterruptedException e)
-        {
-            Thread.currentThread().interrupt();
-        }
+        Settle.await(release, 10, TimeUnit.SECONDS);
     }
 
     /** Shows a locomotive whose f0 has an icon, for the one shown next to take off its button. */

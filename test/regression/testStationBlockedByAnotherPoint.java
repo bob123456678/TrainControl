@@ -18,6 +18,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import support.Diagrams;
+import support.LayoutSandbox;
 import static support.Trees.delete;
 
 /**
@@ -174,9 +175,7 @@ public class testStationBlockedByAnotherPoint
         session.getStore().setBlockingPoints(platform, Arrays.asList(yard));
         session.save();
 
-        AutonomySession reopened = new AutonomySession(layout);
-
-        reopened.open(Arrays.asList(page()));
+        AutonomySession reopened = LayoutSandbox.sessionOn(layout, Arrays.asList(page()));
 
         assertEquals(reopened.getStore().getBlockingPoints(platform), Arrays.asList(yard),
             "the restriction did not survive the file, so it is lost on the next start");

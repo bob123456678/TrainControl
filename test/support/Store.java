@@ -2,8 +2,6 @@ package support;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -86,7 +84,7 @@ public final class Store
                 throw new IOException("interrupted while triagedb.py " + key + " ran", stopped);
             }
 
-            String text = new String(Files.readAllBytes(out.toPath()), StandardCharsets.UTF_8).replace("\r\n", "\n");
+            String text = DiskState.text(out).replace("\r\n", "\n");
 
             if (process.exitValue() != 0) throw new AssertionError("triagedb.py " + key + " failed:\n" + text);
 

@@ -90,8 +90,7 @@ public class testAPastedTrainKeepsItsDirection
         // would refuse to trace through 222 switches and signals.  See `LayoutSandbox.wiredPages`.
         List<LayoutDiagram> pages = support.LayoutSandbox.wiredPages(model);
 
-        session = new AutonomySession(sandbox.getFolder());
-        session.open(pages);
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
         train = model.getLocList().get(0);
 

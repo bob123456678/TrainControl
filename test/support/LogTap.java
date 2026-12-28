@@ -7,11 +7,15 @@ import java.util.regex.Pattern;
 import org.traincontrol.util.I18n;
 
 /**
- * A log handler that keeps each record's message, for a test that reads what the program logged.  The caller adds it
- * to the logger it listens at and removes it when done; neither is done here.
+ * A log handler that keeps each record's message, for a test that reads what the program logged: {@link #during} and
+ * {@link #on} listen at the model's log.  Any other handler here is added to its logger, and taken off, by the caller.
  */
-public final class LogTap extends Handler
+public final class LogTap extends Handler implements AutoCloseable
 {
+    // Held here: java.util.logging keeps loggers only weakly, so a handler on one nothing else holds can be dropped
+    private static final java.util.logging.Logger MODEL_LOG =
+        java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName());
+
     private final List<String> into;
 
     private final boolean skipEmpty;
@@ -45,6 +49,29 @@ public final class LogTap extends Handler
         return new LogTap(into, true);
     }
 
+    /** Keeps every message the model logs, but a null one, in `into` until it is closed. */
+    public static LogTap on(List<String> into)
+    {
+        LogTap tap = new LogTap(into, true);
+
+        MODEL_LOG.addHandler(tap);
+
+        return tap;
+    }
+
+    /** What the model logs while this runs. */
+    public static List<String> during(Components.Action work) throws Exception
+    {
+        List<String> logged = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        try (LogTap tap = on(logged))
+        {
+            work.run();
+        }
+
+        return logged;
+    }
+
     /** Adds every record's message to `into`, null included. */
     public static Handler everyMessageInto(List<String> into)
     {
@@ -65,9 +92,11 @@ public final class LogTap extends Handler
     {
     }
 
+    /** Ends what {@link #on} began. */
     @Override
     public void close()
     {
+        MODEL_LOG.removeHandler(this);
     }
 
     /** Whether a line is the message of `key`, whatever its arguments. */
@@ -84,7 +113,7 @@ public final class LogTap extends Handler
     /** Keeps what the model logs from now on, for {@link #logged}; opening a window through `SandboxedWindow` does it. */
     public static void listen()
     {
-        Kept.MODEL_LOG.getName();
+        Kept.ENTRIES.size();
     }
 
     /** Everything the model has logged since the first {@link #listen}, once the event thread has caught up. */
@@ -108,10 +137,6 @@ public final class LogTap extends Handler
     private static final class Kept
     {
         private static final List<String> ENTRIES = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-
-        // Held here: java.util.logging keeps loggers only weakly, so a handler on one nothing else holds can be dropped
-        private static final java.util.logging.Logger MODEL_LOG =
-            java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName());
 
         static
         {

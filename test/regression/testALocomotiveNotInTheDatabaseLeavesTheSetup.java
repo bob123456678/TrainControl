@@ -21,6 +21,8 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
+import support.DiskState;
+import support.Prefs;
 import support.SandboxedWindow;
 import static support.SetupImport.importFromTheMenu;
 import static support.LogTap.loggedEntries;
@@ -161,7 +163,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
                 + " off " + KEPT);
 
             // THE FILE NO LONGER NAMES IT
-            assertFalse(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).contains(GONE),
+            assertFalse(DiskState.text(file).contains(GONE),
                 "the saved configuration still names " + GONE);
 
             // SAID ONCE, IN THE LOG, with what it lost where - and no dialog
@@ -225,8 +227,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
         {
             if (dialogs != null) dialogs.stop();
 
-            if (loadAutonomyWas == null) TrainControlUI.getPrefs().remove(Preference.LOAD_AUTONOMY.key);
-            else TrainControlUI.getPrefs().put(Preference.LOAD_AUTONOMY.key, loadAutonomyWas);
+            Prefs.putBack(Preference.LOAD_AUTONOMY.key, loadAutonomyWas);
 
             if (ui[0] != null)
             {
@@ -451,7 +452,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
 
     private static org.json.JSONObject read(File file) throws Exception
     {
-        return new org.json.JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+        return new org.json.JSONObject(DiskState.text(file));
     }
 
     /** A configuration's point at a square, whichever form its key is written in. */
@@ -479,7 +480,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
         {
             if (!one.isFile()) continue;
 
-            assertFalse(new String(Files.readAllBytes(one.toPath()), StandardCharsets.UTF_8).contains(text),
+            assertFalse(DiskState.text(one).contains(text),
                 one.getName() + " still names a locomotive the database does not hold (" + text + "...)");
         }
     }

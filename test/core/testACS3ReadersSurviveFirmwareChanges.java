@@ -16,6 +16,7 @@ import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.marklin.file.CS2File;
+import support.DiskState;
 import support.HeldState;
 import support.StandInStation;
 import support.StationRig;
@@ -58,7 +59,7 @@ public class testACS3ReadersSurviveFirmwareChanges
 
     private static String read(String path) throws Exception
     {
-        return new String(Files.readAllBytes(new File(path).toPath()), StandardCharsets.UTF_8);
+        return DiskState.text(new File(path));
     }
 
     private static byte[] bytes(Object json)

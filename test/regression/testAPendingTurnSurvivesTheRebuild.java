@@ -56,6 +56,7 @@ import support.Components;
 import support.MainWindow;
 import support.PageWindow;
 import support.Pixels;
+import support.Prefs;
 import support.Railway;
 import support.Reflect;
 import support.Rendered;
@@ -408,8 +409,8 @@ public class testAPendingTurnSurvivesTheRebuild
 
             Components.run(() -> graceful.setEnabled(gracefulWas));
 
-            putBack(Preference.RESTRICTION_ARROWS.key, restrictionsWere);
-            putBack(Preference.ALLOWED_DIRECTIONS.key, allowedWere);
+            Prefs.putBack(Preference.RESTRICTION_ARROWS.key, restrictionsWere);
+            Prefs.putBack(Preference.ALLOWED_DIRECTIONS.key, allowedWere);
 
             theSpinnersRefresh();
             theMarksRefresh();
@@ -429,13 +430,6 @@ public class testAPendingTurnSurvivesTheRebuild
         Components.run(ui::refreshStaticAutonomyLayer);
 
         settle();
-    }
-
-    /** A setting of the operator's as it was before a claim changed it; null where it was not set. */
-    private static void putBack(String key, String was)
-    {
-        if (was == null) TrainControlUI.getPrefs().remove(key);
-        else TrainControlUI.getPrefs().put(key, was);
     }
 
     /** How many red or green pixels the track diagram's marks paint over every square it marks, each on black. */
@@ -969,7 +963,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
             if (kept != null) forgetTheBounds(kept);
 
-            putBack(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, rememberWas);
+            Prefs.putBack(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, rememberWas);
 
             Components.drain(1);
         }
@@ -1137,7 +1131,7 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            putBack(Preference.INACTIVE_LABELS.key, inactiveWere);
+            Prefs.putBack(Preference.INACTIVE_LABELS.key, inactiveWere);
 
             session.stations().setPointName(at, name);
             session.setPageExcluded(out, false);

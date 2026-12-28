@@ -45,6 +45,7 @@ import support.Keys;
 import support.MainWindow;
 import support.Mouse;
 import support.OwnClipboard;
+import support.Prefs;
 import support.Questions;
 import support.Reflect;
 import support.SettingsFixture;
@@ -143,8 +144,7 @@ public class testMappingPagesAndLocomotiveDoors
         }
         finally
         {
-            if (tipsWere == null) TrainControlUI.getPrefs().remove(HoverTooltips.PREF);
-            else TrainControlUI.getPrefs().put(HoverTooltips.PREF, tipsWere);
+            Prefs.putBack(HoverTooltips.PREF, tipsWere);
 
             OwnClipboard.giveBack();
         }

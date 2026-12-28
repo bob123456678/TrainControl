@@ -102,14 +102,7 @@ public final class EditorWindow
     @SuppressWarnings("unchecked")
     public static <T> T part(LayoutEditor editor, String name)
     {
-        try
-        {
-            return (T) Reflect.get(LayoutEditor.class, editor, name);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(name + " is not on the editor: " + missing, missing);
-        }
+        return (T) Reflect.get(LayoutEditor.class, editor, name);
     }
 
     private static void put(LayoutEditor editor, String name, Object value)

@@ -1,17 +1,13 @@
 package core;
 
 import java.lang.reflect.Proxy;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
@@ -589,7 +585,7 @@ public class testAutonomyPathValidation
 
         MarklinLocomotive loc = dummyLoc();
         silence();
-        List<String> said = saidWhile(() -> assertFalse(tp.layout.configureAndLockPath(tp.path, loc),
+        List<String> said = LogTap.during(() -> assertFalse(tp.layout.configureAndLockPath(tp.path, loc),
             "precondition: the path fails on its silent switch"));
 
         assertTrue(said.contains(I18n.f("autolayout.errorPathMisconfigured", loc.getName(),
@@ -670,7 +666,7 @@ public class testAutonomyPathValidation
         assertTrue(Settle.until(() -> tp.acc1.getUnanswered() == 0, 1500), "A later throw kept a lost echo counting");
 
         TestPath busy = oneSwitchTurned(262, false);
-        List<String> said = saidWhile(() -> assertEquals(behindABusyStation(busy, 265, 200, () -> {})[0], 0L,
+        List<String> said = LogTap.during(() -> assertEquals(behindABusyStation(busy, 265, 200, () -> {})[0], 0L,
             "The path started though the station was still busy and may yet throw its switch the other way"));
         assertTrue(said.toString().contains(busy.acc1.getName() + " (turn)"), "The failure must name the switch: " + said);
 
@@ -701,25 +697,6 @@ public class testAutonomyPathValidation
     private Future<Boolean> setting(TestPath tp)
     {
         return CompletableFuture.supplyAsync(() -> tp.layout.configureAndLockPath(tp.path, dummyLoc()));
-    }
-
-    /** What the log said while `step` ran. */
-    private static List<String> saidWhile(Components.Action step) throws Exception
-    {
-        List<String> said = Collections.synchronizedList(new ArrayList<>());
-        Handler tap = LogTap.messagesInto(said);
-        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
-
-        try
-        {
-            step.run();
-        }
-        finally
-        {
-            Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-        }
-
-        return said;
     }
 
     /** A path over one switch, confirmed turned as the path wants it and then `thrown`, the station answering nothing. */

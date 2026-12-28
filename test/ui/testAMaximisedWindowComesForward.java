@@ -8,6 +8,7 @@ import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.widgets.PositionAwareJFrame;
 import org.traincontrol.gui.TrainControlUI;
+import support.Prefs;
 
 /**
  * A window remembered maximized is maximized once it is on screen, not before (OB-328; MT-705).  The diagram's own
@@ -152,8 +153,7 @@ public class testAMaximisedWindowComesForward
 
             for (String key : new String[] {"_x", "_y", "_width", "_height", "_state"}) prefs.remove(name + key);
 
-            if (was == null) prefs.remove(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION);
-            else prefs.put(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, was);
+            Prefs.putBack(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, was);
         }
     }
 

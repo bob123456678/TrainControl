@@ -186,14 +186,7 @@ public class testYourOwnRoutesToggleWithoutASync
         {
             SwingUtilities.invokeAndWait(() ->
             {
-                try
-                {
-                    text[0] = ((org.traincontrol.gui.app.LogPanel) Reflect.get(TrainControlUI.class, ui, "logView")).text();
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                text[0] = ((org.traincontrol.gui.app.LogPanel) Reflect.get(TrainControlUI.class, ui, "logView")).text();
             });
         }
         catch (InterruptedException | java.lang.reflect.InvocationTargetException e)

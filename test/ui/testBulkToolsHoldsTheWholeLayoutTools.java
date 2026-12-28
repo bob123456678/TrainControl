@@ -207,17 +207,10 @@ public class testBulkToolsHoldsTheWholeLayoutTools extends support.FrozenWindowT
     /** The Swing parent of one of the panel's own button fields, read by reflection. */
     private static Object parentOf(AutonomyEditorPanel panel, String field)
     {
-        try
-        {
-            java.awt.Component button = (java.awt.Component) Reflect.get(AutonomyEditorPanel.class, panel, field);
+        java.awt.Component button = (java.awt.Component) Reflect.get(AutonomyEditorPanel.class, panel, field);
 
-            assertTrue(button != null, "precondition: the panel built no " + field);
+        assertTrue(button != null, "precondition: the panel built no " + field);
 
-            return button.getParent();
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("the panel has no field " + field, e);
-        }
+        return button.getParent();
     }
 }

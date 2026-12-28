@@ -86,27 +86,13 @@ public final class MainWindow
     @SuppressWarnings("unchecked")
     public static <T> T part(TrainControlUI ui, String name)
     {
-        try
-        {
-            return (T) Reflect.get(TrainControlUI.class, ui, name);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(name + " is not on the window: " + missing, missing);
-        }
+        return (T) Reflect.get(TrainControlUI.class, ui, name);
     }
 
     /** Sets a private field of the window. */
     public static void set(TrainControlUI ui, String name, Object value)
     {
-        try
-        {
-            Reflect.set(TrainControlUI.class, ui, name, value);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(name + " is not on the window: " + missing, missing);
-        }
+        Reflect.set(TrainControlUI.class, ui, name, value);
     }
 
     /** Calls a private method of the window on this thread, as {@link Reflect#call}. */

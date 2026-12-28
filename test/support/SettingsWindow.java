@@ -123,14 +123,7 @@ public final class SettingsWindow
 
     private static Timer watch()
     {
-        try
-        {
-            return (Timer) Reflect.get(LocomotiveSettingsWindow.class, showing(), "watch");
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError("the window's watch is not there: " + missing, missing);
-        }
+        return (Timer) Reflect.get(LocomotiveSettingsWindow.class, showing(), "watch");
     }
 
     /** Presses Save; what it asked, each question answered with its first button. */

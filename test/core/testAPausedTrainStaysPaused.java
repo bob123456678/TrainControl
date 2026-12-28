@@ -546,11 +546,7 @@ public class testAPausedTrainStaysPaused
     /** A session over the folder of the sandbox, read back from it. */
     private static AutonomySession openSetup() throws Exception
     {
-        AutonomySession session = new AutonomySession(sandbox.getFolder());
-
-        session.open(LayoutSandbox.wiredPages(model));
-
-        return session;
+        return LayoutSandbox.sessionOn(sandbox.getFolder(), LayoutSandbox.wiredPages(model));
     }
 
     /** His setup as it was found, with nobody paused, its railway built, and the record of how that was built. */

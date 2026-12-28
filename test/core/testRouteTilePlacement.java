@@ -12,7 +12,6 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
 import support.Diagrams;
 
 /**
@@ -235,12 +234,7 @@ public class testRouteTilePlacement
             throw new AssertionError("no test/test_layout_snapshot to check");
         }
 
-        String path = "file:///" + folder.getAbsolutePath().replace(File.separatorChar, '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
+        List<LayoutDiagram> pages = support.LayoutSandbox.pagesIn(model, folder);
 
         assertFalse(pages.isEmpty(), "the snapshot did not parse, so this checks nothing");
 

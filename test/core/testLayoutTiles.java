@@ -361,14 +361,7 @@ public class testLayoutTiles
      */
     private static long highlightHold()
     {
-        try
-        {
-            return (Integer) Reflect.get(LayoutLabel.class, null, "HIGHLIGHT_DURATION");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException("LayoutLabel has no HIGHLIGHT_DURATION to ask", e);
-        }
+        return (Integer) Reflect.get(LayoutLabel.class, null, "HIGHLIGHT_DURATION");
     }
 
     /**

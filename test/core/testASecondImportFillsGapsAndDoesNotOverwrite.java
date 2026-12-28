@@ -13,6 +13,7 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import support.DiskState;
 import support.Reflect;
 import support.SourceOf;
 import support.Teardown;
@@ -50,14 +51,11 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
             throw new AssertionError("the snapshot carries no 2.7.4c file at " + file);
         }
 
-        legacy = new org.json.JSONObject(new String(
-            java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+        legacy = new org.json.JSONObject(DiskState.text(file));
 
         model = support.TestStation.simulated();
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         // A configuration of its own: the import gap-fills, so importing over the setup the snapshot already carries
         // would prove nothing about gaps.
@@ -89,9 +87,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
 
         try
         {
-            AutonomySession bare = new AutonomySession(empty);
-
-            bare.open(support.LayoutSandbox.wiredPages(model));
+            AutonomySession bare = support.LayoutSandbox.sessionOn(empty, support.LayoutSandbox.wiredPages(model));
             bare.getStore().configurationFiles().createConfiguration("Shared", null);
             bare.getStore().setActiveConfiguration("Shared");
             bare.rebuild();
@@ -137,9 +133,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
 
         try
         {
-            AutonomySession bare = new AutonomySession(empty);
-
-            bare.open(support.LayoutSandbox.wiredPages(model));
+            AutonomySession bare = support.LayoutSandbox.sessionOn(empty, support.LayoutSandbox.wiredPages(model));
             bare.getStore().configurationFiles().createConfiguration("Twice", null);
             bare.getStore().setActiveConfiguration("Twice");
             bare.rebuild();
@@ -246,9 +240,8 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
     @Test
     public void testAnImportGoesIntoTheConfigurationNamed() throws Exception
     {
-        AutonomySession fresh = new AutonomySession(sandbox.getFolder());
-
-        fresh.open(support.LayoutSandbox.wiredPages(model));
+        AutonomySession fresh = support.LayoutSandbox.sessionOn(sandbox.getFolder(),
+            support.LayoutSandbox.wiredPages(model));
 
         String inUse = fresh.getStore().getActiveConfiguration();
 

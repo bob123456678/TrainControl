@@ -21,6 +21,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.DiskState;
 import support.StandInStation;
 
 /**
@@ -98,7 +99,7 @@ public class testALocalCopyLogsTheSquaresTheStationDisagreesWith
         addElement(".id=0x40b03\n .typ=rechtsweiche\n .prot=DCC\n .artikel=1554");
 
         File mags = new File(copy, "config/magnetartikel.cs2");
-        String list = new String(Files.readAllBytes(mags.toPath()), StandardCharsets.UTF_8);
+        String list = DiskState.text(mags);
         Matcher w3 = Pattern.compile("(?ms)(^ \\.id=10\\r?$(?:(?!^artikel).)*?^ \\.dectyp=)mm2").matcher(list);
 
         assertTrue(w3.find(), "the copy's accessory list has address 10 as MM2");
@@ -116,7 +117,7 @@ public class testALocalCopyLogsTheSquaresTheStationDisagreesWith
     private static void addElement(String keys) throws Exception
     {
         File page = new File(copy, "config/gleisbilder/Main Layout.cs2");
-        String text = new String(Files.readAllBytes(page.toPath()), StandardCharsets.UTF_8);
+        String text = DiskState.text(page);
         String nl = text.contains("\r\n") ? "\r\n" : "\n";
 
         Files.write(page.toPath(), (text + (text.endsWith("\n") ? "" : nl) + ("element\n " + keys + "\n").replace("\n", nl))
@@ -146,7 +147,7 @@ public class testALocalCopyLogsTheSquaresTheStationDisagreesWith
     private static void setToDCC(String id) throws Exception
     {
         File page = new File(copy, "config/gleisbilder/Main Layout.cs2");
-        String text = new String(Files.readAllBytes(page.toPath()), StandardCharsets.UTF_8);
+        String text = DiskState.text(page);
         Matcher block = Pattern.compile("(?ms)(^ \\.id=" + id + "\\r?$(?:(?!^element).)*?^ \\.prot=)\\w+")
             .matcher(text);
 

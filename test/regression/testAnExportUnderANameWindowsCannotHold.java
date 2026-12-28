@@ -21,6 +21,7 @@ import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
 import support.Answering;
 import support.Components;
+import support.Prefs;
 import support.Reflect;
 
 import static org.testng.Assert.assertEquals;
@@ -62,8 +63,7 @@ public class testAnExportUnderANameWindowsCannotHold
         }
         finally
         {
-            if (folderWas == null) Preference.node().remove(Preference.LAST_USED_FOLDER.key);
-            else Preference.node().put(Preference.LAST_USED_FOLDER.key, folderWas);
+            Prefs.putBack(Preference.LAST_USED_FOLDER.key, folderWas);
         }
     }
 

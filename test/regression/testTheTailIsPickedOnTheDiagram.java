@@ -5,8 +5,6 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowEvent;
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -52,6 +50,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Components;
 import support.CoveredMarks;
+import support.DiskState;
 import support.Display;
 import support.EditorWindow;
 import support.FastSimulation;
@@ -1953,7 +1952,7 @@ public class testTheTailIsPickedOnTheDiagram extends FrozenWindowTest
     {
         try
         {
-            return placeOf(new JSONObject(new String(Files.readAllBytes(fileOfTheSetup().toPath()), StandardCharsets.UTF_8)),
+            return placeOf(new JSONObject(DiskState.text(fileOfTheSetup())),
                 train);
         }
         catch (java.io.IOException | org.json.JSONException beingWritten)

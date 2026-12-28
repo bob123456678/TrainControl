@@ -378,7 +378,7 @@ public class testTheGreyDoesNotRebuildTheDiagram
             // The captions the pass wrote to, asked of the window: an unchanged one is not repainted at all.
             Set<JComponent> captions = new LinkedHashSet<>();
 
-            for (TileKey square : everySquare())
+            for (TileKey square : TileLengths.everyTile(session))
             {
                 for (JLabel c : ui.getLayoutStations(square))
                 {
@@ -524,7 +524,7 @@ public class testTheGreyDoesNotRebuildTheDiagram
         {
             String where = "an unkeyed tile";
 
-            for (TileKey square : everySquare())
+            for (TileKey square : TileLengths.everyTile(session))
             {
                 if (ui.getDiagramTileRegistry().labelsFor(square).contains(tile))
                 {
@@ -538,29 +538,6 @@ public class testTheGreyDoesNotRebuildTheDiagram
         }
 
         return named.toString();
-    }
-
-    /** Every square the reduction knows, for `nameThem`. */
-    private static Set<TileKey> everySquare()
-    {
-        Set<TileKey> out = new LinkedHashSet<>();
-
-        for (TileKey tile : session.getReducer().getPoints().keySet()) out.add(tile);
-
-        for (GraphReducer.ReducedEdge edge : session.getReducer().getEdges())
-        {
-            out.add(edge.getStart());
-            out.add(edge.getEnd());
-
-            for (GraphReducer.TileStep step : edge.getPath())
-            {
-                if (step.getTile() != null) out.add(step.getTile());
-            }
-        }
-
-        out.remove(null);
-
-        return out;
     }
 
     /**

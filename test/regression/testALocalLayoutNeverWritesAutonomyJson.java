@@ -17,6 +17,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.Util;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Display;
+import support.Prefs;
 import support.Reflect;
 import support.Teardown;
 
@@ -79,11 +80,9 @@ public class testALocalLayoutNeverWritesAutonomyJson
     {
         try
         {
-            if (rememberWas == null) TrainControlUI.getPrefs().remove(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION);
-            else TrainControlUI.getPrefs().put(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, rememberWas);
+            Prefs.putBack(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, rememberWas);
 
-            if (autoLoadWas == null) TrainControlUI.getPrefs().remove(Preference.LOAD_AUTONOMY.key);
-            else TrainControlUI.getPrefs().put(Preference.LOAD_AUTONOMY.key, autoLoadWas);
+            Prefs.putBack(Preference.LOAD_AUTONOMY.key, autoLoadWas);
         }
         finally
         {
