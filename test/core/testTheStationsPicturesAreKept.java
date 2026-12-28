@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.stream.Stream;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
@@ -164,7 +165,9 @@ public class testTheStationsPicturesAreKept
             station.dropping = "/";
             never.show(station, "/never.png");
             settled();
-            assertTrue(station.requests("/never.png") > 3, "a picture that kept failing was asked for " + station.requests("/never.png") + " times");
+            int all = station.requests("/never.png");
+            assertTrue(all > 3, "a picture that kept failing was asked for " + all + " times");
+            assertFalse(Components.waitFor(() -> station.requests("/never.png") > all, 900), "still asked for after the last pause");
             assertEquals(never.drawn, Arrays.asList(0), "a failure was told again");
         }
         finally
@@ -249,7 +252,7 @@ public class testTheStationsPicturesAreKept
                 if (again && changed.equals(url)) show(station, path);
                 return this.still && changed.equals(url);
             });
-            StationPictures.load(StationPictures.Turn.PAGE, url, () -> false, work);
+            StationPictures.load(StationPictures.Turn.PAGE, url, work);
         }
 
         void drew(Integer... widths)

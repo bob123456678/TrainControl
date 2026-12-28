@@ -41,13 +41,13 @@ public class testStationPictures
         StationPictures.hold();
 
         // Runs first and keeps one of the two threads, so the other runs the rest one after another
-        StationPictures.load(StationPictures.Turn.FIRST, STATIONS, () -> false, () ->
+        StationPictures.load(StationPictures.Turn.FIRST, STATIONS, () ->
         {
             blocked.countDown();
             await(busy);
         });
 
-        StationPictures.load(StationPictures.Turn.DATABASE, STATIONS, () -> false, () -> ran.add("of the list before"));
+        StationPictures.load(StationPictures.Turn.DATABASE, STATIONS, () -> ran.add("of the list before"));
         pastThisPc();
         StationPictures.drop(StationPictures.Turn.DATABASE);
 
@@ -56,7 +56,7 @@ public class testStationPictures
             StationPictures.Turn turn = name.equals("database") ? StationPictures.Turn.DATABASE
                 : name.equals("driven") ? StationPictures.Turn.FIRST : StationPictures.Turn.PAGE;
 
-            StationPictures.load(turn, STATIONS, () -> false, () ->
+            StationPictures.load(turn, STATIONS, () ->
             {
                 ran.add(name);
                 ended.countDown();
@@ -94,7 +94,7 @@ public class testStationPictures
             FutureTask<Object> here = new FutureTask<>(() -> StationPictures.read(new File("build.xml").toURI().toString()));
             CountDownLatch fetched = new CountDownLatch(1);
 
-            StationPictures.load(StationPictures.Turn.DATABASE, STATIONS, () -> false, fetched::countDown);
+            StationPictures.load(StationPictures.Turn.DATABASE, STATIONS, fetched::countDown);
             new Thread(here, "a picture on this PC").start();
 
             assertNull(here.get(WAIT_S, TimeUnit.SECONDS), "precondition: that file is no picture");
@@ -128,7 +128,7 @@ public class testStationPictures
             {
                 boolean stations = i < 2;
 
-                StationPictures.load(StationPictures.Turn.DATABASE, stations ? STATIONS : null, () -> false, () ->
+                StationPictures.load(StationPictures.Turn.DATABASE, stations ? STATIONS : null, () ->
                 {
                     if (stations) return;
 
@@ -139,12 +139,12 @@ public class testStationPictures
 
             assertTrue(held.await(5, TimeUnit.SECONDS), "a picture on this PC waited behind two of the station's");
 
-            for (int i = 0; i < 8; i++) StationPictures.load(StationPictures.Turn.DATABASE, null, () -> false, () ->
+            for (int i = 0; i < 8; i++) StationPictures.load(StationPictures.Turn.DATABASE, null, () ->
             {
                 ran.add("list");
                 ended.countDown();
             });
-            StationPictures.load(StationPictures.Turn.FIRST, null, () -> false, () ->
+            StationPictures.load(StationPictures.Turn.FIRST, null, () ->
             {
                 ran.add("driven");
                 ended.countDown();

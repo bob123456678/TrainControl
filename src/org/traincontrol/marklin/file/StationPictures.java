@@ -17,7 +17,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiPredicate;
-import java.util.function.BooleanSupplier;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -93,12 +92,12 @@ public final class StationPictures
         }
     }
 
-    /** The one way to ask for a picture: runs `work`, which shows the one at `url`, `decoded` or not, once its turn has come. */
-    public static void load(Turn turn, String url, BooleanSupplier decoded, Runnable work)
+    /** The one way to ask for a picture: runs `work`, which shows the one at `url`, once its turn has come. */
+    public static void load(Turn turn, String url, Runnable work)
     {
         HERE.add(turn, () ->
         {
-            if (url == null || !url.startsWith("http") || decoded.getAsBoolean() || KeptPictures.read(url) != null) work.run();
+            if (url == null || !url.startsWith("http") || KeptPictures.read(url) != null) work.run();
             else STATION.add(turn, work);
         });
     }

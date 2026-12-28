@@ -6302,7 +6302,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     private Image getLocImageMaxHeight(String url, int size, int maxHeight) throws IOException
     {
-        String key = pictureKey(url, size, maxHeight);
+        String key = maxHeight == NO_HEIGHT_LIMIT ? url + size : url + size + 'x' + maxHeight;
         if (!LayoutLabel.imageCache().containsKey(key))
         {
             Image img = StationPictures.read(url);
@@ -6324,21 +6324,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             }
         }
         return LayoutLabel.imageCache().get(key);
-    }
-
-    private static String pictureKey(String url, int size, int maxHeight)
-    {
-        return maxHeight == NO_HEIGHT_LIMIT ? url + size : url + size + 'x' + maxHeight;
-    }
-
-    /**
-     * Runs `work`, which shows the picture at `url` in this size, off the event thread in its turn; a picture of the
-     * station's of which there is no copy here waits for the program's data (FR-368).
-     */
-    @Override
-    public void loadPicture(StationPictures.Turn turn, String url, int size, int maxHeight, Runnable work)
-    {
-        StationPictures.load(turn, url, () -> LayoutLabel.imageCache().containsKey(pictureKey(url, size, maxHeight)), work);
     }
 
     /** Whether the picture at `url` is shown here; a `changed` one is drawn again, the old one staying until then (FR-369). */
@@ -6405,7 +6390,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         final String text = b.getText();
         final Font plain = b.getFont();
 
-        loadPicture(StationPictures.Turn.PAGE, l.getImageURL(), 66, NO_HEIGHT_LIMIT, () -> 
+        StationPictures.load(StationPictures.Turn.PAGE, l.getImageURL(), () -> 
         {
             // The page changed while it waited
             if (b.getClientProperty("pictureAsked") != asked) return;
@@ -6959,7 +6944,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                                 final String url = this.activeLoc.getImageURL();
 
-                                loadPicture(StationPictures.Turn.FIRST, url, LocomotiveIconActions.LOC_ICON_WIDTH, LocomotiveIconActions.LOC_ICON_HEIGHT, () ->
+                                StationPictures.load(StationPictures.Turn.FIRST, url, () ->
                                 {
                                     // Read once: the event thread can deselect it at any moment, and nothing is shown then
                                     Locomotive shown = this.activeLoc;
@@ -7030,7 +7015,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                                     final int width = LocomotiveFunctionsTab.BUTTON_ICON_WIDTH;
 
-                                    loadPicture(StationPictures.Turn.FIRST, targetURL, width, NO_HEIGHT_LIMIT, () ->
+                                    StationPictures.load(StationPictures.Turn.FIRST, targetURL, () ->
                                     {
                                         try
                                         {

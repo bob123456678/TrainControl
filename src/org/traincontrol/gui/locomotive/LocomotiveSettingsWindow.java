@@ -114,7 +114,6 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     public interface Main extends LocomotiveEditRule.Main, org.traincontrol.gui.util.FeatureMain.WithSetup
     {
         boolean isCentralStationConnected();
-        void loadPicture(StationPictures.Turn turn, String url, int size, int maxHeight, Runnable work);
         ImageIcon getLocIcon(String url, int size, int maxHeight) throws java.io.IOException;
         void clearLocIcon(Locomotive l);
         LocomotiveIconActions locIconActions();
@@ -1491,7 +1490,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
                     final String from = I18n.t(reverts ? "loc.ui.settingsPictureLocal"
                         : "loc.ui.settingsPictureFromStation");
 
-                    main.loadPicture(StationPictures.Turn.FIRST, url, PICTURE_WIDTH - 2, PICTURE_HEIGHT - 2, () ->
+                    StationPictures.load(StationPictures.Turn.FIRST, url, () ->
                     {
                         ImageIcon loaded = null;
 

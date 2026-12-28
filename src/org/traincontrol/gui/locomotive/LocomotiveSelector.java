@@ -38,7 +38,6 @@ public final class LocomotiveSelector extends javax.swing.JFrame
         boolean isAlwaysOnTop();
         boolean openAddLocomotive();
         List<String> getAllLocButtonMappings(Locomotive l);
-        void loadPicture(StationPictures.Turn turn, String url, int size, int maxHeight, Runnable work);
         javax.swing.ImageIcon getLocIcon(String url, int size) throws java.io.IOException;
         Integer getKeyForCurrentButton();
         LocomotiveSelector getLocSelector();

@@ -649,7 +649,7 @@ public class testTheFunctionButtonMenu
     @Test
     public void testAnErrorInAPictureTaskReachesTheLogWindow() throws Exception
     {
-        StationPictures.load(StationPictures.Turn.PAGE, null, null, () -> { throw new IllegalStateException("picture task boom"); });
+        StationPictures.load(StationPictures.Turn.PAGE, null, () -> { throw new IllegalStateException("picture task boom"); });
 
         assertTrue(theLogWindowSays("picture task boom", WAIT),
             "an error that ended a picture task never reached the log window");

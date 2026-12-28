@@ -406,7 +406,7 @@ public final class LocomotiveFunctionsTab extends JPanel
             final int which = i;
             final String url = loc.getFunctionIconUrl(which, active, true);
 
-            ui.loadPicture(StationPictures.Turn.FUNCTIONS, url, BUTTON_ICON_WIDTH, Integer.MAX_VALUE, () ->
+            StationPictures.load(StationPictures.Turn.FUNCTIONS, url, () ->
             {
                 ImageIcon loaded = null;
 
@@ -802,7 +802,7 @@ public final class LocomotiveFunctionsTab extends JPanel
     {
         if (customRequested.add(path))
         {
-            ui.loadPicture(StationPictures.Turn.FUNCTIONS, path, BUTTON_ICON_WIDTH, Integer.MAX_VALUE, () ->
+            StationPictures.load(StationPictures.Turn.FUNCTIONS, path, () ->
             {
                 ImageIcon loaded = null;
 

@@ -41,6 +41,7 @@ import org.traincontrol.gui.locomotive.LocomotiveSelectorItem;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.StationPictures;
+import org.traincontrol.util.Util;
 import support.Components;
 import support.Display;
 import support.LogTap;
@@ -222,7 +223,7 @@ public class testPicturesWaitForTheProgramsData
      * others in front of it, and the window answers.  Once the Sync ends that comes too: the driven locomotive's and its
      * key's before the locomotive database's, and none for a key that has another locomotive by then.
      *
-     * MUTATION: in `TrainControlUI.loadPicture`, always take the station's line; in `repaintIcon` or `renderActiveLoc`,
+     * MUTATION: in `StationPictures.load`, always take the station's line; in `repaintIcon` or `renderActiveLoc`,
      * load with `Turn.DATABASE`; in `repaintIcon`, leave out the first test of `pictureAsked`.
      */
     @Test
@@ -243,6 +244,11 @@ public class testPicturesWaitForTheProgramsData
                 Locomotive here = trains.get(0), before = trains.get(1), waits = trains.get(trains.size() - 1), leaves = trains.get(trains.size() - 2);
                 JButton s = MainWindow.key(ui, KeyEvent.VK_S), d = MainWindow.key(ui, KeyEvent.VK_D), f = MainWindow.key(ui, KeyEvent.VK_F);
 
+                // What the start fetched is gone again, so the station's own have to come from it
+                MainWindow.awaitTheKeysPictures(ui);
+                Util.deleteTree(new File(Util.dataPath("tc_station_pictures")), 0);
+                LayoutLabel.imageCache().keySet().removeIf(k -> k.startsWith("http"));
+
                 here.setLocalImageURL(own.toURI().toString());
                 put(ui, d, before);
                 assertTrue(Components.waitFor(() -> d.getIcon() != null, WAIT), "precondition: D shows no picture");
@@ -251,7 +257,6 @@ public class testPicturesWaitForTheProgramsData
                 FutureTask<Integer> sync = started(rig.model::syncWithCS2);
                 assertTrue(rig.station.awaitHeld(), "precondition: the Sync is not under way");
 
-                LayoutLabel.imageCache().keySet().removeIf(k -> k.startsWith("http") && !k.startsWith(before.getImageURL()));
                 rig.station.forget();
                 ui.getLocSelector().refreshLocSelectorList();
                 Components.settle();
