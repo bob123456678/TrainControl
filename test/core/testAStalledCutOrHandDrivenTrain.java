@@ -1068,14 +1068,15 @@ public class testAStalledCutOrHandDrivenTrain extends ClosingTest
         }
     }
 
-    /** Once a timetable sends `train` along `path`, makes its sensors, and once it has arrived clears them again. */
+    /** Once a timetable sends `train` along `path`, makes its sensors, and once it has arrived clears them again; the next
+     * leg may have set off by then. */
     private static void drives(Layout rail, Locomotive train, List<Edge> path, String leg)
     {
-        assertTrue(support.Settle.underWay(rail, train, WAIT_MS), leg + " was never sent");
+        assertTrue(until(() -> path.equals(rail.getActiveLocomotives().get(train)), WAIT_MS), leg + " was never sent");
 
         for (Edge e : path) model.setFeedbackState(e.getEnd().getS88(), true);
 
-        assertTrue(until(() -> !rail.getActiveLocomotives().containsKey(train), WAIT_MS), leg + " never arrived");
+        assertTrue(until(() -> !path.equals(rail.getActiveLocomotives().get(train)), WAIT_MS), leg + " never arrived");
 
         for (Edge e : path) model.setFeedbackState(e.getEnd().getS88(), false);
     }
