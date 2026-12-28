@@ -615,9 +615,11 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         changed();
     }
 
-    /** Whether the window is showing anything the operator has typed and not saved. */
+    /** Whether the window shows typing not saved, or a question of its Save still waits. */
     boolean isDirty()
     {
+        if (asking) return true;
+
         if (adding) return locomotiveTab.isDirty();
 
         return locomotiveTab != null && (locomotiveTab.isDirty() || functionsTab.isDirty() || notesTab.panel.isDirty()
@@ -735,7 +737,19 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
         if (!write()) return false;
 
-        place.run();
+        // Its question may wait on the diagram: no other door takes this window meanwhile, nor does it take typing
+        asking = true;
+        setEnabled(false);
+
+        try
+        {
+            place.run();
+        }
+        finally
+        {
+            asking = false;
+            setEnabled(true);
+        }
 
         return true;
     }

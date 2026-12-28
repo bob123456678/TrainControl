@@ -19,6 +19,7 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JSpinner;
+import javax.swing.SwingUtilities;
 import org.json.JSONObject;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -359,7 +360,7 @@ public class testTheLocationInLocomotiveSettings
      * stand beside another train before this Save, which leaves the other where it is; and with a question closed.
      *
      * MUTATION: in `TrainControlUI.placeTrain`, place with `keepHeading`, or take off with `cut`; leave `forgetCut` out of
-     * `DiagramTrainKeys.place`; or place before `write` in `LocomotiveSettingsWindow.save`; and this fails.
+     * `DiagramTrainKeys.place`; or place right after `mayPlace` in `LocomotiveSettingsWindow.write`; and this fails.
      */
     @Test(dataProvider = "placed", timeOut = 540000)
     public void testSaveLeavesWhatTheDiagramsKeysLeave(String setup, String what) throws Exception
@@ -424,6 +425,49 @@ public class testTheLocationInLocomotiveSettings
                 else assertSame(now, byKeys, called(at));
             }
         }
+    }
+
+    /**
+     * Save, answered to the question about unsaved changes, places the train too, and while the placement's own question
+     * waits on the diagram the window is taken: it takes no typing, opens for no other locomotive and holds the exit back.
+     *
+     * MUTATION: leave `place.run()`, `setEnabled` or `asking` out of `LocomotiveSettingsWindow.settleUnsaved`, or `asking`
+     * out of `isDirty`, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testSaveOnTheWayOutPlacesTheTrainAndHoldsTheWindow() throws Exception
+    {
+        to = free(testTheLocationInLocomotiveSettings::tunnel).get(0);
+        MainWindow.showPage(ui, to.getPage());
+        Components.run(() -> train.setTrainLength(5));
+        open();
+        pick(called(to));
+        MainWindow.answerThePlacement("N", Side.S, null);
+
+        final LocomotiveSettingsWindow window = SettingsWindow.showing();
+
+        LocomotiveSettingsWindow.unsavedAnswerForTest = 0;
+
+        try
+        {
+            SwingUtilities.invokeLater(() -> SettingsWindow.cancel().doClick());
+            assertTrue(Components.waitFor(() -> !MainWindow.sensorsLitForTheTail().isEmpty(), 10000), "no question on the diagram");
+
+            SettingsWindow.tick();
+            assertFalse(Components.onTheEventThread(window::isEnabled), "the window takes typing that is thrown away");
+            assertFalse(Components.onTheEventThread(() -> ui.openLocomotiveSettings(other, LocomotiveSettingsWindow.Tab.AUTONOMY,
+                null)), "the window opened for " + other.getName());
+            assertEquals(Components.onTheEventThread(window::getLocomotive), train);
+            assertFalse(Components.onTheEventThread(window::maySettleBeforeExit), "the exit goes on");
+        }
+        finally
+        {
+            LocomotiveSettingsWindow.unsavedAnswerForTest = null;
+            Questions.closeAll();
+        }
+
+        assertTrue(SettingsWindow.closes(8000), "the window stays open after the answer");
+        assertEquals(session.trains().squareOfTrain(name), to);
     }
 
     /** The questions of a placement there answered: the side it came in by last offered, facing the first way it can. */
@@ -504,7 +548,7 @@ public class testTheLocationInLocomotiveSettings
      * why, and leaves the window open with what was typed.
      *
      * MUTATION: leave the editor or `mayStandAt` out of `AutonomyTab.mayPlace`, or `mayPlace` out of
-     * `LocomotiveSettingsWindow.write`, or place before `write` in `save`; and its row fails.
+     * `LocomotiveSettingsWindow.write`, or place right after it there; and its row fails.
      */
     @Test(dataProvider = "stopped", timeOut = 180000)
     public void testAStoppedSaveLeavesAllAsItWas(String what, Predicate<TileKey> where, Components.Action before, String said)
