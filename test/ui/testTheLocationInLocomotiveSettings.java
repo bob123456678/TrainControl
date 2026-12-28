@@ -34,6 +34,7 @@ import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
@@ -289,6 +290,18 @@ public class testTheLocationInLocomotiveSettings
             session.trains().placeLocomotive(to, other.getName());
             session.saveOrLog(model);
         });
+    }
+
+    /** A locomotive that stands nowhere and shares no address with the train. */
+    private String notStanding()
+    {
+        for (Locomotive each : model.getLocomotives())
+        {
+            if (model.getAutoLayout().getLocomotiveLocation(each) == null && each.getAddress() != train.getAddress()
+                && each.getDecoderType() != Locomotive.decoderType.MULTI_UNIT && !each.hasLinkedLocomotives()) return each.getName();
+        }
+
+        throw new AssertionError("precondition: every locomotive stands on the railway");
     }
 
     private Locomotive another()
@@ -681,7 +694,8 @@ public class testTheLocationInLocomotiveSettings
     public Object[][] meanwhile()
     {
         return new Object[][] {{"another train"}, {"another train during the question"}, {"a page edit"},
-            {"a route during the question"}, {"an editor"}, {"an editor, taking it off"}, {"a taken name"}};
+            {"a route during the question"}, {"an editor"}, {"an editor, taking it off"}, {"a taken name"},
+            {"a multi-unit with members"}};
     }
 
     /**
@@ -702,14 +716,21 @@ public class testTheLocationInLocomotiveSettings
             ? testTheLocationInLocomotiveSettings::asksBoth : testTheLocationInLocomotiveSettings::ordinary);
         final TileKey others = session.trains().squareOfTrain(other.getName());
         final Object editorWas = MainWindow.openEditor(ui);
-        final String said = (route ? I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)
+        final boolean members = "a multi-unit with members".equals(what);
+        final String said = (members ? I18n.t("loc.changeToMultiUnitNotAllowed") : route ? I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)
             : editor ? I18n.t("autosetup.ui.menuEditorOpen")
             : "a taken name".equals(what) ? I18n.f("loc.ui.errorLocomotiveAlreadyExists", other.getName())
             : I18n.f("loc.ui.errorLocationNotFree", called(to))).replaceAll("\\s+", " ");
 
+        if (members) assertEquals(((MarklinLocomotive) train).setLinkedLocomotives(Collections.singletonMap(notStanding(), 1.0)),
+            1, "precondition: no member was linked");
+
         open();
         pick(to);
         typeLength(length + 3);
+
+        if (members) Components.select(SettingsWindow.part("settings.decoder", JComboBox.class), Locomotive.decoderType.MULTI_UNIT);
+        if (members) SettingsWindow.type("settings.address", "77");
 
         if ("a taken name".equals(what)) SettingsWindow.type("settings.name", other.getName());
         else SettingsWindow.type("settings.name", name + " x");
@@ -751,6 +772,7 @@ public class testTheLocationInLocomotiveSettings
         {
             if (route) RunningRoute.aRouteRuns(ui, false);
             if (editor) MainWindow.setEditorOnItsWay(ui, false);
+            if (members) ((MarklinLocomotive) train).setLinkedLocomotives(Collections.<String, Double>emptyMap());
 
             MainWindow.set(ui, "openEditor", editorWas);
         }
@@ -845,7 +867,10 @@ public class testTheLocationInLocomotiveSettings
      * The box is gray with its reason while a run or a route holds the setup, an editor is open or on its way, or no
      * configuration is loaded, and is live again after.
      *
-     * MUTATION: leave this case's question out of `AutonomyTab.followLocation`, and its row fails.
+     * A place picked and not saved waits, but not where nothing is loaded: Save could only refuse it.
+     *
+     * MUTATION: leave this case's question out of `AutonomyTab.followLocation`, and its row fails; keep the pick with
+     * nothing loaded, and the two last rows do.
      */
     @Test(dataProvider = "reasons", timeOut = 180000)
     public void testTheBoxIsGrayWithItsReason(String state, String reason) throws Exception
@@ -853,6 +878,9 @@ public class testTheLocationInLocomotiveSettings
         open();
         assertTrue(Components.onTheEventThread(location()::isEnabled), "precondition: gray from the start");
         assertNull(Components.onTheEventThread(location()::getToolTipText), "a whole name needs no tooltip");
+
+        final TileKey to = free(testTheLocationInLocomotiveSettings::ordinary);
+        pick(to);
 
         try
         {
@@ -864,6 +892,7 @@ public class testTheLocationInLocomotiveSettings
             SettingsWindow.tick();
 
             assertFalse(Components.onTheEventThread(location()::isEnabled), "the box is live with " + state);
+            assertEquals(says().equals(called(to)), !state.startsWith("no "), "the pick with " + state);
             assertEquals(plain(Components.onTheEventThread(location()::getToolTipText)), I18n.t(reason));
         }
         finally

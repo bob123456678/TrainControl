@@ -256,14 +256,11 @@ public final class DiagramTrainKeys
         if (to == null)
         {
             Point from = ui.getModel().getAutoLayout().getLocomotiveLocation(train);
-
             takeOff(from, ui.getAutonomySession().getStationIndex().squareOf(from), false, false);
-
             return from.getCurrentLocomotive() == null;
         }
 
         final Save save = new Save(length, stillMay);
-
         this.saving = save;
 
         try

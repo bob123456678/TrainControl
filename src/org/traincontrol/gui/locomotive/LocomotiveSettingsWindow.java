@@ -805,7 +805,8 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             return false;
 
         // A Central Station multi-unit takes no members: changeLocAddress's refusal, asked before anything is written
-        if (members && !multiUnitTab.chosen().isEmpty() && locomotiveTab.decoderToWrite() == decoderType.MULTI_UNIT)
+        if (locomotiveTab.decoderToWrite() == decoderType.MULTI_UNIT
+            && (members && !multiUnitTab.chosen().isEmpty() || identity && loc.hasLinkedLocomotives()))
         {
             JOptionPane.showMessageDialog(this, I18n.t("loc.changeToMultiUnitNotAllowed"));
 
@@ -1947,10 +1948,10 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
                 : main.aRunHoldsTheSetup() ? ControlHints.NO_EDITS_WHILE_RUNNING
                 : main.anEditorIsOpenOrOnItsWay() ? "autosetup.ui.menuEditorOpen" : null;
 
-            if (picked != null && Objects.equals(picked.square, square)) picked = null;
+            // Nor is a pick kept with no setup: Save could only refuse it, and the other fields with it
+            if (setup == null || railway == null || picked != null && Objects.equals(picked.square, square)) picked = null;
 
             location.setEnabled(why == null);
-
             if (why != null) location.hidePopup();
 
             // An open list stays as it is under the pointer; Save asks again
@@ -1964,7 +1965,6 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         {
             java.util.Vector<Place> places = new java.util.Vector<>();
             Place here = new Place(null, null);
-
             if (setup != null)
             {
                 java.util.Set<TileKey> stations = setup.stations().allStations();
@@ -1978,8 +1978,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
                 for (TileKey each : stations)
                 {
-                    if (open && mayStandAt(setup, each))
-                        places.add(new Place(each, nameOf(setup, each, twice)));
+                    if (open && mayStandAt(setup, each)) places.add(new Place(each, nameOf(setup, each, twice)));
                 }
 
                 if (square != null) places.add(here = new Place(square, nameOf(setup, square, twice)));
@@ -1991,22 +1990,17 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             if (square == null) places.add(0, here);
             else if (open && railway.getLocomotiveLocation(loc) != null) places.add(0, new Place(null, null));
 
-            Place shown = picked != null ? picked : here;
-
             filling = true;
-
             if (!places.equals(listed)) location.setModel(new javax.swing.DefaultComboBoxModel<>(places));
-
             listed = places;
             // On the model, as a place taken since is not in the list and is shown all the same
-            location.getModel().setSelectedItem(shown);
+            location.getModel().setSelectedItem(picked != null ? picked : here);
             filling = false;
         }
 
         private String nameOf(AutonomySession setup, TileKey station, java.util.Set<String> twice)
         {
             String name = setup.stations().describeTile(station);
-
             return twice.contains(name) ? I18n.f("autosetup.ui.whyStationOnPage", name, station.getPage()) : name;
         }
 
@@ -2022,9 +2016,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
             main.pressFromWindow(LocomotiveSettingsWindow.this, () -> moved[0] = main.placeAtSave(loc, to.square,
                 lengthValue(), () -> mayGo(to, railway, from)));
-
             refresh();
-
             return moved[0];
         }
 
@@ -2042,7 +2034,6 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
                     : mayStandAt(setup, to.square))) return true;
 
             JOptionPane.showMessageDialog(LocomotiveSettingsWindow.this, I18n.f("loc.ui.errorLocationNotFree", to));
-
             return false;
         }
 
