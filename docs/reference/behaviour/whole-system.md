@@ -366,9 +366,10 @@ the first connection fails, or a lost one falls back to UDP, TrainControl tries 
 minute, five times as long apart after a second fall back, and not at all after the third. A try takes nothing from UDP:
 a connection is used only once the station has answered a ping on it, no train is on a trip, no route is running and
 nothing but pings was sent over UDP for a second; otherwise it is closed again. A train
-driven by hand does not hold it back: no frame is missed in the change, so a sensor pressed while the sensors are asked
-sets off its route, as during a sync (D139), and only an answer does not. New trips are held until the sensors have been
-asked, as after a reconnect, and a trip dispatched just before the change is given back. The first failure is logged,
+driven by hand does not hold it back: the connection carries every frame from the station's answer on, so a sensor pressed
+while the sensors are asked sets off its route, as during a sync (D139), and only an answer does not. New trips are held
+until the sensors have been asked, as after a reconnect, and a trip dispatched just before the change is given back. The
+first failure is logged,
 later ones are not, and the change is. At the start and at each quick try after a loss, too, a connection is used only
 once the station has answered on it, within 2 s of the try; until then UDP carries every command, and what the station
 sent on the connection before its answer counts as heard over UDP (OB-854). Known limit: a railway a program built for itself, not the one TrainControl has
