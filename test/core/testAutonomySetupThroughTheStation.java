@@ -48,6 +48,9 @@ public class testAutonomySetupThroughTheStation extends ClosingTest
     {
         closing(support.LayoutSandbox.open());
 
+        // One flag for the whole JVM, which the example sets
+        closing(() -> MarklinControlStation.DEBUG_SIMULATE_PACKETS = false);
+
         station = support.TestStationAddress.withNoStation(() -> SimulatedStation.open());
 
         station.newMM2Locomotive(TRAIN, 61);

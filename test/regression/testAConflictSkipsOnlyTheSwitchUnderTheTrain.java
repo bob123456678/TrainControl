@@ -69,6 +69,8 @@ public class testAConflictSkipsOnlyTheSwitchUnderTheTrain extends ClosingTest
     public static void tearDownClass() throws Exception
     {
         if (model != null) model.clearAutoLayout();
+
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
     }
 
     /**

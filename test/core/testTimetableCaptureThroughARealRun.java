@@ -71,6 +71,8 @@ public class testTimetableCaptureThroughARealRun
     public static void tearDownClass()
     {
         if (model != null && model.hasAutoLayout()) model.getAutoLayout().stopLocomotives();
+
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
     }
 
     /**

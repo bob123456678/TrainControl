@@ -67,6 +67,9 @@ public class testTheApiExamplesRun extends ClosingTest
         // The layout preference points at a copy, because init reads it.
         closing(support.LayoutSandbox.open());
 
+        // One flag for the whole JVM, which the example sets
+        closing(() -> MarklinControlStation.DEBUG_SIMULATE_PACKETS = false);
+
         station = support.TestStationAddress.withNoStation(() -> SimulatedStation.open());
     }
 
