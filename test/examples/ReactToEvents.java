@@ -122,8 +122,12 @@ public class ReactToEvents
         {
             station.setFeedbackState(arrival, true);
             holdForAWhile();
+
+            // This clear is waited for twice: it ends the first wait and begins the second
             station.setFeedbackState(arrival, false);
             holdForAWhile();
+            holdForAWhile();
+
             station.setFeedbackState(arrival, true);
             holdForAWhile();
             station.setFeedbackState(arrival, false);
@@ -155,10 +159,10 @@ public class ReactToEvents
         return found;
     }
 
-    /** A state counts once it has held for a fifth of a second, and the example may count one twice: held well longer. */
+    /** A sensor must hold its state for a moment to count, so the example holds each one a little longer than that. */
     private static void holdForAWhile() throws InterruptedException
     {
-        Thread.sleep(900);
+        Thread.sleep(450);
     }
 
     public static void main(String[] args) throws Exception
