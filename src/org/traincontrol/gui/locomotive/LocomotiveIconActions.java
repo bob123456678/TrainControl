@@ -346,7 +346,7 @@ public final class LocomotiveIconActions
                 // Readable at all, whether or not it is going to be cropped: the guard must not live inside the branch
                 // below, or an unticked Crop with a CMYK JPEG points the locomotive at a file that renders as nothing
                 // and deletes the crop it had.
-                if (!pictureCanBeRead(f, source)) return;
+                if (readPicture(f, source) == null) return;
 
                 if (crop.isSelected())
                 {
@@ -391,14 +391,16 @@ public final class LocomotiveIconActions
      *
      * @param chosen the picture the user picked, opened for reading and nothing else
      * @param parent the component to complain on
-     * @return whether it read as an image
+     * @return the picture, or null once it has complained
      */
-    private boolean pictureCanBeRead(File chosen, Component parent)
+    private BufferedImage readPicture(File chosen, Component parent)
     {
         try
         {
             // ImageIO answers null rather than throwing for a file no reader claims, so both.
-            if (ImageIO.read(chosen) != null) return true;
+            BufferedImage picture = ImageIO.read(chosen);
+
+            if (picture != null) return picture;
         }
         catch (IOException | RuntimeException failed)
         {
@@ -410,7 +412,7 @@ public final class LocomotiveIconActions
         JOptionPane.showMessageDialog(parent,
             I18n.f("loc.ui.errorPictureCouldNotBeRead", chosen.getName()));
 
-        return false;
+        return null;
     }
 
     /**
@@ -440,30 +442,12 @@ public final class LocomotiveIconActions
         // the caller has nothing to open on.
         double[] view = viewToOpenOn(opening);
 
-        BufferedImage picture;
-
-        try
-        {
-            picture = ImageIO.read(chosen);
-        }
-        catch (IOException | RuntimeException e)
-        {
-            this.ui.getModel().log(e);
-            picture = null;
-        }
+        BufferedImage picture = readPicture(chosen, parent);
 
         if (picture == null)
         {
-            // ImageIO returns null rather than throwing for a file no reader claims, e.g. a .png that is really
-            // something else.
-            this.ui.getModel().logf("ui.errorFailedToLoadImage", chosen.getAbsolutePath());
-
-            // And said out loud, because the caller must not fall back to this file: falling back is right when only
-            // the crop failed.
+            // The caller must not fall back to this file: falling back is right when only the crop failed.
             if (cancelled != null) cancelled[1] = true;
-
-            JOptionPane.showMessageDialog(parent,
-                I18n.f("loc.ui.errorPictureCouldNotBeRead", chosen.getName()));
 
             return null;
         }
@@ -573,39 +557,33 @@ public final class LocomotiveIconActions
         return LocomotiveIconCropDialog.CropPanel.viewIsUsable(view) ? view : null;
     }
 
-    /**
-     * A line of a crop's note that begins with a given prefix, with the prefix taken off.
-     *
-     * @param url the icon currently set on the locomotive
-     * @param prefix what the line starts with
-     * @return the rest of that line, or null when there is no note or no such line
-     */
+    /** The rest of the line of a crop's note that begins with this prefix, or null where there is none. */
     private String cropNoteLine(String url, String prefix)
     {
-        if (!Util.isLocIconFile(url)) return null;
-
-        File crop = fileOf(url);
-
-        if (crop == null) return null;
-
-        File note = new File(crop.getAbsolutePath() + CROP_SOURCE_SUFFIX);
-
-        if (!note.exists()) return null;
-
-        try
+        for (String line : cropNote(url))
         {
-            for (String line : new String(Files.readAllBytes(note.toPath()),
-                StandardCharsets.UTF_8).split("\n"))
-            {
-                if (line.trim().startsWith(prefix)) return line.trim().substring(prefix.length());
-            }
-        }
-        catch (IOException | RuntimeException unreadable)
-        {
-            return null;
+            if (line.trim().startsWith(prefix)) return line.trim().substring(prefix.length());
         }
 
         return null;
+    }
+
+    /** The lines of the note beside a crop of ours; none where there is no note that can be read. */
+    private String[] cropNote(String url)
+    {
+        File crop = Util.isLocIconFile(url) ? fileOf(url) : null;
+
+        if (crop == null) return new String[0];
+
+        try
+        {
+            return new String(Files.readAllBytes(new File(crop.getAbsolutePath() + CROP_SOURCE_SUFFIX).toPath()),
+                StandardCharsets.UTF_8).split("\n");
+        }
+        catch (IOException | RuntimeException noneOrUnreadable)
+        {
+            return new String[0];
+        }
     }
 
     /** A crop's noted source picture, or null. */
@@ -628,30 +606,11 @@ public final class LocomotiveIconActions
      */
     private File cropSourceNoteOf(String url)
     {
-        if (!Util.isLocIconFile(url)) return null;
+        // The first line: a note may carry a view on a second one (OB-125).  A note of empty lines has none.
+        String[] note = cropNote(url);
+        String path = note.length == 0 ? "" : note[0].trim();
 
-        File crop = fileOf(url);
-
-        if (crop == null) return null;
-
-        File note = new File(crop.getAbsolutePath() + CROP_SOURCE_SUFFIX);
-
-        if (!note.exists()) return null;
-
-        try
-        {
-            // The first line: a note may carry a view on a second one (OB-125), and trimming the whole file would hand
-            // back both as a filename.
-            String body = new String(Files.readAllBytes(note.toPath()), StandardCharsets.UTF_8);
-
-            String path = body.split("\n")[0].trim();
-
-            return path.isEmpty() ? null : new File(path);
-        }
-        catch (IOException | RuntimeException e)
-        {
-            return null;
-        }
+        return path.isEmpty() ? null : new File(path);
     }
 
     /** Re-crops a locomotive's icon from its source. */

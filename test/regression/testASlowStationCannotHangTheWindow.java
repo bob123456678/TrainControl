@@ -72,8 +72,7 @@ public class testASlowStationCannotHangTheWindow
         LOCAL_PICTURES.put("TileOverlay.java#trainIcon", "a picture inside the jar");
         LOCAL_PICTURES.put("LayoutDiagramComponent.java#getImage", "a picture inside the jar");
         LOCAL_PICTURES.put("InfoMark.java#load", "a picture inside the jar");
-        LOCAL_PICTURES.put("LocomotiveIconActions.java#pictureCanBeRead", "a file the user chose on this computer");
-        LOCAL_PICTURES.put("LocomotiveIconActions.java#cropLocIcon", "a file the user chose on this computer");
+        LOCAL_PICTURES.put("LocomotiveIconActions.java#readPicture", "a file the user chose on this computer");
     }
 
     /** Every call from a user-interface class onto a station read is written down with its thread. */

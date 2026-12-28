@@ -434,7 +434,7 @@ public class testRecroppingALocomotiveIcon
      * A photograph damaged since it was cropped is refused by name, the log says why it could not be read, and the train
      * keeps its icon (OB-848).
      *
-     * MUTATION: drop the `log` of the failure where `cropLocIcon` reads the picture, and this fails.
+     * MUTATION: drop the `log` of the failure in `readPicture`, and this fails.
      */
     @Test
     public void testADamagedPhotographIsLoggedWithTheReason() throws Exception
