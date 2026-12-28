@@ -273,10 +273,29 @@ public class testTheMainWindowScrollsOnASmallScreen
         assertEquals(slider.getValue(), speed, "the wheel moved the slider");
     }
 
+    /**
+     * The window stands on the screen with the connecting notice before it is ready: a move that rests meanwhile does not
+     * take the notice for the content, and the bars come with the window (OB-853).
+     *
+     * MUTATION: in `TrainControlUI.fitTheScreen`, take out `contentBehindTheNotice != null`.
+     */
+    @Test
+    public void testAMoveBehindTheConnectingNoticeLeavesTheBarsToTheWindow() throws Exception
+    {
+        screen = SMALL;
+        Components.run(() -> ui.showConnecting("Connecting"));
+        askAgain();
+        Components.run(ui::display);
+        Components.settle();
+
+        assertTrue(ui.getContentPane() instanceof JScrollPane, "the window came up cut off, with no bars");
+        assertEquals(ui.getSize(), new Dimension(960, 500));
+    }
+
     /** What a move asks once it has rested. */
     private void askAgain()
     {
-        Components.run(() -> Reflect.call(TrainControlUI.class, ui, "fitTheScreen"));
+        Components.run(() -> Reflect.call(TrainControlUI.class, ui, "moveHasRested"));
     }
 
     /** The bars so far, or as far as they go. */

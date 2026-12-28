@@ -4846,7 +4846,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Puts the content behind scroll bars on a screen too small for the window, and back on a larger one (OB-801). */
     private void fitTheScreen()
     {
-        if (!isShowing() || (getExtendedState() & ICONIFIED) != 0) return;
+        if (contentBehindTheNotice != null || !isShowing() || (getExtendedState() & ICONIFIED) != 0) return;
 
         final Container shown = getContentPane();
         if (wholeContent == null) wholeContent = shown.getSize();
