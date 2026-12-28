@@ -38,13 +38,18 @@ public class testALaterSensorCountsTheTrain extends ClosingTest
     /** On the first rail, so whether the run still claims it says whether it was cleared behind the train. */
     private static MarklinAccessory behind;
 
+    /** What the start of a station without a window left the option at. */
+    private static boolean onAfterStart;
+
     @BeforeClass
     public void setUpClass() throws Exception
     {
+        Layout.COUNT_LATER_SENSORS = false;
         closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulatedInDebug();
         model.stop();
+        onAfterStart = Layout.COUNT_LATER_SENSORS;
 
         java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
 
@@ -57,6 +62,30 @@ public class testALaterSensorCountsTheTrain extends ClosingTest
     {
         Layout.COUNT_LATER_SENSORS = false;
         java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
+    }
+
+    /**
+     * A program that drives trains without the window starts with the option off, whatever the preference says (FR-373): its
+     * author never saw the menu.
+     *
+     * MUTATION: start `Layout.COUNT_LATER_SENSORS` true, or read the preference into it as a station starts, and this fails.
+     */
+    @Test
+    public void testAProgramWithoutTheWindowStartsWithItOff() throws Exception
+    {
+        assertFalse(onAfterStart, "a station without a window turned the option on");
+
+        java.net.URL here = Layout.class.getProtectionDomain().getCodeSource().getLocation();
+
+        // Loaded afresh, as a program just started has it
+        try (java.net.URLClassLoader fresh = new java.net.URLClassLoader(new java.net.URL[] {here},
+            ClassLoader.getSystemClassLoader().getParent()))
+        {
+            Class<?> loaded = Class.forName(Layout.class.getName(), true, fresh);
+
+            assertNotSame(loaded, Layout.class, "precondition: not loaded afresh");
+            assertFalse(loaded.getField("COUNT_LATER_SENSORS").getBoolean(null), "a program starts with the option on");
+        }
     }
 
     /**

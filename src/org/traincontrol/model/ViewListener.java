@@ -233,6 +233,11 @@ public interface ViewListener
     /** How many replacements of that connection have begun: two reads tell whether one began and ended in between. */
     public int getReplacementEpoch();
 
+    /** Waits until the sensor and power frames heard are read. */
+    public default void awaitSensorsApplied()
+    {
+    }
+
     /** The protocol frames go by, "TCP" or "UDP", or null with no station. */
     public String getProtocol();
 

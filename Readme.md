@@ -380,7 +380,7 @@ The two latest versions in short. The [full changelog](Changelog.md) lists every
     - New Features
         - TrainControl is now available in Czech.
         - You can rearrange the pages of the locomotive keyboard: right-click a page's name and choose `Move Page Left` or `Move Page Right`, or drag its tab if you show the pages as tabs.
-        - With `Skip Missed Sensors`, a train carries on when one sensor misses it and a later one sees it. It is off by default.
+        - With `Skip Missed Sensors`, a train carries on when one sensor misses it and a later one sees it. It was off by default, and is on since v3.1.9.
         - Messages are shorter and clearer in every language, and some options have clearer names. For example, `Whitelist` is now `Only`.
         - On an s88 double curve, only the curve with the sensor contact is now a station. If a train was placed on the other curve, place it again before you start autonomy.
     - Bug Fixes (more than 100, mainly these)

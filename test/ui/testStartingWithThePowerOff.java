@@ -55,6 +55,7 @@ import support.FrozenWindowTest;
 import support.Keys;
 import support.MainWindow;
 import support.NoExit;
+import support.Packets;
 import support.Questions;
 import support.Reflect;
 import support.SavedData;
@@ -824,6 +825,54 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
     @Test
     public void testReturnHomeSetsNoTrainOffBehindTheExitsFirstQuestion() throws Exception
     {
+        whileThePlanWaits((railway, run, planned) -> behindTheExitsFirstQuestion(() ->
+        {
+            Door.RETURN_HOME.press();
+            assertTrue(Components.waitFor(run::isStaging, PATIENCE_MS), "Return Home did not begin");
+        }, () ->
+        {
+            planned.countDown();
+            assertTrue(Components.waitFor(() -> !run.isStaging() || railway.isRunning(), PATIENCE_MS),
+                "the plan did not end");
+        }, true));
+    }
+
+    /**
+     * Return Home ended by a sensor tripped while the power is off does not say that a train's path stayed blocked, as
+     * after a Graceful Stop (FR-373).
+     *
+     * MUTATION: in `ReturnHomeController`, take out `layout.runs().gracefulStops() == gracefulAtPress`.
+     */
+    @Test
+    public void testReturnHomeEndedByASensorDoesNotBlameATrainsPath() throws Exception
+    {
+        whileThePlanWaits((railway, run, planned) ->
+        {
+            try (Answering answering = Answering.start(message -> null))
+            {
+                Door.RETURN_HOME.press();
+                assertTrue(Components.waitFor(run::isStaging, PATIENCE_MS), "precondition: Return Home did not begin");
+                thePower(false);
+                planned.countDown();
+                assertTrue(Components.waitFor(railway::isAutoRunning, PATIENCE_MS), "precondition: the plan did not run");
+
+                model.receiveMessage(Packets.s88(2999, true));
+
+                assertTrue(Components.waitFor(() -> !run.isStaging(), PATIENCE_MS), "Return Home was not ended");
+                Components.settle();
+                assertTrue(answering.asked().isEmpty(), "Return Home, ended by a sensor, says: " + answering.asked());
+            }
+        });
+    }
+
+    private interface AsThePlanWaits
+    {
+        void run(Layout railway, AutonomyRun run, CountDownLatch planned) throws Exception;
+    }
+
+    /** With the power on and Return Home kept from planning until `planned` is counted down. */
+    private static void whileThePlanWaits(AsThePlanWaits claim) throws Exception
+    {
         thePower(true);
         final Layout railway = railway();
         final AutonomyRun run = ((AutonomyLifecycle) MainWindow.part(ui, "autonomyLifecycle")).run();
@@ -843,16 +892,7 @@ public class testStartingWithThePowerOff extends FrozenWindowTest
 
         try
         {
-            behindTheExitsFirstQuestion(() ->
-            {
-                Door.RETURN_HOME.press();
-                assertTrue(Components.waitFor(run::isStaging, PATIENCE_MS), "Return Home did not begin");
-            }, () ->
-            {
-                planned.countDown();
-                assertTrue(Components.waitFor(() -> !run.isStaging() || railway.isRunning(), PATIENCE_MS),
-                    "the plan did not end");
-            }, true);
+            claim.run(railway, run, planned);
         }
         finally
         {
