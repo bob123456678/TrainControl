@@ -6944,6 +6944,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                                 final String url = this.activeLoc.getImageURL();
 
+                                // Another train's picture does not stay while this one's waits for the station
+                                if (!StationPictures.isHere(url) && !url.equals(locIcon.getClientProperty(FUNCTION_ICON_REQUEST)))
+                                    locIcon.setIcon(null);
+
                                 StationPictures.load(StationPictures.Turn.FIRST, url, () ->
                                 {
                                     // Read once: the event thread can deselect it at any moment, and nothing is shown then
@@ -6978,6 +6982,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                         if (this.activeLoc == null || !java.util.Objects.equals(url, this.activeLoc.getImageURL())) return;
 
                                         locIcon.setIcon(picture);
+                                        locIcon.putClientProperty(FUNCTION_ICON_REQUEST, url);
                                         locIcon.setText("");
                                         locIcon.setVisible(picture != null);
                                         showIconWrench();

@@ -224,7 +224,8 @@ public class testPicturesWaitForTheProgramsData
      * key's before the locomotive database's, and none for a key that has another locomotive by then.
      *
      * MUTATION: in `StationPictures.load`, always take the station's line; in `repaintIcon` or `renderActiveLoc`,
-     * load with `Turn.DATABASE`; in `repaintIcon`, leave out the first test of `pictureAsked`.
+     * load with `Turn.DATABASE`; in `repaintIcon`, leave out the first test of `pictureAsked`; in `renderActiveLoc`,
+     * leave the picture of the locomotive before.
      */
     @Test
     public void testAKeyShowsWhatIsHereDuringASync() throws Exception
@@ -268,6 +269,8 @@ public class testPicturesWaitForTheProgramsData
                 Components.run(f::doClick);
                 assertTrue(Components.waitFor(() -> !Components.<Boolean>onTheEventThread(() ->
                     MainWindow.part(ui, "locRenderInFlight")), WAIT), "precondition: the driven locomotive is not drawn");
+                assertNull(Components.onTheEventThread(() -> MainWindow.drivenPicture(ui).getIcon()),
+                    "the driven locomotive has the picture of the one before");
                 put(ui, s, here);
 
                 assertTrue(Components.waitFor(() -> s.getIcon() != null && d.getIcon() != null, WAIT / 4),

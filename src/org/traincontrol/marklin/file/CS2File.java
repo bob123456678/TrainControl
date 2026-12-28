@@ -564,18 +564,18 @@ public final class CS2File
         }
     }
 
-    /** One fetch's body, the length its headers promised (-1 when none), and its ETag or date there, "" for none. */
+    /** One fetch's body, the length its headers promised (-1 when none), and its ETag, "" for none. */
     static final class Body
     {
         final byte[] bytes;
         final long promised;
-        final String version;
+        final String tag;
 
-        Body(byte[] bytes, long promised, String version)
+        Body(byte[] bytes, long promised, String tag)
         {
             this.bytes = bytes;
             this.promised = promised;
-            this.version = version == null ? "" : version;
+            this.tag = tag == null ? "" : tag;
         }
 
         boolean isShort()
@@ -615,9 +615,7 @@ public final class CS2File
             while ((n = in.read(chunk)) >= 0) whole.write(chunk, 0, n);
         }
 
-        String tag = connection.getHeaderField("ETag");
-
-        return new Body(whole.toByteArray(), promised, tag != null ? tag : connection.getHeaderField("Last-Modified"));
+        return new Body(whole.toByteArray(), promised, connection.getHeaderField("ETag"));
     }
 
     static URLConnection openWithTimeouts(String url) throws IOException
@@ -633,7 +631,7 @@ public final class CS2File
     }
 
     /** The picture at `url`, a file of this PC, or null when no reader knows its format: `StationPictures.read` is for all. */
-    static java.awt.image.BufferedImage readPicture(String url) throws IOException
+    public static java.awt.image.BufferedImage readPicture(String url) throws IOException
     {
         try (InputStream in = openWithTimeouts(url).getInputStream())
         {

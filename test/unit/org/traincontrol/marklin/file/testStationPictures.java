@@ -36,12 +36,12 @@ public class testStationPictures
     public void testTheDrivenLocomotiveAndThePageComeBeforeTheDatabase() throws Exception
     {
         List<String> ran = Collections.synchronizedList(new ArrayList<>());
-        CountDownLatch ended = new CountDownLatch(4), busy = new CountDownLatch(1), blocked = new CountDownLatch(1);
+        CountDownLatch ended = new CountDownLatch(4), busy = new CountDownLatch(1), blocked = new CountDownLatch(2);
 
         StationPictures.hold();
 
-        // Runs first and keeps one of the two threads, so the other runs the rest one after another
-        StationPictures.load(StationPictures.Turn.FIRST, STATIONS, () ->
+        // Run first and keep two of the three threads, so the third runs the rest one after another
+        for (int i = 0; i < 2; i++) StationPictures.load(StationPictures.Turn.FIRST, STATIONS, () ->
         {
             blocked.countDown();
             await(busy);
