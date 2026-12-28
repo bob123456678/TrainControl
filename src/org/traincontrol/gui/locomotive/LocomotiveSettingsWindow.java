@@ -218,6 +218,9 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     /** Whether the unsaved-changes question is up. */
     private boolean asking;
 
+    /** The placement of the train a Save wrote, made once its door let go of the window: its question may wait on the diagram. */
+    private Runnable toPlace;
+
     /** Whether this opening of the window has written the duplicate report to the log. */
     private boolean reported;
 
@@ -615,11 +618,9 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         changed();
     }
 
-    /** Whether the window shows typing not saved, or a question of its Save still waits. */
+    /** Whether the window is showing anything the operator has typed and not saved. */
     boolean isDirty()
     {
-        if (asking) return true;
-
         if (adding) return locomotiveTab.isDirty();
 
         return locomotiveTab != null && (locomotiveTab.isDirty() || functionsTab.isDirty() || notesTab.panel.isDirty()
@@ -671,7 +672,15 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
      */
     public boolean maySettleBeforeExit()
     {
-        return !isDirty() || settleUnsaved();
+        if (isDirty() && !settleUnsaved()) return false;
+
+        if (toPlace == null) return true;
+
+        // At once, as nothing runs after the exit; a window opened during its question is asked again
+        close();
+        place();
+
+        return !isDisplayable() || maySettleBeforeExit();
     }
 
     /** Out of the taskbar and in front: a door opened it, or its question is about to ask over it. */
@@ -733,23 +742,9 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
         if (answer != 0) return answer == 1;
 
-        final Runnable place = adding ? () -> { } : autonomyTab.placing();
-
         if (!write()) return false;
 
-        // Its question may wait on the diagram: no other door takes this window meanwhile, nor does it take typing
-        asking = true;
-        setEnabled(false);
-
-        try
-        {
-            place.run();
-        }
-        finally
-        {
-            asking = false;
-            setEnabled(true);
-        }
+        SwingUtilities.invokeLater(this::place);
 
         return true;
     }
@@ -764,12 +759,18 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             return;
         }
 
-        final Runnable place = autonomyTab.placing();
-
         if (!write()) return;
 
         close();
-        place.run();
+        place();
+    }
+
+    private void place()
+    {
+        final Runnable now = toPlace;
+        toPlace = null;
+
+        if (now != null) now.run();
     }
 
     /** Makes the locomotive typed on the first tab, and shows it with all its tabs. */
@@ -894,6 +895,15 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         if (autonomyTab.isDirty()) autonomyTab.apply();
 
         if (members && !main.locomotiveActions().applyLinkedLocomotives(this, loc, multiUnitTab.chosen())) return false;
+
+        // Last, as the new address and members count for it
+        if (autonomyTab.isPicked())
+        {
+            final Locomotive train = loc;
+            final TileKey to = autonomyTab.picked.square;
+
+            toPlace = () -> main.placeTrain(train, to);
+        }
 
         return true;
     }
@@ -2023,18 +2033,6 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         {
             String name = setup.stations().describeTile(station);
             return twice.contains(name) ? I18n.f("autosetup.ui.whyStationOnPage", name, station.getPage()) : name;
-        }
-
-        /** Puts the train at the place picked, or takes it off; run last, as the new address and members count for it. */
-        Runnable placing()
-        {
-            final Locomotive train = loc;
-            final Place to = isPicked() ? picked : null;
-
-            return () ->
-            {
-                if (to != null) main.placeTrain(train, to.square);
-            };
         }
 
         /** Whether the train may still go to the place picked, said over this window where not. */

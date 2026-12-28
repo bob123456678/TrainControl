@@ -427,15 +427,29 @@ public class testTheLocationInLocomotiveSettings
         }
     }
 
+    @DataProvider(name = "doors")
+    public Object[][] doors()
+    {
+        final Components.Action x = () -> SettingsWindow.cancel().doClick(), another = () -> openFor(other),
+            exit = () -> SettingsWindow.showing().maySettleBeforeExit();
+
+        return new Object[][] {{"X", x, false}, {"another locomotive", another, true}, {"the exit", exit, false}};
+    }
+
+    private static boolean openFor(Locomotive each)
+    {
+        return ui.openLocomotiveSettings(each, LocomotiveSettingsWindow.Tab.AUTONOMY, null);
+    }
+
     /**
-     * Save, answered to the question about unsaved changes, places the train too, and while the placement's own question
-     * waits on the diagram the window is taken: it takes no typing, opens for no other locomotive and holds the exit back.
+     * Save, answered to the question about unsaved changes, places the train too, once the window is closed or shows the
+     * other locomotive: what is typed there while the placement's own question waits on the diagram stays.
      *
-     * MUTATION: leave `place.run()`, `setEnabled` or `asking` out of `LocomotiveSettingsWindow.settleUnsaved`, or `asking`
-     * out of `isDirty`, and this fails.
+     * MUTATION: leave `place` out of `settleUnsaved` or `maySettleBeforeExit` in `LocomotiveSettingsWindow`, or run it in
+     * `settleUnsaved` at once, and this fails.
      */
-    @Test(timeOut = 180000)
-    public void testSaveOnTheWayOutPlacesTheTrainAndHoldsTheWindow() throws Exception
+    @Test(dataProvider = "doors", timeOut = 180000)
+    public void testSaveOnTheWayOutPlacesTheTrain(String door, Components.Action leave, boolean stays) throws Exception
     {
         to = free(testTheLocationInLocomotiveSettings::tunnel).get(0);
         MainWindow.showPage(ui, to.getPage());
@@ -443,31 +457,39 @@ public class testTheLocationInLocomotiveSettings
         open();
         pick(called(to));
         MainWindow.answerThePlacement("N", Side.S, null);
-
-        final LocomotiveSettingsWindow window = SettingsWindow.showing();
-
         LocomotiveSettingsWindow.unsavedAnswerForTest = 0;
 
         try
         {
-            SwingUtilities.invokeLater(() -> SettingsWindow.cancel().doClick());
+            SwingUtilities.invokeLater(() -> Components.run(leave));
             assertTrue(Components.waitFor(() -> !MainWindow.sensorsLitForTheTail().isEmpty(), 10000), "no question on the diagram");
-
-            SettingsWindow.tick();
-            assertFalse(Components.onTheEventThread(window::isEnabled), "the window takes typing that is thrown away");
-            assertFalse(Components.onTheEventThread(() -> ui.openLocomotiveSettings(other, LocomotiveSettingsWindow.Tab.AUTONOMY,
-                null)), "the window opened for " + other.getName());
-            assertEquals(Components.onTheEventThread(window::getLocomotive), train);
-            assertFalse(Components.onTheEventThread(window::maySettleBeforeExit), "the exit goes on");
         }
         finally
         {
             LocomotiveSettingsWindow.unsavedAnswerForTest = null;
-            Questions.closeAll();
         }
 
-        assertTrue(SettingsWindow.closes(8000), "the window stays open after the answer");
         assertEquals(session.trains().squareOfTrain(name), to);
+        assertEquals(SettingsWindow.showing() == null ? null : SettingsWindow.showing().getLocomotive(), stays ? other : null);
+
+        final Locomotive next = model.getLocByName(StandingTrain.standingNowhere(model, session));
+
+        assertTrue(Components.onTheEventThread(() -> openFor(next)), "no other locomotive's settings open meanwhile");
+        SettingsWindow.type("settings.name", name + " x");
+        LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
+
+        try
+        {
+            Questions.closeAll();
+        }
+        finally
+        {
+            LocomotiveSettingsWindow.unsavedAnswerForTest = null;
+        }
+
+        assertEquals(SettingsWindow.showing().getLocomotive(), next, "the answer closed or turned the window");
+        assertEquals(Components.onTheEventThread(() -> SettingsWindow.part("settings.name", javax.swing.JTextField.class).getText()),
+            name + " x", "what was typed is gone");
     }
 
     /** The questions of a placement there answered: the side it came in by last offered, facing the first way it can. */
