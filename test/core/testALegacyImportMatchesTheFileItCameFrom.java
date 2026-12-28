@@ -11,13 +11,13 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.DiskState;
 
 /**
@@ -40,7 +40,7 @@ import support.DiskState;
  *
  * @author Adam
  */
-public class testALegacyImportMatchesTheFileItCameFrom
+public class testALegacyImportMatchesTheFileItCameFrom extends ClosingTest
 {
     private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
@@ -80,9 +80,9 @@ public class testALegacyImportMatchesTheFileItCameFrom
     }
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         java.io.File file = new java.io.File(new java.io.File(sandbox.getFolder(),
             "config" + java.io.File.separator + "autonomy_legacy"), "autonomy.json");
@@ -128,12 +128,6 @@ public class testALegacyImportMatchesTheFileItCameFrom
         session.rebuild();
 
         globals = session.getStore().getConfiguration("Imported").optJSONObject("globals");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

@@ -22,6 +22,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.LoadingSpinner;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.Components;
 import support.MainWindow;
 import support.Settle;
@@ -31,9 +32,8 @@ import support.Settle;
  * not show an empty diagram (OB-467).  Every component put into the diagram's panel is recorded as the window is built,
  * on a sandboxed copy of the test layout.
  */
-public class testTheDiagramSaysItIsLoadingAtStart
+public class testTheDiagramSaysItIsLoadingAtStart extends ClosingTest
 {
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
 
@@ -49,11 +49,11 @@ public class testTheDiagramSaysItIsLoadingAtStart
     };
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
 
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         Toolkit.getDefaultToolkit().addAWTEventListener(RECORDER, AWTEvent.CONTAINER_EVENT_MASK);
 
@@ -76,21 +76,14 @@ public class testTheDiagramSaysItIsLoadingAtStart
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
+        if (ui != null)
         {
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
+            final TrainControlUI closing = ui;
 
-                SwingUtilities.invokeAndWait(closing::dispose);
-            }
+            SwingUtilities.invokeAndWait(closing::dispose);
+        }
 
-            if (model != null) model.stop();
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (model != null) model.stop();
     }
 
     /**

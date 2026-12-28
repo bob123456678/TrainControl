@@ -38,6 +38,7 @@ import org.traincontrol.gui.widgets.SegmentedControl;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.LayoutSandbox;
@@ -55,7 +56,7 @@ import support.TestStation;
  *
  * @author Adam
  */
-public class testTheUsageChartShowsWhatTheLocomotivesRan
+public class testTheUsageChartShowsWhatTheLocomotivesRan extends ClosingTest
 {
     private static final long H = 3600000L;
     private static final long M = 60000L;
@@ -68,7 +69,6 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
 
     private static MarklinControlStation model;
     private static TrainControlUI ui;
-    private static LayoutSandbox sandbox;
     private static MarklinLocomotive locA;
     private static MarklinLocomotive locB;
     private static MarklinLocomotive head;
@@ -82,11 +82,11 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
     private int rows = SEEDS.length;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the chart needs a display");
 
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         model = TestStation.simulatedInDebug();
 
@@ -128,8 +128,6 @@ public class testTheUsageChartShowsWhatTheLocomotivesRan
 
             model.stop();
         }
-
-        if (sandbox != null) sandbox.close();
     }
 
     @BeforeMethod

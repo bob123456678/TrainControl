@@ -90,6 +90,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
+import support.ClosingTest;
 import support.Components;
 import support.Diagrams;
 import support.Display;
@@ -116,29 +117,22 @@ import support.TestStation;
  *
  * @author Adam
  */
-public class testDiagramLooksRight
+public class testDiagramLooksRight extends ClosingTest
 {
-
     private static MarklinControlStation model;
     private static TrainControlUI ui;
-
-    /**
-     * The operator's railway is not this test's to open (OB-111): the sandbox points the layout preference at a copy
-     * of the fixture and puts it back afterwards.
-     */
-    private static LayoutSandbox sandbox;
 
     /** Where the pictures land, for anybody who wants to look at them */
     private static final File OUT = new File(System.getProperty("java.io.tmpdir"), "tc-diagram-shots");
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("rendering a diagram needs a display");
 
         // BEFORE THE MODEL, not just before the window (OB-111): MarklinControlStation.init reads the layout
         // preference too, so the model would stay on the operator's real railway.
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         model = TestStation.simulatedInDebug();
 
@@ -161,8 +155,6 @@ public class testDiagramLooksRight
         }
 
         if (model != null) model.stop();
-
-        if (sandbox != null) sandbox.close();
     }
 
     /**

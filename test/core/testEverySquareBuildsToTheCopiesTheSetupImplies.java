@@ -10,7 +10,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
@@ -20,6 +19,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 
 /**
  * How many Points each of Adam's squares becomes: the guard the two-copies decision rests on
@@ -35,7 +35,7 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public class testEverySquareBuildsToTheCopiesTheSetupImplies
+public class testEverySquareBuildsToTheCopiesTheSetupImplies extends ClosingTest
 {
     /**
      * The census, measured on the wired railway of the frozen snapshot.  A change is either an edit Adam made to his
@@ -64,11 +64,11 @@ public class testEverySquareBuildsToTheCopiesTheSetupImplies
 
     /** Opens a throwaway copy of the operator's railway, wires it, and reduces it. */
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // The frozen copy, not the railway he is operating (OB-111): every figure below is a count of what the railway
         // builds to, and it moves as he works on it; `live-snapshot` is the same railway with the clock stopped.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulated();
 
@@ -80,13 +80,6 @@ public class testEverySquareBuildsToTheCopiesTheSetupImplies
         session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
         edgesAtOpen = session.getReducer().getEdges().size();
-    }
-
-    /** Puts the layout preference back. */
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

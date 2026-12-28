@@ -20,7 +20,6 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
@@ -38,6 +37,7 @@ import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.I18n;
 import support.AutonomyPanel;
+import support.ClosingTest;
 import support.Components;
 import support.Diagrams;
 import support.DiskState;
@@ -53,7 +53,7 @@ import support.Trees;
  *
  * @author Adam
  */
-public class testTheArrowsTellTheWholeStory
+public class testTheArrowsTellTheWholeStory extends ClosingTest
 {
     private static Scenario scenario;
 
@@ -66,10 +66,10 @@ public class testTheArrowsTellTheWholeStory
     private static RouteId spur;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // The sandbox is opened inside Scenario.open, BEFORE the model is built (OB-111).
-        scenario = Scenario.open("single-switch");
+        scenario = closing(Scenario.open("single-switch"));
 
         scenario.getModel().stop();
 
@@ -87,12 +87,6 @@ public class testTheArrowsTellTheWholeStory
         assertNotNull(spur, "precondition: the switch at 5,3 has no spur north");
         assertTrue(session.getGraph().getRoutes(turnout).get(main).touches(Side.W)
             && session.getGraph().getRoutes(turnout).get(spur).touches(Side.W), "precondition: the switch's toe is not west");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     /**

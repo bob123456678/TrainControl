@@ -18,6 +18,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.SourceOf;
 
 /**
@@ -34,7 +35,7 @@ import support.SourceOf;
  *
  * @author Adam
  */
-public class testATrainIsPutOnlyWhereItCanStart
+public class testATrainIsPutOnlyWhereItCanStart extends ClosingTest
 {
     private static final String PROBE = "start copy probe";
 
@@ -43,9 +44,9 @@ public class testATrainIsPutOnlyWhereItCanStart
     private static List<LayoutDiagram> pages;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulatedInDebug();
         model.stop();
@@ -60,14 +61,7 @@ public class testATrainIsPutOnlyWhereItCanStart
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
-        try
-        {
-            if (model != null) model.deleteLoc(PROBE);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (model != null) model.deleteLoc(PROBE);
     }
 
     /**

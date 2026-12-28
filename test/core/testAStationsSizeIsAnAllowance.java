@@ -22,6 +22,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.automation.TrainFit;
+import support.ClosingTest;
 
 /**
  * The station's size is an allowance; the squares a train stands on are track, its own square included (OB-278).
@@ -37,7 +38,7 @@ import org.traincontrol.automation.TrainFit;
  *
  * @author Adam
  */
-public class testAStationsSizeIsAnAllowance
+public class testAStationsSizeIsAnAllowance extends ClosingTest
 {
     /** TunnelLongPark, measured 2 on its own square, and the square behind it, measured 1 - both his. */
     private static final TileKey PARK = new TileKey("1 - Main", 10, 9);
@@ -74,9 +75,9 @@ public class testAStationsSizeIsAnAllowance
      * Opens the frozen railway with his measurements, adds the few the second-hop and two-copy claims need, and builds.
      */
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulated();
 
@@ -119,10 +120,6 @@ public class testAStationsSizeIsAnAllowance
         }
         catch (Exception alreadyGone)
         {
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
         }
     }
 

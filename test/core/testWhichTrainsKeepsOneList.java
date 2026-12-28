@@ -6,7 +6,6 @@ import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -19,6 +18,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.LayoutSandbox;
 
 /**
@@ -27,7 +27,7 @@ import support.LayoutSandbox;
  *
  * @author Adam
  */
-public class testWhichTrainsKeepsOneList
+public class testWhichTrainsKeepsOneList extends ClosingTest
 {
     private static support.Scenario scenario;
     private static MarklinControlStation model;
@@ -39,9 +39,9 @@ public class testWhichTrainsKeepsOneList
     private static JSONObject pristine;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = support.Scenario.open("single-switch");
+        scenario = closing(support.Scenario.open("single-switch"));
 
         model = scenario.getModel();
 
@@ -55,12 +55,6 @@ public class testWhichTrainsKeepsOneList
         unlisted = scenario.newTrain("Which trains unlisted", 2212);
 
         pristine = session.edits().snapshotSetup();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     @BeforeMethod

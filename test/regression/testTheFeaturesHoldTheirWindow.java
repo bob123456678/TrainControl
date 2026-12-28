@@ -10,7 +10,6 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
@@ -28,6 +27,7 @@ import org.traincontrol.gui.locomotive.LocomotiveButtonTransferHandler;
 import org.traincontrol.gui.locomotive.LocomotiveKeyboardPages;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.gui.route.RouteListPanel;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.LayoutSandbox;
@@ -42,26 +42,20 @@ import support.Scenario;
  *
  * One window for the class, which the claims read and leave as it was.
  */
-public class testTheFeaturesHoldTheirWindow
+public class testTheFeaturesHoldTheirWindow extends ClosingTest
 {
     private static final SandboxedWindow WINDOW = new SandboxedWindow();
 
     private static TrainControlUI ui;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the features are on the window");
 
-        WINDOW.hold(LayoutSandbox.open(Scenario.folderFor("live-snapshot")));
+        closing(WINDOW).hold(LayoutSandbox.open(Scenario.folderFor("live-snapshot")));
 
         ui = WINDOW.hold(SandboxedWindow.openSettled());
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        WINDOW.close();
     }
 
     /** A row: the feature, how many controls it is handed, their class, and where the window holds the feature. */

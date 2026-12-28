@@ -21,6 +21,7 @@ import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.LayoutSandbox;
@@ -38,10 +39,8 @@ import support.TestStation;
  *
  * @author Adam
  */
-public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
+public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas extends ClosingTest
 {
-    private static LayoutSandbox sandbox;
-
     private static MarklinControlStation model;
 
     private static TrainControlUI ui;
@@ -60,13 +59,13 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
     private static final int COMMA_ADDRESS = 64;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("this asks a real editor window, and a window needs a display");
 
         // BEFORE init, which opens whatever the layout preference names - Adam's own railway on his
         // machine (OB-111).
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         model = TestStation.simulatedWithWindowInDebug();
 
@@ -100,19 +99,12 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
+        if (model != null)
         {
-            if (model != null)
-            {
-                try { model.deleteLoc(LOC); } catch (Exception ignored) { }
-                try { model.deleteLoc(LOC_COMMA); } catch (Exception ignored) { }
+            try { model.deleteLoc(LOC); } catch (Exception ignored) { }
+            try { model.deleteLoc(LOC_COMMA); } catch (Exception ignored) { }
 
-                model.stop();
-            }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
+            model.stop();
         }
     }
 

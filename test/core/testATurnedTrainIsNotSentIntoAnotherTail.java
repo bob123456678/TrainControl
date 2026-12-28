@@ -19,6 +19,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
+import support.ClosingTest;
 import support.LayoutSandbox;
 import support.Reflect;
 import support.Scenario;
@@ -35,7 +36,7 @@ import static support.StandingTrain.squareNamed;
  *
  * @author Adam
  */
-public class testATurnedTrainIsNotSentIntoAnotherTail
+public class testATurnedTrainIsNotSentIntoAnotherTail extends ClosingTest
 {
     private static Scenario scenario;
     private static Layout layout;
@@ -51,9 +52,9 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
     private static Edge wayOut;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = Scenario.open("live-snapshot");
+        scenario = closing(Scenario.open("live-snapshot"));
 
         layout = LayoutSandbox.builtWithNoTrains(scenario.getModel(), scenario.getSession());
 
@@ -109,17 +110,10 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
     {
         if (scenario == null) return;
 
-        try
-        {
-            if (turned != null) turned.setTrainLength(turnedWas);
-            if (parked != null) parked.setTrainLength(parkedWas);
+        if (turned != null) turned.setTrainLength(turnedWas);
+        if (parked != null) parked.setTrainLength(parkedWas);
 
-            scenario.getModel().stop();
-        }
-        finally
-        {
-            scenario.close();
-        }
+        scenario.getModel().stop();
     }
 
     @AfterMethod(alwaysRun = true)

@@ -1,7 +1,6 @@
 package core;
 
 import java.util.Map;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Journeys;
@@ -13,6 +12,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.Reflect;
 import support.Scenario;
 import support.StandingTrain;
@@ -35,7 +35,7 @@ import static org.testng.Assert.assertTrue;
  * `!loc.isReversible()` out of `turnsOnArrival` and the non-reversible claim fails; swap the two ranks in
  * `copyAfterTheTurn` and the copy claim fails; make `flipFacing` decline the probe and the flip claim fails.
  */
-public class testReversalIsAboutTheTrainAndTheStation
+public class testReversalIsAboutTheTrainAndTheStation extends ClosingTest
 {
     private static final String PROBE = "reversal probe";
 
@@ -46,21 +46,15 @@ public class testReversalIsAboutTheTrainAndTheStation
     private static Locomotive loc;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = Scenario.openSimulated("live-snapshot");
+        scenario = closing(Scenario.openSimulated("live-snapshot"));
 
         model = scenario.getModel();
 
         model.stop();
 
         loc = scenario.newTrain(PROBE, 2397);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     private static boolean mayEndAt(Layout rail, Point end)

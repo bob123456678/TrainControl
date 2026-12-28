@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Set;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
@@ -14,6 +13,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 
 /**
  * Autonomy's tier of Test a Path means what autonomy means.
@@ -35,21 +35,21 @@ import org.traincontrol.marklin.MarklinControlStation;
  * failure that would make the editor lie.  If Adam changes what autonomy may choose, both sides
  * move together or this goes red - which is the point.
  */
-public class testTheAutoTierScopeMatchesTheRuntime
+public class testTheAutoTierScopeMatchesTheRuntime extends ClosingTest
 {
     private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static AutonomySession session;
 
     @BeforeClass
-    public static void setUp() throws Exception
+    public void setUp() throws Exception
     {
         // OB-111: the sandbox is opened BEFORE the model is built.
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111, and `test/layouts/live-snapshot`).
         // The SHAPE is what this class is about; where his trains stand, how long they are and which side they came in
         // by are not, and reading those off the live folder makes a class red for a reason that has nothing to do with
         // the rule.  A fixture that moves while nobody is looking makes every class over it say something different.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulated();
 
@@ -58,12 +58,6 @@ public class testTheAutoTierScopeMatchesTheRuntime
         session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
         model.parseAuto(session.buildConfiguration());
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDown() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

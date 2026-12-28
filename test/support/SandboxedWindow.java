@@ -30,7 +30,7 @@ import org.traincontrol.marklin.MarklinControlStation;
  *         sandboxed.close();
  *     }
  */
-public final class SandboxedWindow
+public final class SandboxedWindow implements AutoCloseable
 {
     private final String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
 

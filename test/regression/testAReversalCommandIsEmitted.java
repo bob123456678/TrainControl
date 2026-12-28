@@ -8,6 +8,7 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.LayoutSandbox;
 import support.Settle;
 import support.TestStation;
@@ -21,21 +22,19 @@ import static org.testng.Assert.*;
  *
  * @author Adam
  */
-public class testAReversalCommandIsEmitted
+public class testAReversalCommandIsEmitted extends ClosingTest
 {
     private static MarklinControlStation model;
-
-    private static LayoutSandbox sandbox;
 
     private static final String DRIVER = "OB189 driver";
 
     private static final int ADDRESS = 63;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // Before the model: init reads the layout preference and would otherwise open Adam's own railway (OB-111).
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         // DEBUG ON, because setSimulate refuses outside it, and simulation is the only way the train ever arrives here.
         model = TestStation.simulatedInDebug();
@@ -52,8 +51,6 @@ public class testAReversalCommandIsEmitted
     public static void tearDownClass()
     {
         if (model != null) model.deleteLoc(DRIVER);
-
-        if (sandbox != null) sandbox.close();
     }
 
     /**

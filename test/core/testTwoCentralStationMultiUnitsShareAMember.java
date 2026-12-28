@@ -10,23 +10,18 @@ import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import support.ClosingTest;
 
-public class testTwoCentralStationMultiUnitsShareAMember
+public class testTwoCentralStationMultiUnitsShareAMember extends ClosingTest
 {
     private static MarklinControlStation model;
-
-    /**
-     * OPENED BEFORE THE MODEL, because `init` loads whatever layout the machine has - which on Adam's is his real
-     * railway (OB-111).  `testSwitchingToACentralStationLayout` counts the classes that skip this.
-     */
-    private static support.LayoutSandbox sandbox;
 
     private static final String[] TEST_LOCS = { "X8 member", "X8 mu one", "X8 mu two", "X8 linked" };
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("single-switch"));
+        closing(support.LayoutSandbox.open(support.Scenario.folderFor("single-switch")));
 
         model = support.TestStation.simulated();
         model.stop();
@@ -35,16 +30,9 @@ public class testTwoCentralStationMultiUnitsShareAMember
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
+        for (String name : TEST_LOCS)
         {
-            for (String name : TEST_LOCS)
-            {
-                if (model != null) model.deleteLoc(name);
-            }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
+            if (model != null) model.deleteLoc(name);
         }
     }
 

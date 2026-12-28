@@ -17,6 +17,7 @@ import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinRoute;
+import support.ClosingTest;
 
 /**
  * An auto-triggered route skips the switch under the train and runs the rest of itself.
@@ -31,7 +32,7 @@ import org.traincontrol.marklin.MarklinRoute;
  *
  * @author Adam
  */
-public class testAConflictSkipsOnlyTheSwitchUnderTheTrain
+public class testAConflictSkipsOnlyTheSwitchUnderTheTrain extends ClosingTest
 {
     private static MarklinControlStation model;
 
@@ -40,12 +41,6 @@ public class testAConflictSkipsOnlyTheSwitchUnderTheTrain
      * is bounded (`waitForPowerState` says why), and generous because what it waits out is a busy machine.
      */
     private static final long POWER_PATIENCE_MS = 15000;
-
-    /**
-     * A THROWAWAY COPY OF THE LAYOUT, opened before the model is built (OB-111): `init` loads the layout preference,
-     * which on Adam's machine is his real railway.
-     */
-    private static support.LayoutSandbox sandbox;
 
     /** The turnout the PATH configures, so autonomy holds it while the train is out. */
     private static final int SWITCH_HELD = 94;
@@ -57,9 +52,9 @@ public class testAConflictSkipsOnlyTheSwitchUnderTheTrain
     private static final String S88 = "48501";
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulatedInDebug();
 
@@ -78,8 +73,6 @@ public class testAConflictSkipsOnlyTheSwitchUnderTheTrain
             model.clearAutoLayout();
             model.stop();
         }
-
-        if (sandbox != null) sandbox.close();
     }
 
     /**

@@ -22,6 +22,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.MainWindow;
@@ -42,7 +43,7 @@ import support.Settle;
  *
  * @author Adam
  */
-public class testReturnHomeSetsTheSwitchesOnTheWayHome
+public class testReturnHomeSetsTheSwitchesOnTheWayHome extends ClosingTest
 {
     private static final String TRAIN = "RH homeward train";
 
@@ -62,11 +63,11 @@ public class testReturnHomeSetsTheSwitchesOnTheWayHome
     private static TrainControlUI ui;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the window needs a display");
 
-        restart = Restart.open(support.Scenario.folderFor("single-switch"));
+        restart = closing(Restart.open(support.Scenario.folderFor("single-switch")));
 
         model = restart.getModel();
 
@@ -106,14 +107,7 @@ public class testReturnHomeSetsTheSwitchesOnTheWayHome
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (model != null && model.getAutoLayout() != null) model.getAutoLayout().stopLocomotives();
-        }
-        finally
-        {
-            if (restart != null) restart.close();
-        }
+        if (model != null && model.getAutoLayout() != null) model.getAutoLayout().stopLocomotives();
     }
 
     /**

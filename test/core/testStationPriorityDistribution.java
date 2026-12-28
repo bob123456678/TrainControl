@@ -16,6 +16,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.DiskState;
 import support.LayoutSandbox;
 import support.TestStation;
@@ -30,7 +31,7 @@ import static org.testng.Assert.*;
  * and never written.  The assertions are statistical, since `pickPath` shuffles with a Random this test cannot seed,
  * and written to be decisive rather than tight.
  */
-public class testStationPriorityDistribution
+public class testStationPriorityDistribution extends ClosingTest
 {
     /** The three destinations a train leaving Tunnel can reach - Adam named them. */
     private static final String A = "BottomMainA";
@@ -56,9 +57,6 @@ public class testStationPriorityDistribution
 
     private static MarklinControlStation model;
 
-    /** A throwaway copy of the fixture layout, so building a model cannot open the real railway. */
-    private static LayoutSandbox sandbox;
-
     /** The train the snapshot stands at FROM, one of Adam's own, and its length before this class wrote over it. */
     private static Locomotive borrowed;
     private static Integer lengthWas;
@@ -70,7 +68,7 @@ public class testStationPriorityDistribution
     @BeforeClass
     public void connect() throws Exception
     {
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         model = TestStation.simulatedInDebug();
     }
@@ -79,8 +77,6 @@ public class testStationPriorityDistribution
     public void disconnect() throws Exception
     {
         if (model != null) model.stop();
-
-        if (sandbox != null) sandbox.close();
     }
     /** `init()` opens Adam's own locomotive database, which the sandbox does not freeze: a length would outlive the run. */
     @AfterMethod(alwaysRun = true)

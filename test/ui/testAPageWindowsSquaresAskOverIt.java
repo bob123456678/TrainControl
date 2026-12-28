@@ -25,6 +25,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.MainWindow;
 import support.Mouse;
@@ -38,7 +39,7 @@ import support.Railway;
  * main window minimized (the original symptom) the question still shows, and a window that has closed or gone to the
  * taskbar gives way to the main window.
  */
-public class testAPageWindowsSquaresAskOverIt
+public class testAPageWindowsSquaresAskOverIt extends ClosingTest
 {
     private static final long PATIENCE_MS = 15000;
 
@@ -72,7 +73,7 @@ public class testAPageWindowsSquaresAskOverIt
     private static support.LayoutSandbox sandbox;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // A signal past the branch's buffer stop and a route tile, in the sandbox's copy only: the scenario has neither
         Railway railway = Railway.open("single-switch", folder ->
@@ -91,7 +92,7 @@ public class testAPageWindowsSquaresAskOverIt
             }
         });
 
-        sandbox = railway.sandbox;
+        sandbox = closing(railway.sandbox);
         model = railway.model;
         ui = railway.ui;
 
@@ -106,18 +107,11 @@ public class testAPageWindowsSquaresAskOverIt
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
 
-            if (model != null && model.getRoute(ROUTE) != null) model.deleteRoute(ROUTE);
+        if (model != null && model.getRoute(ROUTE) != null) model.deleteRoute(ROUTE);
 
-            if (model != null) model.clearAutoLayout();
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (model != null) model.clearAutoLayout();
     }
 
     @BeforeMethod

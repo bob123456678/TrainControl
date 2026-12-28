@@ -18,7 +18,6 @@ import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import static org.testng.Assert.*;
@@ -37,6 +36,7 @@ import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 import support.AutonomyPanel;
+import support.ClosingTest;
 import support.Components;
 import support.EditorWindow;
 import support.FrozenEditor;
@@ -51,22 +51,16 @@ import support.StationDoors;
  * The autonomy editor draws signals and lamps in gray, and the signals that can be picked in color again while a guard
  * signal is being picked; everywhere else they keep their color and their aspect, whichever window opened first.
  */
-public class testSignalsAreGrayInTheAutonomyEditor
+public class testSignalsAreGrayInTheAutonomyEditor extends ClosingTest
 {
     private static final String PAGE = "1 - Main";
 
     private static FrozenEditor frozen;
 
-    @AfterClass(alwaysRun = true)
-    public static void close() throws Exception
-    {
-        if (frozen != null) frozen.close();
-    }
-
     @BeforeClass
-    public static void open() throws Exception
+    public void open() throws Exception
     {
-        frozen = FrozenEditor.open();
+        frozen = closing(FrozenEditor.open());
     }
 
     /**

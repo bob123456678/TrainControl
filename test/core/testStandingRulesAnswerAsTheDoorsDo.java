@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.function.Predicate;
 import org.json.JSONObject;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -23,6 +22,7 @@ import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
+import support.ClosingTest;
 
 /**
  * Station Settings' matrix (FR-111) against the real doors: every cell `LayoutExplanations.standingRulesAt` gives, for every
@@ -30,7 +30,7 @@ import org.traincontrol.base.Locomotive;
  * and one that cannot.  On `single-switch`: `Approach` lies between `WestEnd` and the switch to the platforms, so a train
  * from WestEnd arrives by its west side and one from `MainPlatform` by its east.
  */
-public class testStandingRulesAnswerAsTheDoorsDo
+public class testStandingRulesAnswerAsTheDoorsDo extends ClosingTest
 {
     private static final RouteId THE_ROAD = new RouteId(0, 0);
 
@@ -42,9 +42,9 @@ public class testStandingRulesAnswerAsTheDoorsDo
     private static JSONObject pristine;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = support.Scenario.open("single-switch");
+        scenario = closing(support.Scenario.open("single-switch"));
 
         session = scenario.getSession();
 
@@ -57,12 +57,6 @@ public class testStandingRulesAnswerAsTheDoorsDo
         oneWay.setReversible(false);
 
         pristine = session.edits().snapshotSetup();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     @BeforeMethod

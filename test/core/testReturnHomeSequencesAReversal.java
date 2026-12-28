@@ -11,6 +11,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Accessory.accessorySetting;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.LayoutSandbox;
 import support.TestStation;
 import support.TrackPlan;
@@ -25,7 +26,7 @@ import static org.testng.Assert.*;
  * miniature, with three tests: the single path really is refused, the planner gets there anyway, and it does not invent
  * a stop when the run was clear all along.
  */
-public class testReturnHomeSequencesAReversal
+public class testReturnHomeSequencesAReversal extends ClosingTest
 {
     private static MarklinControlStation model;
 
@@ -41,16 +42,10 @@ public class testReturnHomeSequencesAReversal
     private static Locomotive loc;
     private static Locomotive second;
 
-    /**
-     * The layout preference, pointed at a throwaway copy before anything is constructed: the window opens whatever the
-     * saved preference names.
-     */
-    private static LayoutSandbox sandbox;
-
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         model = TestStation.simulated();
 
@@ -66,8 +61,6 @@ public class testReturnHomeSequencesAReversal
         if (model != null) model.deleteLoc("RH first");
 
         if (model != null) model.deleteLoc("RH second");
-
-        if (sandbox != null) sandbox.close();
     }
 
     @BeforeMethod

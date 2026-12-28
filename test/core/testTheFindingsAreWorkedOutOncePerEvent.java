@@ -12,7 +12,6 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNotSame;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
@@ -22,6 +21,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
+import support.ClosingTest;
 import support.Reflect;
 
 /**
@@ -36,7 +36,7 @@ import support.Reflect;
  *
  * @author Adam
  */
-public class testTheFindingsAreWorkedOutOncePerEvent
+public class testTheFindingsAreWorkedOutOncePerEvent extends ClosingTest
 {
     private static support.Scenario scenario;
 
@@ -46,10 +46,10 @@ public class testTheFindingsAreWorkedOutOncePerEvent
     private static Object lengthsAsFound, railwayAsFound;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // The sandbox is opened inside Scenario.open, before the model is built (OB-111).
-        scenario = support.Scenario.open("live-snapshot");
+        scenario = closing(support.Scenario.open("live-snapshot"));
 
         scenario.getModel().stop();
 
@@ -73,12 +73,6 @@ public class testTheFindingsAreWorkedOutOncePerEvent
         source("trainLengths").set(session, lengthsAsFound);
 
         source("runningLayout").set(session, railwayAsFound);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     /** Runs something as one event on the event thread, and hands back what it returned. */

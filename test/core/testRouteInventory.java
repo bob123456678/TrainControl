@@ -21,6 +21,7 @@ import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.DiskState;
 import support.LayoutSandbox;
 import support.Scenario;
@@ -46,7 +47,7 @@ import static org.testng.Assert.*;
  * <p><b>A missing input is a failure, not a pass or a skip.</b> The three bundles are copies of Adam's, kept in
  * {@code test/layouts/autonomy-bundles}, so the claims run on every machine.
  */
-public class testRouteInventory
+public class testRouteInventory extends ClosingTest
 {
     private static MarklinControlStation model;
 
@@ -58,7 +59,7 @@ public class testRouteInventory
     private static final Map<String, byte[]> TRACKED_AT_REST = new LinkedHashMap<>();
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         try
         {
@@ -73,7 +74,7 @@ public class testRouteInventory
                 for (File file : tracked) TRACKED_AT_REST.put(file.getName(), Files.readAllBytes(file.toPath()));
             }
 
-            sandbox = LayoutSandbox.open(new File("test/test_layout"));
+            sandbox = closing(LayoutSandbox.open(new File("test/test_layout")));
 
             model = TestStation.simulatedInDebug();
         }
@@ -90,18 +91,11 @@ public class testRouteInventory
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
+        // NOTHING TRACKED WAS WRITTEN
+        for (Map.Entry<String, byte[]> found : TRACKED_AT_REST.entrySet())
         {
-            // NOTHING TRACKED WAS WRITTEN
-            for (Map.Entry<String, byte[]> found : TRACKED_AT_REST.entrySet())
-            {
-                assertEquals(Files.readAllBytes(new File("test/test_layout/config/autonomy", found.getKey()).toPath()),
-                    found.getValue(), "test/test_layout/config/autonomy/" + found.getKey() + " was written by this class");
-            }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
+            assertEquals(Files.readAllBytes(new File("test/test_layout/config/autonomy", found.getKey()).toPath()),
+                found.getValue(), "test/test_layout/config/autonomy/" + found.getKey() + " was written by this class");
         }
     }
 

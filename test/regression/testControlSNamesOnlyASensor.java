@@ -2,7 +2,6 @@ package regression;
 
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
@@ -10,6 +9,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 
 /**
  * Control+S names a sensor, and does nothing on plain track (MT-313): the panel owns the predicate and both doors ask
@@ -18,7 +18,7 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public class testControlSNamesOnlyASensor
+public class testControlSNamesOnlyASensor extends ClosingTest
 {
     private static MarklinControlStation model;
 
@@ -29,11 +29,11 @@ public class testControlSNamesOnlyASensor
     private static List<LayoutDiagram> pages;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // A COPY of the real layout, opened before the model (OB-111): THE FROZEN COPY, NOT THE RAILWAY HE IS
         // OPERATING.  The SHAPE is what this class is about; where his trains stand and how long they are is not.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulated();
         model.stop();
@@ -42,12 +42,6 @@ public class testControlSNamesOnlyASensor
 
         session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

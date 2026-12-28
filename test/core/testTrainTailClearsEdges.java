@@ -18,6 +18,7 @@ import org.traincontrol.base.Feedback;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.Components;
 import support.Reflect;
 import support.Settle;
@@ -37,12 +38,10 @@ import support.TrackRun;
  *
  * @author Adam
  */
-public class testTrainTailClearsEdges
+public class testTrainTailClearsEdges extends ClosingTest
 {
     private static final String TRAIN = "tail clearing probe";
     private static final String OTHER = "tail clearing rival";
-
-    private static support.LayoutSandbox sandbox;
 
     private static MarklinControlStation model;
 
@@ -54,11 +53,11 @@ public class testTrainTailClearsEdges
     private static MarklinAccessory behind;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // BEFORE the model, not after: `init` loads the machine-global layout preference, which on Adam's machine is
         // his real railway, and opened afterwards the sandbox protects nothing.
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulatedInDebug();
         model.stop();
@@ -80,18 +79,11 @@ public class testTrainTailClearsEdges
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
+        if (model != null)
         {
-            if (model != null)
-            {
-                model.stop();
-                model.deleteLoc(TRAIN);
-                model.deleteLoc(OTHER);
-            }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
+            model.stop();
+            model.deleteLoc(TRAIN);
+            model.deleteLoc(OTHER);
         }
     }
 

@@ -3,7 +3,6 @@ package regression;
 import java.util.ArrayList;
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -12,6 +11,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
@@ -32,7 +32,7 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
  *
  * @author Adam
  */
-public class testTheTurnRuleDoesNotChangeTheRealRailway
+public class testTheTurnRuleDoesNotChangeTheRealRailway extends ClosingTest
 {
     private static MarklinControlStation model;
 
@@ -41,12 +41,12 @@ public class testTheTurnRuleDoesNotChangeTheRealRailway
     private static AutonomySession session;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // THE FROZEN SNAPSHOT of the real layout, opened before the model, because init reads the layout preference
         // (OB-111): a claim about what the builder does to his railway cannot change color because he edited the
         // railway.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulated();
         model.stop();
@@ -56,12 +56,6 @@ public class testTheTurnRuleDoesNotChangeTheRealRailway
         session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
         model.parseAuto(session.buildConfiguration());
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

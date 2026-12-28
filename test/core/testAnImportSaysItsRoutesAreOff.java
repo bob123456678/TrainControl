@@ -23,6 +23,7 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
+import support.ClosingTest;
 import support.LayoutSandbox;
 import support.LogTap;
 import support.Settle;
@@ -41,16 +42,15 @@ import support.TestStation;
  *
  * @author Adam
  */
-public class testAnImportSaysItsRoutesAreOff
+public class testAnImportSaysItsRoutesAreOff extends ClosingTest
 {
-    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
 
     private static final List<String> logged = Collections.synchronizedList(new ArrayList<>());
     private static Handler tap;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         if (System.getProperty(Util.DATA_DIR_PROPERTY) == null)
         {
@@ -59,7 +59,7 @@ public class testAnImportSaysItsRoutesAreOff
         }
 
         // BEFORE the model: `init` reads the machine-global layout preference (OB-111).
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         model = TestStation.simulatedInDebug();
 
@@ -71,16 +71,9 @@ public class testAnImportSaysItsRoutesAreOff
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (tap != null) Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
+        if (tap != null) Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
 
-            if (model != null) model.stop();
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (model != null) model.stop();
     }
 
     /** Two routes, one saved armed: both come in, and the log says they are off and where to turn them on. */

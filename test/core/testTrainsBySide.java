@@ -8,7 +8,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.json.JSONObject;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -23,6 +22,7 @@ import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
+import support.ClosingTest;
 import static org.testng.Assert.*;
 
 /**
@@ -31,7 +31,7 @@ import static org.testng.Assert.*;
  * the east only Q stops, and only MX 26 runs through, so Q must turn.  `testPointAllowed` (test/unit) tests one cell
  * alone.
  */
-public class testTrainsBySide
+public class testTrainsBySide extends ClosingTest
 {
     private static support.Scenario scenario;
     private static AutonomySession session;
@@ -40,9 +40,9 @@ public class testTrainsBySide
     private static Locomotive q, mx, plain;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = support.Scenario.openSimulated("single-switch");
+        scenario = closing(support.Scenario.openSimulated("single-switch"));
         session = scenario.getSession();
         pristine = session.edits().snapshotSetup();
         approach = scenario.tile(3, 3);
@@ -58,12 +58,6 @@ public class testTrainsBySide
         mx = made[1];
         plain = made[2];
         plain.setReversible(false);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     /** St31Apost, from the pristine setup. */

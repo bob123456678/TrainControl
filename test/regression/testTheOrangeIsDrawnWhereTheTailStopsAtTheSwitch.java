@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -27,6 +26,7 @@ import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.base.Locomotive;
+import support.ClosingTest;
 import support.Diagrams;
 import support.TileLengths;
 
@@ -41,7 +41,7 @@ import support.TileLengths;
  *
  * @author Adam
  */
-public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
+public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch extends ClosingTest
 {
     /** BottomMainA's square. */
     private static final TileKey PLATFORM = new TileKey("1 - Main", 20, 12);
@@ -53,9 +53,9 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
     private static Locomotive train;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = support.Scenario.open("live-snapshot");
+        scenario = closing(support.Scenario.open("live-snapshot"));
         session = scenario.getSession();
 
         layout = support.LayoutSandbox.builtWithNoTrains(scenario.getModel(), session);
@@ -68,12 +68,6 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
 
         platform.setLocomotive(train);
         platform.setArrivedFrom("W");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     /**

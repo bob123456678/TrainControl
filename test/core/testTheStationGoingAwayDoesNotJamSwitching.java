@@ -3,11 +3,11 @@ package core;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.ClosingTest;
 import support.Reflect;
 
 /**
@@ -17,26 +17,18 @@ import support.Reflect;
  *
  * @author Adam
  */
-public class testTheStationGoingAwayDoesNotJamSwitching
+public class testTheStationGoingAwayDoesNotJamSwitching extends ClosingTest
 {
     private static MarklinControlStation model;
 
-    private static support.LayoutSandbox sandbox;
-
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // Before the model: init reads the layout preference and would otherwise open Adam's own railway (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = init(null, true, false, false, false);
         model.stop();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

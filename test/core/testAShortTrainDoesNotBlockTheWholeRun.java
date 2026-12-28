@@ -14,6 +14,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 
 /**
  * A one-unit train does not make a station on the far side of the run unreachable (Adam, OB-207).
@@ -24,7 +25,7 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public class testAShortTrainDoesNotBlockTheWholeRun
+public class testAShortTrainDoesNotBlockTheWholeRun extends ClosingTest
 {
     private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
@@ -41,9 +42,9 @@ public class testAShortTrainDoesNotBlockTheWholeRun
     private static Integer travellingLengthWas;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulated();
 
@@ -81,16 +82,9 @@ public class testAShortTrainDoesNotBlockTheWholeRun
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (standing != null) standing.setTrainLength(standingLengthWas);
+        if (standing != null) standing.setTrainLength(standingLengthWas);
 
-            if (travelling != null) travelling.setTrainLength(travellingLengthWas);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (travelling != null) travelling.setTrainLength(travellingLengthWas);
     }
 
     /**

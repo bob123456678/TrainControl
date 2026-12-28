@@ -4,7 +4,6 @@ import java.util.List;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -14,6 +13,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
+import support.ClosingTest;
 
 /**
  * A running path blocks the rail it runs over and the same rail the other way, and nothing beyond that (OB-269).
@@ -28,7 +28,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
  *
  * @author Adam
  */
-public class testALockReachesTheRailBeingRunOver
+public class testALockReachesTheRailBeingRunOver extends ClosingTest
 {
     private static support.LayoutSandbox sandbox;
 
@@ -42,9 +42,9 @@ public class testALockReachesTheRailBeingRunOver
     private static final int TRAIN_LENGTH = 2;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulated();
 
@@ -70,12 +70,6 @@ public class testALockReachesTheRailBeingRunOver
         {
             if (p.getCurrentLocomotive() != null) p.setLocomotive(null);
         }
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /** The hop Adam named stays clear while a path that shares no rail with it runs. */

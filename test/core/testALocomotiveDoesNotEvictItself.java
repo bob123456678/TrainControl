@@ -9,6 +9,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.MarklinLocomotive;
+import support.ClosingTest;
 
 /**
  * Renaming a locomotive does not take it off the railway (MT-149).
@@ -19,11 +20,9 @@ import org.traincontrol.marklin.MarklinLocomotive;
  *
  * @author Adam
  */
-public class testALocomotiveDoesNotEvictItself
+public class testALocomotiveDoesNotEvictItself extends ClosingTest
 {
     private static MarklinControlStation model;
-
-    private static support.LayoutSandbox sandbox;
 
     private static final String NAME = "SM sweeper";
     private static final String RENAMED = "SM sweeper renamed";
@@ -31,10 +30,10 @@ public class testALocomotiveDoesNotEvictItself
     private static final int ADDRESS = 73;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // Before the model: init reads the layout preference and would otherwise open Adam's own railway (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
         model.stop();
@@ -50,8 +49,6 @@ public class testALocomotiveDoesNotEvictItself
             try { model.deleteLoc(RENAMED); } catch (Exception ignored) { }
             try { model.deleteLoc(NAME); } catch (Exception ignored) { }
         }
-
-        if (sandbox != null) sandbox.close();
     }
 
     /** The sweep leaves the locomotive it was asked about where it is. */

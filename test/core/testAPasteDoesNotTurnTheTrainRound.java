@@ -17,7 +17,6 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -31,6 +30,7 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.gui.autonomy.FacingPrompt;
+import support.ClosingTest;
 import support.Scenario;
 import support.SourceOf;
 import static support.StandingTrain.squareNamed;
@@ -43,7 +43,7 @@ import static support.StandingTrain.squareNamed;
  *
  * @author Adam
  */
-public class testAPasteDoesNotTurnTheTrainRound
+public class testAPasteDoesNotTurnTheTrainRound extends ClosingTest
 {
     /** The train Adam asked about. */
     private static final String LOCO = "2-8-4 3505 SP";
@@ -73,9 +73,9 @@ public class testAPasteDoesNotTurnTheTrainRound
      * ON BottomMainB, the square being pasted onto, so the fixture moves it.
      */
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = Scenario.open("live-snapshot");
+        scenario = closing(Scenario.open("live-snapshot"));
         session = scenario.getSession();
 
         onto = squareNamed(session, ONTO);
@@ -87,12 +87,6 @@ public class testAPasteDoesNotTurnTheTrainRound
         session.trains().setFacing(from, Side.E);
 
         built = scenario.build();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     /**

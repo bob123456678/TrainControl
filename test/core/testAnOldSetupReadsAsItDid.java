@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Set;
 import org.json.JSONObject;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -17,6 +16,7 @@ import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.DiskState;
 
 /**
@@ -27,28 +27,22 @@ import support.DiskState;
  *
  * @author Adam
  */
-public class testAnOldSetupReadsAsItDid
+public class testAnOldSetupReadsAsItDid extends ClosingTest
 {
     private static support.Scenario scenario;
     private static MarklinControlStation model;
     private static AutonomySession session;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = support.Scenario.open("live-snapshot");
+        scenario = closing(support.Scenario.open("live-snapshot"));
 
         model = scenario.getModel();
 
         model.stop();
 
         session = scenario.getSession();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (scenario != null) scenario.close();
     }
 
     private static JSONObject pointsOfTheConfiguration()

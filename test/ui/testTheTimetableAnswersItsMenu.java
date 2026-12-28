@@ -47,6 +47,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.DiskState;
 import support.Display;
@@ -74,7 +75,7 @@ import support.TestStation;
  *
  * @author Adam
  */
-public class testTheTimetableAnswersItsMenu
+public class testTheTimetableAnswersItsMenu extends ClosingTest
 {
     private static final String TRAIN = "TT menu train";
 
@@ -89,11 +90,11 @@ public class testTheTimetableAnswersItsMenu
     private static TrainControlUI ui;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the timetable tab needs a display");
 
-        sandbox = LayoutSandbox.open(Scenario.folderFor("live-snapshot"));
+        sandbox = closing(LayoutSandbox.open(Scenario.folderFor("live-snapshot")));
 
         model = TestStation.simulatedWithWindowInDebug();
 
@@ -124,19 +125,12 @@ public class testTheTimetableAnswersItsMenu
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (ui != null) Components.run(() -> ui.dispose());
+        if (ui != null) Components.run(() -> ui.dispose());
 
-            if (model != null)
-            {
-                model.deleteLoc(TRAIN);
-                model.stop();
-            }
-        }
-        finally
+        if (model != null)
         {
-            if (sandbox != null) sandbox.close();
+            model.deleteLoc(TRAIN);
+            model.stop();
         }
     }
 

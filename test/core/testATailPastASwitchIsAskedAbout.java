@@ -21,6 +21,7 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.Components;
 
 /**
@@ -33,7 +34,7 @@ import support.Components;
  *
  * @author Adam
  */
-public class testATailPastASwitchIsAskedAbout
+public class testATailPastASwitchIsAskedAbout extends ClosingTest
 {
     private static final String PLATFORM = "BottomSecondary";
 
@@ -70,9 +71,9 @@ public class testATailPastASwitchIsAskedAbout
     private static Locomotive train;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulatedInDebug();
         model.stop();
@@ -108,14 +109,7 @@ public class testATailPastASwitchIsAskedAbout
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
-        try
-        {
-            if (model != null) model.deleteLoc("MT477 train");
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (model != null) model.deleteLoc("MT477 train");
     }
 
     /** Past the switch and short of both sensors, he is asked, offered both ways; short of the switch he is not. */

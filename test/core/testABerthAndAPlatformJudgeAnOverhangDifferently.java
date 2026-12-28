@@ -19,6 +19,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.automation.TrainFit;
+import support.ClosingTest;
 
 /**
  * A train may overhang the points at a station, and may not at a parking berth (Adam: "we need a clear rule to
@@ -40,7 +41,7 @@ import org.traincontrol.automation.TrainFit;
  *
  * @author Adam
  */
-public class testABerthAndAPlatformJudgeAnOverhangDifferently
+public class testABerthAndAPlatformJudgeAnOverhangDifferently extends ClosingTest
 {
     private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
@@ -66,9 +67,9 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently
     }
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulated();
 
@@ -116,14 +117,7 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (train != null) train.setTrainLength(lengthWas);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (train != null) train.setTrainLength(lengthWas);
     }
 
     /**

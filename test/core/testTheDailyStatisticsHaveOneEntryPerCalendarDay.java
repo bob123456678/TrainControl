@@ -14,11 +14,12 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
+import support.ClosingTest;
 
 /**
  * The statistics window's day-by-day figures: one entry for each calendar day, newest first, with that day's figure.
  */
-public class testTheDailyStatisticsHaveOneEntryPerCalendarDay
+public class testTheDailyStatisticsHaveOneEntryPerCalendarDay extends ClosingTest
 {
     private static final String NAME = "Daily stats loc";
 
@@ -26,15 +27,14 @@ public class testTheDailyStatisticsHaveOneEntryPerCalendarDay
     private static final LocalDate LAST = LocalDate.of(2026, 3, 20);
     private static final int DAYS = 30;
 
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static MarklinLocomotive loc;
     private static TimeZone zone;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulatedInDebug();
 
@@ -54,20 +54,13 @@ public class testTheDailyStatisticsHaveOneEntryPerCalendarDay
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (zone != null) TimeZone.setDefault(zone);
+        if (zone != null) TimeZone.setDefault(zone);
 
-            if (model != null)
-            {
-                if (model.getLocByName(NAME) != null) model.deleteLoc(NAME);
-
-                model.stop();
-            }
-        }
-        finally
+        if (model != null)
         {
-            if (sandbox != null) sandbox.close();
+            if (model.getLocByName(NAME) != null) model.deleteLoc(NAME);
+
+            model.stop();
         }
     }
 

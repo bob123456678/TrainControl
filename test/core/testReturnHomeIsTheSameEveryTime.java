@@ -6,12 +6,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.Reflect;
 import support.Scenario;
 
@@ -25,7 +25,7 @@ import support.Scenario;
  *
  * @author Adam
  */
-public class testReturnHomeIsTheSameEveryTime
+public class testReturnHomeIsTheSameEveryTime extends ClosingTest
 {
     private static Scenario sandbox;
     private static MarklinControlStation model;
@@ -36,18 +36,12 @@ public class testReturnHomeIsTheSameEveryTime
         + " EN57-203 -> Tunnel (7), 75 407 DB -> BottomMainPost (1)]";
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = Scenario.openSimulated(new File("test/operator_layout"));
+        sandbox = closing(Scenario.openSimulated(new File("test/operator_layout")));
         model = sandbox.getModel();
         model.stop();
         built = sandbox.getSession().buildConfiguration();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /** The railway as saved, with the four homes. */

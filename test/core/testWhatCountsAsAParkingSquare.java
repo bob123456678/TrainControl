@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Set;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
@@ -14,6 +13,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 
 /**
  * What TrainControl treats as a parking berth, now that it is two facts rather than a flag (FR-060): `autoDestination`
@@ -23,7 +23,7 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public class testWhatCountsAsAParkingSquare
+public class testWhatCountsAsAParkingSquare extends ClosingTest
 {
     /** Twelve squares he would call parking, by name, on the frozen copy of his railway. */
     private static final String[] PARKING = {
@@ -45,9 +45,9 @@ public class testWhatCountsAsAParkingSquare
 
     /** Opens the frozen railway as it stands, measuring nothing: this is about shape, not length. */
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulated();
 
@@ -60,13 +60,6 @@ public class testWhatCountsAsAParkingSquare
         layout = model.getAutoLayout();
 
         if (layout == null) throw new AssertionError("the snapshot did not build");
-    }
-
-    /** Closes the sandbox, and with it the layout preference it redirected. */
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /** The twelve dead-end berths on his railway answer yes. */

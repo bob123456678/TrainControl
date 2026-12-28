@@ -14,7 +14,6 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -30,6 +29,7 @@ import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.I18n;
 import support.AutonomyPanel;
+import support.ClosingTest;
 import support.TileLengths;
 import support.TrackPlan;
 
@@ -42,7 +42,7 @@ import support.TrackPlan;
  *
  * @author Adam
  */
-public class testAnAnsweredZeroIsNotMissing
+public class testAnAnsweredZeroIsNotMissing extends ClosingTest
 {
     /** Every square of BottomMainA (westbound) -> TunnelLongPark on page 1 - Main, x, y and length. */
     private static final int[][] APPROACH = {
@@ -67,9 +67,9 @@ public class testAnAnsweredZeroIsNotMissing
     private static Locomotive train;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = support.Scenario.open("live-snapshot");
+        scenario = closing(support.Scenario.open("live-snapshot"));
 
         session = scenario.getSession();
         asFrozen = session.getStore().snapshotSetup();
@@ -82,12 +82,6 @@ public class testAnAnsweredZeroIsNotMissing
     {
         session.getStore().restoreSetup(asFrozen);
         session.rebuild();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     /**

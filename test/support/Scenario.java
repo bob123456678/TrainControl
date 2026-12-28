@@ -29,7 +29,7 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public final class Scenario
+public final class Scenario implements AutoCloseable
 {
     /** Where the scenarios live, relative to the project root. */
     public static final String ROOT = "test/layouts";
@@ -99,8 +99,7 @@ public final class Scenario
             // BEFORE the model, always (OB-111).
             sandbox = LayoutSandbox.open(folder);
 
-            MarklinControlStation model = debug ? TestStation.simulatedInDebug()
-                : MarklinControlStation.init(null, true, false, false, false);
+            MarklinControlStation model = debug ? TestStation.simulatedInDebug() : TestStation.simulated();
 
             List<LayoutDiagram> pages = LayoutSandbox.wiredPages(model);
 

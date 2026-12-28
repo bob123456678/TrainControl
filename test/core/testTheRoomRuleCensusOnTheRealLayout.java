@@ -10,7 +10,6 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -18,6 +17,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automation.TrainFit;
 import org.traincontrol.base.Locomotive;
+import support.ClosingTest;
 import support.TileLengths;
 import support.TrackPlan;
 
@@ -30,7 +30,7 @@ import support.TrackPlan;
  *
  * @author Adam
  */
-public class testTheRoomRuleCensusOnTheRealLayout
+public class testTheRoomRuleCensusOnTheRealLayout extends ClosingTest
 {
     /**
      * Pins `behaviour/tail.md` section 5c, over the snapshot's 37 destination Points: if a number moves, the railway or
@@ -65,10 +65,10 @@ public class testTheRoomRuleCensusOnTheRealLayout
     private static List<Point> stations;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // The frozen copy, not the railway he is operating: a clean checkout must measure the same railway.
-        scenario = support.Scenario.open("live-snapshot");
+        scenario = closing(support.Scenario.open("live-snapshot"));
 
         for (int units : LENGTHS)
         {
@@ -85,12 +85,6 @@ public class testTheRoomRuleCensusOnTheRealLayout
 
         stations = built.getPoints().stream().filter(Point::isDestination)
             .sorted((a, b) -> a.getName().compareTo(b.getName())).collect(Collectors.toList());
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     /**

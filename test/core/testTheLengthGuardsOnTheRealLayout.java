@@ -14,7 +14,6 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -25,6 +24,7 @@ import org.traincontrol.automation.TrainFit;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
+import support.ClosingTest;
 import support.TileLengths;
 import support.TrackPlan;
 
@@ -44,7 +44,7 @@ import support.TrackPlan;
  * On a copy of `test/layouts/live-snapshot` (OB-111), with the train put where it is wanted: where Adam's trains stand
  * is not the subject.
  */
-public class testTheLengthGuardsOnTheRealLayout
+public class testTheLengthGuardsOnTheRealLayout extends ClosingTest
 {
     /** BottomMainA, where the claim about his two one-unit segments stands 75 407 DB. */
     private static final TileKey BOTTOM_MAIN_A = new TileKey("1 - Main", 20, 12);
@@ -68,9 +68,9 @@ public class testTheLengthGuardsOnTheRealLayout
     private static final Map<Locomotive, Integer> BORROWED = new LinkedHashMap<>();
 
     @BeforeClass
-    public static void setUp() throws Exception
+    public void setUp() throws Exception
     {
-        scenario = support.Scenario.open("live-snapshot");
+        scenario = closing(support.Scenario.open("live-snapshot"));
         session = scenario.getSession();
 
         // A new locomotive cannot reverse, which is the train these claims were measured with.
@@ -100,12 +100,6 @@ public class testTheLengthGuardsOnTheRealLayout
 
         session.getStore().restoreSetup(asOpened);
         session.rebuild();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDown()
-    {
-        if (scenario != null) scenario.close();
     }
 
     // ---------------------------------------------------------------- the one unit at 22,7

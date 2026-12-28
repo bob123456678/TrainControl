@@ -21,6 +21,7 @@ import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
+import support.ClosingTest;
 
 /**
  * A train standing with no road is drawn in orange over the switches its tail lies across (OB-348): its tail is
@@ -45,7 +46,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
  *
  * @author Adam
  */
-public class testTheOrangeRunsOverTheSwitchesBehindTheTrain
+public class testTheOrangeRunsOverTheSwitchesBehindTheTrain extends ClosingTest
 {
     private static final String PAGE = "1 - Main";
 
@@ -67,9 +68,9 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain
     private static Point platform;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulated();
 
@@ -108,10 +109,6 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain
         }
         catch (Exception alreadyGone)
         {
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
         }
     }
 
