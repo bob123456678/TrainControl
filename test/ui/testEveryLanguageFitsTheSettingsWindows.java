@@ -416,13 +416,15 @@ public class testEveryLanguageFitsTheSettingsWindows
     }
 
     /**
-     * Waits for the Functions tab's icons, so its picture shows the tab as it stands once loaded: they come one by one
-     * from one loader thread, in order, so a task queued now runs after them, and their hand-over follows it.
+     * Waits for the Functions tab's icons, so its picture shows the tab as it stands once loaded: past every picture
+     * asked for so far, and past their hand-over.
      */
     private static void functionIconsLoaded() throws Exception
     {
-        ((java.util.concurrent.ExecutorService) Reflect.get(Class.forName("org.traincontrol.gui.locomotive.LocomotiveFunctionsTab"),
-            null, "ICON_LOADER")).submit(() -> { }).get(20, java.util.concurrent.TimeUnit.SECONDS);
+        java.util.concurrent.ThreadPoolExecutor loader = Components.pictures("HERE");
+
+        assertTrue(Components.waitFor(() -> loader.getActiveCount() == 0 && loader.getQueue().isEmpty(), 20000),
+            "precondition: the function icons never finished loading");
         Components.settle();
     }
 

@@ -1539,7 +1539,7 @@ public class testTheLocomotiveSettingsFunctions
      * The icons and the picture are fetched off the event thread: with neither in the image cache, opening the window
      * reads them all, and no image is read on the event thread.
      *
-     * MUTATION: load the standard icons in one `invokeLater` on `ICON_LOADER` (every `getLocImage` on the event
+     * MUTATION: load the standard icons in one `invokeLater` (every `getLocImage` on the event
      * thread), and this fails.
      */
     @Test

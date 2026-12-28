@@ -36,13 +36,13 @@ public class testStationPictures
         StationPictures.hold();
 
         // Runs first and keeps one of the two threads, so the other runs the rest one after another
-        StationPictures.load(StationPictures.Turn.FIRST, () ->
+        StationPictures.load(StationPictures.Turn.FIRST, true, () ->
         {
             blocked.countDown();
             await(busy);
         });
 
-        StationPictures.load(StationPictures.Turn.DATABASE, () -> ran.add("dropped"));
+        StationPictures.load(StationPictures.Turn.DATABASE, true, () -> ran.add("dropped"));
         StationPictures.drop(StationPictures.Turn.DATABASE);
 
         for (String name : Arrays.asList("database", "page 1", "page 2", "driven"))
@@ -50,7 +50,7 @@ public class testStationPictures
             StationPictures.Turn turn = name.equals("database") ? StationPictures.Turn.DATABASE
                 : name.equals("driven") ? StationPictures.Turn.FIRST : StationPictures.Turn.PAGE;
 
-            StationPictures.load(turn, () ->
+            StationPictures.load(turn, true, () ->
             {
                 ran.add(name);
                 ended.countDown();
@@ -87,7 +87,7 @@ public class testStationPictures
             FutureTask<Object> here = new FutureTask<>(() -> CS2File.readPicture(new File("build.xml").toURI().toString()));
             CountDownLatch fetched = new CountDownLatch(1);
 
-            StationPictures.load(StationPictures.Turn.DATABASE, fetched::countDown);
+            StationPictures.load(StationPictures.Turn.DATABASE, true, fetched::countDown);
             new Thread(here, "a picture on this PC").start();
 
             assertNull(here.get(WAIT_S, TimeUnit.SECONDS), "precondition: that file is no picture");
@@ -97,6 +97,59 @@ public class testStationPictures
         }
         finally
         {
+            StationPictures.release();
+        }
+    }
+
+    /**
+     * This PC's pictures wait neither for the data nor behind two of the station's, and go by their turns too: the
+     * driven locomotive's own icon before the rest of a long list.
+     *
+     * MUTATION: in `StationPictures.load`, take the station's line for every picture; or make `Turn` start with DATABASE.
+     */
+    @Test
+    public void testPicturesOnThisPCPassTheStationsAndKeepTheirTurns() throws Exception
+    {
+        List<String> ran = Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch busy = new CountDownLatch(1), held = new CountDownLatch(4), ended = new CountDownLatch(9);
+
+        StationPictures.hold();
+
+        try
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                boolean stations = i < 2;
+
+                StationPictures.load(StationPictures.Turn.DATABASE, stations, () ->
+                {
+                    if (stations) return;
+
+                    held.countDown();
+                    await(busy);
+                });
+            }
+
+            assertTrue(held.await(5, TimeUnit.SECONDS), "a picture on this PC waited behind two of the station's");
+
+            for (int i = 0; i < 8; i++) StationPictures.load(StationPictures.Turn.DATABASE, false, () ->
+            {
+                ran.add("list");
+                ended.countDown();
+            });
+            StationPictures.load(StationPictures.Turn.FIRST, false, () ->
+            {
+                ran.add("driven");
+                ended.countDown();
+            });
+            busy.countDown();
+
+            assertTrue(ended.await(WAIT_S, TimeUnit.SECONDS), "only " + ran + " ran");
+            assertTrue(ran.indexOf("driven") < 4, "the driven locomotive's icon waited for the list: " + ran);
+        }
+        finally
+        {
+            busy.countDown();
             StationPictures.release();
         }
     }

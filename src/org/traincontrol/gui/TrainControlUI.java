@@ -405,21 +405,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private ExecutorService AutonomyRenderer = Executors.newFixedThreadPool(1);
     private ExecutorService MappingRenderer = Executors.newFixedThreadPool(1);
     private ExecutorService LocRenderer = Executors.newFixedThreadPool(1);
-    private ExecutorService ImageLoader = pictureLoader(4);
-    private ExecutorService ImageLoaderLoc = pictureLoader(2);
-
-    /** A pool for locomotive pictures: an error that ends a task is reported to the log window like the other pools'. */
-    private static ExecutorService pictureLoader(int threads)
-    {
-        return Executors.newFixedThreadPool(threads, runnable ->
-        {
-            Thread thread = Executors.defaultThreadFactory().newThread(runnable);
-
-            thread.setUncaughtExceptionHandler(MarklinControlStation.THREAD_ERRORS);
-
-            return thread;
-        });
-    }
     // Decodes/scales layout tile images off the EDT so the diagram can paint while tiles load
     private ExecutorService TileImageLoader = Executors.newFixedThreadPool(Math.max(2, Runtime.getRuntime().availableProcessors()));
     /**
@@ -6347,15 +6332,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /**
-     * Runs `work`, which shows the picture at `url` in this size, off the event thread: at once when the picture is on
-     * this PC, else in its turn at the station's door (FR-368).
+     * Runs `work`, which shows the picture at `url` in this size, off the event thread in its turn; a picture of the
+     * station's that is not on this PC waits for the program's data (FR-368).
      */
     @Override
     public void loadPicture(StationPictures.Turn turn, String url, int size, int maxHeight, Runnable work)
     {
-        if (url != null && url.startsWith("http") && !LayoutLabel.imageCache().containsKey(pictureKey(url, size, maxHeight)))
-            StationPictures.load(turn, work);
-        else (turn == StationPictures.Turn.FIRST ? ImageLoaderLoc : ImageLoader).execute(work);
+        StationPictures.load(turn, url != null && url.startsWith("http")
+            && !LayoutLabel.imageCache().containsKey(pictureKey(url, size, maxHeight)), work);
     }
 
     /** The original kept for a screen at `scale` (D191): none at 1, else a copy within 3 x the largest picture's width. */
@@ -6450,11 +6434,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         });
     }
     
-    public ExecutorService getImageLoader()
-    {
-        return this.ImageLoader;
-    }
-
     private final CaptionVisibility captionVisibility = new CaptionVisibility(this, coveredTrackView);
 
     /** Puts the worker's answer on every caption the diagram holds, on the event thread. */
@@ -16357,7 +16336,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (diagramMonitorDriver != null) diagramMonitorDriver.stop();
         if (pinging != null) pinging.cancel();
         for (ExecutorService pool : Arrays.asList(LayoutGridRenderer, AutonomyRenderer, MappingRenderer, LocRenderer,
-            ImageLoader, ImageLoaderLoc, TileImageLoader, coveredTrackView.pool(), returnHomeController.pool()))
+            TileImageLoader, coveredTrackView.pool(), returnHomeController.pool()))
         {
             java.util.concurrent.ThreadPoolExecutor threads = (java.util.concurrent.ThreadPoolExecutor) pool;
             threads.setKeepAliveTime(1, java.util.concurrent.TimeUnit.SECONDS);

@@ -461,7 +461,7 @@ public class testTheKeyboardPages
     @Test
     public void testAPictureNotReadIsAskedForAgainAtTheNextSync() throws Exception
     {
-        ThreadPoolExecutor loader = MainWindow.part(ui, "ImageLoader");
+        ThreadPoolExecutor loader = Components.pictures("HERE");
         File picture = pictureFile();
         byte[] readable = java.nio.file.Files.readAllBytes(picture.toPath());
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton"))))

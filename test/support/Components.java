@@ -171,16 +171,18 @@ public final class Components
         if (!waitFor(() -> !(Boolean) onTheEventThread(() -> Reflect.get(TrainControlUI.class, ui, "locRenderInFlight")),
             10000)) throw new AssertionError("the window's locomotive render did not finish within ten seconds");
 
-        pastEveryPictureOf((ThreadPoolExecutor) Reflect.get(TrainControlUI.class, ui, "ImageLoaderLoc"));
-        pastEveryPictureOf(stationPictures());
+        pastEveryPictureOf(pictures("HERE"));
+        pastEveryPictureOf(pictures("STATION"));
 
         drain(2);
     }
 
-    /** The threads that fetch the station's pictures (FR-368). */
-    static ThreadPoolExecutor stationPictures() throws Exception
+    /** The threads that load this PC's pictures, "HERE", or the station's, "STATION" (FR-368). */
+    public static ThreadPoolExecutor pictures(String line) throws Exception
     {
-        return (ThreadPoolExecutor) Reflect.get(Class.forName("org.traincontrol.marklin.file.StationPictures"), null, "THREADS");
+        Object threads = Reflect.get(Class.forName("org.traincontrol.marklin.file.StationPictures"), null, line);
+
+        return (ThreadPoolExecutor) Reflect.get(threads.getClass(), threads, "threads");
     }
 
     /** Every thread of the loader at the barrier: each picture task queued before it is done. */

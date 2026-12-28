@@ -735,8 +735,8 @@ public final class MainWindow
         Assert.assertTrue(Components.waitFor(() -> !Components.<Boolean>onTheEventThread(() -> part(ui, "locRenderInFlight")),
             10000), "precondition: the render never ended");
 
-        MainWindow.<ExecutorService>part(ui, "ImageLoaderLoc").submit(() -> null).get(10, TimeUnit.SECONDS);
-        Components.stationPictures().submit(() -> null).get(10, TimeUnit.SECONDS);
+        Components.pictures("HERE").submit(() -> null).get(10, TimeUnit.SECONDS);
+        Components.pictures("STATION").submit(() -> null).get(10, TimeUnit.SECONDS);
 
         Components.drain(2);
     }
@@ -756,7 +756,7 @@ public final class MainWindow
     /** Waits until no key's picture is loading and the event thread is past what the last one posted. */
     public static void awaitTheKeysPictures(TrainControlUI ui) throws Exception
     {
-        final ThreadPoolExecutor loader = part(ui, "ImageLoader"), station = Components.stationPictures();
+        final ThreadPoolExecutor loader = Components.pictures("HERE"), station = Components.pictures("STATION");
 
         Components.drain(2);
 
