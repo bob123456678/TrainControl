@@ -165,7 +165,7 @@ src/org/traincontrol/marklin/MarklinRoute.java	345	3
 src/org/traincontrol/marklin/file/CS2File.java	-	20
 src/org/traincontrol/marklin/file/CS3TrackPlan.java	284	0
 src/org/traincontrol/marklin/udp/CS2Message.java	335	0
-src/org/traincontrol/marklin/udp/NetworkProxy.java	338	8
+src/org/traincontrol/marklin/udp/NetworkProxy.java	338	7
 src/org/traincontrol/model/View.java	743	0
 src/org/traincontrol/model/ViewListener.java	479	0
 src/org/traincontrol/util/Conversion.java	-	1

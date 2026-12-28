@@ -900,7 +900,6 @@ public class NetworkProxy
         }
         model.awaitSensorsApplied();
     }
-
     /** A train sets off over these contacts: an answer still due would read as its arrival there, and is dropped
      * (FR-372).  Not while a connection is replaced: that pass goes on, and the train is given back. */
     public synchronized void dropAnswers(Collection<Integer> contacts)
@@ -915,7 +914,6 @@ public class NetworkProxy
             this.resyncLock.notifyAll();
         }
     }
-
     private boolean isUdpLive()
     {
         synchronized (this.udpLock)

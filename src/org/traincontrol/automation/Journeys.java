@@ -14,7 +14,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /** How a train is driven along its route, and where it stands and faces once it has turned. */
 public final class Journeys
 {
-    /** At most, for a route's sensors (FR-372); the Link S88 takes about 20 ms. */
+    /** The Link S88 answers in about 20 ms (FR-372). */
     private static final long SENSORS_WAIT_MS = 300;
     private final Layout owner;
 
@@ -777,7 +777,7 @@ public final class Journeys
 
             // In a finally, as in runLocomotive: otherwise the layout reads as running for the rest of the session.
             if (owner.locomotiveThreads.decrementAndGet() == 0) owner.announceRunFinished();
-            // Set off, and done waiting for them
+            // It set off (FR-372)
             if (mine.milestones != null) owner.runs().askTheSensors(path, 0);
         }
     }
@@ -864,7 +864,6 @@ public final class Journeys
 
         // No signal sweep here (OB-166): see runLocomotives.
 
-        // For the check that locks the route
         owner.runs().askTheSensors(path, SENSORS_WAIT_MS);
         // No new route while the connection to the station is replaced; trains on their way carry on (FR-186).
         if (owner.control.isReplacingConnection())
