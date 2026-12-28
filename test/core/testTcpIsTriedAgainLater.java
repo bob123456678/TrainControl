@@ -393,14 +393,15 @@ public class testTcpIsTriedAgainLater
         });
     }
 
-    /** What the train does as TCP takes over, and when the contact it reaches is pressed. */
+    /** What the train does as TCP takes over, whether it has a speed then, and when the contact it reaches is pressed. */
     @DataProvider
     public Object[][] trainsThatReachAnArmedRoute()
     {
-        return new Object[][] {{"driven by hand", "with its query"}, {"driven by hand", "before UDP is set aside"},
-            {"driven by hand", "a moment after its route is enabled"}, {"stopped at the station", "before UDP is set aside"},
-            {"stopped at the station", "before a late answer"}, {"stopped at the station", "after its answer"},
-            {"stopped in TrainControl", "with its query"}, {"stopped in TrainControl", "after its answer"}};
+        return new Object[][] {{"driven by hand", true, "with its query"}, {"driven by hand", true, "before UDP is set aside"},
+            {"driven by hand", true, "a moment after its route is enabled"},
+            {"stopped at the station", false, "before UDP is set aside"}, {"stopped at the station", false, "before a late answer"},
+            {"stopped at the station", false, "after its answer"}, {"stopped in TrainControl", false, "with its query"},
+            {"stopped in TrainControl", false, "after its answer"}};
     }
 
     /**
@@ -411,7 +412,8 @@ public class testTcpIsTriedAgainLater
      * `MarklinControlStation.isUnderWay`, `return true` while a locomotive has a speed.
      */
     @Test(timeOut = 120000, dataProvider = "trainsThatReachAnArmedRoute")
-    public void testARouteRunsOnceForATrainThatReachesItAsTcpTakesOver(String train, String pressed) throws Exception
+    public void testARouteRunsOnceForATrainThatReachesItAsTcpTakesOver(String train, boolean moves, String pressed)
+        throws Exception
     {
         pausesDividedBy(50);
 
@@ -425,7 +427,6 @@ public class testTcpIsTriedAgainLater
             if (train.equals("stopped in TrainControl")) driven.setSpeed(0);
             if (train.equals("stopped at the station")) broadcast(new CS2Message(CS2Message.CMD_LOCO_VELOCITY, 0x7b34, true,
                 new byte[] {0, 0, 0, 65, 0, 0}).getRawMessage());
-            boolean moves = train.equals("driven by hand");
             assertComes(() -> driven.getSpeed() > 0 == moves, 5000, "precondition: the train did not stop");
 
             // The sensors are asked for as long as this one's answer takes
