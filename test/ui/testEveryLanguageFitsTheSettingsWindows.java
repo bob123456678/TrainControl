@@ -421,10 +421,7 @@ public class testEveryLanguageFitsTheSettingsWindows
      */
     private static void functionIconsLoaded() throws Exception
     {
-        java.util.concurrent.ThreadPoolExecutor loader = Components.pictures("HERE");
-
-        assertTrue(Components.waitFor(() -> Components.idle(loader), 20000),
-            "precondition: the function icons never finished loading");
+        Components.pastEveryPictureOf("HERE");
         Components.settle();
     }
 
