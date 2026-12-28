@@ -63,6 +63,12 @@ public final class StandInStation implements AutoCloseable
     /** The answers given instead of the function's, by path. */
     public final Map<String, byte[]> instead = new ConcurrentHashMap<>();
 
+    /** What is said of the picture at a path, its ETag or its date: to one who has it already the answer is a 304. */
+    public final Map<String, String> said = new ConcurrentHashMap<>();
+
+    /** Of each request, its path and what the asker says it has, null for nothing. */
+    public final List<String> has = Collections.synchronizedList(new ArrayList<>());
+
     // The start of the paths `hold` holds, or null; the latches open once one is asked for, and at `release`
     private volatile String holding;
     private volatile CountDownLatch heldAsked = new CountDownLatch(1);
@@ -78,12 +84,17 @@ public final class StandInStation implements AutoCloseable
             String query = exchange.getRequestURI().getRawQuery();
             this.log.add(path + (query == null ? "" : "?" + query));
             int n = requests.computeIfAbsent(path, k -> new AtomicInteger()).incrementAndGet();
+            String tag = this.said.get(path), known = exchange.getRequestHeaders().getFirst("If-None-Match");
+            if (known == null) known = exchange.getRequestHeaders().getFirst("If-Modified-Since");
+            this.has.add(path + " " + known);
             if (this.dropping != null && path.startsWith(this.dropping)) throw new IOException("dropped");
 
             waitIfHeld(path);
 
             byte[] body = this.instead.containsKey(path) ? this.instead.get(path) : answer.apply(path, n);
-            int status = body == null ? 404 : 200;
+            int status = body == null ? 404 : tag != null && tag.equals(known) ? 304 : 200;
+            if (tag != null) exchange.getResponseHeaders().add(tag.startsWith("\"") ? "ETag" : "Last-Modified", tag);
+            if (status == 304) body = new byte[0];
 
             if (body != null && body.length > 1 && path.equals(this.heldAfterHeaders))
             {

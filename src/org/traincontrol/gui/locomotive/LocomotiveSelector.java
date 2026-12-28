@@ -8,6 +8,7 @@ import java.awt.FlowLayout;
 import java.awt.Toolkit;
 import java.awt.event.KeyEvent;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import javax.swing.JCheckBox;
 import javax.swing.JPanel;
 import org.traincontrol.gui.util.CoalescedWorker;
@@ -38,7 +39,7 @@ public final class LocomotiveSelector extends javax.swing.JFrame
         boolean isAlwaysOnTop();
         boolean openAddLocomotive();
         List<String> getAllLocButtonMappings(Locomotive l);
-        void loadPicture(StationPictures.Turn turn, String url, int size, int maxHeight, Runnable work);
+        void loadPicture(StationPictures.Turn turn, String url, int size, int maxHeight, BooleanSupplier still, Runnable work);
         javax.swing.ImageIcon getLocIcon(String url, int size) throws java.io.IOException;
         Integer getKeyForCurrentButton();
         LocomotiveSelector getLocSelector();
@@ -48,6 +49,9 @@ public final class LocomotiveSelector extends javax.swing.JFrame
 
     private final ViewListener model;
     private final Main parent;
+
+    /** Another object for each list built, so the pictures of the one before are no longer loaded. */
+    volatile Object list;
     
     // The padding beween locomotive buttons
     private static final int PADDING = 6;
@@ -109,7 +113,7 @@ public final class LocomotiveSelector extends javax.swing.JFrame
         CoalescedWorker.singlePass(() -> 
         {
             this.MainLocList.removeAll();
-            StationPictures.drop(StationPictures.Turn.DATABASE);
+            this.list = new Object();
 
             this.MainLocList.setLayout(new FlowLayout(FlowLayout.LEFT, PADDING, PADDING));
 

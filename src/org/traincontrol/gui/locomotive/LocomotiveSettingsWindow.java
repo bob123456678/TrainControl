@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -114,7 +115,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     public interface Main extends LocomotiveEditRule.Main, org.traincontrol.gui.util.FeatureMain.WithSetup
     {
         boolean isCentralStationConnected();
-        void loadPicture(StationPictures.Turn turn, String url, int size, int maxHeight, Runnable work);
+        void loadPicture(StationPictures.Turn turn, String url, int size, int maxHeight, BooleanSupplier still, Runnable work);
         ImageIcon getLocIcon(String url, int size, int maxHeight) throws java.io.IOException;
         void clearLocIcon(Locomotive l);
         LocomotiveIconActions locIconActions();
@@ -1484,7 +1485,9 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
                     final String from = I18n.t(reverts ? "loc.ui.settingsPictureLocal"
                         : "loc.ui.settingsPictureFromStation");
 
-                    main.loadPicture(StationPictures.Turn.FIRST, url, PICTURE_WIDTH - 2, PICTURE_HEIGHT - 2, () ->
+                    final BooleanSupplier still = () -> loc == target && url.equals(shownPicture);
+
+                    main.loadPicture(StationPictures.Turn.FIRST, url, PICTURE_WIDTH - 2, PICTURE_HEIGHT - 2, still, () ->
                     {
                         ImageIcon loaded = null;
 
@@ -1502,7 +1505,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
                         SwingUtilities.invokeLater(() ->
                         {
-                            if (loc == target && url.equals(shownPicture))
+                            if (still.getAsBoolean())
                             {
                                 picture.setIcon(shown);
                                 arrived(url, shown == null ? null : from, crops, reverts);

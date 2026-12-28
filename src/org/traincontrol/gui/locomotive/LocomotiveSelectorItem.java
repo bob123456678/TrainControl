@@ -46,7 +46,10 @@ public final class LocomotiveSelectorItem extends javax.swing.JPanel
         // Set icon
         if (LOAD_IMAGES && loc.getImageURL() != null && loc.getImageURL().length() > 0)
         {
-            this.selector.getUI().loadPicture(StationPictures.Turn.DATABASE, loc.getImageURL(), 142, Integer.MAX_VALUE, () ->
+            final Object list = this.selector.list;
+
+            this.selector.getUI().loadPicture(StationPictures.Turn.DATABASE, loc.getImageURL(), 142, Integer.MAX_VALUE,
+                () -> this.selector.list == list, () ->
             {
                 try 
                 {

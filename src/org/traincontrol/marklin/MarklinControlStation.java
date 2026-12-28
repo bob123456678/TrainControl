@@ -362,6 +362,14 @@ public class MarklinControlStation implements ViewListener, ModelListener
         else log.warning(message);
     }
 
+    /** The same in debug mode, and nothing outside it. */
+    public static void logInDebug(String message)
+    {
+        MarklinControlStation station = reporter;
+
+        if (station != null && station.debug) station.log(message);
+    }
+
     private static ExecutorService messageProcessor(final String name)
     {
         return Executors.newFixedThreadPool(1, runnable ->

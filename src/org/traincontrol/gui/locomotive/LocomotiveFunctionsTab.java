@@ -405,7 +405,7 @@ public final class LocomotiveFunctionsTab extends JPanel
         {
             final int which = i;
 
-            StationPictures.load(StationPictures.Turn.FUNCTIONS, false, () ->
+            StationPictures.load(StationPictures.Turn.FUNCTIONS, false, () -> true, () ->
             {
                 ImageIcon loaded = null;
 
@@ -802,7 +802,7 @@ public final class LocomotiveFunctionsTab extends JPanel
     {
         if (customRequested.add(path))
         {
-            StationPictures.load(StationPictures.Turn.FUNCTIONS, false, () ->
+            StationPictures.load(StationPictures.Turn.FUNCTIONS, false, () -> true, () ->
             {
                 ImageIcon loaded = null;
 

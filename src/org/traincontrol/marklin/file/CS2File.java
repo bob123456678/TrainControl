@@ -564,16 +564,19 @@ public final class CS2File
         }
     }
 
-    /** One fetch's body and the length its headers promised (-1 when none). */
-    private static final class Body
+    /** One fetch's body, the length its headers promised (-1 when none), and its version and date there, "" for none. */
+    static final class Body
     {
         final byte[] bytes;
         final long promised;
+        final String tag, date;
 
-        Body(byte[] bytes, long promised)
+        Body(byte[] bytes, long promised, String tag, String date)
         {
             this.bytes = bytes;
             this.promised = promised;
+            this.tag = tag == null ? "" : tag;
+            this.date = date == null ? "" : date;
         }
 
         boolean isShort()
@@ -596,7 +599,11 @@ public final class CS2File
     private static Body readBody(String url) throws Exception
     {
         StationPictures.dataAsked();
-        URLConnection connection = openWithTimeouts(url);
+        return bodyOf(openWithTimeouts(url));
+    }
+
+    static Body bodyOf(URLConnection connection) throws IOException
+    {
         final long promised = connection.getContentLengthLong();
         java.io.ByteArrayOutputStream whole = new java.io.ByteArrayOutputStream();
 
@@ -609,10 +616,10 @@ public final class CS2File
             while ((n = in.read(chunk)) >= 0) whole.write(chunk, 0, n);
         }
 
-        return new Body(whole.toByteArray(), promised);
+        return new Body(whole.toByteArray(), promised, connection.getHeaderField("ETag"), connection.getHeaderField("Last-Modified"));
     }
 
-    private static URLConnection openWithTimeouts(String url) throws IOException
+    static URLConnection openWithTimeouts(String url) throws IOException
     {
         URLConnection connection = new URL(url).openConnection();
 
@@ -627,7 +634,7 @@ public final class CS2File
     /**
      * The picture at `url`, a station's or a local file, or null when no reader knows its format.  A station that
      * stops answering throws once the timeouts run out, as an unreadable picture does (OB-492).  A station's waits
-     * while the program's data is read (FR-368).
+     * while the program's data is read (FR-368), and is asked of it whatever `StationPictures` keeps.
      */
     public static java.awt.image.BufferedImage readPicture(String url) throws IOException
     {

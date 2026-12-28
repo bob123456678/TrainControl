@@ -20,6 +20,8 @@ import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
@@ -31,12 +33,18 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.locomotive.LocomotiveSelector;
+import org.traincontrol.gui.locomotive.LocomotiveSelectorItem;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
+import org.traincontrol.marklin.file.StationPictures;
 import support.Components;
 import support.Display;
 import support.LogTap;
 import support.MainWindow;
+import support.Reflect;
+import support.SettingsWindow;
 import support.StandInStation;
 import support.StationRig;
 import support.TcpStation;
@@ -212,9 +220,8 @@ public class testPicturesWaitForTheProgramsData
      * others in front of it, and the window answers.  Once the Sync ends that comes too: the driven locomotive's and its
      * key's before the locomotive database's, and none for a key that has another locomotive by then.
      *
-     * MUTATION: in `TrainControlUI.loadPicture`, hand every picture to `StationPictures.load`, or only ask whether it is
-     * the station's; in `repaintIcon` or `renderActiveLoc`, load with `Turn.DATABASE`; in `repaintIcon`, leave out the
-     * check before the picture is fetched.
+     * MUTATION: in `TrainControlUI.loadPicture`, never say that a picture is decoded; in `repaintIcon` or `renderActiveLoc`, load with `Turn.DATABASE`; in `repaintIcon`, say
+     * that the picture is still shown.
      */
     @Test
     public void testAKeyShowsWhatIsHereDuringASync() throws Exception
@@ -227,9 +234,8 @@ public class testPicturesWaitForTheProgramsData
             opened.onItsWindow((rig, ui) ->
             {
                 // In the database's order, so the last of them has the most pictures of the list in front of it
-                List<Locomotive> trains = rig.model.getLocomotives().stream().filter(l -> l.getImageURL() != null
-                    && l.getImageURL().startsWith("http")).collect(Collectors.toMap(Locomotive::getImageURL, l -> l, (a, b) -> a))
-                    .values().stream().sorted(java.util.Comparator.comparing(Locomotive::getName)).collect(Collectors.toList());
+                java.util.Set<String> seen = new java.util.HashSet<>();
+                List<Locomotive> trains = pictured(rig).stream().filter(l -> seen.add(l.getImageURL())).collect(Collectors.toList());
                 assertTrue(trains.size() > 5, "precondition: too few pictures at the station: " + trains.size());
 
                 Locomotive here = trains.get(0), before = trains.get(1), waits = trains.get(trains.size() - 1), leaves = trains.get(trains.size() - 2);
@@ -279,6 +285,104 @@ public class testPicturesWaitForTheProgramsData
         }
     }
 
+    /**
+     * At the second start the driven locomotive, its key, the locomotive database and Locomotive Settings have their
+     * pictures while the data is still read and the station, at another address, is asked for none.  Then it is asked
+     * once for each, and the one it has changed is changed in all four, with nothing pressed (FR-369).
+     *
+     * MUTATION: in `TrainControlUI.getLocImageMaxHeight`, read with `CS2File.readPicture`; in `Picture.ask`, draw nothing
+     * again; or leave `whenChanged` out of `TrainControlUI`.
+     */
+    @Test
+    public void testTheSecondStartShowsThePicturesOfTheFirst() throws Exception
+    {
+        File root = folder();
+        List<String> paths = new ArrayList<>();
+
+        try (StationRig first = new StationRig(root, withPictures(StandInStation.cs3("260", null)), true, true))
+        {
+            first.onItsWindow((rig, ui) ->
+            {
+                for (Locomotive train : pictured(rig)) if (!paths.contains(pathOf(train))) paths.add(pathOf(train));
+
+                assertTrue(paths.size() > 5, "precondition: too few pictures at the station: " + paths);
+                ui.getLocSelector().refreshLocSelectorList();
+                assertTrue(Components.waitFor(() -> paths.stream().allMatch(p -> rig.station.requests(p) > 0), WAIT),
+                    "precondition: not every picture was fetched: " + rig.station.log());
+                MainWindow.awaitTheKeysPictures(ui);
+            });
+        }
+
+        BiFunction<String, Integer, byte[]> data = withPictures(StandInStation.cs3("260", null));
+        String changed = paths.get(0);
+        StandInStation station = new StandInStation((path, n) -> path.equals(changed) ? png(60) : data.apply(path, n));
+        AtomicBoolean read = new AtomicBoolean();
+
+        StationPictures.hold();
+
+        try (StationRig second = new StationRig(root, station, true, true, null))
+        {
+            second.onItsWindow((rig, ui) ->
+            {
+                Locomotive train = pictured(rig).stream().filter(l -> pathOf(l).equals(changed)).findFirst().get();
+                JButton key = MainWindow.key(ui, KeyEvent.VK_S);
+
+                put(ui, key, train);
+                Components.run(key::doClick);
+                ui.getLocSelector().refreshLocSelectorList();
+                assertTrue(SettingsWindow.open(ui, train, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "precondition: no settings");
+                SettingsWindow.awaited();
+
+                List<JLabel> places = Arrays.asList(MainWindow.drivenPicture(ui), SettingsWindow.part("settings.picture", JLabel.class),
+                    inTheDatabase(ui, train));
+                java.util.function.Supplier<List<Integer>> widths = () -> Components.onTheEventThread(() ->
+                    java.util.stream.Stream.concat(places.stream().map(JLabel::getIcon), java.util.stream.Stream.of(key.getIcon()))
+                        .map(icon -> icon == null ? 0 : icon.getIconHeight()).collect(Collectors.toList()));
+
+                assertTrue(Components.waitFor(() -> !widths.get().contains(0), WAIT / 2), "pictures while the data is read: " + widths.get());
+                List<Integer> were = widths.get();
+                assertEquals(asked(rig.station, CS3_PICTURES), 0L, "pictures asked of the station while the data is read");
+
+                StationPictures.release();
+                read.set(true);
+                assertTrue(Components.waitFor(() -> java.util.stream.IntStream.range(0, 4).noneMatch(i -> widths.get().get(i).equals(were.get(i))),
+                    WAIT), "the changed picture is not in every place: " + were + ", then " + widths.get());
+                assertTrue(Components.waitFor(() -> paths.stream().allMatch(p -> rig.station.requests(p) > 0), WAIT),
+                    "not every picture was asked about: " + rig.station.log());
+                ui.getLocSelector().refreshLocSelectorList();
+                MainWindow.awaitTheKeysPictures(ui);
+                for (String path : paths) assertEquals(rig.station.requests(path), 1, "requests for " + path);
+                SettingsWindow.closeIfOpen();
+            });
+        }
+        finally
+        {
+            if (!read.get()) StationPictures.release();
+        }
+    }
+
+    /** The locomotives with a picture at the station, in the database's order. */
+    private static List<Locomotive> pictured(StationRig rig)
+    {
+        return rig.model.getLocomotives().stream().filter(l -> l.getImageURL() != null && l.getImageURL().startsWith("http"))
+            .sorted(java.util.Comparator.comparing(Locomotive::getName)).collect(Collectors.toList());
+    }
+
+    /** Where the locomotive database shows this locomotive's picture. */
+    private static JLabel inTheDatabase(TrainControlUI ui, Locomotive train)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            for (java.awt.Component each : ((JPanel) Reflect.get(LocomotiveSelector.class, ui.getLocSelector(), "MainLocList")).getComponents())
+            {
+                if (Reflect.get(LocomotiveSelectorItem.class, each, "loc") == train)
+                    return (JLabel) Reflect.get(LocomotiveSelectorItem.class, each, "locIcon");
+            }
+
+            throw new AssertionError(train + " is not in the database");
+        });
+    }
+
     private static void put(TrainControlUI ui, JButton key, Locomotive train)
     {
         Components.run(() -> MainWindow.keyPages(ui).get(ui.getLocMappingNumber() - 1).put(key, train));
@@ -307,9 +411,15 @@ public class testPicturesWaitForTheProgramsData
 
     private static byte[] png()
     {
+        return png(120);
+    }
+
+    /** 50 high: another width shows as another height where the width is given. */
+    private static byte[] png(int width)
+    {
         try (ByteArrayOutputStream out = new ByteArrayOutputStream())
         {
-            ImageIO.write(new BufferedImage(120, 50, BufferedImage.TYPE_INT_ARGB), "png", out);
+            ImageIO.write(new BufferedImage(width, 50, BufferedImage.TYPE_INT_ARGB), "png", out);
             return out.toByteArray();
         }
         catch (IOException e)
