@@ -15,9 +15,9 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.Display;
-import support.Scenario;
-import support.ScenarioTest;
 
 /**
  * Where a placed train came in from, as the rule works it out, and the lengths a train is offered.
@@ -32,8 +32,11 @@ import support.ScenarioTest;
  *
  * @author Adam
  */
-public class testAPlacedTrainRecordsWhereItCameFrom extends ScenarioTest
+public class testAPlacedTrainRecordsWhereItCameFrom extends ClosingTest
 {
+    private static support.LayoutSandbox sandbox;
+    private static MarklinControlStation model;
+    private static AutonomySession session;
     private static TrainControlUI ui;
 
     /** A square with a real choice of arrival sides, and one with only one. */
@@ -53,7 +56,7 @@ public class testAPlacedTrainRecordsWhereItCameFrom extends ScenarioTest
     private static String unbuilt;
 
     /** Fails the claim when the set-up found no fixture: a skip or an assert in `setUpClass` reads as skipped tests. */
-    private void assertBuilt()
+    private static void assertBuilt()
     {
         if (unbuilt != null) throw new AssertionError(unbuilt);
     }
@@ -63,10 +66,13 @@ public class testAPlacedTrainRecordsWhereItCameFrom extends ScenarioTest
     {
         Display.needed("the assign dialog needs a display");
 
-        use(Scenario.open("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
+
+        model = support.TestStation.simulated();
 
         // The model's own pages, wired to their accessories (`LayoutSandbox.wiredPages`): a second parse gives a
         // railway of five edges with most points isolated.
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         // A station with two ways in, made in this copy: on Adam's railway his one-way track and barred sides close the
         // second way into every square a train may stop at.  RampDown's barred south side is lifted here, in the
@@ -193,7 +199,7 @@ public class testAPlacedTrainRecordsWhereItCameFrom extends ScenarioTest
      * Picks one square with a choice of arrival sides and one with none; searched, not named, as the fixture is a
      * snapshot of a real railway.
      */
-    private void findTheSquares()
+    private static void findTheSquares()
     {
         Layout layout = model.getAutoLayout();
 
@@ -222,7 +228,7 @@ public class testAPlacedTrainRecordsWhereItCameFrom extends ScenarioTest
     }
 
     @AfterClass(alwaysRun = true)
-    public void tearDownClass() throws Exception
+    public static void tearDownClass() throws Exception
     {
         // The dialog writes these back on every OK, and the locomotive database is the operator's own.  A preferred
         // speed of zero is the exception to a round trip: the form shows the layout default and committing would
@@ -304,7 +310,7 @@ public class testAPlacedTrainRecordsWhereItCameFrom extends ScenarioTest
     }
 
     /** Puts the train on a named copy, the way a placement door does. */
-    private Point putTheTrainOn(String pointName) throws Exception
+    private static Point putTheTrainOn(String pointName) throws Exception
     {
         model.getAutoLayout().moveLocomotive(train.getName(), pointName, false);
 
