@@ -11,6 +11,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Display;
 import support.MainWindow;
 import support.Reflect;
@@ -30,21 +31,20 @@ import support.SourceOf;
  *
  * @author Adam
  */
-public class testTheDebugMenuSwitchesTheEcho
+public class testTheDebugMenuSwitchesTheEcho extends ClosingTest
 {
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static boolean echoWas;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the menu is part of the window, and the window needs a display");
 
         echoWas = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
 
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("single-switch"));
+        closing(support.LayoutSandbox.open(support.Scenario.folderFor("single-switch")));
 
         // Simulating, with a window, in debug.
         model = support.TestStation.simulatedWithWindowInDebug();
@@ -60,8 +60,6 @@ public class testTheDebugMenuSwitchesTheEcho
     public static void tearDownClass() throws Exception
     {
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
-
-        if (sandbox != null) sandbox.close();
     }
 
     /**

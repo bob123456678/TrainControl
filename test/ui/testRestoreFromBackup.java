@@ -51,6 +51,7 @@ import org.traincontrol.marklin.MarklinSimpleComponent;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.DiskState;
 import support.FaultWatch;
@@ -75,7 +76,7 @@ import support.Trees;
  * dialogs.  Backups go to the run's own data folder; the exit is refused by a security manager and recorded.  The run's
  * data files are put back after the class, and every archive a claim made is deleted.
  */
-public class testRestoreFromBackup
+public class testRestoreFromBackup extends ClosingTest
 {
     private static final String DATABASE = MarklinControlStation.DATA_FILE_NAME;
     private static final String WINDOW_STATE = BackupAction.DATA_FILE_NAME;
@@ -112,7 +113,7 @@ public class testRestoreFromBackup
     private boolean stillInTheRestore;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         if (GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
 
@@ -124,21 +125,14 @@ public class testRestoreFromBackup
 
         found = SavedData.take();
         putTheOpenedLayoutsBack = StationRig.layoutsOpenedNow();
-        sandbox = LayoutSandbox.open();
+        sandbox = closing(LayoutSandbox.open());
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (found != null) found.putBack();
-            if (putTheOpenedLayoutsBack != null) putTheOpenedLayoutsBack.run();
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (found != null) found.putBack();
+        if (putTheOpenedLayoutsBack != null) putTheOpenedLayoutsBack.run();
     }
 
     @BeforeMethod

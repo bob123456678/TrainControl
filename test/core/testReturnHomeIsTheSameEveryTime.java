@@ -6,14 +6,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
-import org.traincontrol.marklin.MarklinControlStation;
 import support.Reflect;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * The same setup gives the same Return Home plan every time, on any machine at any load (OB-413): the search's budget
@@ -25,10 +24,8 @@ import support.Scenario;
  *
  * @author Adam
  */
-public class testReturnHomeIsTheSameEveryTime
+public class testReturnHomeIsTheSameEveryTime extends ScenarioTest
 {
-    private static Scenario sandbox;
-    private static MarklinControlStation model;
     private static String built;
 
     /** The plan, move by move, as the log shows it, with the number of legs each move drives. */
@@ -36,22 +33,15 @@ public class testReturnHomeIsTheSameEveryTime
         + " EN57-203 -> Tunnel (7), 75 407 DB -> BottomMainPost (1)]";
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = Scenario.openSimulated(new File("test/operator_layout"));
-        model = sandbox.getModel();
+        use(Scenario.openSimulated(new File("test/operator_layout")));
         model.stop();
-        built = sandbox.getSession().buildConfiguration();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
+        built = scenario.getSession().buildConfiguration();
     }
 
     /** The railway as saved, with the four homes. */
-    private static Layout railway() throws Exception
+    private Layout railway() throws Exception
     {
         model.parseAuto(built);
 

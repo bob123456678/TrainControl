@@ -9,13 +9,13 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
+import support.ClosingTest;
 
 /**
  * A turnout and the two routes that share its metal, on `test/layouts/single-switch` (a west end, an approach, and the
@@ -37,7 +37,7 @@ import org.traincontrol.base.Locomotive;
  *
  * @author Adam
  */
-public class testACoveredSwitchClosesTheOtherRoad
+public class testACoveredSwitchClosesTheOtherRoad extends ClosingTest
 {
     private static support.Scenario scenario;
 
@@ -92,10 +92,10 @@ public class testACoveredSwitchClosesTheOtherRoad
     private static final String BRANCH_BACK = BRANCH_ROAD[1];
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // The sandbox is opened inside Scenario.open, BEFORE the model is built (OB-111).
-        scenario = support.Scenario.open("single-switch");
+        scenario = closing(support.Scenario.open("single-switch"));
 
         scenario.getModel().stop();
 
@@ -106,18 +106,6 @@ public class testACoveredSwitchClosesTheOtherRoad
 
         scenario.getModel().newMM2Locomotive(STANDING, STANDING_ADDRESS);
         scenario.getModel().newMM2Locomotive(MOVING, MOVING_ADDRESS);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null)
-        {
-            try { scenario.getModel().deleteLoc(STANDING); } catch (Exception ignored) { }
-            try { scenario.getModel().deleteLoc(MOVING); } catch (Exception ignored) { }
-
-            scenario.close();
-        }
     }
 
     /**

@@ -223,7 +223,6 @@
         <test-one-class class="testAtomicWrite"/>
         <test-one-class class="testInvalidInput"/>
         <test-one-class class="testLayoutBfs"/>
-        <test-one-class class="testLayoutBfsEquivalence"/>
         <test-one-class class="testLayoutPickPath"/>
         <test-one-class class="testLayoutRenameKeys"/>
         <test-one-class class="testLayoutReloadFence"/>

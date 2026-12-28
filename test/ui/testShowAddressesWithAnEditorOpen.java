@@ -25,6 +25,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.EditorWindow;
 import support.Keys;
@@ -39,7 +40,7 @@ import support.Settle;
  * own Addresses box, while the menu still reaches every page and its windows, and the page takes the menu's setting
  * again once the editor closes.  On a copy of the frozen railway, the menu's Show Addresses off between claims.
  */
-public class testShowAddressesWithAnEditorOpen
+public class testShowAddressesWithAnEditorOpen extends ClosingTest
 {
     private static final String PAGE = "1 - Main";
     private static final String LENGTHS_PREF = "autonomyEditorLengths";
@@ -52,9 +53,9 @@ public class testShowAddressesWithAnEditorOpen
     private static boolean lengthsWereShown;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        railway = Railway.open("live-snapshot");
+        railway = closing(Railway.open("live-snapshot"));
         model = railway.model;
         ui = railway.ui;
         lastEditorWasAutonomy = TrainControlUI.getPrefs().getBoolean(Preference.EDIT_OPENS_AUTONOMY.key, false);
@@ -65,16 +66,9 @@ public class testShowAddressesWithAnEditorOpen
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, lastEditorWasAutonomy);
-            // Show Lengths too, which a claim ticks: the next class in the run reads it
-            TrainControlUI.getPrefs().putBoolean(LENGTHS_PREF, lengthsWereShown);
-        }
-        finally
-        {
-            if (railway != null) railway.close();
-        }
+        TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, lastEditorWasAutonomy);
+        // Show Lengths too, which a claim ticks: the next class in the run reads it
+        TrainControlUI.getPrefs().putBoolean(LENGTHS_PREF, lengthsWereShown);
     }
 
     @BeforeMethod

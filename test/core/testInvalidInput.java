@@ -19,7 +19,6 @@ import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinRoute;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import support.Reflect;
@@ -90,13 +89,6 @@ public class testInvalidInput
         model.stop();
 
         model.newMM2Locomotive(LOC_PLACED, LOC_PLACED_ADDRESS);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (model != null) model.deleteLoc(LOC_PLACED);
-        if (model != null) model.deleteRoute(ROUTE_NAME);
     }
 
     // Helpers

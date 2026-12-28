@@ -10,7 +10,6 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -23,6 +22,7 @@ import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinLocomotive;
+import support.ClosingTest;
 import support.LayoutSandbox;
 
 /**
@@ -35,7 +35,7 @@ import support.LayoutSandbox;
  *
  * @author Adam
  */
-public class testARunLeavesItsStateBehind
+public class testARunLeavesItsStateBehind extends ClosingTest
 {
     private static support.Scenario scenario;
 
@@ -87,10 +87,10 @@ public class testARunLeavesItsStateBehind
     private static Map<TileKey, String> savedAfterHome;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // The sandbox is opened inside Scenario.open, BEFORE the model is built (OB-111).
-        scenario = support.Scenario.open("single-switch");
+        scenario = closing(support.Scenario.open("single-switch"));
 
         // Simulation is a debug mode, and the railway refuses it otherwise
         scenario.getModel().debug(true);
@@ -237,22 +237,6 @@ public class testARunLeavesItsStateBehind
         AutonomySession reread = LayoutSandbox.sessionOn(scenario.getFolder(), scenario.getPages());
 
         savedAfterHome = reread.trains().placementsAutonomyWillWrite();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario == null) return;
-
-        try
-        {
-            scenario.getModel().deleteLoc(TRAIN);
-        }
-        catch (Exception alreadyGone)
-        {
-        }
-
-        scenario.close();
     }
 
     private static TileKey west()

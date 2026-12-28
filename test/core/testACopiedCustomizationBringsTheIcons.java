@@ -10,10 +10,10 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import support.ClosingTest;
 
 /**
  * Copy Customizations carries the custom ICONS, and Cancel puts the old ones back (MT-466).  The rule is
@@ -26,11 +26,9 @@ import org.testng.annotations.Test;
  *
  * @author Adam
  */
-public class testACopiedCustomizationBringsTheIcons
+public class testACopiedCustomizationBringsTheIcons extends ClosingTest
 {
     private static MarklinControlStation model;
-
-    private static support.LayoutSandbox sandbox;
 
     /** Locomotives of this class's own: a real one's icons are Adam's and are not ours to move. */
     private static Locomotive source;
@@ -48,10 +46,10 @@ public class testACopiedCustomizationBringsTheIcons
     private static final int THE_TARGETS_OWN_FUNCTION = 3;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // BEFORE the model: `init` reads the machine-global layout preference (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
 
@@ -62,28 +60,6 @@ public class testACopiedCustomizationBringsTheIcons
         assertNotNull(source, "the source locomotive was not created");
         assertNotNull(target, "the target locomotive was not created");
         assertNotNull(mfx, "the MFX locomotive was not created");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        try
-        {
-            if (model != null)
-            {
-                if (source != null) model.deleteLoc(source.getName());
-
-                if (target != null) model.deleteLoc(target.getName());
-
-                if (mfx != null) model.deleteLoc(mfx.getName());
-
-                model.stop();
-            }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
     }
 
     /** All three plain, so no claim reads what another left behind. */

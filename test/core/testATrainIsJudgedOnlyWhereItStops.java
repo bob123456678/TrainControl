@@ -5,13 +5,13 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.TrainFit;
 import org.traincontrol.base.Locomotive;
+import support.ClosingTest;
 
 /**
  * A train is judged for room where it stops, and not at a square it only passes (MT-333): one measured unit past the
@@ -26,7 +26,7 @@ import org.traincontrol.base.Locomotive;
  *
  * @author Adam
  */
-public class testATrainIsJudgedOnlyWhereItStops
+public class testATrainIsJudgedOnlyWhereItStops extends ClosingTest
 {
     /** How long the train is unless a claim says otherwise. */
     private static final int TRAIN_LENGTH = 5;
@@ -36,9 +36,9 @@ public class testATrainIsJudgedOnlyWhereItStops
     private static Locomotive train;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = support.Scenario.open("single-switch");
+        scenario = closing(support.Scenario.open("single-switch"));
 
         train = scenario.newTrain("route length probe", 63);
 
@@ -47,12 +47,6 @@ public class testATrainIsJudgedOnlyWhereItStops
         scenario.getSession().lengths().setTileLength(scenario.tile(4, 3), 1);
         scenario.getSession().lengths().setTileLength(scenario.tile(2, 3), 10);
         scenario.getSession().lengths().setTileLength(scenario.tile(1, 3), 10);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     /**

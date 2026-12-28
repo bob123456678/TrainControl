@@ -11,13 +11,13 @@ import java.util.TreeSet;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.TrackPlan;
 
 /**
@@ -34,7 +34,7 @@ import support.TrackPlan;
  *
  * **Seeded, so a failure can be replayed**: the seed is in every message.
  */
-public class testLengthRulesUnderRandomLayouts
+public class testLengthRulesUnderRandomLayouts extends ClosingTest
 {
     /** How many random railways each property is checked against. */
     private static final int RAILWAYS = 200;
@@ -42,27 +42,19 @@ public class testLengthRulesUnderRandomLayouts
     /** The first sensor of every railway here. */
     private static final int SENSORS = 2000;
 
-    private static support.LayoutSandbox sandbox;
-
     private static MarklinControlStation model;
 
     private static Locomotive train;
 
     @BeforeClass
-    public static void setUp() throws Exception
+    public void setUp() throws Exception
     {
         // BEFORE the model: `init` loads whatever the layout preference names (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
 
         train = model.getLocByName(model.getLocList().get(0));
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownTheSandbox() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

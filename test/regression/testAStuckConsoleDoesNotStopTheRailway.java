@@ -27,6 +27,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Components;
 import support.Packets;
 import support.Settle;
@@ -40,7 +41,7 @@ import support.Settle;
  * while stuck.  Each claim sticks it, acts, and releases it in `finally`; `tearDownClass` releases it too, so a red
  * claim leaves no thread stuck.
  */
-public class testAStuckConsoleDoesNotStopTheRailway
+public class testAStuckConsoleDoesNotStopTheRailway extends ClosingTest
 {
     /** Sensors and a locomotive of this class only, clear of the fixture's own. */
     private static final int FIRST = 4790;
@@ -58,14 +59,13 @@ public class testAStuckConsoleDoesNotStopTheRailway
 
     private static final StuckConsole console = new StuckConsole();
 
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static MarklinLocomotive train;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         PrintStream out = System.out;
 
@@ -88,21 +88,7 @@ public class testAStuckConsoleDoesNotStopTheRailway
     {
         console.release();
 
-        try
-        {
-            if (model != null)
-            {
-                model.debug(false);
-
-                if (model.getLocByName(TRAIN) != null) model.deleteLoc(TRAIN);
-
-                model.stop();
-            }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (model != null) model.debug(false);
     }
 
     /**

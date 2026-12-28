@@ -1,19 +1,16 @@
 package core;
 
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Set;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.marklin.MarklinControlStation;
+import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * What TrainControl treats as a parking berth, now that it is two facts rather than a flag (FR-060): `autoDestination`
@@ -23,7 +20,7 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public class testWhatCountsAsAParkingSquare
+public class testWhatCountsAsAParkingSquare extends ScenarioTest
 {
     /** Twelve squares he would call parking, by name, on the frozen copy of his railway. */
     private static final String[] PARKING = {
@@ -38,35 +35,19 @@ public class testWhatCountsAsAParkingSquare
         "ParkingTrack11", "LowerParkingOuter", "RampDown", "BottomMainPost"
     };
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
     private static Layout layout;
 
     /** Opens the frozen railway as it stands, measuring nothing: this is about shape, not length. */
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-        model = support.TestStation.simulated();
-
-        List<LayoutDiagram> pages = support.LayoutSandbox.pagesIn(model, sandbox.getFolder());
-
-        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
+        use(Scenario.open("live-snapshot"));
 
         model.parseAuto(session.buildConfiguration());
 
         layout = model.getAutoLayout();
 
         if (layout == null) throw new AssertionError("the snapshot did not build");
-    }
-
-    /** Closes the sandbox, and with it the layout preference it redirected. */
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /** The twelve dead-end berths on his railway answer yes. */
@@ -193,7 +174,7 @@ public class testWhatCountsAsAParkingSquare
     }
 
     /** One Point standing on the named station, or a skip when the snapshot has moved. */
-    private static Point named(String station)
+    private Point named(String station)
     {
         for (Point square : layout.getPoints())
         {

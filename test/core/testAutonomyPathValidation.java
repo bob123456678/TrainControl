@@ -22,6 +22,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Components;
 import support.LayoutSandbox;
 import support.LogTap;
@@ -47,7 +48,7 @@ import static org.testng.Assert.*;
  * takes the error path.  The error path is observed via the return value and the released path locks (not
  * a shared field), since multiple locomotives validate concurrently.
  */
-public class testAutonomyPathValidation
+public class testAutonomyPathValidation extends ClosingTest
 {
     private static MarklinControlStation model;
 
@@ -55,15 +56,13 @@ public class testAutonomyPathValidation
 
     private static int locCounter = 0;
 
-    private static LayoutSandbox sandbox;
-
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // Before init(), not after: init() reads TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF as soon as showUI constructs
         // the real window, so a sandbox opened afterwards protects nothing: the window could write to Adam's own
         // railway (OB-111) or raise a modal prompt no test here clicks, stalling the battery.
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         // A window, so the failure popup renders and the operator can see the error.
         model = TestStation.simulatedWithWindowInDebug();
@@ -89,8 +88,6 @@ public class testAutonomyPathValidation
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
         Layout.PATH_VALIDATION_MS = 1000;
         Layout.PATH_INTEGRITY_VALIDATION = true;
-
-        if (sandbox != null) sandbox.close();
     }
 
     /** Every claim starts with the power on, the station answering and the short deadline. */

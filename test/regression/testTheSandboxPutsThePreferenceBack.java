@@ -3,13 +3,19 @@ package regression;
 import org.traincontrol.util.Preference;
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.prefs.Preferences;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertThrows;
+import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
+import support.ClosingTest;
 import support.DiskState;
 import support.Reflect;
 
@@ -176,5 +182,40 @@ public class testTheSandboxPutsThePreferenceBack
 
         assertFalse(TrainControlUI.getPrefs().getBoolean(Preference.ALWAYS_ON_TOP.key, true),
             "this run's windows read Always on Top as on, so they open over whatever Adam is using");
+    }
+
+    /**
+     * A class of `support.ClosingTest` closes what it opened, the last opened first and each whatever the others threw,
+     * after its own clean-up even when that or its setup failed (TestNG calls a base class's `alwaysRun` last).
+     *
+     * MUTATION: in `ClosingTest`, take `alwaysRun` off the close, call `closeWhatWasOpened` after the `try` instead of
+     * in its `finally`, or make `push` an `add`, and this fails.
+     */
+    @Test
+    public void testAClassClosesWhatItOpenedWhateverFailed() throws Exception
+    {
+        List<String> closed = new ArrayList<>();
+
+        class Opens extends ClosingTest
+        {
+            Opens()
+            {
+                closing(() -> closed.add("first"));
+                closing(() ->
+                {
+                    closed.add("second");
+
+                    throw new IllegalStateException("does not close");
+                });
+                closing(() -> closed.add("third"));
+            }
+        }
+
+        assertThrows(IllegalStateException.class, () -> new Opens().closeWhatWasOpened());
+
+        assertEquals(closed, Arrays.asList("third", "second", "first"), "what a class opened is not closed after it");
+
+        assertTrue(ClosingTest.class.getMethod("closeWhatWasOpened").getAnnotation(AfterClass.class).alwaysRun(),
+            "a class whose setup failed leaves what it opened open");
     }
 }

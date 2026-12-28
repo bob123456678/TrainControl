@@ -7,7 +7,6 @@ import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
@@ -15,6 +14,7 @@ import org.traincontrol.automation.TrainFit;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.TrackPlan;
 
 /**
@@ -26,10 +26,8 @@ import support.TrackPlan;
  * `isPathClear` fails `testTheRefusalNamesTheBerthAndBothNumbers`; dropping the length arm from
  * `explainDestinations` fails `testTheWhyNotMovingViewSaysSoForAManualOnlyBerth`.
  */
-public class testAManualSendIsRefusedABerthTooShort
+public class testAManualSendIsRefusedABerthTooShort extends ClosingTest
 {
-    private static support.LayoutSandbox sandbox;
-
     private static MarklinControlStation model;
 
     private static Locomotive train;
@@ -38,20 +36,14 @@ public class testAManualSendIsRefusedABerthTooShort
     private Layout layout;
 
     @BeforeClass
-    public static void setUp() throws Exception
+    public void setUp() throws Exception
     {
         // BEFORE the model: `init` loads whatever the layout preference names (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
 
         train = model.getLocByName(model.getLocList().get(0));
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDown() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

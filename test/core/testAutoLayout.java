@@ -19,7 +19,6 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
@@ -53,9 +52,6 @@ import static org.testng.Assert.*;
 public class testAutoLayout
 {    
     public static MarklinControlStation model;
-
-    private static final List<String> TEST_LOCOMOTIVES = Arrays.asList("Test loc MU 1+2", "Test loc MU 3+2", "Test loc 1",
-        "Test loc 1 copy", "Test loc 2", "Test loc 3", "Test loc 4", "Test loc 5", "Test loc 1 DCC", "Test loc MU CS");
 
     /** What the two locomotives that claims borrow were set to as the claim began */
     private final Map<Locomotive, Integer> lengthsBefore = new HashMap<>();
@@ -583,15 +579,6 @@ public class testAutoLayout
         model.newRoute("Testcase Route 1", 
                 Collections.singletonList(RouteCommand.RouteCommandStop()),
                 2001, MarklinRoute.s88Triggers.OCCUPIED_THEN_CLEAR, false, null);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (model == null) return;
-
-        for (String name : TEST_LOCOMOTIVES) model.deleteLoc(name);
-        model.deleteRoute("Testcase Route 1");
     }
 
     @BeforeMethod

@@ -26,6 +26,7 @@ import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layout.StationCaption;
 import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.ClosingTest;
 import support.Components;
 import support.CoveredMarks;
 import support.Railway;
@@ -52,7 +53,7 @@ import support.TileLengths;
  *
  * @author Adam
  */
-public class testTheGreyDoesNotRebuildTheDiagram
+public class testTheGreyDoesNotRebuildTheDiagram extends ClosingTest
 {
     private static Railway railway;
     private static TrainControlUI ui;
@@ -94,9 +95,9 @@ public class testTheGreyDoesNotRebuildTheDiagram
     }
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        railway = Railway.open("live-snapshot");
+        railway = closing(Railway.open("live-snapshot"));
         ui = railway.ui;
         session = railway.session();
 
@@ -204,17 +205,10 @@ public class testTheGreyDoesNotRebuildTheDiagram
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (layout != null) layout.stopLocomotives();
+        if (layout != null) layout.stopLocomotives();
 
-            // PUT BACK: init() opens Adam's own locomotive database.
-            if (train != null) train.setTrainLength(trainLengthWas == null ? 0 : trainLengthWas);
-        }
-        finally
-        {
-            if (railway != null) railway.close();
-        }
+        // PUT BACK: init() opens Adam's own locomotive database.
+        if (train != null) train.setTrainLength(trainLengthWas == null ? 0 : trainLengthWas);
     }
 
     // ---------------------------------------------------------------- the claims

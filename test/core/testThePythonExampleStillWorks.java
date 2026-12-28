@@ -11,12 +11,12 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
+import support.ClosingTest;
 
 /**
  * The Jython example (src/.../examples/traincontrol_python_example.py) stays honest (FR-322): its calls are made here
@@ -25,30 +25,17 @@ import org.traincontrol.marklin.MarklinLocomotive;
  *
  * MUTATION: rename a method the example calls (`toggleF` on the locomotive, say), and the lookup fails.
  */
-public class testThePythonExampleStillWorks
+public class testThePythonExampleStillWorks extends ClosingTest
 {
     private static final String EXAMPLE = "src/org/traincontrol/examples/traincontrol_python_example.py";
-
-    private static support.LayoutSandbox sandbox;
 
     private static final support.SavedData FOUND = support.SavedData.take();
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
-    }
-
-    @AfterClass(alwaysRun = true, dependsOnMethods = "tearDownClass")
-    public static void putTheDataBack() throws Exception
-    {
-        FOUND.putBack();
+        closing(FOUND::putBack);
+        closing(support.LayoutSandbox.open());
     }
 
     private static String example() throws Exception

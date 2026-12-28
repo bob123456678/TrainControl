@@ -16,7 +16,6 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
@@ -28,6 +27,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.DiskState;
 
 /**
@@ -37,37 +37,23 @@ import support.DiskState;
  * an explicit list of what waits.  The window door is `ui.testAutonomySetupInTheApp`; the facade alone is
  * `org.traincontrol.automationui.testAutonomySetup`.
  */
-public class testAutonomySetupThroughTheStation
+public class testAutonomySetupThroughTheStation extends ClosingTest
 {
     private static final String TRAIN = "FR327 train";
 
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation station;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = null;
+        closing(support.LayoutSandbox.open());
 
-        try
-        {
-            sandbox = support.LayoutSandbox.open();
-            station = support.TestStationAddress.withNoStation(() -> SimulatedStation.open());
-            station.newMM2Locomotive(TRAIN, 61);
-        }
-        catch (Exception | Error e)
-        {
-            if (sandbox != null) sandbox.close();
-            sandbox = null;
-            throw e;
-        }
-    }
+        // One flag for the whole JVM, which the example sets
+        closing(() -> MarklinControlStation.DEBUG_SIMULATE_PACKETS = false);
 
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (station != null) station.deleteLoc(TRAIN);
-        if (sandbox != null) sandbox.close();
+        station = support.TestStationAddress.withNoStation(() -> SimulatedStation.open());
+
+        station.newMM2Locomotive(TRAIN, 61);
     }
 
     /**

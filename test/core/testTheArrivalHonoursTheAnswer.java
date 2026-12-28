@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
@@ -27,6 +26,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ManualReversalPrompt;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CS2Message;
+import support.ClosingTest;
 import support.LayoutSandbox;
 import support.Reflect;
 import support.Settle;
@@ -49,9 +49,8 @@ import static support.Settle.until;
  *
  * @author Adam
  */
-public class testTheArrivalHonoursTheAnswer
+public class testTheArrivalHonoursTheAnswer extends ClosingTest
 {
-    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
 
     /** The railway the claims about the rule itself ask; the rest build one of their own. */
@@ -64,11 +63,11 @@ public class testTheArrivalHonoursTheAnswer
     private static Thread journey;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // BEFORE the model: `init` reads the machine-global layout preference and would otherwise open Adam's real
         // railway (OB-111).
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         model = TestStation.simulated();
 
@@ -120,14 +119,6 @@ public class testTheArrivalHonoursTheAnswer
         journey = null;
 
         if (layout != null) layout.runs().makeCurrent();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (loc != null) model.deleteLoc(loc.getName());
-
-        if (sandbox != null) sandbox.close();
     }
 
     /** The railway in use, with no pauses, and the claim playing its sensors, which a simulation would do (FR-267). */
