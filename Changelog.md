@@ -71,7 +71,7 @@ What changed in each version, newest first: the main additions, then every chang
             - On a screen too small for it, the main window now has scroll bars.
             - The mouse pointer now changes as soon as you start to drag the tab of a locomotive page.
             - Locomotive pictures appear at once from the second start on, and no longer slow down reading the Central Station's data.
-            - TrainControl connects better to a Central Station 3 on a slow network.
+            - When the first try to connect to a Central Station 3 over TCP fails, such as on a slow network, TrainControl now connects over TCP by itself later, once no train or route is running.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where trains were shown at the stations they had left when TrainControl was not closed properly after a run in autonomy.
