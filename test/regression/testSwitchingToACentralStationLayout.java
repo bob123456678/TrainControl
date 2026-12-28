@@ -219,7 +219,6 @@ public class testSwitchingToACentralStationLayout
         "testImportRename.java",
         "testInvalidInput.java",
         "testLayoutBfs.java",
-        "testLayoutBfsEquivalence.java",
         "testLayoutFolderRobustness.java",
         "testLayoutPickPath.java",
         "testLayoutReloadFence.java",

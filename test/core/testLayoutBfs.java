@@ -15,7 +15,9 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
 import support.TestStation;
 import support.TrackPlan;
 import static org.testng.Assert.*;
@@ -191,6 +193,40 @@ public class testLayoutBfs
     }
 
     /**
+     * Two equally short routes both turn up when the same way is asked for again, so trains vary their paths.
+     *
+     * MUTATION: drop Collections.shuffle in Layout.getNeighbors.
+     */
+    @Test
+    public void testEquallyShortRoutesBothTurnUp() throws Exception
+    {
+        Layout l = graph(Arrays.asList("T"), "S>A", "S>B", "A>M", "B>M", "M>T");
+
+        Set<String> routes = new HashSet<>();
+
+        for (int i = 0; i < 200; i++) routes.add(render(search(l, "S", "T", null)));
+
+        assertEquals(routes, new HashSet<>(Arrays.asList("S>A>M>T", "S>B>M>T")),
+            "both three-edge routes should turn up across 200 runs - if only one does, getNeighbors has stopped shuffling");
+    }
+
+    /**
+     * A point of another layout is refused with the search's own words, not by whatever fails further on.
+     *
+     * MUTATION: drop the null check in RouteSearch.bfs.
+     */
+    @Test
+    public void testAPointOfAnotherLayoutIsRefused() throws Exception
+    {
+        Layout l = graph(Arrays.asList("B"), "A>B");
+
+        Point foreign = graph(Arrays.asList("D"), "C>D").getPoint("C");
+
+        assertEquals(expectThrows(Exception.class, () -> l.bfs(foreign, l.getPoint("B"), null)).getMessage(),
+            I18n.f("autolayout.errorInvalidPointsSpecified"));
+    }
+
+    /**
      * Disconnected components yield no path rather than an exception.
      */
     @Test
@@ -286,14 +322,15 @@ public class testLayoutBfs
         Map<String, List<String>> adjacency = new HashMap<>();
     }
 
-    private RandomGraph randomGraph(long seed) throws Exception
+    /** A graph of up to 9 points, or a wide one of up to 12 with more edges. */
+    private RandomGraph randomGraph(long seed, boolean wide) throws Exception
     {
         Random random = new Random(seed);
         RandomGraph g = new RandomGraph();
         TrackPlan plan = TrackPlan.on(model, 47000);
         g.layout = plan.layout();
 
-        int pointCount = 2 + random.nextInt(8);
+        int pointCount = 2 + random.nextInt(wide ? 11 : 8);
 
         for (int i = 0; i < pointCount; i++)
         {
@@ -313,7 +350,7 @@ public class testLayoutBfs
 
         // Density varies by seed so both sparse and dense shapes get covered.  Self-loops are offered
         // rather than filtered out - if the layout rejects one it simply does not reach the reference.
-        double density = 0.1 + (random.nextInt(30) / 100.0);
+        double density = wide ? 0.08 + (random.nextInt(38) / 100.0) : 0.1 + (random.nextInt(30) / 100.0);
 
         for (String from : g.names)
         {
@@ -406,7 +443,7 @@ public class testLayoutBfs
 
         for (long seed = 0; seed < RANDOM_SEEDS; seed++)
         {
-            RandomGraph g = randomGraph(seed);
+            RandomGraph g = randomGraph(seed, seed % 2 == 1);
 
             for (String startName : g.names)
             {
@@ -457,7 +494,7 @@ public class testLayoutBfs
 
         for (long seed = 0; seed < RANDOM_SEEDS; seed++)
         {
-            RandomGraph g = randomGraph(seed);
+            RandomGraph g = randomGraph(seed, false);
 
             for (String endName : g.destinations)
             {
