@@ -1017,7 +1017,6 @@ public final class SessionEdits
 
         // And what an edit of the page changes outside it (`Remembered`)
         snapshot.put(REMEMBERED, remembered());
-
         snapshot.put(TURNS, owner.trains().turnsSoFar());
         return snapshot;
     }

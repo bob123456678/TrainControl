@@ -768,7 +768,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         first.setBorder(BorderFactory.createEmptyBorder(0, 0, 1, 0));
 
         panel.add(first);
-
         panel.add(row(whyButton));
 
         // A section of its own, headed as the Visible Elements column's headings are (MT-890)
@@ -1185,7 +1184,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         // Not focusable (OB-200): a finding taking the keyboard would never give the window's shortcuts back.
         findings.setFocusable(false);
-
         findings.setFont(FONT_CONTROL);
 
         // The Auto tab's colors: red must be fixed, amber worth checking, gray headings.

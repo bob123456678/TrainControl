@@ -54,6 +54,9 @@ __pycache__/
 # The locomotive icon crops TrainControl writes at runtime
 /tc_loc_icons/
 
+# The station's pictures it keeps
+/tc_station_pictures/
+
 # The scratch layout a test probe builds
 /random_test_layout/
 

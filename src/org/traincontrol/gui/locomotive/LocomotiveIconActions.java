@@ -34,7 +34,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.widgets.QuickFileChooser;
-import org.traincontrol.marklin.file.CS2File;
+import org.traincontrol.marklin.file.StationPictures;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.ImageUtil;
 import org.traincontrol.util.Util;
@@ -737,7 +737,7 @@ public final class LocomotiveIconActions
         if (fetchingAPicture) return;
         fetchingAPicture = true;
 
-        final FutureTask<BufferedImage> picture = new FutureTask<>(() -> CS2File.readPicture(url));
+        final FutureTask<BufferedImage> picture = new FutureTask<>(() -> StationPictures.read(url));
 
         BusyDialog.runBeside(LocomotiveIconCropDialog.ownerOf(parent), I18n.t("ui.busySyncingWithCS"),
             () -> picture.cancel(false), () -> !picture.isDone(),

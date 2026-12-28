@@ -69,6 +69,7 @@ import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.TabIcons;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.marklin.file.StationPictures;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
 
@@ -114,7 +115,6 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     public interface Main extends LocomotiveEditRule.Main, org.traincontrol.gui.util.FeatureMain.WithSetup
     {
         boolean isCentralStationConnected();
-        java.util.concurrent.ExecutorService getImageLoader();
         ImageIcon getLocIcon(String url, int size, int maxHeight) throws java.io.IOException;
         void clearLocIcon(Locomotive l);
         LocomotiveIconActions locIconActions();
@@ -581,6 +581,13 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
         // The strip's margin on the right is the one on its left
         return last.x + last.width + first.x;
+    }
+
+    /** Draws the picture at `url` again if it is the one shown. */
+    public void pictureChanged(String url)
+    {
+        if (loc != null && url.equals(locomotiveTab.shownPicture)) locomotiveTab.shownPicture = null;
+        refresh();
     }
 
     /** Re-reads the moving rule and the locomotive: the window is told whenever either may have changed. */
@@ -1525,7 +1532,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
                     final String from = I18n.t(reverts ? "loc.ui.settingsPictureLocal"
                         : "loc.ui.settingsPictureFromStation");
 
-                    main.getImageLoader().execute(() ->
+                    StationPictures.load(StationPictures.Turn.FIRST, url, () ->
                     {
                         ImageIcon loaded = null;
 

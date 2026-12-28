@@ -13,7 +13,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -721,8 +720,8 @@ public final class MainWindow
         Assert.assertTrue(Components.waitFor(() -> !Components.<Boolean>onTheEventThread(() -> part(ui, "locRenderInFlight")),
             10000), "precondition: the render never ended");
 
-        MainWindow.<ExecutorService>part(ui, "ImageLoaderLoc").submit(() -> null).get(10, TimeUnit.SECONDS);
-
+        // Not the station's threads: the held picture, asked for by the throttle and by its key, may have both
+        Components.pastEveryPictureOf("HERE");
         Components.drain(2);
     }
 
@@ -741,13 +740,9 @@ public final class MainWindow
     /** Waits until no key's picture is loading and the event thread is past what the last one posted. */
     public static void awaitTheKeysPictures(TrainControlUI ui) throws Exception
     {
-        final ThreadPoolExecutor loader = part(ui, "ImageLoader");
-
         Components.drain(2);
-
-        Assert.assertTrue(Components.waitFor(() -> loader.getActiveCount() == 0 && loader.getQueue().isEmpty(), 10000),
-            "precondition: the keys' pictures never finished loading");
-
+        Components.pastEveryPictureOf("HERE");
+        Components.pastEveryPictureOf("STATION");
         Components.drain(2);
     }
 

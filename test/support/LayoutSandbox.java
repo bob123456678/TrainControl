@@ -10,6 +10,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.prefs.Preferences;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.util.Util;
 
 /**
  * A throwaway copy of the fixture layout, with the window pointed at it (OB-111).
@@ -99,6 +100,9 @@ public final class LayoutSandbox
         putBack(prefs, was);
 
         forgetTheRepairMarker();
+
+        // Copies the program keeps of a stand-in's pictures (FR-369), not one class's to leave to the next
+        if (SavedData.isolated()) Util.deleteTree(new File(Util.dataPath("tc_station_pictures")), 0);
     }
 
     /**

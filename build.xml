@@ -785,6 +785,8 @@
         <test-one-class class="testTheDiagramDoesItsWorkOnce"/>
         <test-one-class class="testTheMainWindowScrollsOnASmallScreen"/>
         <test-one-class class="testTheFacingInLocomotiveSettings"/>
+        <test-one-class class="testPicturesWaitForTheProgramsData"/>
+        <test-one-class class="testTheStationsPicturesAreKept"/>
         <test-one-class class="testTheLocationInLocomotiveSettings"/>
     </target>
     <target name="package-for-store" depends="jar">
