@@ -17,9 +17,9 @@ import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
-import support.ClosingTest;
+import support.ScenarioTest;
 import support.LayoutSandbox;
+import support.Scenario;
 
 /**
  * Which Trains (FR-111): All, All except or Only sharing one list.  All keeps the list and the railway never sees
@@ -27,11 +27,8 @@ import support.LayoutSandbox;
  *
  * @author Adam
  */
-public class testWhichTrainsKeepsOneList extends ClosingTest
+public class testWhichTrainsKeepsOneList extends ScenarioTest
 {
-    private static support.Scenario scenario;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
     private static List<LayoutDiagram> pages;
     private static Locomotive listed;
     private static Locomotive unlisted;
@@ -41,13 +38,9 @@ public class testWhichTrainsKeepsOneList extends ClosingTest
     @BeforeClass
     public void setUpClass() throws Exception
     {
-        scenario = closing(support.Scenario.open("single-switch"));
-
-        model = scenario.getModel();
+        use(Scenario.open("single-switch"));
 
         pages = scenario.getPages();
-
-        session = scenario.getSession();
 
         square = new TileKey(pages.get(0).getName(), 3, 3);
 
@@ -63,7 +56,7 @@ public class testWhichTrainsKeepsOneList extends ClosingTest
         session.edits().restoreSetup(new JSONObject(pristine.toString()));
     }
 
-    private static Point built() throws Exception
+    private Point built() throws Exception
     {
         Layout railway = scenario.build();
 

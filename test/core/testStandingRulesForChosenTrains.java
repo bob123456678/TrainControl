@@ -14,13 +14,13 @@ import org.traincontrol.automation.StandingRules.Answer;
 import org.traincontrol.automation.StandingRules.Cell;
 import org.traincontrol.automation.StandingRules.Row;
 import org.traincontrol.automationui.AutonomyBuilder;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.I18n;
-import support.ClosingTest;
+import support.ScenarioTest;
+import support.Scenario;
 import static org.testng.Assert.*;
 
 /**
@@ -28,10 +28,8 @@ import static org.testng.Assert.*;
  * the trains' length, the train lists and reversing; Yes where every one may, No where none may, else Some trains naming
  * who may not.  The answers for any train are `testStandingRulesAnswerAsTheDoorsDo`'s.
  */
-public class testStandingRulesForChosenTrains extends ClosingTest
+public class testStandingRulesForChosenTrains extends ScenarioTest
 {
-    private static support.Scenario scenario;
-    private static AutonomySession session;
     private static JSONObject pristine;
     private static TileKey approach;
 
@@ -41,8 +39,7 @@ public class testStandingRulesForChosenTrains extends ClosingTest
     @BeforeClass
     public void setUpClass() throws Exception
     {
-        scenario = closing(support.Scenario.openSimulated("single-switch"));
-        session = scenario.getSession();
+        use(Scenario.openSimulated("single-switch"));
         pristine = session.edits().snapshotSetup();
         approach = scenario.tile(3, 3);
 
@@ -58,7 +55,7 @@ public class testStandingRulesForChosenTrains extends ClosingTest
     }
 
     /** Approach a station autonomy may end trips at, up to 30 long, with the three listed in this way. */
-    private static Layout station(WhichTrains which, List<Locomotive> listed, boolean terminus) throws Exception
+    private Layout station(WhichTrains which, List<Locomotive> listed, boolean terminus) throws Exception
     {
         session.edits().restoreSetup(new JSONObject(pristine.toString()));
 
@@ -80,7 +77,7 @@ public class testStandingRulesForChosenTrains extends ClosingTest
         return railway;
     }
 
-    private static StandingRules rules(Layout railway, Locomotive... trains)
+    private StandingRules rules(Layout railway, Locomotive... trains)
     {
         return railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach), Arrays.asList(trains));
     }

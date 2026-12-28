@@ -10,8 +10,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
-import org.traincontrol.marklin.MarklinControlStation;
-import support.ClosingTest;
+import support.ScenarioTest;
 import support.Reflect;
 import support.Scenario;
 
@@ -25,10 +24,8 @@ import support.Scenario;
  *
  * @author Adam
  */
-public class testReturnHomeIsTheSameEveryTime extends ClosingTest
+public class testReturnHomeIsTheSameEveryTime extends ScenarioTest
 {
-    private static Scenario sandbox;
-    private static MarklinControlStation model;
     private static String built;
 
     /** The plan, move by move, as the log shows it, with the number of legs each move drives. */
@@ -38,14 +35,13 @@ public class testReturnHomeIsTheSameEveryTime extends ClosingTest
     @BeforeClass
     public void setUpClass() throws Exception
     {
-        sandbox = closing(Scenario.openSimulated(new File("test/operator_layout")));
-        model = sandbox.getModel();
+        use(Scenario.openSimulated(new File("test/operator_layout")));
         model.stop();
-        built = sandbox.getSession().buildConfiguration();
+        built = scenario.getSession().buildConfiguration();
     }
 
     /** The railway as saved, with the four homes. */
-    private static Layout railway() throws Exception
+    private Layout railway() throws Exception
     {
         model.parseAuto(built);
 

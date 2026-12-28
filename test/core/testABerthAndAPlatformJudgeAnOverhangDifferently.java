@@ -14,12 +14,11 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.automation.TrainFit;
-import support.ClosingTest;
+import support.ScenarioTest;
+import support.Scenario;
 
 /**
  * A train may overhang the points at a station, and may not at a parking berth (Adam: "we need a clear rule to
@@ -41,11 +40,8 @@ import support.ClosingTest;
  *
  * @author Adam
  */
-public class testABerthAndAPlatformJudgeAnOverhangDifferently extends ClosingTest
+public class testABerthAndAPlatformJudgeAnOverhangDifferently extends ScenarioTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
     private static Layout layout;
     private static Locomotive train;
     private static Integer lengthWas;
@@ -69,11 +65,7 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently extends ClosingTes
     @BeforeClass
     public void setUpClass() throws Exception
     {
-        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
-
-        model = support.TestStation.simulated();
-
-        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
+        use(Scenario.open("live-snapshot"));
 
         // HIS MEASUREMENTS, AND NOT THE BERTH'S CAPACITY: the capacity refuses every overhang first, so the berth rule
         // would never be reached.  Nothing else is changed.

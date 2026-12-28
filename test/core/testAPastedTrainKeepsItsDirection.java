@@ -16,10 +16,9 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
-import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
-import support.ClosingTest;
+import support.ScenarioTest;
+import support.Scenario;
 import support.SourceOf;
 
 /**
@@ -67,11 +66,8 @@ import support.SourceOf;
  *   2. A train put down there records `N` no matter which way it arrived - the reversal Adam asks for.
  *   3. Rebuild and it is still on `BottomMainPost` facing `N`, so the reversal is not undone by a load.
  */
-public class testAPastedTrainKeepsItsDirection extends ClosingTest
+public class testAPastedTrainKeepsItsDirection extends ScenarioTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
     private static String train;
 
     @BeforeClass
@@ -81,16 +77,11 @@ public class testAPastedTrainKeepsItsDirection extends ClosingTest
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111, and `test/layouts/live-snapshot`): the SHAPE is
         // what this class is about; where his trains stand and how long they are are not, and reading those off the
         // live folder makes a fixture that moves while nobody is looking.
-        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
-
-        model = support.TestStation.simulated();
+        use(Scenario.open("live-snapshot"));
 
         // THE MODEL'S OWN PAGES, not a second parse of the same files: a fresh `CS2File` gives a railway that is not
         // connected (accessories are attached in `MarklinControlStation.syncLayouts`, AFTER the parse), so TileGraph
         // would refuse to trace through 222 switches and signals.  See `LayoutSandbox.wiredPages`.
-        List<LayoutDiagram> pages = support.LayoutSandbox.wiredPages(model);
-
-        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
         train = model.getLocList().get(0);
 
@@ -762,7 +753,7 @@ public class testAPastedTrainKeepsItsDirection extends ClosingTest
      * @param copies the target's copies, by name, in build order
      * @return that side, or null when no copy can be driven to
      */
-    private static Side nearestStandingFacing(Layout walked, Map<String, Integer> away, Map<String, Side> copies)
+    private Side nearestStandingFacing(Layout walked, Map<String, Integer> away, Map<String, Side> copies)
     {
         int nearest = Integer.MAX_VALUE;
 
@@ -1023,7 +1014,7 @@ public class testAPastedTrainKeepsItsDirection extends ClosingTest
      * @param square the diagram square
      * @return the occupied copy, or null when no copy of it holds a train
      */
-    private static Point occupiedCopyOf(TileKey square)
+    private Point occupiedCopyOf(TileKey square)
     {
         for (String name : session.getStationIndex().pointNamesAt(square))
         {

@@ -8,10 +8,8 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.marklin.MarklinControlStation;
-import support.ClosingTest;
+import support.ScenarioTest;
+import support.Scenario;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
@@ -32,28 +30,17 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
  *
  * @author Adam
  */
-public class testTheTurnRuleDoesNotChangeTheRealRailway extends ClosingTest
+public class testTheTurnRuleDoesNotChangeTheRealRailway extends ScenarioTest
 {
-    private static MarklinControlStation model;
-
-    private static support.LayoutSandbox sandbox;
-
-    private static AutonomySession session;
-
     @BeforeClass
     public void setUpClass() throws Exception
     {
         // THE FROZEN SNAPSHOT of the real layout, opened before the model, because init reads the layout preference
         // (OB-111): a claim about what the builder does to his railway cannot change color because he edited the
         // railway.
-        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
+        use(Scenario.open("live-snapshot"));
 
-        model = support.TestStation.simulated();
         model.stop();
-
-        List<LayoutDiagram> pages = support.LayoutSandbox.pagesIn(model, sandbox.getFolder());
-
-        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
         model.parseAuto(session.buildConfiguration());
     }

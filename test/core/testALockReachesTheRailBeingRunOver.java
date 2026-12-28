@@ -9,11 +9,10 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
-import support.ClosingTest;
+import support.ScenarioTest;
+import support.Scenario;
 
 /**
  * A running path blocks the rail it runs over and the same rail the other way, and nothing beyond that (OB-269).
@@ -28,12 +27,8 @@ import support.ClosingTest;
  *
  * @author Adam
  */
-public class testALockReachesTheRailBeingRunOver extends ClosingTest
+public class testALockReachesTheRailBeingRunOver extends ScenarioTest
 {
-    private static support.LayoutSandbox sandbox;
-
-    private static MarklinControlStation model;
-
     private static Layout layout;
 
     private static Locomotive asking;
@@ -44,12 +39,7 @@ public class testALockReachesTheRailBeingRunOver extends ClosingTest
     @BeforeClass
     public void setUpClass() throws Exception
     {
-        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
-
-        model = support.TestStation.simulated();
-
-        AutonomySession session = support.LayoutSandbox.sessionOn(sandbox.getFolder(),
-            support.LayoutSandbox.wiredPages(model));
+        use(Scenario.open("live-snapshot"));
 
         session.rebuild();
 

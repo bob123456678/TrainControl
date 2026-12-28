@@ -16,13 +16,12 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.automation.TrainFit;
-import support.ClosingTest;
+import support.ScenarioTest;
+import support.Scenario;
 
 /**
  * The station's size is an allowance; the squares a train stands on are track, its own square included (OB-278).
@@ -38,7 +37,7 @@ import support.ClosingTest;
  *
  * @author Adam
  */
-public class testAStationsSizeIsAnAllowance extends ClosingTest
+public class testAStationsSizeIsAnAllowance extends ScenarioTest
 {
     /** TunnelLongPark, measured 2 on its own square, and the square behind it, measured 1 - both his. */
     private static final TileKey PARK = new TileKey("1 - Main", 10, 9);
@@ -64,9 +63,6 @@ public class testAStationsSizeIsAnAllowance extends ClosingTest
 
     private static final String OUR_TRAIN = "allowance probe";
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
     private static Layout layout;
 
     private static MarklinLocomotive standing;
@@ -77,15 +73,11 @@ public class testAStationsSizeIsAnAllowance extends ClosingTest
     @BeforeClass
     public void setUpClass() throws Exception
     {
-        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
-
-        model = support.TestStation.simulated();
+        use(Scenario.open("live-snapshot"));
 
         standing = model.newMM2Locomotive(OUR_TRAIN, 2393);
 
         assertNotNull(standing, "could not create this class's train");
-
-        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         // NOT HIS: TopMainR1 and TopMainR1Pre, which he left unmeasured, so the walk has a second edge to reach.
         session.lengths().setTileLength(TWO_HOPS, 2);
@@ -112,7 +104,7 @@ public class testAStationsSizeIsAnAllowance extends ClosingTest
 
     /** Takes this class's train away and puts the layout preference back. */
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
+    public void tearDownClass()
     {
         try
         {
@@ -455,7 +447,7 @@ public class testAStationsSizeIsAnAllowance extends ClosingTest
     }
 
     /** Stands this class's train at the park as a train that drove in would stand, and reads the claims. */
-    private static Map<String, Locomotive> standAtThePark(int units)
+    private Map<String, Locomotive> standAtThePark(int units)
     {
         Point park = park();
 
@@ -471,7 +463,7 @@ public class testAStationsSizeIsAnAllowance extends ClosingTest
     }
 
     /** The one Point on a square whose way in runs over another named square. */
-    private static Point onlyPointWithApproachThrough(TileKey square, TileKey via)
+    private Point onlyPointWithApproachThrough(TileKey square, TileKey via)
     {
         Point found = null;
 
@@ -502,7 +494,7 @@ public class testAStationsSizeIsAnAllowance extends ClosingTest
     }
 
     /** The run into a point that passes over a named square, or null. */
-    private static Edge edgeIntoVia(Point point, TileKey via)
+    private Edge edgeIntoVia(Point point, TileKey via)
     {
         for (Edge edge : layout.getEdges())
         {
@@ -517,7 +509,7 @@ public class testAStationsSizeIsAnAllowance extends ClosingTest
     }
 
     /** The park's running Point. */
-    private static Point park()
+    private Point park()
     {
         assertEquals(session.getStationIndex().nameOf(PARK), "TunnelLongPark",
             "the snapshot no longer calls " + PARK + " TunnelLongPark, so this class is about a railway that has moved");
@@ -533,7 +525,7 @@ public class testAStationsSizeIsAnAllowance extends ClosingTest
     }
 
     /** The run a train arrives at the park along - the one over the square behind it. */
-    private static Edge edgeInto(Point park)
+    private Edge edgeInto(Point park)
     {
         return edgeIntoVia(park, BEHIND_PARK);
     }

@@ -13,11 +13,10 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomyBuilder;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.marklin.MarklinControlStation;
-import support.ClosingTest;
+import support.ScenarioTest;
 import support.DiskState;
+import support.Scenario;
 
 /**
  * An old setup needs no conversion (FR-111): on the frozen real railway, written before the new settings, every station
@@ -27,25 +26,18 @@ import support.DiskState;
  *
  * @author Adam
  */
-public class testAnOldSetupReadsAsItDid extends ClosingTest
+public class testAnOldSetupReadsAsItDid extends ScenarioTest
 {
-    private static support.Scenario scenario;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
-
     @BeforeClass
     public void setUpClass() throws Exception
     {
-        scenario = closing(support.Scenario.open("live-snapshot"));
-
-        model = scenario.getModel();
+        use(Scenario.open("live-snapshot"));
 
         model.stop();
 
-        session = scenario.getSession();
     }
 
-    private static JSONObject pointsOfTheConfiguration()
+    private JSONObject pointsOfTheConfiguration()
     {
         return session.getStore().getConfiguration(session.getStore().getActiveConfiguration()).getJSONObject("points");
     }

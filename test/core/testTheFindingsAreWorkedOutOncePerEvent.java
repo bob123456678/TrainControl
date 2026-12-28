@@ -21,8 +21,9 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import support.ClosingTest;
+import support.ScenarioTest;
 import support.Reflect;
+import support.Scenario;
 
 /**
  * The setup check is worked out once until something it reads changes (OB-459), and the configuration build works out
@@ -36,12 +37,8 @@ import support.Reflect;
  *
  * @author Adam
  */
-public class testTheFindingsAreWorkedOutOncePerEvent extends ClosingTest
+public class testTheFindingsAreWorkedOutOncePerEvent extends ScenarioTest
 {
-    private static support.Scenario scenario;
-
-    private static AutonomySession session;
-
     /** The session's train-length and running-railway sources as the scenario left them, put back after each claim. */
     private static Object lengthsAsFound, railwayAsFound;
 
@@ -49,18 +46,16 @@ public class testTheFindingsAreWorkedOutOncePerEvent extends ClosingTest
     public void setUpClass() throws Exception
     {
         // The sandbox is opened inside Scenario.open, before the model is built (OB-111).
-        scenario = closing(support.Scenario.open("live-snapshot"));
+        use(Scenario.open("live-snapshot"));
 
         scenario.getModel().stop();
-
-        session = scenario.getSession();
 
         lengthsAsFound = source("trainLengths").get(session);
 
         railwayAsFound = source("runningLayout").get(session);
     }
 
-    private static java.lang.reflect.Field source(String name) throws NoSuchFieldException
+    private java.lang.reflect.Field source(String name) throws NoSuchFieldException
     {
         java.lang.reflect.Field field = Reflect.field(AutonomySession.class, name);
 
@@ -68,7 +63,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent extends ClosingTest
     }
 
     /** Puts back the session's sources as the scenario left them. */
-    private static void putBackTheSources() throws ReflectiveOperationException
+    private void putBackTheSources() throws ReflectiveOperationException
     {
         source("trainLengths").set(session, lengthsAsFound);
 
@@ -76,7 +71,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent extends ClosingTest
     }
 
     /** Runs something as one event on the event thread, and hands back what it returned. */
-    private static <T> T inOneEvent(Callable<T> what) throws Exception
+    private <T> T inOneEvent(Callable<T> what) throws Exception
     {
         final List<T> got = new ArrayList<>();
 
@@ -100,7 +95,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent extends ClosingTest
     }
 
     /** The findings in one event, then in a later one, after this change made in an event of its own. */
-    private static List<List<AutonomyChecks.Finding>> acrossEvents(Callable<?> change) throws Exception
+    private List<List<AutonomyChecks.Finding>> acrossEvents(Callable<?> change) throws Exception
     {
         List<List<AutonomyChecks.Finding>> out = new ArrayList<>();
 

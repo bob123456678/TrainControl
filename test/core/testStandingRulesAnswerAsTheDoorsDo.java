@@ -22,7 +22,8 @@ import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
-import support.ClosingTest;
+import support.ScenarioTest;
+import support.Scenario;
 
 /**
  * Station Settings' matrix (FR-111) against the real doors: every cell `LayoutExplanations.standingRulesAt` gives, for every
@@ -30,12 +31,10 @@ import support.ClosingTest;
  * and one that cannot.  On `single-switch`: `Approach` lies between `WestEnd` and the switch to the platforms, so a train
  * from WestEnd arrives by its west side and one from `MainPlatform` by its east.
  */
-public class testStandingRulesAnswerAsTheDoorsDo extends ClosingTest
+public class testStandingRulesAnswerAsTheDoorsDo extends ScenarioTest
 {
     private static final RouteId THE_ROAD = new RouteId(0, 0);
 
-    private static support.Scenario scenario;
-    private static AutonomySession session;
     private static TileKey approach;
     private static Locomotive reversible;
     private static Locomotive oneWay;
@@ -44,9 +43,7 @@ public class testStandingRulesAnswerAsTheDoorsDo extends ClosingTest
     @BeforeClass
     public void setUpClass() throws Exception
     {
-        scenario = closing(support.Scenario.open("single-switch"));
-
-        session = scenario.getSession();
+        use(Scenario.open("single-switch"));
 
         approach = new TileKey(scenario.getPages().get(0).getName(), 3, 3);
 
@@ -65,7 +62,7 @@ public class testStandingRulesAnswerAsTheDoorsDo extends ClosingTest
         session.edits().restoreSetup(new JSONObject(pristine.toString()));
     }
 
-    private static List<Point> copiesOf(Layout railway)
+    private List<Point> copiesOf(Layout railway)
     {
         List<Point> copies = new ArrayList<>();
 
@@ -77,7 +74,7 @@ public class testStandingRulesAnswerAsTheDoorsDo extends ClosingTest
         return copies;
     }
 
-    private static StandingRules rules(Layout railway)
+    private StandingRules rules(Layout railway)
     {
         return railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach));
     }
@@ -91,7 +88,7 @@ public class testStandingRulesAnswerAsTheDoorsDo extends ClosingTest
     }
 
     /** The side of Approach a train from this neighbor comes in by, read off the rails. */
-    private static String sideFrom(Layout railway, String neighbor)
+    private String sideFrom(Layout railway, String neighbor)
     {
         for (Edge e : railway.getEdges())
         {
@@ -121,7 +118,7 @@ public class testStandingRulesAnswerAsTheDoorsDo extends ClosingTest
     }
 
     /** Whether the path ends on Approach having come in by this side. */
-    private static Predicate<List<Edge>> stopsCameInBy(Layout railway, String side)
+    private Predicate<List<Edge>> stopsCameInBy(Layout railway, String side)
     {
         List<Point> copies = copiesOf(railway);
 
@@ -158,13 +155,13 @@ public class testStandingRulesAnswerAsTheDoorsDo extends ClosingTest
         };
     }
 
-    private static Predicate<List<Edge>> offeredTo(Layout railway, Locomotive train)
+    private Predicate<List<Edge>> offeredTo(Layout railway, Locomotive train)
     {
         return path -> railway.isOfferableToOperator(path.get(path.size() - 1).getEnd(), train);
     }
 
     /** Sent Here, by the two doors, from each neighbor. */
-    private static void assertSentHere(Layout railway, StandingRules rules, String say)
+    private void assertSentHere(Layout railway, StandingRules rules, String say)
     {
         for (String neighbor : new String[] {"WestEnd", "MainPlatform"})
         {
@@ -188,7 +185,7 @@ public class testStandingRulesAnswerAsTheDoorsDo extends ClosingTest
     }
 
     /** Sent Through Here: a trip from one neighbor ending on the far side, by hand and, when it reverses nowhere, by autonomy. */
-    private static void assertSentThrough(Layout railway, StandingRules rules, String say)
+    private void assertSentThrough(Layout railway, StandingRules rules, String say)
     {
         String[][] trips = {{"WestEnd", "MainPlatform"}, {"MainPlatform", "WestEnd"}};
 
@@ -228,7 +225,7 @@ public class testStandingRulesAnswerAsTheDoorsDo extends ClosingTest
     }
 
     /** Sent From Here: a train stood on the copy facing that way. */
-    private static void assertSentFrom(Layout railway, StandingRules rules, String say)
+    private void assertSentFrom(Layout railway, StandingRules rules, String say)
     {
         Map<String, StandingRules.Cell> hand = rules.cells(Row.SENT_FROM, true);
         Map<String, StandingRules.Cell> auto = rules.cells(Row.SENT_FROM, false);
@@ -258,7 +255,7 @@ public class testStandingRulesAnswerAsTheDoorsDo extends ClosingTest
     }
 
     /** Turned Around Here: a trip ending on a turning copy, or a hand trip through one, from the east, where something lies on both sides. */
-    private static void assertTurned(Layout railway, StandingRules rules, String say)
+    private void assertTurned(Layout railway, StandingRules rules, String say)
     {
         String side = sideFrom(railway, "MainPlatform");
 
@@ -778,7 +775,7 @@ public class testStandingRulesAnswerAsTheDoorsDo extends ClosingTest
 
     /** Fails where a row's cells draw more lines than `standingLinesAt` keeps, for any train or each set of trains. */
     @SafeVarargs
-    private static void assertRoomFor(Layout railway, List<String> copies, String where, List<Locomotive>... sets)
+    private final void assertRoomFor(Layout railway, List<String> copies, String where, List<Locomotive>... sets)
     {
         Map<Row, Integer> kept = railway.explanations().standingLinesAt(copies);
         List<StandingRules> asked = new ArrayList<>(java.util.Collections.singletonList(railway.explanations().standingRulesAt(copies)));
@@ -806,7 +803,7 @@ public class testStandingRulesAnswerAsTheDoorsDo extends ClosingTest
      * A hand-built square ST of two copies, `a` facing east and `b` west, the given ones stations, with these edges:
      * `from>to` or, onto the square, `from>to:side`, between them and the stations Wp, Np and Ep.
      */
-    private static Layout handBuilt(String stations, String... edges) throws Exception
+    private Layout handBuilt(String stations, String... edges) throws Exception
     {
         Layout layout = new Layout(scenario.getModel());
         for (String name : new String[] {"Wp", "Np", "Ep", "a", "b"})

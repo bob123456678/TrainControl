@@ -11,8 +11,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
-import support.ClosingTest;
+import support.ScenarioTest;
 import support.Reflect;
 import support.Scenario;
 import support.StandingTrain;
@@ -35,12 +34,9 @@ import static org.testng.Assert.assertTrue;
  * `!loc.isReversible()` out of `turnsOnArrival` and the non-reversible claim fails; swap the two ranks in
  * `copyAfterTheTurn` and the copy claim fails; make `flipFacing` decline the probe and the flip claim fails.
  */
-public class testReversalIsAboutTheTrainAndTheStation extends ClosingTest
+public class testReversalIsAboutTheTrainAndTheStation extends ScenarioTest
 {
     private static final String PROBE = "reversal probe";
-
-    private static Scenario scenario;
-    private static MarklinControlStation model;
 
     /** This class's own; each claim says whether it can reverse. */
     private static Locomotive loc;
@@ -48,9 +44,7 @@ public class testReversalIsAboutTheTrainAndTheStation extends ClosingTest
     @BeforeClass
     public void setUpClass() throws Exception
     {
-        scenario = closing(Scenario.openSimulated("live-snapshot"));
-
-        model = scenario.getModel();
+        use(Scenario.openSimulated("live-snapshot"));
 
         model.stop();
 

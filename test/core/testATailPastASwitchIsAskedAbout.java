@@ -16,13 +16,11 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
-import org.traincontrol.marklin.MarklinControlStation;
-import support.ClosingTest;
+import support.ScenarioTest;
 import support.Components;
+import support.Scenario;
 
 /**
  * A train at BottomSecondary whose tail has passed switch 51 without reaching a sensor is asked which way it lies, and
@@ -34,7 +32,7 @@ import support.Components;
  *
  * @author Adam
  */
-public class testATailPastASwitchIsAskedAbout extends ClosingTest
+public class testATailPastASwitchIsAskedAbout extends ScenarioTest
 {
     private static final String PLATFORM = "BottomSecondary";
 
@@ -65,24 +63,15 @@ public class testATailPastASwitchIsAskedAbout extends ClosingTest
         }
     }
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
     private static Layout layout;
     private static Locomotive train;
 
     @BeforeClass
     public void setUpClass() throws Exception
     {
-        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
+        use(Scenario.openSimulated("live-snapshot"));
 
-        model = support.TestStation.simulatedInDebug();
         model.stop();
-
-        List<LayoutDiagram> pages = new ArrayList<>();
-
-        for (String page : model.getLayoutList()) pages.add(model.getLayout(page));
-
-        AutonomySession session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
         // THE DISTANCES THESE CLAIMS ARE ABOUT, SET HERE (FR-136): his measurements on the two rails into
         // BottomSecondary from the east and the two into Tunnel from the north, nothing answered 0.  The railway's own
@@ -107,7 +96,7 @@ public class testATailPastASwitchIsAskedAbout extends ClosingTest
     }
 
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
+    public void tearDownClass()
     {
         if (model != null) model.deleteLoc("MT477 train");
     }

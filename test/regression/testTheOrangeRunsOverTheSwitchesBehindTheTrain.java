@@ -13,15 +13,14 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
-import support.ClosingTest;
+import support.ScenarioTest;
+import support.Scenario;
 
 /**
  * A train standing with no road is drawn in orange over the switches its tail lies across (OB-348): its tail is
@@ -46,7 +45,7 @@ import support.ClosingTest;
  *
  * @author Adam
  */
-public class testTheOrangeRunsOverTheSwitchesBehindTheTrain extends ClosingTest
+public class testTheOrangeRunsOverTheSwitchesBehindTheTrain extends ScenarioTest
 {
     private static final String PAGE = "1 - Main";
 
@@ -59,9 +58,6 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain extends ClosingTest
 
     private static final String OUR_TRAIN = "OB-348 probe";
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
     private static Layout layout;
 
     private static MarklinLocomotive train;
@@ -70,15 +66,11 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain extends ClosingTest
     @BeforeClass
     public void setUpClass() throws Exception
     {
-        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
-
-        model = support.TestStation.simulated();
+        use(Scenario.open("live-snapshot"));
 
         train = model.newMM2Locomotive(OUR_TRAIN, 2397);
 
         assertNotNull(train, "could not create this class's train");
-
-        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         layout = support.LayoutSandbox.builtWithNoTrains(model, session);
 
@@ -99,7 +91,7 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain extends ClosingTest
     }
 
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
+    public void tearDownClass()
     {
         try
         {
@@ -412,7 +404,7 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain extends ClosingTest
     }
 
     /** The one road of a square that runs between the two sides given, as a set of one, or an empty set. */
-    private static Set<RouteId> legBetween(TileKey square, Side a, Side b)
+    private Set<RouteId> legBetween(TileKey square, Side a, Side b)
     {
         Set<RouteId> out = new LinkedHashSet<>();
 
@@ -425,7 +417,7 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain extends ClosingTest
     }
 
     /** The places this class's train claims. */
-    private static Set<String> claimsOfOurTrain()
+    private Set<String> claimsOfOurTrain()
     {
         return support.LayoutSandbox.claimedBy(layout, train);
     }
@@ -434,7 +426,7 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain extends ClosingTest
      * The place id the reduction gives a whole square, as a switch's is; null where no edge names the square as a
      * whole.
      */
-    private static String placeOf(TileKey square)
+    private String placeOf(TileKey square)
     {
         for (GraphReducer.ReducedEdge edge : session.getReducer().getEdges())
         {
@@ -453,7 +445,7 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain extends ClosingTest
      * Each square this class's train claims behind TunnelLeftPark, with the roads over it of the rails into the
      * platform by the south that run over every one of its claims.
      */
-    private static Map<TileKey, Set<RouteId>> roadsOfTheRailsIntoThePlatform()
+    private Map<TileKey, Set<RouteId>> roadsOfTheRailsIntoThePlatform()
     {
         Set<String> claims = support.LayoutSandbox.claimedBy(layout, train);
 

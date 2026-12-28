@@ -17,12 +17,12 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automation.StandingRules;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomyChecks;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
-import support.ClosingTest;
+import support.ScenarioTest;
+import support.Scenario;
 import static org.testng.Assert.*;
 
 /**
@@ -31,10 +31,8 @@ import static org.testng.Assert.*;
  * the east only Q stops, and only MX 26 runs through, so Q must turn.  `testPointAllowed` (test/unit) tests one cell
  * alone.
  */
-public class testTrainsBySide extends ClosingTest
+public class testTrainsBySide extends ScenarioTest
 {
-    private static support.Scenario scenario;
-    private static AutonomySession session;
     private static JSONObject pristine;
     private static TileKey approach, westEnd;
     private static Locomotive q, mx, plain;
@@ -42,8 +40,7 @@ public class testTrainsBySide extends ClosingTest
     @BeforeClass
     public void setUpClass() throws Exception
     {
-        scenario = closing(support.Scenario.openSimulated("single-switch"));
-        session = scenario.getSession();
+        use(Scenario.openSimulated("single-switch"));
         pristine = session.edits().snapshotSetup();
         approach = scenario.tile(3, 3);
         westEnd = scenario.tile(1, 3);
@@ -61,7 +58,7 @@ public class testTrainsBySide extends ClosingTest
     }
 
     /** St31Apost, from the pristine setup. */
-    private static void st31()
+    private void st31()
     {
         session.edits().restoreSetup(new JSONObject(pristine.toString()));
 
@@ -74,7 +71,7 @@ public class testTrainsBySide extends ClosingTest
         session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
     }
 
-    private static Layout build() throws Exception
+    private Layout build() throws Exception
     {
         Layout railway = scenario.build();
 
@@ -83,7 +80,7 @@ public class testTrainsBySide extends ClosingTest
         return railway;
     }
 
-    private static List<Point> copies(Layout railway)
+    private List<Point> copies(Layout railway)
     {
         List<Point> out = new ArrayList<>();
 
@@ -93,7 +90,7 @@ public class testTrainsBySide extends ClosingTest
     }
 
     /** Approach's copy a train stands on facing this way: the plain one, or the one it turned on. */
-    private static Point copy(Layout railway, String facing, boolean turned)
+    private Point copy(Layout railway, String facing, boolean turned)
     {
         for (Point each : copies(railway))
         {
@@ -116,7 +113,7 @@ public class testTrainsBySide extends ClosingTest
     }
 
     /** Whether a trip from one station to another runs over Approach for this train. */
-    private static boolean runsOver(Layout railway, Locomotive loc, String from, String to)
+    private boolean runsOver(Layout railway, Locomotive loc, String from, String to)
     {
         for (List<Edge> path : pathsFrom(railway, loc, railway.getPoint(from)))
         {
@@ -132,7 +129,7 @@ public class testTrainsBySide extends ClosingTest
     }
 
     /** The copies of Approach a train may end a trip on, coming from a station. */
-    private static List<String> endsFrom(Layout railway, Locomotive loc, String from)
+    private List<String> endsFrom(Layout railway, Locomotive loc, String from)
     {
         List<String> out = new ArrayList<>();
 
@@ -314,7 +311,7 @@ public class testTrainsBySide extends ClosingTest
         assertEquals(endsFrom(railway, mx, "MainPlatform"), Collections.emptyList(), "MX 26 may stop there");
     }
 
-    private static byte[] savedSetup() throws Exception
+    private byte[] savedSetup() throws Exception
     {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         File[] files = new File(scenario.getFolder(), "config/autonomy").listFiles();
@@ -844,7 +841,7 @@ public class testTrainsBySide extends ClosingTest
     }
 
     /** The model as a railway's control, its replacement epoch the count given (FR-186). */
-    private static org.traincontrol.model.ViewListener replacedBy(java.util.concurrent.atomic.AtomicInteger count)
+    private org.traincontrol.model.ViewListener replacedBy(java.util.concurrent.atomic.AtomicInteger count)
     {
         Object model = scenario.getModel();
 
@@ -1095,7 +1092,7 @@ public class testTrainsBySide extends ClosingTest
         assertFalse(runsOver(barred, q, "MainPlatform", "WestEnd"), "Q passed from the barred east against its list");
     }
 
-    private static List<String> said()
+    private List<String> said()
     {
         List<String> out = new ArrayList<>();
 
@@ -1110,7 +1107,7 @@ public class testTrainsBySide extends ClosingTest
         return out;
     }
 
-    private static int cannotTurn()
+    private int cannotTurn()
     {
         int out = 0;
 

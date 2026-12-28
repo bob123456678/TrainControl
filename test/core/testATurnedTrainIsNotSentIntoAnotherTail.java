@@ -19,7 +19,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import support.ClosingTest;
+import support.ScenarioTest;
 import support.LayoutSandbox;
 import support.Reflect;
 import support.Scenario;
@@ -36,9 +36,8 @@ import static support.StandingTrain.squareNamed;
  *
  * @author Adam
  */
-public class testATurnedTrainIsNotSentIntoAnotherTail extends ClosingTest
+public class testATurnedTrainIsNotSentIntoAnotherTail extends ScenarioTest
 {
-    private static Scenario scenario;
     private static Layout layout;
 
     private static Locomotive turned;
@@ -54,7 +53,7 @@ public class testATurnedTrainIsNotSentIntoAnotherTail extends ClosingTest
     @BeforeClass
     public void setUpClass() throws Exception
     {
-        scenario = closing(Scenario.open("live-snapshot"));
+        use(Scenario.open("live-snapshot"));
 
         layout = LayoutSandbox.builtWithNoTrains(scenario.getModel(), scenario.getSession());
 
@@ -86,7 +85,7 @@ public class testATurnedTrainIsNotSentIntoAnotherTail extends ClosingTest
     }
 
     /** The copy of TunnelRightPark a train stands on having come in over the points the way out runs over, and that way in. */
-    private static void findTheParkComeInOverTheWayOut()
+    private void findTheParkComeInOverTheWayOut()
     {
         for (String name : scenario.getSession().getStationIndex().pointNamesAt(squareNamed(scenario.getSession(),
             "TunnelRightPark")))
@@ -106,7 +105,7 @@ public class testATurnedTrainIsNotSentIntoAnotherTail extends ClosingTest
     }
 
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
+    public void tearDownClass() throws Exception
     {
         if (scenario == null) return;
 

@@ -9,11 +9,9 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.marklin.MarklinControlStation;
-import support.ClosingTest;
+import support.ScenarioTest;
+import support.Scenario;
 
 /**
  * Autonomy's tier of Test a Path means what autonomy means.
@@ -35,12 +33,8 @@ import support.ClosingTest;
  * failure that would make the editor lie.  If Adam changes what autonomy may choose, both sides
  * move together or this goes red - which is the point.
  */
-public class testTheAutoTierScopeMatchesTheRuntime extends ClosingTest
+public class testTheAutoTierScopeMatchesTheRuntime extends ScenarioTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
-
     @BeforeClass
     public void setUp() throws Exception
     {
@@ -49,13 +43,7 @@ public class testTheAutoTierScopeMatchesTheRuntime extends ClosingTest
         // The SHAPE is what this class is about; where his trains stand, how long they are and which side they came in
         // by are not, and reading those off the live folder makes a class red for a reason that has nothing to do with
         // the rule.  A fixture that moves while nobody is looking makes every class over it say something different.
-        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
-
-        model = support.TestStation.simulated();
-
-        List<LayoutDiagram> pages = support.LayoutSandbox.pagesIn(model, sandbox.getFolder());
-
-        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
+        use(Scenario.open("live-snapshot"));
 
         model.parseAuto(session.buildConfiguration());
     }
