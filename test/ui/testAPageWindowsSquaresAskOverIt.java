@@ -334,7 +334,7 @@ public class testAPageWindowsSquaresAskOverIt extends ClosingTest
      * No, starting on No unless told to start on Yes; and only Yes is Yes, whichever it starts on: No, Escape and the
      * close box are No.
      *
-     * MUTATION: in `Dialogs.yesNo`, swap the `0 : 1`; or a fixed title or message type; or `!= JOptionPane.NO_OPTION`
+     * MUTATION: in `Dialogs.yesNo`, swap the `YES : NO`; or a fixed title or message type; or `!= JOptionPane.NO_OPTION`
      * for `== JOptionPane.YES_OPTION`; and this fails.
      */
     @Test

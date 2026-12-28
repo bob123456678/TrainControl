@@ -29,7 +29,7 @@ public final class WrappingOptionPaneUI
     public static final int CAP = 440;
 
     // Text strings
-    public static final Object[] YES_NO_OPTS = Dialogs.YES_NO_OPTS;
+    public static final Object[] YES_NO_OPTS = {Dialogs.YES, Dialogs.NO};
 
     public static final Object[] OK_CANCEL_OPTS = {
         I18n.t("ui.ok"),

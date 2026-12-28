@@ -13,8 +13,8 @@ import org.traincontrol.util.I18n;
  */
 public final class Dialogs
 {
-    /** In the program's language, as Swing's own are not. */
-    public static final Object[] YES_NO_OPTS = {I18n.t("ui.yes"), I18n.t("ui.no")};
+    /** In the program's language, unlike Swing's. */
+    public static final String YES = I18n.t("ui.yes"), NO = I18n.t("ui.no");
 
     private Dialogs()
     {
@@ -41,6 +41,6 @@ public final class Dialogs
     public static boolean yesNo(Component over, Object message, String title, int messageType, boolean startsOnYes)
     {
         return JOptionPane.showOptionDialog(over, message, title, JOptionPane.YES_NO_OPTION, messageType, null,
-            YES_NO_OPTS, YES_NO_OPTS[startsOnYes ? 0 : 1]) == JOptionPane.YES_OPTION;
+            new Object[] {YES, NO}, startsOnYes ? YES : NO) == JOptionPane.YES_OPTION;
     }
 }
