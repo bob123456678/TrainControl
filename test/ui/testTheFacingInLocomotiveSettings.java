@@ -6,6 +6,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -158,9 +159,19 @@ public class testTheFacingInLocomotiveSettings
         return SettingsWindow.part("autonomy.turn", JButton.class);
     }
 
-    private static JLabel location()
+    private static JComboBox<?> location()
     {
-        return SettingsWindow.part("autonomy.location", JLabel.class);
+        return SettingsWindow.part("autonomy.location", JComboBox.class);
+    }
+
+    /** How wide the location's words are drawn, and how much room they have beside the arrow; event thread only. */
+    private static int[] wantedAndHad()
+    {
+        JLabel words = new JLabel(location().getSelectedItem().toString());
+
+        words.setFont(location().getFont());
+
+        return new int[] {words.getPreferredSize().width, location().getWidth() - location().getComponent(0).getWidth()};
     }
 
     /** What the two rows say: the facing, nothing where the row holds the button alone, then the location. */
@@ -168,7 +179,7 @@ public class testTheFacingInLocomotiveSettings
     {
         final JLabel facing = SettingsWindow.part("autonomy.facing", JLabel.class);
 
-        return Components.onTheEventThread(() -> (facing.isVisible() ? facing.getText() : "") + " at " + location().getText());
+        return Components.onTheEventThread(() -> (facing.isVisible() ? facing.getText() : "") + " at " + location().getSelectedItem());
     }
 
     /** What they say of a train facing this way, null where that is not known, on a square. */
@@ -729,12 +740,11 @@ public class testTheFacingInLocomotiveSettings
     {
         Components.run(() ->
         {
-            JLabel text = location();
-            int wanted = text.getUI().getPreferredSize(text).width;
+            JComboBox<?> text = location();
+            int[] room = wantedAndHad();
 
-            assertEquals(text.getText(), name);
-            assertTrue(cut ? text.getWidth() < wanted : text.getWidth() >= wanted,
-                "the name has " + text.getWidth() + " of " + wanted);
+            assertEquals(text.getSelectedItem().toString(), name);
+            assertTrue(cut ? room[1] < room[0] : room[1] >= room[0], "the name has " + room[1] + " of " + room[0]);
             assertEquals(plain(String.valueOf(text.getToolTipText())), cut ? name : "null", "the name's tooltip");
 
             int gap = marks().iterator().next() - text.getX() - text.getWidth();
@@ -829,7 +839,7 @@ public class testTheFacingInLocomotiveSettings
             SettingsWindow.tick();
 
             assertEquals(says(), nowhere(), "precondition: the train still stands somewhere");
-            assertWhole(location(), 0);
+            Components.run(() -> assertTrue(wantedAndHad()[0] <= wantedAndHad()[1], "cut: " + Arrays.toString(wantedAndHad())));
             assertEquals(Components.onTheEventThread(() -> left(button(), tab())), Integer.valueOf(fields),
                 "the lone button's left edge and the fields'");
             assertEquals(marks(), column, "the marks moved with the train off the railway");

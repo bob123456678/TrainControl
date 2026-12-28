@@ -3474,6 +3474,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.diagramLocGestures;
     }
 
+    @Override
+    public void placeTrain(Locomotive train, TileGraph.TileKey to)
+    {
+        final Point from = this.model.getAutoLayout().getLocomotiveLocation(train);
+
+        if (to != null) this.diagramLocGestures.place(train, to, this.stationCaptions.getAutonomyPointForTile(to), false);
+        else if (from != null) this.diagramLocGestures.takeOff(from,
+            autonomySession().getStationIndex().squareOf(from), false, false);
+    }
+
     /** For a key that acts: a menu left open would go on offering what the key has just changed (OB-706). */
     @Override
     public void closeOpenMenu()

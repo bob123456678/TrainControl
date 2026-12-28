@@ -177,6 +177,12 @@ public final class SetupStations
         return out;
     }
 
+    /** Every station on a page autonomy runs. */
+    public Set<TileKey> allStations()
+    {
+        return owner.pointsWhere(owner.store::isStation);
+    }
+
     /**
      * The stations autonomy never chooses (OB-195), by the square's clauses of `Layout.isSendableDestination`:
      * `isAutoDestination` (**Can Be Chosen in Full Autonomy**) and `isActive`.  `isMustTurnAround` is not a clause.
