@@ -721,8 +721,11 @@ public final class MainWindow
         Assert.assertTrue(Components.waitFor(() -> !Components.<Boolean>onTheEventThread(() -> part(ui, "locRenderInFlight")),
             10000), "precondition: the render never ended");
 
-        Components.pictures("HERE").submit(() -> null).get(10, TimeUnit.SECONDS);
-        Components.pictures("STATION").submit(() -> null).get(10, TimeUnit.SECONDS);
+        // Not the station's threads: the held picture, asked for by the throttle and by its key, may have both
+        ThreadPoolExecutor here = Components.pictures("HERE");
+
+        Assert.assertTrue(Components.waitFor(() -> here.getActiveCount() == 0 && here.getQueue().isEmpty(), 10000),
+            "precondition: the pictures on this PC never finished loading");
 
         Components.drain(2);
     }
