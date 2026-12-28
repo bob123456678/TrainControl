@@ -83,13 +83,10 @@ public class NetworkProxy
     private static final long[] LATER_MS = {5000, 10000, 30000, 60000};
     private static final int LATER_LONGER = 5;
     private static final int LAST_FALL = 3;
-
     /** By how much a test shortens those pauses. */
     private static volatile int laterDivisor = 1;
-
     /** A later try's connect limit: nothing waits for it. */
     private static final int LATER_CONNECT_MS = 10000;
-
     /** Nothing sent over UDP for this long: what goes over TCP next cannot overtake it (FR-370). */
     private static final long QUIET_NS = 1000L * 1000000L;
 
@@ -1100,7 +1097,6 @@ public class NetworkProxy
     private void readTcp()
     {
         byte[] frame = model.initMessageBuffer();
-
         if (this.tcp != null) model.logf("network.canListenerRunningTcp");
 
         try
@@ -1108,13 +1104,11 @@ public class NetworkProxy
             while (!this.stopRequested)
             {
                 Socket connection = this.tcp;
-
                 if (connection == null)
                 {
                     if (!connectLater()) return;
                     continue;
                 }
-
                 String reason = readUntilLost(connection, frame);
 
                 if (this.stopRequested) return;
@@ -1159,20 +1153,16 @@ public class NetworkProxy
             }
 
             awaitTheBacklog();
-
             Socket fresh = null;
-
             try
             {
                 fresh = connectTcp(LATER_CONNECT_MS);
-
                 if (answers(fresh) && takesOver(fresh)) return true;
             }
             catch (IOException e)
             {
                 // The first failure was logged, and nothing has changed
             }
-
             closeQuietly(fresh);
         }
 
@@ -1183,7 +1173,6 @@ public class NetworkProxy
     private boolean answers(Socket fresh) throws IOException
     {
         fresh.getOutputStream().write(PROBE);
-
         for (long until = System.nanoTime() + TCP_ANSWER_LIMIT_MS * 1000000L; fresh.getInputStream().available() == 0; )
         {
             if (System.nanoTime() - until > 0 || !pause(20)) return false;
@@ -1207,11 +1196,9 @@ public class NetworkProxy
         try
         {
             if (model.isUnderWay()) return false;
-
             synchronized (this)
             {
                 if (this.stopRequested || !isQuiet()) return false;
-
                 useTcp(fresh);
                 this.replacements.incrementAndGet();
             }
@@ -1230,13 +1217,11 @@ public class NetworkProxy
     private void nowOverTcp(String key)
     {
         setUdpLive(false);
-
         synchronized (this)
         {
             this.unheard = true;
             this.replacing = false;
         }
-
         model.logf(key);
         resync(true, 1);
     }
@@ -1422,7 +1407,6 @@ public class NetworkProxy
 
             // TCP was back first: its own pass ends the hold.  An answer's pass is ended below in any case
             if (answer.getCount() > 0) return;
-
             try
             {
                 if (!this.stopRequested) ask(false, epoch, 2, "network.sensorsResynced", true);

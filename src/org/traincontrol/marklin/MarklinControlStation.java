@@ -3286,7 +3286,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
     public boolean isUnderWay()
     {
         final Layout layout = this.getAutoLayoutIfLoaded();
-
         return ViewListener.aRouteIsExecuting(this)
             || (layout != null && layout.runs().isAnyTripOpen());
     }
