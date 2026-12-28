@@ -2246,6 +2246,32 @@ public class testATrainIsDispatchedOnce
     }
 
     /**
+     * Nor when the power's frame was heard while the route was set and is worked off only after the last switch: the
+     * sensors' thread, which has it, is behind here (FR-373).
+     *
+     * MUTATION: in `Journeys.executePathInternal`, leave out `awaitSensorsApplied`, and this fails.
+     */
+    @Test
+    public void testACutHeardWhileTheRouteWasSetIsReadBeforeTheTrainGoes() throws Exception
+    {
+        final Locomotive v = train(18);
+        final Layout rail = aLineOfSwitches(2101, 261, "PS", v);
+        final CountDownLatch hold = aHold();
+        final Thread journey = sendOn(rail, v, ninePoints("PS"));
+
+        assertTrue(until(() -> rail.runs().isAlreadyUnderway(v), 9000), "precondition: the journey never began");
+        ((ExecutorService) Reflect.get(MarklinControlStation.class, model, "feedbackMessageProcessor")).submit(() ->
+            hold.await(20, TimeUnit.SECONDS));
+        model.receiveMessage(Packets.powerStop());
+
+        assertFalse(until(() -> v.getSpeed() > 0, 4000), "the train was given its speed after the cut was heard");
+        assertTrue(model.getPowerState() && journey.isAlive(), "precondition: the cut was worked off, or the journey over");
+
+        hold.countDown();
+        assertTrue(until(() -> !journey.isAlive(), 5000) && v.getSpeed() == 0, "the journey was not given back for the cut");
+    }
+
+    /**
      * A Return Home leg whose route setting the power cuts three times is still run once the power stays on: a
      * give-back for the power must not count as a refused attempt, or three end Return Home with "the path stayed
      * blocked".
@@ -2862,7 +2888,7 @@ public class testATrainIsDispatchedOnce
         throws Exception
     {
         Thread journey = sendOn(rail, train, ninePoints(prefix));
-        Thread.sleep(300);
+        assertTrue(until(() -> rail.runs().isAlreadyUnderway(train), 9000), "precondition: the journey never began");
         during.run();
 
         until(() -> train.getSpeed() > 0 || !journey.isAlive(), 9000);
@@ -4036,9 +4062,10 @@ public class testATrainIsDispatchedOnce
 
     /**
      * An answer of the station is a state: one that turns a sensor occupied with the power off, late, in a sync or
-     * while a reconnect's states are confirmed, ends no run (FR-373).
+     * while a reconnect's states are confirmed, ends no run (FR-373).  Nor does an occupied one reported again, or cleared.
      *
-     * MUTATION: drop `!answer`, or `!confirming`, from `MarklinFeedback.parseMessage`'s trip, and this fails.
+     * MUTATION: drop `!answer`, `!confirming` or `!was` from `MarklinFeedback.parseMessage`'s trip, or `val` from
+     * `setState`'s, and this fails.
      */
     @Test
     public void testAnAnswerWithThePowerOffEndsNoRun() throws Exception
@@ -4064,6 +4091,13 @@ public class testATrainIsDispatchedOnce
             assertTrue(rail.isAutoRunning(), "the station's word on a sensor's state ended the run, confirming "
                 + confirming + ": " + said);
         }
+
+        model.receiveMessage(Packets.s88(2909, true));
+        model.awaitSensorsApplied();
+        assertTrue(rail.isAutoRunning(), "an occupied sensor reported again ended the run: " + said);
+
+        model.setFeedbackState("2909", false);
+        assertTrue(rail.isAutoRunning(), "a sensor cleared by a click ended the run: " + said);
     }
 
     /**
