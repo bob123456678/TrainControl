@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Consumer;
@@ -495,9 +496,9 @@ public class testTheLocationInLocomotiveSettings
      * open with what was typed: what came after the pick, asked before the questions and once more after, and said; or the
      * last question asked, closed.
      *
-     * MUTATION: leave `stillMay` out of either place in `DiagramTrainKeys`, any question out of `AutonomyTab.mayGo`,
-     * `wasDismissed` out of `place`, or `pressFromWindow` out of `AutonomyTab.move`; or write before the move in
-     * `LocomotiveActions.writeNameAndAddress`; and its row fails.
+     * MUTATION: leave `stillMay` out of either place in `DiagramTrainKeys`, the run, the editor or `mayStandAt` out of
+     * `AutonomyTab.mayGo`, `wasDismissed` out of `place`, or `pressFromWindow` out of `AutonomyTab.move`; or move first or
+     * last in `LocomotiveActions.writeNameAndAddress`; and its row fails.
      */
     @Test(dataProvider = "stopped", timeOut = 180000)
     public void testAStoppedSaveLeavesAllAsItWas(String what, Predicate<TileKey> where, Components.Action before,
@@ -657,15 +658,12 @@ public class testTheLocationInLocomotiveSettings
     @Test(timeOut = 180000)
     public void testTheListHoldsThePlacesItMayStandAt() throws Exception
     {
-        final TileKey others = session.trains().squareOfTrain(other.getName());
-
         to = free(at -> true).get(0);
         open();
-        assertListed(others);
+        assertListed(session.trains().squareOfTrain(other.getName()));
 
         moveElsewhere(other, to);
         assertListed(to);
-        assertTrue(listed().contains(called(others)), "the list did not follow " + other.getName());
 
         // In the setup alone, as a train the railway has no place for
         Components.run(() -> model.getAutoLayout().getLocomotiveLocation(other).setLocomotive(null));
@@ -675,22 +673,27 @@ public class testTheLocationInLocomotiveSettings
         final TileKey stale = free(at -> true).get(0);
 
         Components.run(() -> session.stations().setPointName(stale, "Renamed"));
-        assertListed(stale);
+        assertListed(to, stale);
     }
 
-    /** The list is the places free now and the train's own, by name after "Not on the track diagram", without this one. */
-    private void assertListed(TileKey notThis)
+    /** The list is "Not on the track diagram", then by name the train's own station and each no train is on, without these. */
+    private void assertListed(TileKey... notThese)
     {
         SettingsWindow.tick();
 
-        List<String> expected = free(at -> true).stream().map(at -> called(at)).collect(Collectors.toList());
+        Set<TileKey> taken = new HashSet<>(Arrays.asList(notThese));
 
-        expected.add(called(square));
-        expected.sort(String.CASE_INSENSITIVE_ORDER);
+        for (Point point : model.getAutoLayout().getPoints())
+        {
+            if (point.getCurrentLocomotive() != null) taken.add(session.getStationIndex().squareOf(point));
+        }
+
+        List<String> expected = session.stations().allStations().stream()
+            .filter(at -> at.equals(square) || !taken.contains(at) && ui.canTrainLandOn(name, at))
+            .map(at -> called(at)).sorted(String.CASE_INSENSITIVE_ORDER).collect(Collectors.toList());
+
         expected.add(0, called(null));
-
-        assertEquals(listed(), expected);
-        assertFalse(listed().contains(called(notThis)), "the list offers " + called(notThis));
+        assertEquals(listed().toString(), expected.toString(), "without " + Arrays.toString(notThese));
     }
 
     /**
