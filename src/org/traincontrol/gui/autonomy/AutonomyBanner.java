@@ -146,7 +146,6 @@ public class AutonomyBanner extends JPanel
         // Vertically only.  A message that has to be scrolled sideways to be read is a message that
         // has not been shown, and wrapping is what the editor pane is here for.
         scroller.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-
         scroller.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
 
         scroller.getVerticalScrollBar().setUnitIncrement(16);
@@ -156,7 +155,6 @@ public class AutonomyBanner extends JPanel
         JPanel centred = new JPanel(new CentredButNeverTaller());
 
         centred.setOpaque(false);
-
         centred.add(scroller);
 
         add(centred, BorderLayout.CENTER);
@@ -212,7 +210,6 @@ public class AutonomyBanner extends JPanel
         final JLayeredPane deck = new JLayeredPane();
 
         deck.setLayout(new OverTheDiagram(diagram, this));
-
         deck.add(diagram, JLayeredPane.DEFAULT_LAYER);
         deck.add(this, JLayeredPane.PALETTE_LAYER);
 

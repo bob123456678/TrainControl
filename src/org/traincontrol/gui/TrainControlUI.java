@@ -288,12 +288,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /** This computer's last layout folder, kept when switching to the Central Station's layout (OB-308). */
     public static final String LAST_LOCAL_LAYOUT_PREF = Preference.LAST_LOCAL_LAYOUT.key;
-
     private static final String SLIDER_SETTING_PREF = Preference.SLIDERS_CHANGE_ACTIVE_LOC.key;
 
     /** Mapping pages in this installation, per FOLDER: the count must agree with that folder's UIState.data */
     private static final String LOC_MAPPING_PAGES_PREF = Preference.LOC_MAPPING_PAGES.key;
-
     private static final String ROUTE_SORT_PREF = Preference.ROUTES_BY_NAME.key;
     private static final String ONTOP_SETTING_PREF = Preference.ALWAYS_ON_TOP.key;
     private static final String MENUBAR_SETTING_PREF = Preference.MENU_BAR.key;
@@ -301,7 +299,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // Keys no longer read have no constant (AutoSave, ShowCoordinates, HideReversingEdges, ShowHomeLocomotives,
     // HideReversing, HideInactive, ShowStationLength); their stored values remain, so none may take another meaning.
     public static final String LAST_USED_FOLDER = Preference.LAST_USED_FOLDER.key;
-
     private static final String KEYBOARD_LAYOUT = Preference.KEYBOARD_LAYOUT.key;
     private static final String SHOW_KEYBOARD_HINTS_PREF = Preference.KEYBOARD_HINTS.key;
     private static final String ACTIVE_LOC_IN_TITLE = Preference.ACTIVE_LOC_IN_TITLE.key;
@@ -319,7 +316,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     // Keyboard layout constants
     private static final String KEYBOARD_QWERTY = "QWERTY", KEYBOARD_QWERTZ = "QWERTZ", KEYBOARD_AZERTY = "AZERTY";
-
     private static final String[] KEYBOARD_TYPES = {KEYBOARD_QWERTY, KEYBOARD_QWERTZ, KEYBOARD_AZERTY};
     
     // Adjustable constants /////////////
@@ -349,9 +345,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // Pages in THIS installation; a saved state with more grows it, never truncates it (see setViewListener).
     // Event thread only; a plain field, no lock.
     private int numLocMappings = (Integer) Preference.LOC_MAPPING_PAGES.fallback;
-    
     private JCheckBoxMenuItem showPageNumbersMenuItem;
-
     private JMenuItem importLocsFromCSVMenuItem;
 
     // Internal fields /////////////
@@ -361,7 +355,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     // From a Graceful Stop's press until its trains have stopped; the flag above outlives the stop.
     private volatile boolean stopUnderWay = false;
-
     private final UpdateFlow updateFlow;
     
     // Graph viewer instance
@@ -375,9 +368,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     
     // Page where the current button was selected
     private int currentButtonlocMappingNumber;
-
     private CurrentKeyRow currentKeyRow;
-    
     private final HashMap<Integer, JButton> buttonMapping;
     private final HashMap<JButton, JTextField> labelMapping;
     private final HashMap<JButton, JSlider> sliderMapping;
@@ -398,7 +389,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // Custom labels for mapping pages
     // Event thread only; a plain field, no lock.
     private Map<Integer, String> pageNames;
-
     private LayoutGrid trainGrid;
     private ExecutorService LayoutGridRenderer = Executors.newFixedThreadPool(1);
     private ExecutorService AutonomyRenderer = Executors.newFixedThreadPool(1);
@@ -422,7 +412,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     // A panel refresh is on its way (a burst repaints once); cleared in a finally, so a failure cannot freeze them.
     private final AtomicBoolean autoRefreshInFlight = new AtomicBoolean(false);
-
     private List<Future<?>> locFutures = new LinkedList<>();
 
     // The keyboard being displayed
@@ -447,7 +436,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     // Layout cache (speeds up rendering)
     private HashMap<String, JPanel> layoutCache = new HashMap<>();
-    
     private boolean conditionalRouteWarningShown = false;
     
     // Locomotive clipboard 
@@ -2465,7 +2453,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             this.startAutonomy.addPropertyChangeListener("enabled", sync);
             this.startAutonomy.addPropertyChangeListener("text", sync);
-
             this.startAutonomy.addPropertyChangeListener("icon", sync);
             this.gracefulStop.addPropertyChangeListener("enabled", sync);
             this.gracefulStop.addPropertyChangeListener("text", sync);
@@ -3810,7 +3797,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /** Whether the strip's copy of the run buttons already follows the real ones, apart from the strip existing. */
     private boolean listeningToRunButtons;
-
     private final DiagramHighlights diagramHighlights = new DiagramHighlights(this);
 
     public DiagramHighlights diagramHighlights()
@@ -5088,7 +5074,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     private KeyEvent theKeyTheMapAlreadySaw;
-
     private java.awt.KeyEventPostProcessor theMapForTheWholeWindow;
 
     /**
@@ -5178,7 +5163,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     final List<Runnable> afterTheNotice = new ArrayList<>();
-
     final List<JMenu> menusGreyedByTheNotice = new ArrayList<>();
 
     boolean theNoticeHoldsTheMenus;
@@ -6875,7 +6859,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     private boolean locRenderInFlight;
-
     private boolean locRenderPending;
     private boolean locRenderPendingForce;
     private boolean locRenderPendingEveryLoc;

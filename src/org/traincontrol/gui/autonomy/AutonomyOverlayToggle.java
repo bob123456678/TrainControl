@@ -129,7 +129,6 @@ public class AutonomyOverlayToggle extends JPanel
         findings.setCursor(HandPointer.cursor());
         findings.setVisible(false);
         findings.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
-
         findings.addMouseListener(OnMouse.clicked(e -> ui.openAutonomyEditor(firstFinding)));
 
         left.add(findings);
@@ -292,7 +291,6 @@ public class AutonomyOverlayToggle extends JPanel
         // Grayed, not gone, while the stop it carries is being carried out (OB-143): requestStopAutonomy throws "stop
         // already issued" at this moment, so refusing the click says it without a dialog.
         run.setEnabled(showing != RunButton.STOP_PENDING);
-
         run.setVisible(true);
 
         revalidate();

@@ -1508,7 +1508,6 @@ public class LayoutDiagram
         if (id != null)
         {
             out.add(at, " .zielseite=" + id + nl);
-
             out.add(at + 1, " .zielartikel=" + LayoutDiagramComponent.artikelNumber(keys.get("artikel")) + nl);
         }
 

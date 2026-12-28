@@ -284,8 +284,8 @@ public class testPicturesWaitForTheProgramsData
                     "the station's pictures never came: F shows " + f.getIcon() + ", asked " + rig.station.log());
 
                 List<String> pictures = rig.station.log().stream().filter(p -> p.startsWith(CS3_PICTURES)).collect(Collectors.toList());
-                assertEquals(pictures.subList(0, 2), Arrays.asList(pathOf(waits), pathOf(waits)),
-                    "the first pictures asked for, of " + pictures);
+                // Three are fetched at a time, so one of the list may be under way with the two
+                assertEquals(Collections.frequency(pictures.subList(0, 3), pathOf(waits)), 2, "the first pictures asked for, of " + pictures);
                 assertEquals(rig.station.requests(pathOf(leaves)), 1, "requests for a picture only the database shows now");
             });
         }
