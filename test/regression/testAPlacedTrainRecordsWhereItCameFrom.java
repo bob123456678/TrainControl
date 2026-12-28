@@ -16,6 +16,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.Display;
 
 /**
@@ -31,7 +32,7 @@ import support.Display;
  *
  * @author Adam
  */
-public class testAPlacedTrainRecordsWhereItCameFrom
+public class testAPlacedTrainRecordsWhereItCameFrom extends ClosingTest
 {
     private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
@@ -61,11 +62,11 @@ public class testAPlacedTrainRecordsWhereItCameFrom
     }
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the assign dialog needs a display");
 
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulated();
 
@@ -229,23 +230,16 @@ public class testAPlacedTrainRecordsWhereItCameFrom
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
+        // The dialog writes these back on every OK, and the locomotive database is the operator's own.  A preferred
+        // speed of zero is the exception to a round trip: the form shows the layout default and committing would
+        // make that default real.
+        if (train != null)
         {
-            // The dialog writes these back on every OK, and the locomotive database is the operator's own.  A preferred
-            // speed of zero is the exception to a round trip: the form shows the layout default and committing would
-            // make that default real.
-            if (train != null)
-            {
-                train.setPreferredSpeed(speedBefore == null ? 0 : speedBefore);
-                train.setTrainLength(lengthBefore == null ? 0 : lengthBefore);
-            }
+            train.setPreferredSpeed(speedBefore == null ? 0 : speedBefore);
+            train.setTrainLength(lengthBefore == null ? 0 : lengthBefore);
+        }
 
-            if (ui != null) SwingUtilities.invokeAndWait(() -> ui.dispose());
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (ui != null) SwingUtilities.invokeAndWait(() -> ui.dispose());
     }
 
     /**

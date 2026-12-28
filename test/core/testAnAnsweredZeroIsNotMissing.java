@@ -14,7 +14,6 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -23,13 +22,14 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automation.TrainFit;
 import org.traincontrol.automationui.AutonomyChecks;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.I18n;
 import support.AutonomyPanel;
+import support.Scenario;
+import support.ScenarioTest;
 import support.TileLengths;
 import support.TrackPlan;
 
@@ -42,7 +42,7 @@ import support.TrackPlan;
  *
  * @author Adam
  */
-public class testAnAnsweredZeroIsNotMissing
+public class testAnAnsweredZeroIsNotMissing extends ScenarioTest
 {
     /** Every square of BottomMainA (westbound) -> TunnelLongPark on page 1 - Main, x, y and length. */
     private static final int[][] APPROACH = {
@@ -58,36 +58,26 @@ public class testAnAnsweredZeroIsNotMissing
         {7, 5, 1}, {7, 6, 0}, {7, 7, 0},
     };
 
-    private static support.Scenario scenario;
-    private static AutonomySession session;
-
     /** The setup as it is frozen, which each claim starts from. */
     private static JSONObject asFrozen;
 
     private static Locomotive train;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = support.Scenario.open("live-snapshot");
+        use(Scenario.open("live-snapshot"));
 
-        session = scenario.getSession();
         asFrozen = session.getStore().snapshotSetup();
 
         train = scenario.newTrain("answered zero probe", 2397);
     }
 
     @AfterMethod(alwaysRun = true)
-    public static void putTheSetupBack() throws Exception
+    public void putTheSetupBack() throws Exception
     {
         session.getStore().restoreSetup(asFrozen);
         session.rebuild();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     /**
@@ -174,7 +164,7 @@ public class testAnAnsweredZeroIsNotMissing
     }
 
     /** The platforms with a run-in notice, and the length each says is refused; null where every way in holds its maximum. */
-    private static Map<String, Integer> figures()
+    private Map<String, Integer> figures()
     {
         Map<String, Integer> figures = new LinkedHashMap<>();
 
@@ -212,7 +202,7 @@ public class testAnAnsweredZeroIsNotMissing
     }
 
     /** The run-in notices on his railway, by square name, each to its refusing figure or null where it gives none. */
-    private static Map<String, Integer> runInNotices()
+    private Map<String, Integer> runInNotices()
     {
         Map<String, Integer> out = new LinkedHashMap<>();
 
@@ -235,7 +225,7 @@ public class testAnAnsweredZeroIsNotMissing
      * On some route the railway runs from one station into another whose route in measures the figure, a train that
      * long is admitted and one a unit longer refused.  Every route between each pair of copies, up to forty.
      */
-    private static void assertRefusedAbove(String from, String into, int figure) throws Exception
+    private void assertRefusedAbove(String from, String into, int figure) throws Exception
     {
         Layout layout = scenario.build();
 
@@ -357,7 +347,7 @@ public class testAnAnsweredZeroIsNotMissing
         return from == findings.size() ? Arrays.asList() : findings.subList(from + 1, to);
     }
 
-    private static boolean isAbout(String row, String platform)
+    private boolean isAbout(String row, String platform)
     {
         return row.contains(" " + platform + " ") || row.contains(" " + platform + ",");
     }
@@ -460,7 +450,7 @@ public class testAnAnsweredZeroIsNotMissing
     // ---------------------------------------------------------------- his railway
 
     /** Gives these squares of 1 - Main, each x, y and length, their lengths, an unmeasured one with no answer. */
-    private static void measure(int[][] squares)
+    private void measure(int[][] squares)
     {
         Map<TileKey, Integer> lengths = new LinkedHashMap<>();
 
@@ -476,7 +466,7 @@ public class testAnAnsweredZeroIsNotMissing
     }
 
     /** The rail into TunnelLongPark, on a freshly built railway. */
-    private static Edge approach() throws Exception
+    private Edge approach() throws Exception
     {
         Edge edge = scenario.build().getEdge("BottomMainA (westbound)", "TunnelLongPark");
 
@@ -486,7 +476,7 @@ public class testAnAnsweredZeroIsNotMissing
     }
 
     /** The berth rule's answer for the train at TunnelLongPark, on a freshly built railway. */
-    private static String whyTunnelLongParkRefuses() throws Exception
+    private String whyTunnelLongParkRefuses() throws Exception
     {
         return TrainFit.whyABerthCannotHoldIt(Arrays.asList(approach()), train);
     }

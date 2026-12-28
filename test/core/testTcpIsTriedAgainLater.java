@@ -302,7 +302,7 @@ public class testTcpIsTriedAgainLater
 
         onUdpFromTheStart(() ->
         {
-            this.station.answering(false);
+            this.station.serving(false).answering(false);
             assertComes(() -> this.station.connections() >= 2 && this.station.ended(1), 30000, "no second try");
             this.station.refuse();
             int tried = this.station.connections();
@@ -317,7 +317,7 @@ public class testTcpIsTriedAgainLater
             this.model.newMM2Locomotive("Later 3", 63).setSpeed(20);
             assertComes(() -> count(this.overUdp, CS2Message.CMD_LOCO_VELOCITY) == 1, 5000, "a command did not go over UDP");
 
-            this.station.answering(true).reopen(STATION);
+            this.station.serving(true).answering(true).reopen(STATION);
             assertOnTcp(tried + 1);
             assertTheHoldEnds();
         });
@@ -616,7 +616,7 @@ public class testTcpIsTriedAgainLater
         pausesDividedBy(50);
         onUdpFromTheStart(() ->
         {
-            this.station.answering(false);
+            this.station.serving(false).answering(false);
             int before = this.station.connections();
             assertComes(() -> this.station.connections() > before, 30000, "precondition: no try");
             int tried = this.station.connections();
@@ -739,7 +739,7 @@ public class testTcpIsTriedAgainLater
     {
         onAProxyAlone(() ->
         {
-            this.station.reading(false);
+            this.station.serving(false).reading(false);
             long start = System.nanoTime();
             long[] took = new long[1];
             Thread starting = new Thread(() ->
@@ -756,7 +756,7 @@ public class testTcpIsTriedAgainLater
             assertEquals(this.log.stream().filter(key -> key.startsWith("network.tcp")).toArray(),
                 new Object[] {"network.tcpUnavailable"}, "a connection nobody answered on was used");
 
-            this.station.reading(true);
+            this.station.serving(true).reading(true);
             assertOnTcp(2);
             assertEquals(Reflect.get(NetworkProxy.class, this.proxy, "falls"), 0, "a connection never used counts as lost");
         });
@@ -778,7 +778,7 @@ public class testTcpIsTriedAgainLater
             // A connection that carried nothing is not reconnected
             this.proxy.sendMessage(new CS2Message(CS2Message.CAN_CMD_PING, new byte[0]));
             assertComes(() -> !this.heard.isEmpty(), 5000, "precondition: nothing was carried");
-            this.station.reading(false);
+            this.station.serving(false).reading(false);
             this.station.drop();
             assertComes(this.proxy::isReplacing, 5000, "precondition: the loss was not found");
 
@@ -786,7 +786,7 @@ public class testTcpIsTriedAgainLater
             assertTrue(this.station.connections() >= 2, "precondition: no new connection was taken");
             assertFalse(this.proxy.isOnTcp(), "a connection nobody answers on is used: " + this.log);
 
-            this.station.reading(true);
+            this.station.serving(true).reading(true);
             assertComes(this.proxy::isOnTcp, 15000, "TCP did not come back");
             assertEachArrivedOnce(commandsFor(5, 101));
         });
@@ -826,7 +826,7 @@ public class testTcpIsTriedAgainLater
                     throw new IllegalStateException(e);
                 }
             };
-            this.station.answering(false).answeringOnly(eventsAroundTheAnswer);
+            this.station.serving(false).answering(false).answeringOnly(eventsAroundTheAnswer);
 
             this.proxy.connectOverTcp(this.station.port());
             assertHeardOnce(1, "at the start");

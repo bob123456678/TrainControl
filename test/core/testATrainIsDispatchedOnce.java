@@ -49,6 +49,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 import support.AccessoryCommands;
+import support.ClosingTest;
 import support.Components;
 import support.LayoutSandbox;
 import support.LogTap;
@@ -79,9 +80,8 @@ import static support.Settle.until;
  *
  * @author Adam
  */
-public class testATrainIsDispatchedOnce
+public class testATrainIsDispatchedOnce extends ClosingTest
 {
-    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static ExecutorService dispatcher;
 
@@ -101,11 +101,11 @@ public class testATrainIsDispatchedOnce
     private static final Map<Locomotive, Runnable> TRAINS = new LinkedHashMap<>();
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // THE SANDBOX FIRST, BEFORE THE MODEL, because init reads the layout preference
         // (regression.testSwitchingToACentralStationLayout).
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         model = TestStation.simulated();
 
@@ -128,8 +128,6 @@ public class testATrainIsDispatchedOnce
     public static void tearDownClass()
     {
         if (dispatcher != null) dispatcher.shutdownNow();
-
-        if (sandbox != null) sandbox.close();
     }
 
     /**
@@ -1249,7 +1247,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testARetiredRailwaysJourneyEndsWithItsRailway() throws Exception
     {
-
         final Locomotive x = train(0);
 
         // THE OLD RAILWAY: GA -> GB -> GC, and GA -> GD
@@ -1305,7 +1302,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTheYesStopsATrainStillClaimingItsRoute() throws Exception
     {
-
         final Locomotive y = train(1);
 
         final Layout rail = aLine(1811, "HA", "HB", "HC", "HD", "HE");
@@ -1349,7 +1345,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTheYesStopsATrainAtItsDeparture() throws Exception
     {
-
         final Locomotive w = train(4);
 
         final Layout rail = aLine(1841, "LA", "LB", "LC");
@@ -1384,7 +1379,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTheYesIsNotUndoneAtTheNextSensor() throws Exception
     {
-
         final Locomotive z = train(2);
 
         final Layout rail = aLine(1821, "IA", "IB", "IC", "ID");
@@ -1428,7 +1422,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTheYesStopsATrainStillChoosingItsRoute() throws Exception
     {
-
         final Locomotive v = train(3);
 
         final Layout rail = aLine(1831, "KA", "KB");
@@ -1519,7 +1512,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testARouteMayNotWaitOnASensorAnotherTrainAwaits() throws Exception
     {
-
         final Locomotive x = train(5);
         final Locomotive y = train(6);
 
@@ -1571,7 +1563,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTheYesEndsAReturnHomeStillPlanning() throws Exception
     {
-
         final Locomotive r = train(7);
 
         final Layout rail = aLine(1861, "RHA", "RHB");
@@ -1614,7 +1605,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testAJourneyChosenBeforeTheYesIsNotSent() throws Exception
     {
-
         final Locomotive q = train(8);
 
         final Layout rail = aLine(1871, "CHA", "CHB");
@@ -1716,7 +1706,6 @@ public class testATrainIsDispatchedOnce
     private static boolean anUntimedJourneyEndsWhen(String door, int firstSensor, Components.Action before,
         Components.Action retire) throws Exception
     {
-
         final Locomotive w = train(10);
 
         // UNTIMED AT ONCE, as every real wait is after five minutes
@@ -1753,7 +1742,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testAutonomySendsNothingWhileThePowerIsOff() throws Exception
     {
-
         final Locomotive v = train(3);
 
         final Layout rail = aLine(2031, "PWA", "PWB");
@@ -1798,7 +1786,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testATimetableStartsNothingWhileThePowerIsOff() throws Exception
     {
-
         final Locomotive t = train(17);
 
         final Layout rail = aLine(2041, "PTA", "PTB");
@@ -2191,7 +2178,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testAJourneyIsNotSetGoingIfThePowerWentOffWhileItsRouteWasSet() throws Exception
     {
-
         final Locomotive v = train(18);
         final Layout rail = aLineOfSwitches(2061, 241, "PR", v);
         final Thread journey = sentAndMeanwhile(rail, v, "PR", () -> thePowerReads(false));
@@ -2214,7 +2200,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testAJourneyIsNotSetGoingIfThePowerWentOffAndOnWhileItsRouteWasSet() throws Exception
     {
-
         final Locomotive v = train(18);
         final Layout rail = aLineOfSwitches(2081, 251, "PQ", v);
         final List<String> said = tapped();
@@ -2250,7 +2235,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testPowerCutsDoNotEndAReturnHomeLeg() throws Exception
     {
-
         final Locomotive t = train(17);
 
         final Layout rail = aLineOfSwitches(2091, 261, "PN", t);
@@ -2347,7 +2331,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testAJourneyDispatchedAsThePowerWentOffIsGivenBack() throws Exception
     {
-
         final Locomotive v = train(18);
         final Layout rail = aLineOfSwitches(2101, 271, "PE", v);
         final AtomicInteger epoch = powerEpoch();
@@ -2903,7 +2886,6 @@ public class testATrainIsDispatchedOnce
 
     private static void aSensorPassed(boolean atomic) throws Exception
     {
-
         final Locomotive x = train(11);
         final Locomotive y = train(12);
 
@@ -3056,7 +3038,6 @@ public class testATrainIsDispatchedOnce
      */
     private static Object acrossAHandOver(int firstSensor, String inside, AskedAcross question) throws Exception
     {
-
         final Locomotive x = train(13);
         final Locomotive y = train(14);
 
@@ -3277,7 +3258,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testASensorIsHeldUntilTheRailToItIsGivenBack() throws Exception
     {
-
         final Locomotive x = train(15);
         final Locomotive y = train(16);
 
@@ -3344,7 +3324,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testATimetableTheCountRefusesLeavesNothingRunning() throws Exception
     {
-
         final Locomotive t = train(17);
 
         final Layout rail = aLine(1961, "TA", "TB");
@@ -3374,7 +3353,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testAnEntryIsRunningUntilItHasLeft() throws Exception
     {
-
         final Locomotive t = train(17);
         final Locomotive w = train(18);
 
@@ -3440,7 +3418,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testAnEntryTheYesFoundRefusingLeavesWithItsRun() throws Exception
     {
-
         final Locomotive t = train(17);
         final Locomotive w = train(18);
 
@@ -3503,7 +3480,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTheRouteGuardSeesATrainHandingOver() throws Exception
     {
-
         final Locomotive x = train(19);
 
         final HandOver held = new HandOver(x, "getActiveAccs");
@@ -3645,7 +3621,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testATimetablesLoopIsRunningUntilItHasStopped() throws Exception
     {
-
         final Locomotive t = train(22);
         final Locomotive u = train(23);
 
@@ -3720,7 +3695,6 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTheYesAndATimetablesStartCannotStraddle() throws Exception
     {
-
         final Locomotive t = train(22);
 
         final CountDownLatch release = aHold();

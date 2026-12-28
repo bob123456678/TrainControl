@@ -31,6 +31,7 @@ import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.AccessoryCommands;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.LayoutSandbox;
@@ -55,7 +56,7 @@ import support.TestStation;
  *
  * @author Adam
  */
-public class testARouteOverATrainAtItsDoors
+public class testARouteOverATrainAtItsDoors extends ClosingTest
 {
     private static final long POWER_PATIENCE_MS = 15000;
     private static final int SWITCH_A = 84;
@@ -65,18 +66,17 @@ public class testARouteOverATrainAtItsDoors
     private static final String ROUTE = "MT-507 route";
     private static final String STOP_ROUTE = "MT-507 route - the stop";
 
-    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static boolean echoWas;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the doors belong to a window, and a window needs a display");
 
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111).
-        sandbox = LayoutSandbox.open(Scenario.folderFor("live-snapshot"));
+        closing(LayoutSandbox.open(Scenario.folderFor("live-snapshot")));
 
         model = TestStation.simulatedWithWindowInDebug();
         model.setNetworkCommState(false);
@@ -97,16 +97,9 @@ public class testARouteOverATrainAtItsDoors
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
 
-            if (model != null) model.clearAutoLayout();
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (model != null) model.clearAutoLayout();
     }
 
     @AfterMethod(alwaysRun = true)

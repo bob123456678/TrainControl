@@ -64,6 +64,7 @@ import org.traincontrol.util.Preference;
 import org.traincontrol.util.Util;
 import support.AccessoryCommands;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.FaultWatch;
@@ -93,7 +94,7 @@ import support.WireRecorder.Sent;
  *
  * @author Adam
  */
-public class testDrivingFromTheKeyboard
+public class testDrivingFromTheKeyboard extends ClosingTest
 {
     private static final String ONE = "P6 keyboard one";
     private static final String TWO = "P6 keyboard two";
@@ -117,11 +118,11 @@ public class testDrivingFromTheKeyboard
     private static final int TWO_KEY = KeyEvent.VK_S;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the keyboard tab is on a window");
 
-        WINDOW.hold(LayoutSandbox.open());
+        closing(WINDOW).hold(LayoutSandbox.open());
 
         // In debug, so that what the station would have been sent is logged (WireRecorder); the window is the model's own,
         // so the power's echo reaches it as it does in the application
@@ -150,18 +151,11 @@ public class testDrivingFromTheKeyboard
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (wire != null) wire.close();
+        if (wire != null) wire.close();
 
-            if (model != null) deleteOurLocomotives();
+        if (model != null) deleteOurLocomotives();
 
-            if (ui != null) MainWindow.call(ui, "stopDrivingTrainsFromTheWholeWindow");
-        }
-        finally
-        {
-            WINDOW.close();
-        }
+        if (ui != null) MainWindow.call(ui, "stopDrivingTrainsFromTheWholeWindow");
     }
 
     private static void deleteOurLocomotives()

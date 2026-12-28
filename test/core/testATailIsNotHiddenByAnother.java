@@ -7,7 +7,6 @@ import java.util.Set;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -16,6 +15,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.Reflect;
 import support.TrackPlan;
 
@@ -39,13 +39,12 @@ import support.TrackPlan;
  *
  * @author Adam
  */
-public class testATailIsNotHiddenByAnother
+public class testATailIsNotHiddenByAnother extends ClosingTest
 {
     private static final String ONE = "TDD-A1 one";
     private static final String TWO = "TDD-A1 two";
     private static final String THREE = "TDD-A1 three";
 
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static Layout layout;
 
@@ -56,9 +55,9 @@ public class testATailIsNotHiddenByAnother
     private static Point berthTwo;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
 
@@ -78,19 +77,6 @@ public class testATailIsNotHiddenByAnother
 
         berthOne = layout.getPoint("BERTH ONE");
         berthTwo = layout.getPoint("BERTH TWO");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        try
-        {
-            if (model != null) for (String train : new String[] {ONE, TWO, THREE}) model.deleteLoc(train);
-        }
-        finally
-        {
-            support.Teardown.close(sandbox, model);
-        }
     }
 
     /** Each train, walked alone, claims S - the premise of every claim here. */

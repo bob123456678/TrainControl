@@ -144,6 +144,8 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+
         try
         {
             if (layout != null) layout.stopLocomotives();

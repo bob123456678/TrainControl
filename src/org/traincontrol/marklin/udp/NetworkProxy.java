@@ -359,11 +359,9 @@ public class NetworkProxy
         }
     }
 
-    /**
-     * A connection to the station's TCP port, once the station has answered a ping on it, both within `limitMs` (OB-854).
-     * UDP carries and hears everything meanwhile: what comes on the connection before that answer was heard there and is
-     * left out, and what comes after it waits to be read.  Keepalive is on, though Java 8 cannot shorten its 2 hours.
-     */
+    /** A connection to the station's TCP port on which it has answered a ping, both within `limitMs` (OB-854).  UDP carries
+     * and hears everything until then: what came here before the answer is left out, what comes after it waits to be read.
+     * Keepalive is on, though Java 8 cannot shorten its 2 hours. */
     private Socket connectTcp(int limitMs) throws IOException
     {
         Socket opened = new Socket();
@@ -398,7 +396,7 @@ public class NetworkProxy
             if (filled == frame.length) filled = 0;
 
             long left = (limitNs - (System.nanoTime() - start)) / 1000000L;
-            if (left <= 0 || this.stopRequested) throw new IOException(I18n.f("network.tcpNoAnswer", Math.round(limitNs / 1e9)));
+            if (left <= 0 || this.stopRequested) throw new IOException(I18n.f("network.tcpNoAnswer", 1 + limitNs / 1000000000L));
 
             try
             {

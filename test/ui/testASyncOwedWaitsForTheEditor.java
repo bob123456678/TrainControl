@@ -38,10 +38,10 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.EditorWindow;
 import support.FrozenEditor;
-import support.LayoutSandbox;
 import support.MainWindow;
 import support.Mouse;
 import support.Packets;
@@ -60,9 +60,8 @@ import support.TestStationAddress;
  *
  * @author Adam
  */
-public class testASyncOwedWaitsForTheEditor
+public class testASyncOwedWaitsForTheEditor extends ClosingTest
 {
-    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
@@ -87,17 +86,17 @@ public class testASyncOwedWaitsForTheEditor
     private final List<String> made = new ArrayList<>();
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Railway opened = Railway.open("live-snapshot");
 
-        sandbox = opened.sandbox;
+        closing(opened.sandbox);
         model = opened.model;
         ui = opened.ui;
 
         // A Central Station 2 with no routes file: every sync asks for the device file, then fails before importing
-        station = new StandInStation((path, n) -> DEVICE.equals(path)
-            ? "[geraet]\ngeraet\n .produkt=Central Station 2\n".getBytes(StandardCharsets.UTF_8) : null);
+        station = closing(new StandInStation((path, n) -> DEVICE.equals(path)
+            ? "[geraet]\ngeraet\n .produkt=Central Station 2\n".getBytes(StandardCharsets.UTF_8) : null));
 
         addressWas = TestStationAddress.get();
 
@@ -116,15 +115,6 @@ public class testASyncOwedWaitsForTheEditor
     public static void tearDownClass() throws Exception
     {
         TestStationAddress.set(addressWas);
-
-        try
-        {
-            if (station != null) station.close();
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
     }
 
     @BeforeMethod

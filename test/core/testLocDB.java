@@ -8,7 +8,6 @@ import java.util.stream.Collectors;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
@@ -266,14 +265,6 @@ public class testLocDB
     public static void setUpClass() throws Exception
     {
         testLocDB.model = support.TestStation.simulated(); 
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        // testRenameLoc leaves one of these two names in the DB image restored for whatever runs next in this JVM.
-        if (model != null) model.deleteLoc("New locomotive test 2");
-        if (model != null) model.deleteLoc("New locomotive test 2 copy");
     }
 
     @BeforeMethod

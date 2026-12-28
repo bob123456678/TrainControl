@@ -4,7 +4,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
@@ -15,6 +14,7 @@ import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.LayoutSandbox;
@@ -28,30 +28,18 @@ import support.TestStation;
  * produces is one the parser understands and the new editor turns into the right row; a capture that silently produced
  * nothing, or the wrong address, would be a route that looks built and does something else.
  */
-public class testRouteCapture
+public class testRouteCapture extends ClosingTest
 {
     /** Its accessories sit at high addresses, which no layout is likely to use. */
     private static MarklinControlStation model;
 
-    /**
-     * THE OPERATOR'S RAILWAY IS NOT THIS TEST'S TO OPEN (OB-111): init() loads the layout preference, which on his
-     * machine is his live layout.
-     */
-    private static LayoutSandbox sandbox;
-
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         model = TestStation.simulatedInDebug();
         model.stop();
-    }
-
-    @AfterClass
-    public static void putTheLayoutPreferenceBack()
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

@@ -26,7 +26,7 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public final class Restart
+public final class Restart implements AutoCloseable
 {
     /** How long the window is given to load the setup's active configuration. */
     private static final long LOAD_MS = 30000;

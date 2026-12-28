@@ -14,6 +14,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.LayoutSandbox;
 import support.Reflect;
 import support.TestStation;
@@ -27,9 +28,8 @@ import static org.testng.Assert.*;
  *
  * @author Adam
  */
-public class testReturnHomeKeepsClearOfTheTailsItLeaves
+public class testReturnHomeKeepsClearOfTheTailsItLeaves extends ClosingTest
 {
-    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static Locomotive trainA;
     private static Locomotive trainB;
@@ -39,10 +39,10 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
     private static Integer lengthC;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // BEFORE the model: `init` reads the machine-global layout preference (OB-111).
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
         model = TestStation.simulated();
 
         assertTrue(model.getLocList().size() >= 3, "precondition: fewer than three locomotives to plan with");
@@ -58,16 +58,9 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (trainA != null) trainA.setTrainLength(lengthA);
-            if (trainB != null) trainB.setTrainLength(lengthB);
-            if (trainC != null) trainC.setTrainLength(lengthC);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (trainA != null) trainA.setTrainLength(lengthA);
+        if (trainB != null) trainB.setTrainLength(lengthB);
+        if (trainC != null) trainC.setTrainLength(lengthC);
     }
 
     /** Every move of the plan is clear of the tails of the trains the plan has already put down. */

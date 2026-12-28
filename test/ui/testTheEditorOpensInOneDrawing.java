@@ -14,13 +14,13 @@ import javax.swing.JPanel;
 import javax.swing.RepaintManager;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import support.ClosingTest;
 import support.Components;
 import support.FrozenEditor;
 import support.Prefs;
@@ -31,20 +31,14 @@ import support.Reflect;
  * autonomy editor already in its mode and annotated, and a page grown to the editor's floor drawn by the call that grew
  * it.  On the frozen railway.
  */
-public class testTheEditorOpensInOneDrawing
+public class testTheEditorOpensInOneDrawing extends ClosingTest
 {
     private static FrozenEditor rig;
 
     @BeforeClass
-    public static void open() throws Exception
+    public void open() throws Exception
     {
-        rig = FrozenEditor.open();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void close() throws Exception
-    {
-        if (rig != null) rig.close();
+        rig = closing(FrozenEditor.open());
     }
 
     /**

@@ -8,7 +8,6 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.HomeStaging;
@@ -18,6 +17,7 @@ import org.traincontrol.gui.app.LogPanel;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.MainWindow;
 import support.Restart;
@@ -34,7 +34,7 @@ import support.Settle;
  *
  * @author Adam
  */
-public class testReturnHomeGivesTheSamePlanEveryTime
+public class testReturnHomeGivesTheSamePlanEveryTime extends ClosingTest
 {
     /** Four trains, each away from its home; every move goes straight home. */
     private static final String[][] FIRST = {{"2-8-4 3505 SP", "TopMainR1"}, {"75 407 DB", "TopR1ParkLong"},
@@ -52,18 +52,11 @@ public class testReturnHomeGivesTheSamePlanEveryTime
     private static List<String> firstPlan;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         support.Display.needed("Return Home is pressed in the window");
 
-        restart = Restart.open(support.Scenario.folderFor("live-snapshot"));
-    }
-
-    /** Every run has come to rest by then: each press waits for it. */
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (restart != null) restart.close();
+        restart = closing(Restart.open(support.Scenario.folderFor("live-snapshot")));
     }
 
     /** The program running now. */

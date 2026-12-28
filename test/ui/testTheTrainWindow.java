@@ -52,7 +52,6 @@ import javax.swing.plaf.basic.ComboPopup;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 import org.json.JSONObject;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
@@ -93,6 +92,7 @@ import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 import support.Answering;
 import support.AutonomyPanel;
+import support.ClosingTest;
 import support.Components;
 import support.EditorWindow;
 import support.FrozenEditor;
@@ -117,7 +117,7 @@ import support.WireRecorder;
  *
  * @author Adam
  */
-public class testTheTrainWindow
+public class testTheTrainWindow extends ClosingTest
 {
     private static Railway opened;
     private static MarklinControlStation model;
@@ -130,9 +130,9 @@ public class testTheTrainWindow
     private LayoutEditor editor;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        opened = Railway.open("live-snapshot");
+        opened = closing(Railway.open("live-snapshot"));
 
         model = opened.model;
         ui = opened.ui;
@@ -144,12 +144,6 @@ public class testTheTrainWindow
         assertNotNull(session, "no autonomy setup on this railway");
 
         asOpened = Components.onTheEventThread(() -> session.edits().snapshotSetup());
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (opened != null) opened.close();
     }
 
     @BeforeMethod

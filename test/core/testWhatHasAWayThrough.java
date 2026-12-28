@@ -3,12 +3,12 @@ package core;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
@@ -25,30 +25,22 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
  *
  * @author Adam
  */
-public class testWhatHasAWayThrough
+public class testWhatHasAWayThrough extends ClosingTest
 {
     private static MarklinControlStation model;
-
-    private static support.LayoutSandbox sandbox;
 
     /** Sensor numbers of this class's own, so it can run beside the other graph suites. */
     private static final int S88_BASE = 8840;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // BEFORE the model: init reads the layout preference and would otherwise open Adam's own
         // railway (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
         model.stop();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

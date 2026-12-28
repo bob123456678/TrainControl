@@ -9,7 +9,6 @@ import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
@@ -18,6 +17,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ClosingTest;
 import support.Display;
 import support.LogTap;
 import support.Reflect;
@@ -32,11 +32,10 @@ import support.Reflect;
  *
  * @author Adam
  */
-public class testTheLatencyLimitCutsThePower
+public class testTheLatencyLimitCutsThePower extends ClosingTest
 {
     private static final int LIMIT = 100;
 
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static Layout layout;
@@ -50,12 +49,12 @@ public class testTheLatencyLimitCutsThePower
     }
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the check belongs to the main window, and a window needs a display");
 
         // On the plain test layout, which is no scenario, so not through support.Railway
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulatedWithWindowInDebug();
         model.setNetworkCommState(false);
@@ -71,12 +70,6 @@ public class testTheLatencyLimitCutsThePower
         layout.setMaxLatency(LIMIT);
 
         assertEquals(layout.getMaxLatency(), LIMIT, "precondition: the limit was not set");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /** Over the limit, power on: it is cut, logged once, and the user is told once. */

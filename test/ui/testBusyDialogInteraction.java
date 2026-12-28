@@ -7,7 +7,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -15,6 +14,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.LayoutSandbox;
@@ -36,32 +36,25 @@ import support.TestStationAddress;
  *
  * Needs a display.  Run through runone-ui.sh, or the battery's automatic retry.
  */
-public class testBusyDialogInteraction
+public class testBusyDialogInteraction extends ClosingTest
 {
     /** One model for the class: stop() gives the Central Station's UDP port back too late for a second. */
     private static MarklinControlStation model;
 
-    private static LayoutSandbox sandbox;
     private static String addressWas;
 
     /** The window of a claim that needs one. */
     private TrainControlUI ui;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("BusyDialog is a window - this needs a display");
 
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
         addressWas = TestStationAddress.get();
         model = TestStation.simulatedInDebug();
         model.stop();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void putTheLayoutPreferenceBack()
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /** The address, and the window without its closing handler, which would write the locomotive database. */

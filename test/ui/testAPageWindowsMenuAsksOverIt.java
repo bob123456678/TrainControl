@@ -55,6 +55,7 @@ import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.Keys;
 import support.MainWindow;
@@ -77,7 +78,7 @@ import support.StandingTrain;
  * claim uses the real window and the real menu, and the main window's diagram for the other route, on the frozen copy
  * of Adam's railway in a sandbox.
  */
-public class testAPageWindowsMenuAsksOverIt
+public class testAPageWindowsMenuAsksOverIt extends ClosingTest
 {
     private static final long PATIENCE_MS = 20000;
 
@@ -104,9 +105,9 @@ public class testAPageWindowsMenuAsksOverIt
     private static TileKey mainB;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        opened = Railway.open("live-snapshot");
+        opened = closing(Railway.open("live-snapshot"));
         model = opened.model;
         ui = opened.ui;
 
@@ -137,16 +138,9 @@ public class testAPageWindowsMenuAsksOverIt
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
 
-            PageWindow.close(page);
-        }
-        finally
-        {
-            if (opened != null) opened.close();
-        }
+        PageWindow.close(page);
     }
 
     /** The power on, the railway at rest, only his train standing, on the first station, and it the active one. */

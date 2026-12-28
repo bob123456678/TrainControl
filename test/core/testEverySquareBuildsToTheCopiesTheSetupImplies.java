@@ -10,16 +10,14 @@ import java.util.Set;
 import java.util.TreeSet;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.GraphReducer.ReducedPoint;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
-import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.marklin.MarklinControlStation;
+import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * How many Points each of Adam's squares becomes: the guard the two-copies decision rests on
@@ -35,7 +33,7 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public class testEverySquareBuildsToTheCopiesTheSetupImplies
+public class testEverySquareBuildsToTheCopiesTheSetupImplies extends ScenarioTest
 {
     /**
      * The census, measured on the wired railway of the frozen snapshot.  A change is either an edit Adam made to his
@@ -56,37 +54,21 @@ public class testEverySquareBuildsToTheCopiesTheSetupImplies
         "BottomMainPost", "RampDown"
     };
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
-
     private static int edgesAtOpen;
 
     /** Opens a throwaway copy of the operator's railway, wires it, and reduces it. */
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // The frozen copy, not the railway he is operating (OB-111): every figure below is a count of what the railway
         // builds to, and it moves as he works on it; `live-snapshot` is the same railway with the clock stopped.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-        model = support.TestStation.simulated();
+        use(Scenario.open("live-snapshot"));
 
         // WIRED, not merely parsed: `LayoutSandbox.wired` runs the application's `wireComponents` loop, which puts an
         // Accessory behind each switch.  A bare `parseLayout` leaves them null, TileGraph refuses to trace through, the
         // reduction falls from 128 edges to 18 and the census reports one split square.
-        List<LayoutDiagram> pages = support.LayoutSandbox.pagesIn(model, sandbox.getFolder());
-
-        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
         edgesAtOpen = session.getReducer().getEdges().size();
-    }
-
-    /** Puts the layout preference back. */
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

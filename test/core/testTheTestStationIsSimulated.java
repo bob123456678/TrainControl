@@ -3,12 +3,12 @@ package core;
 import java.util.concurrent.Callable;
 import javax.swing.SwingUtilities;
 import org.testng.SkipException;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
+import support.ClosingTest;
 import support.Reflect;
 import support.TestStation;
 import support.TestStationAddress;
@@ -25,20 +25,12 @@ import static org.testng.Assert.assertTrue;
  * MUTATION: flip a flag in one of `TestStation`'s entry points, drop `withNoStation` from `TestStation.start`, or drop
  * `debug = debug || simulate` from `MarklinControlStation.init`, and a claim fails.
  */
-public class testTheTestStationIsSimulated
+public class testTheTestStationIsSimulated extends ClosingTest
 {
-    private static support.LayoutSandbox sandbox;
-
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
+        closing(support.LayoutSandbox.open());
     }
 
     @Test

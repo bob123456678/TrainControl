@@ -4,12 +4,12 @@ import java.util.Set;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import support.ClosingTest;
 
 /**
  * One switch decides whether autonomy chooses a station, and turning around is not it (OB-195).  Runs on
@@ -17,7 +17,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
  *
  * @author Adam
  */
-public class testACompulsoryTurnIsChosenLikeAnyOtherStation
+public class testACompulsoryTurnIsChosenLikeAnyOtherStation extends ClosingTest
 {
     private static support.Scenario scenario;
 
@@ -29,17 +29,11 @@ public class testACompulsoryTurnIsChosenLikeAnyOtherStation
     private static final int Y = 3;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = support.Scenario.open("single-switch");
+        scenario = closing(support.Scenario.open("single-switch"));
 
         scenario.getModel().stop();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     /**

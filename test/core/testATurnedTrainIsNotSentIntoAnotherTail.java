@@ -22,6 +22,7 @@ import org.traincontrol.base.Locomotive;
 import support.LayoutSandbox;
 import support.Reflect;
 import support.Scenario;
+import support.ScenarioTest;
 import static support.StandingTrain.squareNamed;
 
 /**
@@ -35,9 +36,8 @@ import static support.StandingTrain.squareNamed;
  *
  * @author Adam
  */
-public class testATurnedTrainIsNotSentIntoAnotherTail
+public class testATurnedTrainIsNotSentIntoAnotherTail extends ScenarioTest
 {
-    private static Scenario scenario;
     private static Layout layout;
 
     private static Locomotive turned;
@@ -51,9 +51,9 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
     private static Edge wayOut;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = Scenario.open("live-snapshot");
+        use(Scenario.open("live-snapshot"));
 
         layout = LayoutSandbox.builtWithNoTrains(scenario.getModel(), scenario.getSession());
 
@@ -85,7 +85,7 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
     }
 
     /** The copy of TunnelRightPark a train stands on having come in over the points the way out runs over, and that way in. */
-    private static void findTheParkComeInOverTheWayOut()
+    private void findTheParkComeInOverTheWayOut()
     {
         for (String name : scenario.getSession().getStationIndex().pointNamesAt(squareNamed(scenario.getSession(),
             "TunnelRightPark")))
@@ -105,21 +105,10 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
     }
 
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
+    public void tearDownClass() throws Exception
     {
-        if (scenario == null) return;
-
-        try
-        {
-            if (turned != null) turned.setTrainLength(turnedWas);
-            if (parked != null) parked.setTrainLength(parkedWas);
-
-            scenario.getModel().stop();
-        }
-        finally
-        {
-            scenario.close();
-        }
+        if (turned != null) turned.setTrainLength(turnedWas);
+        if (parked != null) parked.setTrainLength(parkedWas);
     }
 
     @AfterMethod(alwaysRun = true)

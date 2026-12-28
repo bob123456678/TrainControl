@@ -23,6 +23,7 @@ import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.Restart;
 import static support.RouteEditing.*;
@@ -37,7 +38,7 @@ import static support.RouteEditing.*;
  * The program runs with its window over a copy of the test layout (`support.Restart`), so a restart reads back the
  * database the first program saved.
  */
-public class testBuildingARouteByHand
+public class testBuildingARouteByHand extends ClosingTest
 {
     private static final String PREFIX = "BH ";
     private static final String YARD = PREFIX + "Yard entry";
@@ -53,11 +54,11 @@ public class testBuildingARouteByHand
     private static String yardAsSaved;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the route editor is a window");
 
-        restart = Restart.open(new java.io.File("test/test_layout"));
+        restart = closing(Restart.open(new java.io.File("test/test_layout")));
 
         // A run killed before its cleanup leaves its routes in the saved database.
         clearOurRoutes(model());
@@ -73,19 +74,12 @@ public class testBuildingARouteByHand
     {
         if (restart == null) return;
 
-        try
-        {
-            closeEditors();
+        closeEditors();
 
-            // Saved without them, so the next run's database starts clean.
-            clearOurRoutes(model());
+        // Saved without them, so the next run's database starts clean.
+        clearOurRoutes(model());
 
-            model().saveState(false);
-        }
-        finally
-        {
-            restart.close();
-        }
+        model().saveState(false);
     }
 
     /**

@@ -18,6 +18,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.Components;
 import support.Reflect;
 import support.Settle;
@@ -30,11 +31,9 @@ import support.Settle;
  * stations feed and three stations leave, and a crossing where three one-edge roads are each other's lock edges and
  * share no edge at all.  Polled every few milliseconds; `support.TrackWatch` makes the pair check.
  */
-public class testThreeTrainsWantTheSameTrack
+public class testThreeTrainsWantTheSameTrack extends ClosingTest
 {
     private static MarklinControlStation model;
-
-    private static support.LayoutSandbox sandbox;
 
     /** Clear of the other suites' feedback ranges and locomotive addresses. */
     private static final int S88_BASE = 9550;
@@ -45,9 +44,9 @@ public class testThreeTrainsWantTheSameTrack
     private static final long RUN_LIMIT_MS = 90_000;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulatedInDebug();
         model.setNetworkCommState(false);
@@ -60,16 +59,7 @@ public class testThreeTrainsWantTheSameTrack
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (model != null && model.hasAutoLayout()) model.getAutoLayout().stopLocomotives();
-
-            if (model != null) for (String name : TRAINS) model.deleteLoc(name);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (model != null && model.hasAutoLayout()) model.getAutoLayout().stopLocomotives();
     }
 
     /**

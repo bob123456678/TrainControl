@@ -20,16 +20,15 @@ import org.traincontrol.marklin.MarklinControlStation;
  * itself (`session.setTileLength`, `loc.setTrainLength`, `point.setLocomotive`).
  *
  * Built ON `LayoutSandbox`, so its safety rules are reached rather than repeated; the one rule added: a scenario can
- * only name a folder under `test/layouts`.  Usage, in `@BeforeClass` and `@AfterClass`:
+ * only name a folder under `test/layouts`.  Usage, in the `@BeforeClass` of a `ScenarioTest`, which closes it:
  *
- *     scenario = support.Scenario.open("single-switch");
+ *     use(support.Scenario.open("single-switch"));
  *     Layout built = scenario.build();
  *     ...
- *     scenario.close();
  *
  * @author Adam
  */
-public final class Scenario
+public final class Scenario implements AutoCloseable
 {
     /** Where the scenarios live, relative to the project root. */
     public static final String ROOT = "test/layouts";
@@ -99,8 +98,7 @@ public final class Scenario
             // BEFORE the model, always (OB-111).
             sandbox = LayoutSandbox.open(folder);
 
-            MarklinControlStation model = debug ? TestStation.simulatedInDebug()
-                : MarklinControlStation.init(null, true, false, false, false);
+            MarklinControlStation model = debug ? TestStation.simulatedInDebug() : TestStation.simulated();
 
             List<LayoutDiagram> pages = LayoutSandbox.wiredPages(model);
 

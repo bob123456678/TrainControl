@@ -34,6 +34,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Components;
 import support.LayoutSandbox;
 import support.LogTap;
@@ -53,7 +54,7 @@ import static support.AutoGraphs.twoWay;
  * nobody's way; the diagram's mark for a paused train says so.  And on Adam's frozen railway (`test/operator_layout`), the
  * setup records the pause, builds it, saves it, and takes in one made on the railway.
  */
-public class testAPausedTrainStaysPaused
+public class testAPausedTrainStaysPaused extends ClosingTest
 {
     private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
@@ -77,14 +78,14 @@ public class testAPausedTrainStaysPaused
     private static JSONObject hisSetup;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         File frozen = new File("test/operator_layout");
 
         if (!frozen.isDirectory()) throw new AssertionError("test/operator_layout is not here");
 
         // HIS FROZEN RAILWAY, for the setup's claim; the ring's claims load their own configuration over it
-        sandbox = LayoutSandbox.open(frozen);
+        sandbox = closing(LayoutSandbox.open(frozen));
 
         model = TestStation.simulatedInDebug();
         model.stop();
@@ -102,20 +103,6 @@ public class testAPausedTrainStaysPaused
     public static void tearDownClass() throws Exception
     {
         Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(listening);
-
-        try
-        {
-            if (model != null)
-            {
-                for (String name : new String[] {ALPHA, BRAVO, SETUP_TRAIN}) model.deleteLoc(name);
-
-                model.stop();
-            }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
     }
 
     /** Every train set going again, so no claim inherits another's pause. */
