@@ -3,7 +3,6 @@ package core;
 import java.util.List;
 import java.util.Set;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -11,6 +10,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.Reflect;
 import support.TrackPlan;
 
@@ -27,37 +27,27 @@ import support.TrackPlan;
  *
  * @author Adam
  */
-public class testLockEdgesSurviveTheFile
+public class testLockEdgesSurviveTheFile extends ClosingTest
 {
     private static final String LOC = "LE runner";
 
     /** Sensor numbers of this class's own, so it can run beside the other graph suites. */
     private static final int S88_BASE = 8790;
 
-    private static support.LayoutSandbox sandbox;
-
     private static MarklinControlStation model;
 
     private static Locomotive train;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // BEFORE the model: init reads the layout preference and would otherwise open Adam's own railway (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
         model.stop();
 
         train = model.newMM2Locomotive(LOC, 78);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (model != null) model.deleteLoc(LOC);
-
-        if (sandbox != null) sandbox.close();
     }
 
     /** The locks named in the file are on the graph, and they refuse a path. */

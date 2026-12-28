@@ -15,11 +15,11 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.DestinationTable;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * A train that cannot reverse may still be sent to a station trains MAY turn at (Adam, MT-367).
@@ -35,23 +35,16 @@ import org.traincontrol.util.I18n;
  *
  * @author Adam
  */
-public class testAMayTurnStationIsNotATerminus
+public class testAMayTurnStationIsNotATerminus extends ScenarioTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
     private static Layout layout;
     private static Locomotive train;
     private static Boolean wasReversible;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-        model = support.TestStation.simulated();
-
-        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
+        use(Scenario.open("live-snapshot"));
 
         model.parseAuto(session.buildConfiguration());
 
@@ -74,14 +67,7 @@ public class testAMayTurnStationIsNotATerminus
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (train != null && wasReversible != null) train.setReversible(wasReversible);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (train != null && wasReversible != null) train.setReversible(wasReversible);
     }
 
     /** The claim: a square trains MAY turn at is still offered to a train that cannot turn. */
@@ -160,7 +146,7 @@ public class testAMayTurnStationIsNotATerminus
     }
 
     /** Each station's answer and reason for the train where it stands, as both why doors show them. */
-    private static Map<String, String> answers()
+    private Map<String, String> answers()
     {
         final DestinationTable table = new DestinationTable(layout, train);
         final Map<String, String> said = new TreeMap<>();

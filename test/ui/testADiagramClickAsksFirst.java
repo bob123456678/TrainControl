@@ -26,6 +26,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.Mouse;
@@ -41,7 +42,7 @@ import support.Reflect;
  * sandbox, with one signal added to the sandbox's copy of the page beside the branch's buffer stop; Echo Sent Commands
  * is on, so the power state follows the commands as on a Central Station.
  */
-public class testADiagramClickAsksFirst
+public class testADiagramClickAsksFirst extends ClosingTest
 {
     private static final String PAGE = "1 - Junction";
 
@@ -63,11 +64,11 @@ public class testADiagramClickAsksFirst
     private static final List<CS2Message> sent = Collections.synchronizedList(new ArrayList<>());
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the diagram is a window, and its squares take the mouse");
 
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("single-switch"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("single-switch")));
 
         // A signal past the branch's buffer stop, in the sandbox's copy only: the scenario has none
         Files.write(new File(sandbox.getFolder(), "config/gleisbilder/" + PAGE + ".cs2").toPath(),
@@ -95,20 +96,13 @@ public class testADiagramClickAsksFirst
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
 
-            if (model != null)
-            {
-                model.setSentMessageObserver(null);
-
-                model.clearAutoLayout();
-            }
-        }
-        finally
+        if (model != null)
         {
-            if (sandbox != null) sandbox.close();
+            model.setSentMessageObserver(null);
+
+            model.clearAutoLayout();
         }
     }
 

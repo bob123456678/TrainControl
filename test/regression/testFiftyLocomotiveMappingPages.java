@@ -11,6 +11,7 @@ import org.traincontrol.gui.locomotive.LocomotiveKeyboardPages;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.LayoutSandbox;
@@ -27,7 +28,7 @@ import support.TestStation;
  *
  * @author Adam
  */
-public class testFiftyLocomotiveMappingPages
+public class testFiftyLocomotiveMappingPages extends ClosingTest
 {
     private static final SandboxedWindow WINDOW = new SandboxedWindow();
     private static TrainControlUI ui;
@@ -39,11 +40,11 @@ public class testFiftyLocomotiveMappingPages
 
     /** Builds the window on a throwaway layout. */
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the mapping pages live on a window");
 
-        WINDOW.hold(LayoutSandbox.open());
+        closing(WINDOW).hold(LayoutSandbox.open());
 
         ui = WINDOW.openWindow(TestStation.simulated());
 
@@ -55,27 +56,20 @@ public class testFiftyLocomotiveMappingPages
     }
 
     /**
-     * Puts the page count back, and the layout preference with it: the pages are a PREFERENCE, so leaving fifty behind
-     * would change what Adam's window opens with.
+     * Puts the page count back: the pages are a PREFERENCE, so leaving fifty behind would change what Adam's window
+     * opens with.
      */
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (ui == null) return;
+        if (ui == null) return;
 
-            MainWindow.setPageCount(ui, pagesWere);
+        MainWindow.setPageCount(ui, pagesWere);
 
-            // AND THE STORE GOES BACK TO WHAT IT SAID, whether or not this class changed it: `alwaysRun`, so a
-            // failed or mutated run undoes it too.
+        // AND THE STORE GOES BACK TO WHAT IT SAID, whether or not this class changed it: `alwaysRun`, so a
+        // failed or mutated run undoes it too.
 
-            Prefs.putBack(Preference.LOC_MAPPING_PAGES.key, storedWas);
-        }
-        finally
-        {
-            WINDOW.close();
-        }
+        Prefs.putBack(Preference.LOC_MAPPING_PAGES.key, storedWas);
     }
 
     /**

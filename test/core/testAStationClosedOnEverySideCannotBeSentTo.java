@@ -4,7 +4,6 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -18,6 +17,7 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 
 /**
  * A station closed to arrivals on every side cannot be sent to by the right-click menu or by Return Home (OB-411):
@@ -28,34 +28,24 @@ import org.traincontrol.marklin.MarklinControlStation;
  * fails the first claim; dropping `isDestination()` from `HomeStaging.canRest` and from the station list built in
  * `HomeStaging.snapshot` fails the second.  Each rule is held twice, so one drop alone stays green.
  */
-public class testAStationClosedOnEverySideCannotBeSentTo
+public class testAStationClosedOnEverySideCannotBeSentTo extends ClosingTest
 {
     private static MarklinControlStation model;
-
-    private static support.LayoutSandbox sandbox;
 
     private static final String LOC = "OB411 alpha";
 
     private static int sensors = 3300;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
 
         model.stop();
 
         model.newMM2Locomotive(LOC, 93);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (model != null) model.deleteLoc(LOC);
-
-        if (sandbox != null) sandbox.close();
     }
 
     /** Whether any offered route from the train's square ends at a copy of Beta. */

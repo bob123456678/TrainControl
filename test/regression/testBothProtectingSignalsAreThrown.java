@@ -18,7 +18,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.json.JSONArray;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
@@ -79,12 +78,6 @@ public class testBothProtectingSignalsAreThrown
 
         assertNotNull(near, "could not get an accessory at " + NEAR);
         assertNotNull(far, "could not get an accessory at " + FAR);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (model != null) model.stop();
     }
 
     @BeforeMethod

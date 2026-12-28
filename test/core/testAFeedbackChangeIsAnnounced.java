@@ -8,7 +8,6 @@ import java.util.List;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -16,6 +15,7 @@ import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.udp.CS2Message;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.model.View;
+import support.ClosingTest;
 import support.Reflect;
 
 /**
@@ -34,9 +34,8 @@ import support.Reflect;
  *
  * @author Adam
  */
-public class testAFeedbackChangeIsAnnounced
+public class testAFeedbackChangeIsAnnounced extends ClosingTest
 {
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
 
     /** What the view was told, in order. */
@@ -46,10 +45,10 @@ public class testAFeedbackChangeIsAnnounced
     private static final List<String> logged = new ArrayList<>();
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // The sandbox first, before the model: init reads the layout preference.
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         // NOT in debug, deliberately: a test run with debug on could not tell an announcement that depends on debug
         // from one that always happens.
@@ -83,12 +82,6 @@ public class testAFeedbackChangeIsAnnounced
         view.set(model, recorder);
 
         assertNotNull(view.get(model), "the recording view did not take");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /** Setting a sensor by hand announces it. */

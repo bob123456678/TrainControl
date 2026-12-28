@@ -4,13 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 
 /**
  * A route refusal names the square, not the direction copy the builder made of it.  EN57-947 was refused BottomMainB
@@ -23,27 +23,20 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public class testARefusalNamesTheSquare
+public class testARefusalNamesTheSquare extends ClosingTest
 {
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static Locomotive loc;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // BEFORE the model: `init` reads the machine-global layout preference (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
 
         loc = model.getLocByName(model.getLocList().get(0));
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /** A destination out of service is named by its square. */

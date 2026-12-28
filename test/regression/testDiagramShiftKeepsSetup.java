@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import static org.testng.Assert.*;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
@@ -137,31 +138,47 @@ public class testDiagramShiftKeepsSetup
             "the label shifted with everything else but is naming the old square");
     }
 
+    /** A run of track with a link at its end on a page of this size, and whether the far link has track of its own. */
+    @DataProvider(name = "shiftsThroughTheSession")
+    public static Object[][] shiftsThroughTheSession()
+    {
+        return new Object[][] {{"down", 10, 12, 3, 5, true}, {"left", 12, 10, 7, 2, false}};
+    }
+
     /**
      * The same thing again through a live SESSION, with the diagram actually shifted underneath it, as the editor does:
      * it covers the rebuild that re-derives the graph from the pages, where a pairing could be dropped for looking
-     * stale.
+     * stale.  Down and left are the two axes and directions: a transposition in the map builder's boolean would live
+     * here.
+     *
+     * MUTATION: `PairMapKept.followValues` doing nothing (one end of a moved pairing rewritten) fails both rows; a
+     * rebuild that drops the pairing of a link with no track on its page fails "left" alone.
      */
-    @Test
-    public void testAShiftThroughTheSessionKeepsThePairing() throws Exception
+    @Test(dataProvider = "shiftsThroughTheSession")
+    public void testAShiftThroughTheSessionKeepsThePairing(String way, int width, int height, int x, int y,
+        boolean farTrack) throws Exception
     {
+        boolean left = "left".equals(way);
         File folder = Files.createTempDirectory("tc-shift").toFile();
 
         try
         {
             AutonomySession session = new AutonomySession(folder);
 
-            LayoutDiagram main = new LayoutDiagram(PAGE, 10, 12, null, null);
+            LayoutDiagram main = new LayoutDiagram(PAGE, width, height, null, null);
             LayoutDiagram far = new LayoutDiagram(FAR, 6, 6, null, null);
 
-            // A run of track with a link at the end of it, on each page
-            Diagrams.feedback(main, 1, 5, 5, 11);
-            Diagrams.straight(main, 2, 5);
-            Diagrams.put(main, componentType.LINK, 3, 5, 0, 0, 0);
+            Diagrams.feedback(main, x - 2, y, 5, 11);
+            Diagrams.straight(main, x - 1, y);
+            Diagrams.put(main, componentType.LINK, x, y, 0, 0, 0);
 
             far.addComponent(componentType.LINK, 1, 1, 0, 0, 0, 0, accessoryDecoderType.MM2, null);
-            Diagrams.straight(far, 2, 1);
-            Diagrams.feedback(far, 3, 1, 6, 12);
+
+            if (farTrack)
+            {
+                Diagrams.straight(far, 2, 1);
+                Diagrams.feedback(far, 3, 1, 6, 12);
+            }
 
             main.setPageId("1");
             far.setPageId("2");
@@ -173,82 +190,28 @@ public class testDiagramShiftKeepsSetup
 
             session.open(Arrays.asList(main, far));
 
-            TileKey link = at(3, 5);
+            TileKey link = at(x, y);
             TileKey partner = new TileKey(FAR, 1, 1);
 
             session.getStore().pairPortals(link, partner);
 
             assertEquals(session.getStore().getPortalPartner(link), partner, "the fixture is wrong");
 
-            // What the editor does: the map first, from the dimensions as they stand
-            Map<TileKey, TileKey> moving = shift(false, 4, main.getSy() - 1, 0, 1);
+            // What the editor does: the map first, from the dimensions as they stand.  Left, everything from column 4 by
+            // one, which it asks for when the pointer is on column 3.
+            Map<TileKey, TileKey> moving = left ? shift(true, 4, main.getSx() - 1, -1, 0)
+                : shift(false, 4, main.getSy() - 1, 0, 1);
 
-            main.shiftDown(4);
+            if (left) main.shiftLeft(3);
+            else main.shiftDown(4);
 
             session.moveTiles(moving);
 
-            TileKey now = at(3, 6);
+            TileKey now = left ? at(x - 1, y) : at(x, y + 1);
 
             assertEquals(session.getStore().getPortalPartner(now), partner,
-                "the link came unpaired when the page was shifted - which is what Adam reported, and "
+                "the link came unpaired when the page was shifted " + way + " - which is what Adam reported, and "
                 + "what the store-level tests above say cannot happen, so it happens in the rebuild");
-
-            assertEquals(session.getStore().getPortalPartner(partner), now,
-                "the far end is pointing at the square the link used to be on");
-        }
-        finally
-        {
-            Trees.delete(folder);
-        }
-    }
-
-    /**
-     * Shift LEFT through the session, the other axis and direction: a transposition in the map builder's boolean would
-     * live here.
-     */
-    @Test
-    public void testAShiftLeftThroughTheSessionKeepsThePairing() throws Exception
-    {
-        File folder = Files.createTempDirectory("tc-shift-left").toFile();
-
-        try
-        {
-            AutonomySession session = new AutonomySession(folder);
-
-            LayoutDiagram main = new LayoutDiagram(PAGE, 12, 10, null, null);
-            LayoutDiagram far = new LayoutDiagram(FAR, 6, 6, null, null);
-
-            Diagrams.feedback(main, 5, 2, 5, 11);
-            Diagrams.straight(main, 6, 2);
-            Diagrams.put(main, componentType.LINK, 7, 2, 0, 0, 0);
-
-            far.addComponent(componentType.LINK, 1, 1, 0, 0, 0, 0, accessoryDecoderType.MM2, null);
-
-            main.setPageId("1");
-            far.setPageId("2");
-
-            main.checkBounds();
-            far.checkBounds();
-
-            session.open(Arrays.asList(main, far));
-
-            TileKey link = at(7, 2);
-            TileKey partner = new TileKey(FAR, 1, 1);
-
-            session.getStore().pairPortals(link, partner);
-
-            // Everything from column 4 leftwards by one, which is what the editor asks for when the pointer is on
-            // column 3
-            Map<TileKey, TileKey> moving = shift(true, 4, main.getSx() - 1, -1, 0);
-
-            main.shiftLeft(3);
-
-            session.moveTiles(moving);
-
-            TileKey now = at(6, 2);
-
-            assertEquals(session.getStore().getPortalPartner(now), partner,
-                "the link came unpaired when the page was shifted left");
 
             assertEquals(session.getStore().getPortalPartner(partner), now,
                 "the far end is pointing at the square the link used to be on");

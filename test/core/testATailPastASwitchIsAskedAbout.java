@@ -9,19 +9,17 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
-import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
+import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * A train at BottomSecondary whose tail has passed switch 51 without reaching a sensor is asked which way it lies, and
@@ -33,7 +31,7 @@ import support.Components;
  *
  * @author Adam
  */
-public class testATailPastASwitchIsAskedAbout
+public class testATailPastASwitchIsAskedAbout extends ScenarioTest
 {
     private static final String PLATFORM = "BottomSecondary";
 
@@ -64,24 +62,15 @@ public class testATailPastASwitchIsAskedAbout
         }
     }
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
     private static Layout layout;
     private static Locomotive train;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        use(Scenario.openSimulated("live-snapshot"));
 
-        model = support.TestStation.simulatedInDebug();
         model.stop();
-
-        List<LayoutDiagram> pages = new ArrayList<>();
-
-        for (String page : model.getLayoutList()) pages.add(model.getLayout(page));
-
-        AutonomySession session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
         // THE DISTANCES THESE CLAIMS ARE ABOUT, SET HERE (FR-136): his measurements on the two rails into
         // BottomSecondary from the east and the two into Tunnel from the north, nothing answered 0.  The railway's own
@@ -103,19 +92,6 @@ public class testATailPastASwitchIsAskedAbout
     public void putTheDialogBack()
     {
         TailCrossedPrompt.answerForTests(null);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        try
-        {
-            if (model != null) model.deleteLoc("MT477 train");
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
     }
 
     /** Past the switch and short of both sensors, he is asked, offered both ways; short of the switch he is not. */

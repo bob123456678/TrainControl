@@ -17,6 +17,7 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.SourceOf;
@@ -38,7 +39,7 @@ import support.SourceOf;
  *
  * @author Adam
  */
-public class testNonAtomicRoutesNeedTheirLengths
+public class testNonAtomicRoutesNeedTheirLengths extends ClosingTest
 {
     private static support.LayoutSandbox sandbox;
 
@@ -57,12 +58,12 @@ public class testNonAtomicRoutesNeedTheirLengths
     private static boolean atomicWas;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the door is a checkbox on a window, and a window needs a display");
 
         // THE FROZEN COPY of the operator's railway, not the railway he is operating (OB-111).
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulatedWithWindowInDebug();
 
@@ -87,27 +88,20 @@ public class testNonAtomicRoutesNeedTheirLengths
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
+        // EVERYTHING BACK FIRST, before anything that can throw: the train lengths are Adam's own database.
+        for (java.util.Map.Entry<Locomotive, Integer> was : trainsWere.entrySet())
         {
-            // EVERYTHING BACK FIRST, before anything that can throw: the train lengths are Adam's own database.
-            for (java.util.Map.Entry<Locomotive, Integer> was : trainsWere.entrySet())
-            {
-                was.getKey().setTrainLength(was.getValue() == null ? 0 : was.getValue());
-            }
-
-            for (java.util.Map.Entry<Edge, Integer> was : lengthsWere.entrySet())
-            {
-                was.getKey().setLength(was.getValue());
-            }
-
-            if (layout != null) layout.setAtomicRoutes(atomicWas);
-
-            if (model != null) model.stop();
+            was.getKey().setTrainLength(was.getValue() == null ? 0 : was.getValue());
         }
-        finally
+
+        for (java.util.Map.Entry<Edge, Integer> was : lengthsWere.entrySet())
         {
-            if (sandbox != null) sandbox.close();
+            was.getKey().setLength(was.getValue());
         }
+
+        if (layout != null) layout.setAtomicRoutes(atomicWas);
+
+        if (model != null) model.stop();
     }
 
     /** Measured everywhere, the door is open; one rail short, it is refused and names the rail. */

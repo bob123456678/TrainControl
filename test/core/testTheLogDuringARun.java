@@ -23,6 +23,7 @@ import org.traincontrol.model.ViewListener;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.LayoutSandbox;
 import support.LogTap;
 import support.Packets;
@@ -38,12 +39,11 @@ import static org.testng.Assert.*;
  * One railway: `mover` runs LG A to LG B, over a switch and a slow point or by hand over a point it turns at, and back;
  * `waiter` may only go from LG C to LG D, whose sensor is lit.
  */
-public class testTheLogDuringARun
+public class testTheLogDuringARun extends ClosingTest
 {
     private static final int S88 = 47640;
     private static final String AUTO = "autolayout.";
 
-    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static Locomotive mover, waiter;
 
@@ -54,9 +54,9 @@ public class testTheLogDuringARun
     private Layout railway;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
         model = TestStation.simulatedInDebug();
         mover = model.newMM2Locomotive("LG mover", 71);
         waiter = model.newMM2Locomotive("LG waiter", 72);
@@ -68,7 +68,6 @@ public class testTheLogDuringARun
     public static void tearDownClass()
     {
         STATION_LOG.removeHandler(TAP);
-        if (sandbox != null) sandbox.close();
     }
 
     @BeforeMethod

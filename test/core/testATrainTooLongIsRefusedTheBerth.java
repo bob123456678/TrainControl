@@ -3,7 +3,6 @@ package core;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
@@ -11,6 +10,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.TrackPlan;
 
 /**
@@ -28,32 +28,24 @@ import support.TrackPlan;
  * The room is measured from the LAST SWITCH, not from the start of the path: a train that does not fit there comes to
  * rest standing on the switch.  So a switch lies part way along and the answer depends only on what comes after it.
  */
-public class testATrainTooLongIsRefusedTheBerth
+public class testATrainTooLongIsRefusedTheBerth extends ClosingTest
 {
     /** The first sensor of every railway here; each claim builds its own. */
     private static final int SENSORS = 900;
-
-    private static support.LayoutSandbox sandbox;
 
     private static MarklinControlStation model;
 
     private static Locomotive train;
 
     @BeforeClass
-    public static void setUp() throws Exception
+    public void setUp() throws Exception
     {
         // BEFORE the model: `init` loads whatever the layout preference names (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
 
         train = model.getLocByName(model.getLocList().get(0));
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDown() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /** The train, the room measured after the switch, and whether it is let in. */

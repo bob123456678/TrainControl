@@ -1,13 +1,13 @@
 package regression;
 
 import java.util.List;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.LayoutSandbox;
 import support.Settle;
 import support.TestStation;
@@ -21,21 +21,19 @@ import static org.testng.Assert.*;
  *
  * @author Adam
  */
-public class testAReversalCommandIsEmitted
+public class testAReversalCommandIsEmitted extends ClosingTest
 {
     private static MarklinControlStation model;
-
-    private static LayoutSandbox sandbox;
 
     private static final String DRIVER = "OB189 driver";
 
     private static final int ADDRESS = 63;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // Before the model: init reads the layout preference and would otherwise open Adam's own railway (OB-111).
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         // DEBUG ON, because setSimulate refuses outside it, and simulation is the only way the train ever arrives here.
         model = TestStation.simulatedInDebug();
@@ -46,14 +44,6 @@ public class testAReversalCommandIsEmitted
         // A train that can reverse, the one the operator is asked about: a new locomotive is not, and one that cannot
         // is not turned where its destination has a copy it can stand on facing on (MT-368), which is every claim here.
         model.getLocByName(DRIVER).setReversible(true);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (model != null) model.deleteLoc(DRIVER);
-
-        if (sandbox != null) sandbox.close();
     }
 
     /**

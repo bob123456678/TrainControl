@@ -19,6 +19,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Components;
 
 /**
@@ -26,11 +27,9 @@ import support.Components;
  * them: off, a later sensor leaves the train waiting for the next one; on, a press of a later sensor on the route moves
  * the train up to it, and the destination's alone arrives.  P0 to P5, ten units a rail, a one-unit train.
  */
-public class testALaterSensorCountsTheTrain
+public class testALaterSensorCountsTheTrain extends ClosingTest
 {
     private static MarklinControlStation model;
-
-    private static support.LayoutSandbox sandbox;
 
     private static final List<String> logged = new java.util.concurrent.CopyOnWriteArrayList<>();
 
@@ -43,10 +42,10 @@ public class testALaterSensorCountsTheTrain
     private static boolean onAfterStart;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Layout.COUNT_LATER_SENSORS = false;
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulatedInDebug();
         model.stop();
@@ -63,10 +62,6 @@ public class testALaterSensorCountsTheTrain
     {
         Layout.COUNT_LATER_SENSORS = false;
         java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-
-        if (model != null) model.stop();
-
-        if (sandbox != null) sandbox.close();
     }
 
     /**

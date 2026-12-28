@@ -9,7 +9,6 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
@@ -17,9 +16,9 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
-import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
+import support.Scenario;
+import support.ScenarioTest;
 import support.SourceOf;
 
 /**
@@ -67,40 +66,26 @@ import support.SourceOf;
  *   2. A train put down there records `N` no matter which way it arrived - the reversal Adam asks for.
  *   3. Rebuild and it is still on `BottomMainPost` facing `N`, so the reversal is not undone by a load.
  */
-public class testAPastedTrainKeepsItsDirection
+public class testAPastedTrainKeepsItsDirection extends ScenarioTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
     private static String train;
 
     @BeforeClass
-    public static void setUp() throws Exception
+    public void setUp() throws Exception
     {
         // OB-111: the sandbox is opened BEFORE the model is built, so nothing reaches Adam's railway.
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111, and `test/layouts/live-snapshot`): the SHAPE is
         // what this class is about; where his trains stand and how long they are are not, and reading those off the
         // live folder makes a fixture that moves while nobody is looking.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-        model = support.TestStation.simulated();
+        use(Scenario.open("live-snapshot"));
 
         // THE MODEL'S OWN PAGES, not a second parse of the same files: a fresh `CS2File` gives a railway that is not
         // connected (accessories are attached in `MarklinControlStation.syncLayouts`, AFTER the parse), so TileGraph
         // would refuse to trace through 222 switches and signals.  See `LayoutSandbox.wiredPages`.
-        List<LayoutDiagram> pages = support.LayoutSandbox.wiredPages(model);
-
-        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
         train = model.getLocList().get(0);
 
         assertNotNull(train);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDown() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**
@@ -768,7 +753,7 @@ public class testAPastedTrainKeepsItsDirection
      * @param copies the target's copies, by name, in build order
      * @return that side, or null when no copy can be driven to
      */
-    private static Side nearestStandingFacing(Layout walked, Map<String, Integer> away, Map<String, Side> copies)
+    private Side nearestStandingFacing(Layout walked, Map<String, Integer> away, Map<String, Side> copies)
     {
         int nearest = Integer.MAX_VALUE;
 
@@ -1029,7 +1014,7 @@ public class testAPastedTrainKeepsItsDirection
      * @param square the diagram square
      * @return the occupied copy, or null when no copy of it holds a train
      */
-    private static Point occupiedCopyOf(TileKey square)
+    private Point occupiedCopyOf(TileKey square)
     {
         for (String name : session.getStationIndex().pointNamesAt(square))
         {

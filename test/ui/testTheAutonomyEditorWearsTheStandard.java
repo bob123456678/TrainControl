@@ -1,32 +1,26 @@
 package ui;
 
 import javax.swing.JDialog;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Components;
 import support.Looks;
 import support.Reflect;
 
 /** FR-177: the autonomy editor and its signal dialog wear the standard's fonts and colors. */
-public class testTheAutonomyEditorWearsTheStandard
+public class testTheAutonomyEditorWearsTheStandard extends ClosingTest
 {
     private static support.FrozenEditor frozen;
 
     @BeforeClass
-    public static void open() throws Exception
+    public void open() throws Exception
     {
-        frozen = support.FrozenEditor.open();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void close() throws Exception
-    {
-        if (frozen != null) frozen.close();
+        frozen = closing(support.FrozenEditor.open());
     }
 
     /**

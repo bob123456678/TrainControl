@@ -18,13 +18,13 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
+import support.ClosingTest;
 import support.DiskState;
 import support.TrackPlan;
 
@@ -37,10 +37,8 @@ import support.TrackPlan;
  * MUTATION: change a call in an example so it does something else (turn where it says straight, say), and the line it
  * reports no longer matches.
  */
-public class testTheApiExamplesRun
+public class testTheApiExamplesRun extends ClosingTest
 {
-    private static support.LayoutSandbox sandbox;
-
     private static MarklinControlStation station;
 
     /** The example classes, by source file. */
@@ -64,18 +62,15 @@ public class testTheApiExamplesRun
     };
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // The layout preference points at a copy, because init reads it.
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
+
+        // One flag for the whole JVM, which the example sets
+        closing(() -> MarklinControlStation.DEBUG_SIMULATE_PACKETS = false);
 
         station = support.TestStationAddress.withNoStation(() -> SimulatedStation.open());
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /** Whether a report has a line that says exactly this, with a message that prints the report. */

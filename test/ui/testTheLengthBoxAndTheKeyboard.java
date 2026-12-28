@@ -18,6 +18,7 @@ import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.StationDoors;
 
@@ -28,7 +29,7 @@ import support.StationDoors;
  *
  * @author Adam
  */
-public class testTheLengthBoxAndTheKeyboard
+public class testTheLengthBoxAndTheKeyboard extends ClosingTest
 {
     private static support.FrozenEditor frozen;
     private static LayoutEditor editor;
@@ -37,9 +38,9 @@ public class testTheLengthBoxAndTheKeyboard
 
     /** One window on a plain named station, for every claim: only the last, which closes it, writes the draft. */
     @BeforeClass
-    public static void openTheWindow() throws Exception
+    public void openTheWindow() throws Exception
     {
-        frozen = support.FrozenEditor.open();
+        frozen = closing(support.FrozenEditor.open());
         editor = frozen.editorOn("1 - Main");
 
         AutonomySession session = frozen.session;
@@ -54,16 +55,9 @@ public class testTheLengthBoxAndTheKeyboard
     @AfterClass(alwaysRun = true)
     public static void closeTheWindow() throws Exception
     {
-        try
-        {
-            if (window != null) StationDoors.close(window);
+        if (window != null) StationDoors.close(window);
 
-            support.FrozenEditor.dispose(editor);
-        }
-        finally
-        {
-            if (frozen != null) frozen.close();
-        }
+        support.FrozenEditor.dispose(editor);
     }
 
     /**

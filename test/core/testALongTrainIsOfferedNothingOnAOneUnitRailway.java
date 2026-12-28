@@ -4,12 +4,12 @@ import java.util.List;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
+import support.ClosingTest;
 import support.TileLengths;
 
 /**
@@ -24,7 +24,7 @@ import support.TileLengths;
  *
  * @author Adam
  */
-public class testALongTrainIsOfferedNothingOnAOneUnitRailway
+public class testALongTrainIsOfferedNothingOnAOneUnitRailway extends ClosingTest
 {
     /**
      * Every square a train may be placed on, which makes the claim not start-dependent. Named rather than discovered: a
@@ -41,17 +41,11 @@ public class testALongTrainIsOfferedNothingOnAOneUnitRailway
     private static Locomotive train;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = support.Scenario.open("single-switch");
+        scenario = closing(support.Scenario.open("single-switch"));
 
         train = scenario.newTrain("one-unit railway probe", 62);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     /**

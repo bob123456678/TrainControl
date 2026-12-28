@@ -23,6 +23,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Reflect;
 import static support.Settle.until;
 
@@ -33,9 +34,8 @@ import static support.Settle.until;
  * Every journey here is driven by hand: autonomy's simulation is off, and each claim makes the sensors as the train
  * would, so nothing waits on a guessed time.
  */
-public class testAStalledCutOrHandDrivenTrain
+public class testAStalledCutOrHandDrivenTrain extends ClosingTest
 {
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
 
     private static final List<String> logged = new CopyOnWriteArrayList<>();
@@ -52,9 +52,9 @@ public class testAStalledCutOrHandDrivenTrain
     private static int nextTrain = 0;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
 
@@ -71,8 +71,6 @@ public class testAStalledCutOrHandDrivenTrain
         Locomotive.FEEDBACK_ADVISORY_MS = adviseWas;
 
         if (tap != null) Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-
-        if (sandbox != null) sandbox.close();
     }
 
     /**

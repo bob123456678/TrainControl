@@ -6,12 +6,12 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import support.ClosingTest;
 
 /**
  * A frozen copy of Adam's railway, whose ground truth cannot move.
@@ -31,7 +31,7 @@ import org.traincontrol.automation.Point;
  *
  * @author Adam
  */
-public class testTheFrozenRailwayIsStillTheRailway
+public class testTheFrozenRailwayIsStillTheRailway extends ClosingTest
 {
     private static support.Scenario scenario;
 
@@ -42,19 +42,13 @@ public class testTheFrozenRailwayIsStillTheRailway
     };
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // The sandbox is opened inside Scenario.open, BEFORE the model is built (OB-111); the scenario is a checked-in
         // copy.
-        scenario = support.Scenario.open("live-snapshot");
+        scenario = closing(support.Scenario.open("live-snapshot"));
 
         scenario.getModel().stop();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     /** Every page the railway is drawn on is there. */

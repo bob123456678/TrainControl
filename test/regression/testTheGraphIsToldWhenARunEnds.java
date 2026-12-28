@@ -5,7 +5,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -15,6 +14,7 @@ import org.traincontrol.automationui.AutonomyRefreshCallback;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.ClosingTest;
 import support.SourceOf;
 
 /**
@@ -24,20 +24,18 @@ import support.SourceOf;
  *
  * @author Adam
  */
-public class testTheGraphIsToldWhenARunEnds
+public class testTheGraphIsToldWhenARunEnds extends ClosingTest
 {
     private static MarklinControlStation model;
 
     private static int locCounter = 0;
 
-    private static support.LayoutSandbox sandbox;
-
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // BEFORE the model (OB-111): `init` reads the machine-global layout preference, which on the operator's machine
         // names his real railway.
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         // DEBUG, because `Layout.setSimulate(true)` refuses outside debug mode and a hand dispatch could not reach its
         // destination without it; the flag adds logging and nothing else.
@@ -47,12 +45,6 @@ public class testTheGraphIsToldWhenARunEnds
         model.setNetworkCommState(false);
 
         model.stop();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

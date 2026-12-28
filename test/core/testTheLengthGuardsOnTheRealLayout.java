@@ -14,7 +14,6 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -22,9 +21,10 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automation.TrainFit;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
+import support.Scenario;
+import support.ScenarioTest;
 import support.TileLengths;
 import support.TrackPlan;
 
@@ -44,7 +44,7 @@ import support.TrackPlan;
  * On a copy of `test/layouts/live-snapshot` (OB-111), with the train put where it is wanted: where Adam's trains stand
  * is not the subject.
  */
-public class testTheLengthGuardsOnTheRealLayout
+public class testTheLengthGuardsOnTheRealLayout extends ScenarioTest
 {
     /** BottomMainA, where the claim about his two one-unit segments stands 75 407 DB. */
     private static final TileKey BOTTOM_MAIN_A = new TileKey("1 - Main", 20, 12);
@@ -54,9 +54,6 @@ public class testTheLengthGuardsOnTheRealLayout
 
     /** The last unswitched square before BottomMainPost.  Adam: *"I see no tracks with a defined length except for 22,7."* */
     private static final TileKey TWENTY_TWO_SEVEN = new TileKey("1 - Main", 22, 7);
-
-    private static support.Scenario scenario;
-    private static AutonomySession session;
 
     /** The setup each claim starts from: his, with no station's maximum. */
     private static JSONObject asOpened;
@@ -68,10 +65,9 @@ public class testTheLengthGuardsOnTheRealLayout
     private static final Map<Locomotive, Integer> BORROWED = new LinkedHashMap<>();
 
     @BeforeClass
-    public static void setUp() throws Exception
+    public void setUp() throws Exception
     {
-        scenario = support.Scenario.open("live-snapshot");
-        session = scenario.getSession();
+        use(Scenario.open("live-snapshot"));
 
         // A new locomotive cannot reverse, which is the train these claims were measured with.
         ourTrain = scenario.newTrain("length guard probe", 61);
@@ -93,19 +89,13 @@ public class testTheLengthGuardsOnTheRealLayout
     }
 
     @AfterMethod(alwaysRun = true)
-    public static void putTheSetupBack() throws Exception
+    public void putTheSetupBack() throws Exception
     {
         BORROWED.forEach((train, was) -> train.setTrainLength(was == null ? 0 : was));
         BORROWED.clear();
 
         session.getStore().restoreSetup(asOpened);
         session.rebuild();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDown()
-    {
-        if (scenario != null) scenario.close();
     }
 
     // ---------------------------------------------------------------- the one unit at 22,7
@@ -359,7 +349,7 @@ public class testTheLengthGuardsOnTheRealLayout
             + " admitted, so the guard is not measuring and the boundary above means nothing");
     }
 
-    private static boolean isOffered(Locomotive train, int length, String berth) throws Exception
+    private boolean isOffered(Locomotive train, int length, String berth) throws Exception
     {
         train.setTrainLength(length);
 
@@ -370,7 +360,7 @@ public class testTheLengthGuardsOnTheRealLayout
      * The largest train the guard lets into a station from where this one stands: tightest measured stretch where the
      * train comes to rest on the best route, largest across routes (MT-333); -1 when nothing measurable leads there.
      */
-    private static int roomTheGuardSees(Locomotive train, String station) throws Exception
+    private int roomTheGuardSees(Locomotive train, String station) throws Exception
     {
         Layout built = scenario.build();
 
@@ -476,7 +466,7 @@ public class testTheLengthGuardsOnTheRealLayout
      * `Layout.bfs` extends no route through a terminus that is not its end (Adam: *"Search past termini"*).  Null when
      * nothing connects.
      */
-    private static List<Edge> theRouteOverTheTrackTo(Locomotive train, String station) throws Exception
+    private List<Edge> theRouteOverTheTrackTo(Locomotive train, String station) throws Exception
     {
         Layout built = scenario.build();
 
@@ -553,7 +543,7 @@ public class testTheLengthGuardsOnTheRealLayout
     // ---------------------------------------------------------------- his railway, and what it offers
 
     /** One of his own trains at this length, which is given back after the claim. */
-    private static Locomotive borrowed(String name, int length)
+    private Locomotive borrowed(String name, int length)
     {
         Locomotive train = scenario.getModel().getLocByName(name);
 
@@ -567,13 +557,13 @@ public class testTheLengthGuardsOnTheRealLayout
     }
 
     /** Where the railway offers to send a train from where the setup has it. */
-    private static List<String> offered(Locomotive train) throws Exception
+    private List<String> offered(Locomotive train) throws Exception
     {
         return support.Scenario.endsOffered(scenario.build(), train);
     }
 
     /** Where our train is offered from BottomMainB with only the three tight squares measured, at this length. */
-    private static List<String> offeredWithTheTightSquaresAt(int units) throws Exception
+    private List<String> offeredWithTheTightSquaresAt(int units) throws Exception
     {
         TileLengths.measureOnlyTheTightSquares(session, units);
 
@@ -581,7 +571,7 @@ public class testTheLengthGuardsOnTheRealLayout
     }
 
     /** Where our train is offered from BottomMainB, alone so that only the measurements decide. */
-    private static List<String> offeredFromBottomMainB() throws Exception
+    private List<String> offeredFromBottomMainB() throws Exception
     {
         Layout built = scenario.build();
 
@@ -591,7 +581,7 @@ public class testTheLengthGuardsOnTheRealLayout
     }
 
     /** Empties the railway and stands this train at BottomMainB, on the first of its copies a train may stand on. */
-    private static Point aloneAtBottomMainB(Layout built, Locomotive train)
+    private Point aloneAtBottomMainB(Layout built, Locomotive train)
     {
         for (Point point : built.getPoints())
         {

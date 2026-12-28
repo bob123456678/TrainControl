@@ -6,7 +6,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.json.JSONObject;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
@@ -15,12 +14,13 @@ import org.traincontrol.automation.StandingRules.Answer;
 import org.traincontrol.automation.StandingRules.Cell;
 import org.traincontrol.automation.StandingRules.Row;
 import org.traincontrol.automationui.AutonomyBuilder;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.I18n;
+import support.Scenario;
+import support.ScenarioTest;
 import static org.testng.Assert.*;
 
 /**
@@ -28,10 +28,8 @@ import static org.testng.Assert.*;
  * the trains' length, the train lists and reversing; Yes where every one may, No where none may, else Some trains naming
  * who may not.  The answers for any train are `testStandingRulesAnswerAsTheDoorsDo`'s.
  */
-public class testStandingRulesForChosenTrains
+public class testStandingRulesForChosenTrains extends ScenarioTest
 {
-    private static support.Scenario scenario;
-    private static AutonomySession session;
     private static JSONObject pristine;
     private static TileKey approach;
 
@@ -39,10 +37,9 @@ public class testStandingRulesForChosenTrains
     private static Locomotive shortOne, longOne, stuck, stranger;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = support.Scenario.openSimulated("single-switch");
-        session = scenario.getSession();
+        use(Scenario.openSimulated("single-switch"));
         pristine = session.edits().snapshotSetup();
         approach = scenario.tile(3, 3);
 
@@ -57,14 +54,8 @@ public class testStandingRulesForChosenTrains
         stuck.setReversible(false);
     }
 
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
-    }
-
     /** Approach a station autonomy may end trips at, up to 30 long, with the three listed in this way. */
-    private static Layout station(WhichTrains which, List<Locomotive> listed, boolean terminus) throws Exception
+    private Layout station(WhichTrains which, List<Locomotive> listed, boolean terminus) throws Exception
     {
         session.edits().restoreSetup(new JSONObject(pristine.toString()));
 
@@ -86,7 +77,7 @@ public class testStandingRulesForChosenTrains
         return railway;
     }
 
-    private static StandingRules rules(Layout railway, Locomotive... trains)
+    private StandingRules rules(Layout railway, Locomotive... trains)
     {
         return railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach), Arrays.asList(trains));
     }

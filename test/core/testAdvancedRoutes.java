@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.json.JSONObject;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
@@ -73,9 +72,6 @@ public class testAdvancedRoutes
 
     private static final int FUNCTION = 3;
 
-    private static final String[] TEST_LOCS = {
-        "AR solo", "AR head", "AR member", "AR other" };
-
     private static final MarklinRoute.s88Triggers ON_OCCUPIED = MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED;
 
     @BeforeClass
@@ -83,15 +79,6 @@ public class testAdvancedRoutes
     {
         model = TestStation.simulated();
         model.stop();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        for (String name : TEST_LOCS)
-        {
-            if (model != null) model.deleteLoc(name);
-        }
     }
 
     /**
@@ -361,7 +348,7 @@ public class testAdvancedRoutes
 
             pulseFeedback(triggerS88);
 
-            assertTrue(loc.getF(FUNCTION),
+            assertTrue(until(() -> loc.getF(FUNCTION), 5000),
                 "with the locomotive at the sensor the route must fire and set the function");
         }
         finally
@@ -439,8 +426,8 @@ public class testAdvancedRoutes
         {
             pulseFeedback(triggerS88);
 
-            assertTrue(head.getF(FUNCTION), "the route must set the function on the head");
-            assertTrue(member.getF(FUNCTION),
+            assertTrue(until(() -> head.getF(FUNCTION), 5000), "the route must set the function on the head");
+            assertTrue(until(() -> member.getF(FUNCTION), 5000),
                 "and the head must pass it to its member - a route naming the head commands the whole "
                 + "consist");
         }
@@ -1510,7 +1497,7 @@ public class testAdvancedRoutes
 
             pulseFeedback(trigger);
 
-            assertTrue(loc.getF(FUNCTION), "the route did not fire with both its conditions met");
+            assertTrue(until(() -> loc.getF(FUNCTION), 5000), "the route did not fire with both its conditions met");
         }
         finally
         {

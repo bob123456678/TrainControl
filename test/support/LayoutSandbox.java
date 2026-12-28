@@ -25,7 +25,7 @@ import org.traincontrol.util.Util;
  *
  * @author Adam
  */
-public final class LayoutSandbox
+public final class LayoutSandbox implements AutoCloseable
 {
     private final Preferences prefs = TrainControlUI.getPrefs();
 
@@ -92,6 +92,7 @@ public final class LayoutSandbox
      * Puts the preference back to what it WAS, including unset: a test that leaves a path behind changes which layout
      * the application opens next time.
      */
+    @Override
     public void close()
     {
         // Put back first, so an exception below cannot leave the application believing nobody is there.

@@ -33,6 +33,7 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.Components;
 import support.Reflect;
 import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
@@ -59,7 +60,7 @@ import support.Settle;
  *
  * @author Adam
  */
-public class testTheDiagramRefreshDoesNotWaitOnTheRailway
+public class testTheDiagramRefreshDoesNotWaitOnTheRailway extends ClosingTest
 {
     private static Railway railway;
     private static MarklinControlStation model;
@@ -76,9 +77,9 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     private static final long PATIENCE_MS = 3000;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        railway = Railway.open("live-snapshot");
+        railway = closing(Railway.open("live-snapshot"));
         model = railway.model;
         ui = railway.ui;
         session = railway.session();
@@ -98,14 +99,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (layout != null) layout.stopLocomotives();
-        }
-        finally
-        {
-            if (railway != null) railway.close();
-        }
+        if (layout != null) layout.stopLocomotives();
     }
 
     // ---------------------------------------------------------------- the claim
@@ -260,7 +254,6 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
         try
         {
-
             final List<TileKey> squares = new ArrayList<>(session.getStationIndex().squares());
 
             assertFalse(squares.isEmpty(),
