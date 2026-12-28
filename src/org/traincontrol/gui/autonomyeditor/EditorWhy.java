@@ -662,15 +662,7 @@ final class EditorWhy extends SettledQuestion
 
             TilePorts.Side out = i == seq.size() - 1 ? null : towards(at, seq.get(i + 1));
 
-            List<TileAnnotation.Trace> here = into.get(at);
-
-            if (here == null)
-            {
-                here = new ArrayList<>();
-                into.put(at, here);
-            }
-
-            here.add(new TileAnnotation.Trace(in, out, forward, manualOnly));
+            into.computeIfAbsent(at, k -> new ArrayList<>()).add(new TileAnnotation.Trace(in, out, forward, manualOnly));
         }
     }
 
