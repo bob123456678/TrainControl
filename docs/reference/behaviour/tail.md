@@ -426,7 +426,7 @@ row share, or one another train stands on). `testASensorTwoPointsShareIsNotProof
 `core.testTrainTailClearsEdges.testAnEdgeIsHandedBackOnceTheTailHasPassedIt`,
 `testASensorsOwnSquareIsNotCountedBehindTheHeadYet`, `testAnEdgeIsNotHandedBackBeforeTheTailHasPassedIt`.
 
-**With Skip Missed Sensors on (FR-320, off by default), a press of a later sensor on the route says where the head is
+**With Skip Missed Sensors on (FR-320; on by default, FR-373), a press of a later sensor on the route says where the head is
 too**, up to that sensor's square, and the edges behind are given back by the same proof. So a press only counts where it
 cannot be the train's own cars or a sensor that was occupied all along:
 

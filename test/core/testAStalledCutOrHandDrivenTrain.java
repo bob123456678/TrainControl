@@ -836,8 +836,8 @@ public class testAStalledCutOrHandDrivenTrain extends ClosingTest
             held.sendHeldAtDeparture(4000);
             underWay.send(underWay.entry);
 
-            assertTrue(until(() -> underWay.train.getSpeed() > 0, WAIT_MS), "precondition: the train under way never "
-                + "set off");
+            // Not only a speed: the journey reads the power's epoch after it, and a cut in between is one before it set off
+            underWay.waitsOn(heldSecond ? "ZZB" : "YYB");
 
             assertEquals(forceEnd(held), Boolean.TRUE, "the forced end did not end the held journey as asked");
             assertEquals(underWay.end(), Boolean.TRUE, "the forced end did not end the journey under way as an "

@@ -238,7 +238,8 @@ public final class ReturnHomeController extends SettledQuestion
                 SwingUtilities.invokeLater(() ->
                 {
                     // A give-up stopped the whole run and a log line goes unseen; a graceful stop is not reported.
-                    if (!completed || (!everyoneHome && !run().gracefulStopRequested))
+                    if (!completed || (!everyoneHome && !run().gracefulStopRequested
+                        && layout.runs().gracefulStops() == gracefulAtPress))
                     {
                         JOptionPane.showMessageDialog(this.ui.stillShowing(asked),
                             I18n.t("autolayout.ui.errorReturnToHomeStopped"));

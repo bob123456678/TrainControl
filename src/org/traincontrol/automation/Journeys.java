@@ -418,7 +418,7 @@ public final class Journeys
     }
 
     /** Whether a journey could turn at this point, asked without asking the operator, who may not yet be asked. */
-    private boolean mayTurnHere(Point point, Layout.ReversalPolicy reversals)
+    boolean mayTurnHere(Point point, Layout.ReversalPolicy reversals)
     {
         return point.isReversing()
             || reversals != null && reversals != Layout.ALWAYS_REVERSE && (mayReverseAt(point) || reversals.asksAbout(point));
@@ -882,6 +882,7 @@ public final class Journeys
             mine.unrunAt = stood;
             // While its route was set, a stop was ordered, the track power went off, even briefly (by epoch), or the
             // connection was replaced: a switch frame written into the lost one is not sent again (FR-186).
+            owner.control.awaitSensorsApplied(); // the power's word too, heard before the last switch's answer (FR-373)
             String why = owner.stopsOrdered.get() != stopsAtDispatch ? "autolayout.log.notSentAfterTheStop"
                 : !owner.control.getPowerState() || owner.control.getPowerEpoch() != powerAtDispatch
                     ? "autolayout.log.notSentPowerOff"
