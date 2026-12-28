@@ -211,17 +211,36 @@ public class testARouteAsksItsSensors
         sync.start();
     }
 
-    /** Waiting is the point: a station has answered 1.8 s late. */
-    private static void after(long ms)
+    /** The station answers "occupied" for these contacts, so many ms from now: a real one has taken 1.8 s.  Returns once the
+     * answers are out. */
+    private void answersOccupied(long lateMs, int... contacts)
     {
-        Components.waitFor(() -> false, ms);
+        CompletableFuture<Void> out = new CompletableFuture<>();
+        java.util.Timer timer = new java.util.Timer("asks-late-answer", true);
+        timer.schedule(new java.util.TimerTask()
+        {
+            @Override
+            public void run()
+            {
+                try
+                {
+                    for (int contact : contacts) station.send(TcpStation.answer(MINE, contact, true));
+                    out.complete(null);
+                }
+                catch (Exception e)
+                {
+                    out.completeExceptionally(e);
+                }
+            }
+        }, lateMs);
+        assertComes(() -> out.isDone() && !out.isCompletedExceptionally(), "the station did not answer");
+        timer.cancel();
     }
 
     /** An "occupied" at B after so many ms, by an answer: not applied while the train awaits B. */
     private void anAnswerIsNoArrival(CompletableFuture<Boolean> journey, long lateMs) throws Exception
     {
-        after(lateMs);
-        this.station.send(TcpStation.answer(MINE, B, true));
+        answersOccupied(lateMs, B);
         everyFrameIsIn(false);
         assertFalse(shows(B, true), "an answer was applied to a sensor the train awaits");
         assertFalse(journey.isDone(), "an answer was taken for the arrival: " + this.log);
@@ -396,9 +415,7 @@ public class testARouteAsksItsSensors
 
             if (lateMs > 0)
             {
-                after(lateMs);
-                this.station.send(TcpStation.answer(MINE, C, true));
-                this.station.send(TcpStation.answer(MINE, B, true));
+                answersOccupied(lateMs, C, B);
                 everyFrameIsIn(false);
 
                 assertFalse(shows(B, true) || shows(C, true), "an answer was applied to a sensor the train awaits");
@@ -510,8 +527,7 @@ public class testARouteAsksItsSensors
 
             if (lateMs > 0)
             {
-                after(lateMs);
-                this.station.send(TcpStation.answer(MINE, B, true));
+                answersOccupied(lateMs, B);
                 assertComes(() -> shows(B, true) && RouteMonitor.waitingFor(armed, false), "the state was not taken");
                 // Here too: the log keeps one of two equal lines in a row
                 assertEquals(timesFired(armed), 0, "an answer set off the route: " + this.log);
@@ -542,11 +558,7 @@ public class testARouteAsksItsSensors
             aSync();
             assertComes(() -> queriesFor(B) == 2, "the Sync did not ask");
 
-            if (lateMs > 0)
-            {
-                after(lateMs);
-                this.station.send(TcpStation.answer(MINE, B, true));
-            }
+            if (lateMs > 0) answersOccupied(lateMs, B);
             else this.station.send(TcpStation.event(MINE, B, true));
 
             assertTrue(ended(journey), "the Sync's answer did not bring the train in");
@@ -714,7 +726,8 @@ public class testARouteAsksItsSensors
      * answered at once.  And an answer due since before an event loses against the event though the sensor was asked
      * again meanwhile (OB-418).
      *
-     * MUTATION: in `NetworkProxy.askOnce`, hold `pacing` for the whole pass.  And: `overtaken.put` for the `merge`.  And: take out `this.askEnded = System.nanoTime()`.
+     * MUTATION: in `NetworkProxy.askOnce`, hold `pacing` for the whole pass.  And: `overtaken.put` for the `merge`.
+     * And: take out `this.askEnded = System.nanoTime()`.
      */
     @Test(timeOut = 120000)
     public void testTwoPassesDoNotDisturbEachOther() throws Exception
@@ -725,7 +738,7 @@ public class testARouteAsksItsSensors
             this.station.send(TcpStation.event(MINE, silent, false));
             assertComes(() -> shows(silent, false), "precondition: the contact was not heard");
             // No pass lately, by which its marks would be kept anyway
-            after(1100);
+            Reflect.set(NetworkProxy.class, this.proxy, "askEnded", System.nanoTime() - 2000000000L);
 
             this.proxy.askSensors(Collections.singleton(silent), contact -> null, 0);
             assertComes(() -> queriesFor(silent) == 1, "nothing was asked");
