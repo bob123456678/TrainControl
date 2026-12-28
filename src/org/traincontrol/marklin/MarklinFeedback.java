@@ -87,6 +87,9 @@ public class MarklinFeedback extends Feedback
                     boolean answer = m.getData()[4] == m.getData()[5];
                     boolean confirming = m.heardConfirming() || this.network.isConfirming();
 
+                    // First, so a train arriving by it finds the run stopped; an answer is a state, no trip (FR-373)
+                    if (state == 1 && !was && !answer && !confirming) this.network.sensorTripped(this.getName());
+
                     this.changeTo(state == 1, confirming || (asking && answer));
                                         
                     this.updateTiles();
@@ -115,6 +118,8 @@ public class MarklinFeedback extends Feedback
     @Override
     synchronized public void setState(boolean val)
     {
+        if (val && !this.isSet()) this.network.sensorTripped(this.getName());
+
         this.changeTo(val, false);
 
         if (this.network.isDebug())

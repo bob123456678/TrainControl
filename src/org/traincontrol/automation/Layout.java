@@ -941,7 +941,7 @@ public class Layout
      * later announcement on the same sensor: two consecutive path points can share one s88, and a stale clear landing
      * after the next announcement would stall the waiter for good.
      */
-    private final Map<String, AtomicLong> simFeedbackEpochs = new ConcurrentHashMap<>();
+    final Map<String, AtomicLong> simFeedbackEpochs = new ConcurrentHashMap<>();
 
     /** Announces a point's sensor in simulation and returns the epoch the clear must present. */
     long simAnnounce(String s88)

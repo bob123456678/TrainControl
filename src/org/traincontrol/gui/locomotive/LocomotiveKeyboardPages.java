@@ -26,7 +26,6 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.TabIcons;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.ImageUtil;
 import org.traincontrol.util.Preference;
@@ -269,19 +268,9 @@ public final class LocomotiveKeyboardPages
     {
         if (pageCopied() && ui.getLocMappingNumber() != this.pageToCopy)
         {
-            int dialogResult = JOptionPane.showOptionDialog(
-                over,
-                I18n.f("page.ui.confirmReplaceMappings", getPageName(ui.getLocMappingNumber(), false),
-                    getPageName(this.pageToCopy, false)),
-                I18n.t("page.ui.dialogPasteMappings"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                // Default to No: this replaces a page of mappings
-                WrappingOptionPaneUI.YES_NO_OPTS[1]
-            );
-            if (dialogResult == JOptionPane.YES_OPTION) pasteConfirmed();
+            if (Dialogs.yesNo(over, I18n.f("page.ui.confirmReplaceMappings",
+                getPageName(ui.getLocMappingNumber(), false), getPageName(this.pageToCopy, false)),
+                I18n.t("page.ui.dialogPasteMappings"), JOptionPane.PLAIN_MESSAGE, false)) pasteConfirmed();
         }
     }
 
@@ -327,11 +316,9 @@ public final class LocomotiveKeyboardPages
     /** Whether Map to Page may fill page `number`: an empty one at once, else once the user says Yes over `over`. */
     boolean mayMapTo(int number, Component over)
     {
-        // Default to No, as Paste Mappings: this replaces a page of mappings
-        return isEmpty(number) || Dialogs.option(over, ui.frame(),
+        return isEmpty(number) || Dialogs.yesNo(Dialogs.owner(over, ui.frame()),
             I18n.f("page.ui.confirmMapToPage", getPageName(number, false)), I18n.t("page.ui.dialogMapLocomotives"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE, WrappingOptionPaneUI.YES_NO_OPTS,
-            WrappingOptionPaneUI.YES_NO_OPTS[1]) == JOptionPane.YES_OPTION;
+            JOptionPane.PLAIN_MESSAGE, false);
     }
 
     /** Clears page `pageNumber`, puts `locs` on its keys in keyboard order, skipping nulls; shows the Q key. */
@@ -489,18 +476,8 @@ public final class LocomotiveKeyboardPages
     {
         javax.swing.SwingUtilities.invokeLater(() ->
         {
-            int dialogResult = JOptionPane.showOptionDialog(
-                over,
-                I18n.f("page.ui.confirmClearKeyMappings", ui.getLocMappingNumber()),
-                I18n.t("page.ui.dialogResetKeyboardMappings"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                // Default to No: a stray Enter must not lose a page's mappings.
-                WrappingOptionPaneUI.YES_NO_OPTS[1]
-            );
-            if (dialogResult == JOptionPane.YES_OPTION) doClearCurrentPage();
+            if (Dialogs.yesNo(over, I18n.f("page.ui.confirmClearKeyMappings", ui.getLocMappingNumber()),
+                I18n.t("page.ui.dialogResetKeyboardMappings"), JOptionPane.PLAIN_MESSAGE, false)) doClearCurrentPage();
         });
     }
 

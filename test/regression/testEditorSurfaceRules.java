@@ -2656,55 +2656,6 @@ public class testEditorSurfaceRules
             + "grey, and found " + found);
     }
 
-    /**
-     * The Layout menu names its two halves, and the guard does not undo them.  Adam: "Add a 'Local Layout' and 'Central
-     * Station Layout' headings into the Layouts jmenu.  Move 'save as picture' into the same group as the popout
-     * option."  `guardLayoutMenu` enables or disables every child from one flag, and a heading is disabled because it
-     * is a label, so without an exemption it comes back enabled.
-     *
-     * MUTATION: removing the exemption, or putting the export back at the foot of the menu.
-     */
-    @Test
-    public void testTheLayoutMenuNamesItsGroups() throws Exception
-    {
-        // Gone, `SourceOf.declaration` fails: nothing mounts the Layout menu headings any more
-        String mount = SourceOf.codeOf("void mountLayoutHeadings()");
-
-        assertTrue(mount.contains("headingLocalLayout") && mount.contains("headingCentralStationLayout"),
-            "one of the two Layout menu headings is gone, so a menu whose halves do different things "
-            + "to different railways no longer says which is which");
-
-        // Placed relative to the items they head, not at fixed indices - everything above them moves.
-        assertTrue(mount.contains("indexOnLayoutMenu(controls.chooseLocalDataFolderMenuItem)")
-                && mount.contains("indexOnLayoutMenu(controls.switchCSLayoutMenuItem)"),
-            "the headings are placed by counting rather than by looking their neighbours up, so the "
-            + "next item added to this menu puts them in the wrong place");
-
-        // THE TRAP.
-        String guard = SourceOf.codeOf("void guardLayoutMenu()");
-
-        assertTrue(guard.contains("child == localHeading || child == centralStationHeading"),
-            "the headings are no longer exempt from the enable/disable sweep, so they come back "
-            + "ENABLED whenever no editor is open - a bold, live menu item that does nothing");
-
-        // And a heading really is created disabled, or the exemption protects nothing.
-        String heading = SourceOf.codeOf("javax.swing.JMenuItem menuHeading(String text)");
-
-        assertTrue(heading.contains("setEnabled(false)"),
-            "a heading is no longer created disabled, so it is an ordinary menu item in bold that "
-            + "does nothing when clicked");
-
-        // The export is added at the foot, where mountLayoutHeadings gives it its own group.
-        String export = SourceOf.codeOf("void buildDiagramExportMenu()");
-
-        assertTrue(export.contains("controls.layoutMenu.add(active);"),
-            "the picture export is no longer added at the foot of the menu, where it is put below the Central "
-            + "Station group");
-
-        assertFalse(export.contains("layoutMenu.addSeparator()"),
-            "the export still adds a separator of its own, which now cuts the pop-out group in half");
-    }
-
     /** Manage Configurations sits directly under the configuration it manages. */
     @Test
     public void testManageSitsUnderTheConfiguration() throws Exception
@@ -2730,32 +2681,14 @@ public class testEditorSurfaceRules
     }
 
     /**
-     * The picture export sits BELOW the Central Station section.  Adam: "Move pop up all... and save as picture to below
-     * the central station layout section."
+     * The Layouts menu's separators are tidied by walking, not by naming generated fields; what the menu shows is
+     * `testTheMenuBarIsWired.testEachMenuReadsAsTheAnswersArrangeIt`.
      *
-     * MUTATION: dropping the re-home block from mountLayoutHeadings.
+     * MUTATION: remove `controls.jSeparator8` by name in tidyLayoutMenuSeparators.
      */
     @Test
-    public void testTheExportSitsBelowTheStationSection() throws Exception
+    public void testTheSeparatorTidyNamesNoGeneratedField() throws Exception
     {
-        String mount = SourceOf.codeOf("void mountLayoutHeadings()");
-
-        int heading = mount.indexOf("layoutMenu.add(centralStationHeading");
-        int popOut = mount.indexOf("layoutMenu.remove(controls.popUpAllMenuItem)");
-        int removed = mount.indexOf("layoutMenu.remove(this.exportDiagramItem)");
-        int export = mount.indexOf("layoutMenu.add(this.exportDiagramItem)");
-
-        // Present before ordered - indexOf answers -1 for something absent.
-        assertTrue(heading >= 0, "the Central Station heading is no longer mounted");
-        assertTrue(popOut >= 0, "Pop Up All is back on the Layouts menu beside the Layout tab's All button");
-        assertTrue(removed >= 0 && export >= 0,
-            "the picture export is no longer taken out and put below the Central Station section");
-
-        assertTrue(heading < removed && removed < export,
-            "the export is re-homed before the Central Station heading is mounted, so it lands above "
-            + "the section it is supposed to sit below");
-
-        // And the separators are tidied by walking, not by naming generated fields.
         String tidy = SourceOf.codeOf("private void tidyLayoutMenuSeparators()");
 
         assertFalse(tidy.contains("jSeparator"),
@@ -2779,7 +2712,8 @@ public class testEditorSurfaceRules
         String[] needles =
         {
             "showOpenDialog(", "showSaveDialog(", "showInputDialog(",
-            "showMessageDialog(", "showConfirmDialog(", "showOptionDialog(", "Dialogs.option("
+            "showMessageDialog(", "showConfirmDialog(", "showOptionDialog(", "Dialogs.option(",
+            "Dialogs.yesNo("
         };
 
         // Where a member begins; not a Java parser: the shape caught is `new Thread(() -> { ... showSomethingDialog(
@@ -3239,7 +3173,7 @@ public class testEditorSurfaceRules
     @Test
     public void testNewMessageDialogsGoThroughTheHelper()
     {
-        final int pin = 324;
+        final int pin = 286;
         int old = 0;
 
         for (Map.Entry<String, String> each : SourceOf.code().entrySet())

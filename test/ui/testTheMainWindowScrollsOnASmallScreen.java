@@ -12,6 +12,7 @@ import javax.swing.JComponent;
 import javax.swing.JMenuBar;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
+import javax.swing.RepaintManager;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNull;
@@ -182,7 +183,7 @@ public class testTheMainWindowScrollsOnASmallScreen
      * where only the frame's borders lie off the screen; moved to a small one it scrolls, and back on the large one it is
      * whole again.
      *
-     * MUTATION: in `TrainControlUI.display`, leave out the move listener; or in `fitTheScreen`, the borders, or the
+     * MUTATION: in `TrainControlUI.moveHasRested`, leave out `fitTheScreen`; or in that, the borders, or the
      * branch that takes the bars away.
      */
     @Test
@@ -218,6 +219,40 @@ public class testTheMainWindowScrollsOnASmallScreen
     }
 
     /**
+     * Once a move has rested the whole window is drawn again: with Java 9 and later on a scaled display, a part that
+     * comes back from beyond the screen's edge can keep a white row (OB-853), which only the screen shows.
+     *
+     * MUTATION: in `TrainControlUI.moveHasRested`, leave out `super`; or in `PositionAwareJFrame`'s, `repaint`.
+     */
+    @Test
+    public void testAMoveDrawsTheWholeWindowAgain() throws Exception
+    {
+        shownOn(LARGE);
+
+        final java.util.concurrent.atomic.AtomicBoolean whole = new java.util.concurrent.atomic.AtomicBoolean();
+        final RepaintManager was = RepaintManager.currentManager(ui);
+
+        try
+        {
+            Components.run(() -> RepaintManager.setCurrentManager(new RepaintManager()
+            {
+                @Override
+                public void addDirtyRegion(java.awt.Window window, int x, int y, int w, int h)
+                {
+                    if (window == ui && x == 0 && y == 0 && w == ui.getWidth() && h == ui.getHeight()) whole.set(true);
+                    super.addDirtyRegion(window, x, y, w, h);
+                }
+            }));
+            Components.run(() -> ui.setLocation(ui.getX() + 1, ui.getY()));
+            assertTrue(Components.waitFor(whole::get, 5000), "the window was not drawn again after the move");
+        }
+        finally
+        {
+            Components.run(() -> RepaintManager.setCurrentManager(was));
+        }
+    }
+
+    /**
      * The wheel over a part that does not scroll by itself, such as a speed slider, scrolls the window and leaves the
      * slider as it is.
      *
@@ -238,10 +273,29 @@ public class testTheMainWindowScrollsOnASmallScreen
         assertEquals(slider.getValue(), speed, "the wheel moved the slider");
     }
 
+    /**
+     * The window stands on the screen with the connecting notice before it is ready: a move that rests meanwhile does not
+     * take the notice for the content, and the bars come with the window (OB-853).
+     *
+     * MUTATION: in `TrainControlUI.fitTheScreen`, take out `contentBehindTheNotice != null`.
+     */
+    @Test
+    public void testAMoveBehindTheConnectingNoticeLeavesTheBarsToTheWindow() throws Exception
+    {
+        screen = SMALL;
+        Components.run(() -> ui.showConnecting("Connecting"));
+        askAgain();
+        Components.run(ui::display);
+        Components.settle();
+
+        assertTrue(ui.getContentPane() instanceof JScrollPane, "the window came up cut off, with no bars");
+        assertEquals(ui.getSize(), new Dimension(960, 500));
+    }
+
     /** What a move asks once it has rested. */
     private void askAgain()
     {
-        Components.run(() -> Reflect.call(TrainControlUI.class, ui, "fitTheScreen"));
+        Components.run(() -> Reflect.call(TrainControlUI.class, ui, "moveHasRested"));
     }
 
     /** The bars so far, or as far as they go. */

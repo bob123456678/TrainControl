@@ -13,6 +13,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.UIManager;
 import javax.swing.plaf.ComponentUI;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
@@ -28,10 +29,7 @@ public final class WrappingOptionPaneUI
     public static final int CAP = 440;
 
     // Text strings
-    public static final Object[] YES_NO_OPTS = {
-        I18n.t("ui.yes"), // localized Yes
-        I18n.t("ui.no")   // localized No
-    };
+    public static final Object[] YES_NO_OPTS = {Dialogs.YES, Dialogs.NO};
 
     public static final Object[] OK_CANCEL_OPTS = {
         I18n.t("ui.ok"),

@@ -896,7 +896,7 @@ public class testTheFunctionButtonMenu
      * functions and pictures off it and the button goes back to the Central Station's icon.  Grayed on a train that is
      * not customized.
      *
-     * MUTATION: in `resetEverything`, test for `JOptionPane.NO_OPTION` instead of `YES_OPTION`, and this fails.
+     * MUTATION: in `resetEverything`, drop the `!` before `Dialogs.yesNo`, and this fails.
      */
     @Test
     public void testResetAsksAndThenGivesTheStationsFunctionsBack() throws Exception

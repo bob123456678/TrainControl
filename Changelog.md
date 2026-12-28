@@ -56,6 +56,8 @@ What changed in each version, newest first: the main additions, then every chang
     - New Features
         - Autonomy
             - The `Autonomy` tab of `Locomotive Settings` shows which way the train faces and where it stands, and `Change Direction` turns it there at once.
+            - `Skip Missed Sensors` is now on by default: a train carries on when one sensor misses it and a later one on its route sees it.  To turn it off, for example if your sensors sometimes trip by mistake, untick it under `Preferences` > `Autonomy`.  If you have already ticked or unticked it, your choice is kept.
+            - Autonomy, a timetable and `Return Home` now stop gracefully if a sensor is tripped while the track power is off, for example when you put a wagon back on the track.  Trains under way finish their routes once the power is back.  A train still rolling just after the power goes off does not stop the run.
             - `Location` on the same tab is a list: choose a free station and save to move the train there, or take it off the track diagram.
             - `Return Home` works out its plan faster on crowded layouts.
         - Track Diagram
@@ -99,6 +101,7 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where changes to locomotives, keys and the trains' places were lost when Windows shut down, restarted or logged off with TrainControl open.
             - Fixed a bug where a name of exactly 30 characters was refused when adding a locomotive.
             - Fixed a bug where commands given in the first seconds were lost when TrainControl was started while the Central Station 3 was still starting up.
+            - Fixed a bug where a thin light line could stay across the main window, a track diagram window or the track diagram editor when it came back from beyond the edge of the screen, on a scaled display with Java 9 or later.
         - Automation API
             - Fixed a bug where a train stopped short of its destination when a program had taken one of its callbacks off with `null`.
             - Fixed a bug where one of two routes that join again was found only some of the time when the tracks named no switch settings on a railway built in code.

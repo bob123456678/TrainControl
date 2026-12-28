@@ -17,6 +17,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import org.traincontrol.automationui.SetupLengths;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 import org.traincontrol.automation.Layout;
@@ -424,11 +425,8 @@ final class EditorBulkTools
             if (standing != null && !homed.contains(standing)) homeless++;
         }
 
-        if (JOptionPane.showOptionDialog(panel.owner(),
-            I18n.f(confirmKey, homes.size(), homeless),
-            I18n.f("autolayout.ui.menuPlaceEveryTrainAtHome", homes.size()),
-            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) != JOptionPane.YES_OPTION)
+        if (!Dialogs.yesNo(panel.owner(), I18n.f(confirmKey, homes.size(), homeless),
+            I18n.f("autolayout.ui.menuPlaceEveryTrainAtHome", homes.size()), JOptionPane.WARNING_MESSAGE, false))
         {
             return;
         }
@@ -542,9 +540,8 @@ final class EditorBulkTools
             return false;
         }
 
-        return JOptionPane.showOptionDialog(panel.owner(), question.apply(count), I18n.f(titleKey, count),
-            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == JOptionPane.YES_OPTION;
+        return Dialogs.yesNo(panel.owner(), question.apply(count), I18n.f(titleKey, count), JOptionPane.WARNING_MESSAGE,
+            false);
     }
 
     /** A bulk clear's sentence on this surface (FR-112): its "AtOnce" sibling on the track diagram, saved at once. */

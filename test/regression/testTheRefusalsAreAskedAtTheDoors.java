@@ -6,6 +6,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import support.SourceOf;
 
@@ -529,66 +530,72 @@ public class testTheRefusalsAreAskedAtTheDoors
     }
 
     /**
-     * Only the rebuild's put-back and the doors that keep a heading a train can leave by stand a train on a copy
-     * of a station trains may not arrive at (OB-284, OB-296). `moveLocomotive`'s four-argument form accepts such a copy
-     * when its last argument is true, and the guard above counts calls without reading arguments, so any other door
-     * passing `true` is a new decision.
-     *
-     * MUTATION: pass true from any door but these - the editor's Place, say - and this fails.
+     * The `moveLocomotive` arguments that let a train stand where no other door puts one, by place, with the calls that
+     * may pass anything but `false`.
      */
-    @Test
-    public void testOnlyThePutBackAcceptsABarredCopy() throws Exception
+    @DataProvider(name = "copiesOnlyThePutBackMayUse")
+    public static Object[][] copiesOnlyThePutBackMayUse()
+    {
+        String putBack = "moveLocomotive(was.getKey(), back.getName(), false, true, true)";
+
+        return new Object[][]
+        {
+            // OB-284, OB-296: the rebuild's put-back and the doors that keep a heading a train can leave by
+            {"a copy of a station trains may not arrive at (REG4-C3)", 3,
+                "[moveLocomotive(locomotive, targetPoint, purge, evenOntoABarredCopy, false), "
+                + "moveLocomotive(placing.getName(), point.getName(), false, true), " + putBack + "]"},
+
+            // The railway saying where a train already is; from another door, a train autonomy cannot start
+            {"a copy that is no station (RSA17-A1)", 4, "[" + putBack + "]"},
+        };
+    }
+
+    /**
+     * Only the rebuild's put-back, and for a barred copy the doors named with it, stand a train on such a copy. The
+     * guard above counts calls without reading arguments, so any other door passing `true` is a new decision.
+     *
+     * MUTATION: pass true from any other door - the diagram's take-off, say - and that argument's row fails.
+     */
+    @Test(dataProvider = "copiesOnlyThePutBackMayUse")
+    public void testOnlyThePutBackStandsATrainOn(String copy, int argument, String allowed) throws Exception
     {
         List<String> found = new ArrayList<>();
 
         // Every file of the program, comments blanked.
+        String source = SourceOf.allCode();
+
+        for (int at = source.indexOf("moveLocomotive("); at >= 0; at = source.indexOf("moveLocomotive(", at + 1))
         {
-            String source = SourceOf.allCode();
+            int from = at + "moveLocomotive(".length();
+            int end = SourceOf.closing(source, from - 1);
+            int depth = 0;
+            List<String> args = new ArrayList<>();
 
-            for (int at = source.indexOf("moveLocomotive("); at >= 0; at = source.indexOf("moveLocomotive(", at + 1))
+            for (int i = from; i <= end; i++)
             {
-                int depth = 0;
-                int end = at + "moveLocomotive(".length() - 1;
-                int commas = 0;
-                int lastComma = -1;
+                char c = source.charAt(i);
 
-                for (; end < source.length(); end++)
+                if (i == end || c == ',' && depth == 0)
                 {
-                    char c = source.charAt(end);
-
-                    if (c == '(') depth++;
-                    else if (c == ')' && --depth == 0) break;
-                    else if (c == ',' && depth == 1)
-                    {
-                        commas++;
-                        lastComma = end;
-                    }
+                    args.add(source.substring(from, i).trim());
+                    from = i + 1;
                 }
-
-                // The five-argument form too: its fourth argument is the barred copy's, and a guard that counted four
-                // arguments alone read every call of it as refusing.
-                if (commas != 3 && commas != 4) continue;
-
-                String[] args = source.substring(at + "moveLocomotive(".length(), end).split(",");
-
-                String barred = args.length > 3 ? args[3].trim() : "";
-
-                // The declaration's own parameter, and every call that passes false, refuse.
-                if (barred.startsWith("boolean ") || "false".equals(barred)) continue;
-
-                found.add(source.substring(at, end + 1));
+                else if (c == '(') depth++;
+                else if (c == ')') depth--;
             }
+
+            // The declaration's own parameter, and every call that leaves the argument out or passes false, refuse.
+            if (args.size() <= argument || args.get(argument).startsWith("boolean ")
+                || "false".equals(args.get(argument))) continue;
+
+            found.add(source.substring(at, end + 1));
         }
 
         // The calls, whichever file holds them.
         java.util.Collections.sort(found);
 
-        assertEquals(found.toString(), "["
-            + "moveLocomotive(locomotive, targetPoint, purge, evenOntoABarredCopy, false), "
-            + "moveLocomotive(placing.getName(), point.getName(), false, true), "
-            + "moveLocomotive(was.getKey(), back.getName(), false, true, true)]",
-            "a door other than the rebuild's put-back may stand a train on a copy of a station trains may not arrive at"
-            + " (REG4-C3): " + found);
+        assertEquals(found.toString(), allowed, "a door other than the rebuild's put-back may stand a train on " + copy
+            + ": " + found);
     }
 
     /**
@@ -698,55 +705,5 @@ public class testTheRefusalsAreAskedAtTheDoors
         assertTrue(loop.indexOf("stopsOrdered.get()") >= 0 && loop.indexOf("stopsOrdered.get()") < loop.indexOf("pickPath(")
             && loop.contains("ALWAYS_REVERSE, stopsAtChoice)"), "autonomy does not count the stops before it chooses, and"
             + " carry that count to its journey (RSA2-C2)");
-    }
-
-    /**
-     * Only the rebuild's put-back stands a train on a copy that is no station at all: the five-argument
-     * `moveLocomotive`'s last argument is the railway saying where a train already is, and from any other door it would
-     * put a train where autonomy cannot start it.
-     *
-     * MUTATION: pass true from any other door, and this fails.
-     */
-    @Test
-    public void testOnlyThePutBackStandsATrainOnANonStation() throws Exception
-    {
-        List<String> found = new ArrayList<>();
-
-        // Every file of the program, comments blanked.
-        {
-            String source = SourceOf.allCode();
-
-            for (int at = source.indexOf("moveLocomotive("); at >= 0; at = source.indexOf("moveLocomotive(", at + 1))
-            {
-                int depth = 0;
-                int end = at + "moveLocomotive(".length() - 1;
-                int commas = 0;
-                int lastComma = -1;
-
-                for (; end < source.length(); end++)
-                {
-                    char c = source.charAt(end);
-
-                    if (c == '(') depth++;
-                    else if (c == ')' && --depth == 0) break;
-                    else if (c == ',' && depth == 1)
-                    {
-                        commas++;
-                        lastComma = end;
-                    }
-                }
-
-                if (commas != 4) continue;
-
-                String last = source.substring(lastComma + 1, end).trim();
-
-                if (last.startsWith("boolean ") || "false".equals(last)) continue;
-
-                found.add(source.substring(at, end + 1));
-            }
-        }
-
-        assertEquals(found.toString(), "[moveLocomotive(was.getKey(), back.getName(), false, true, true)]",
-            "a door other than the rebuild's put-back may stand a train on a copy that is no station (RSA17-A1): " + found);
     }
 }
