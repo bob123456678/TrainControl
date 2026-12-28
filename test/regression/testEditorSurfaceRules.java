@@ -3173,7 +3173,7 @@ public class testEditorSurfaceRules
     @Test
     public void testNewMessageDialogsGoThroughTheHelper()
     {
-        final int pin = 324;
+        final int pin = 286;
         int old = 0;
 
         for (Map.Entry<String, String> each : SourceOf.code().entrySet())
