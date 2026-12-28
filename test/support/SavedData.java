@@ -109,6 +109,7 @@ public final class SavedData
         }
 
         // Anything else at the top of the data folder (RestoreAction's `name-restored` folders), but not the run's temp
+        // nor the station's pictures, which the program keeps by itself and checks (FR-369)
         if (isolated())
         {
             File[] top = new File(Util.dataPath("")).listFiles();
@@ -117,7 +118,7 @@ public final class SavedData
             {
                 for (File entry : top)
                 {
-                    if (!"tmp".equals(entry.getName()) && !prints.containsKey(entry.getPath())
+                    if (!"tmp".equals(entry.getName()) && !"tc_station_pictures".equals(entry.getName()) && !prints.containsKey(entry.getPath())
                         && !isRoot(entry.getName()))
                     {
                         prints.put(entry.getPath(), "present");
