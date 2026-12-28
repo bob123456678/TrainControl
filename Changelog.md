@@ -56,13 +56,18 @@ What changed in each version, newest first: the main additions, then every chang
     - New Features
         - Autonomy
             - The `Autonomy` tab of `Locomotive Settings` shows which way the train faces and where it stands, and `Change Direction` turns it there at once.
+            - `Location` on the same tab is a list: choose a free station and save to move the train there, or take it off the track diagram.
             - `Return Home` works out its plan faster on crowded layouts.
         - Track Diagram
             - `Save Changes` in the track diagram editor now stops, and names the file, when another program is using the page's file or the autonomy setup's.
             - The track diagram editor and the autonomy editor close faster when nothing was changed.
+            - `Edit/Add Pages...` now always opens the track diagram editor, even when the autonomy editor was used last.
         - Routes
             - The log now says which commands of a Central Station 3 route could not be imported.
+            - `Bulk Enable` and `Bulk Disable` are gray while there are no routes.
         - Interface
+            - The question for the Central Station's address has a link to try TrainControl in a simulation, without a Central Station.
+            - On a screen too small for it, the main window now has scroll bars.
             - The mouse pointer now changes as soon as you start to drag the tab of a locomotive page.
     - Bug Fixes
         - Autonomy
@@ -76,7 +81,9 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where the window stood still for several seconds when an autonomy configuration was loaded or unloaded right after sending trains.
             - Fixed a bug where a platform's exit signal stayed green in front of a standing train when an autonomy configuration was loaded or unloaded just before that train set off.
             - Fixed a bug where `Why Not Moving?` gave another reason, such as that every train must turn around at a station, when the train was only paused.
+            - Fixed a bug where a station that is out of service was also called switched off, inactive or closed in messages, such as in `Why Not Moving?`.
         - Track Diagram
+            - Fixed a bug where the open track diagram was closed when switching to the layout of a Central Station that has none.
             - Fixed a bug where a route square pasted in the track diagram editor kept the route's old ID when the ID was changed between the cut and the paste.
             - Fixed a bug where a piece of track that was cut could no longer be pasted when another square was deleted, or its text or address was edited, in between in the track diagram editor.
             - Fixed a bug where a train cut with `Control+X` could no longer be pasted when another train was deleted in between on the track diagram.

@@ -202,5 +202,6 @@ not fix it. Name the square.
 - `ui.testAHeldFileKeepsThePagesSettings`
 - `ui.testTheSessionsEndSavesWhatAClosingDoes`
 - `ui.testTheDiagramDoesItsWorkOnce`
+- `ui.testTheMainWindowScrollsOnASmallScreen`
 - `ui.testTheFacingInLocomotiveSettings`
 - `ui.testTheLocationInLocomotiveSettings`

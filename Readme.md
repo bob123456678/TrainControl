@@ -6,6 +6,8 @@
 
 **Run your Märklin (Marklin), Trix, or DCC model railroad from your computer: easily run large layouts yourself, or let your trains run fully automatically.** TrainControl is a free, open-source program for Windows, macOS, and Linux. It works together with your Central Station 2, 3, or 3 Plus. If your existing controller is taking the fun out of running your trains, consider trying TrainControl!
 
+**[Download TrainControl](https://github.com/bob123456678/TrainControl/releases/latest)**, then follow [Getting started](#download-and-run-traincontrol).
+
 Available in 🇬🇧 English · 🇩🇪 [Deutsch](docs/languages/de.md) · 🇩🇰 [Dansk](docs/languages/da.md) · 🇵🇱 [Polski](docs/languages/pl.md) · 🇫🇷 [Français](docs/languages/fr.md) · 🇮🇹 [Italiano](docs/languages/it.md) · 🇪🇸 [Español](docs/languages/es.md) · 🇳🇱 [Nederlands](docs/languages/nl.md) · 🇸🇪 [Svenska](docs/languages/sv.md) · 🇨🇿 [Čeština](docs/languages/cs.md)
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20TrainControl-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/traincontrol)
@@ -28,7 +30,7 @@ Available in 🇬🇧 English · 🇩🇪 [Deutsch](docs/languages/de.md) · �
 ## What you need
 
 * **Java 8 or newer**, from any vendor. We recommend Java 8. Java 21 works too, and looks sharper if Windows is set to a scale above 125%.
-* **A Märklin Central Station 2, 3, or 3 Plus**, connected to your network.
+* **A Märklin Central Station 2, 3, or 3 Plus**, connected to your network. You can also [try TrainControl without one](#try-without-a-central-station).
 * **A Windows, macOS, or Linux computer** on the same network, by cable or Wi-Fi.
 
 **Compatibility**
@@ -57,6 +59,8 @@ When asked for the Central Station's IP address, press `Auto-Detect`. It finds t
 We recommend that you set a fixed (static) IP address on the Central Station, and enter that one. You set it under `System` > `IP` on a Central Station 3, and under `Setup` > `IP` on a Central Station 2. Without a fixed address, your router can assign a new one. TrainControl then asks for it again when it starts, and you press `Auto-Detect` each time.
 
 TrainControl stays in front of your other windows, such as the browser with this page. To turn this off, untick `Preferences` > `Window Always on Top`.
+
+<a id="try-without-a-central-station"></a>**No Central Station at hand?** When asked for the address, click `Try a simulation` under it, and skip step 4. Nothing is sent to your trains or switches, so what you do shows only on the screen. The simulation ends when you close TrainControl.
 
 **4. Enable CAN broadcasting on the Central Station.** This is required. It is how TrainControl learns about changes on the layout, such as a switch that was thrown or a sensor that was triggered.
 
@@ -106,6 +110,8 @@ TrainControl uses your computer's language. You can [choose another one](#comman
 <a id="overview"></a>
 
 ## Overview
+
+The tabs at the left of the main window are pictures. From top to bottom, they are `Locomotive Control`, `Track Diagram`, `Autonomy`, `Routes`, `Signals & Switches`, `Statistics` and `Log`. Hold the mouse over one to see its name.
 
 ### Driving trains
 
@@ -434,7 +440,7 @@ TrainControl received nothing from the Central Station for 15 seconds.
 
 #### The firewall blocks TrainControl
 
-* **Windows:** open `Allow an app through Windows Firewall`, press `Change settings`, and tick `Private` for Java or `OpenJDK Platform binary`.
+* **Windows:** open `Allow an app through Windows Firewall`, press `Change settings`, and tick `Private` for Java or `OpenJDK Platform binary`. If that isn't enough, Windows may treat your home network as a public one. Open `Settings` > `Network & internet`, choose your connection and its properties, and set the network to private.
 * **Other firewalls:** allow Java, or the ports TrainControl uses. It receives on UDP port 15730, sends to the Central Station on port 15731 (UDP, and TCP with a CS3), and reads its data over HTTP (port 80).
 
 ### Your data and trains
