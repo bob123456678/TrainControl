@@ -1165,10 +1165,7 @@ public class NetworkProxy
         return !this.stopRequested && this.liveEpoch.get() == epoch;
     }
 
-    /**
-     * Writes a sensor query or the probe; false when not written.  Neither counts as a lost command or starts the
-     * clock.
-     */
+    /** Writes a sensor query or the probe; false when not written.  Neither is a lost command or starts the clock. */
     private synchronized boolean sendQuery(byte[] query)
     {
         Socket connection = this.tcp;
