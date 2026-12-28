@@ -219,6 +219,16 @@ public class NetworkProxy
     // last ask; guards asks and askEnded
     private final Map<Integer, Long> overtaken = new ConcurrentHashMap<>();
 
+    // When a route last asked each contact, gone once a sync asks it; and when one was last asked with an answer still due
+    private final Map<Integer, Long> routeAsked = new ConcurrentHashMap<>();
+    private final Map<Integer, Long> askedAgain = new ConcurrentHashMap<>();
+
+    // The contacts whose answer a sync or a reconnect waits for
+    private final Set<Integer> syncDue = ConcurrentHashMap.newKeySet();
+
+    // Whether a train awaits a contact, as the railway that asked last has it
+    private volatile Predicate<Integer> awaited = contact -> false;
+
     private int asks;
 
     // The passes among `asks` that hold routes: a connect's and a reconnect's (D133, D139); guarded as `asks` is
@@ -795,6 +805,7 @@ public class NetworkProxy
 
         if (!isSensorFrame(frame) || frame[9] != frame[10]) return;
 
+        this.syncDue.remove(contactOf(frame));
         synchronized (this.resyncLock)
         {
             for (Set<Integer> pass : this.openPasses) pass.remove(contactOf(frame));
@@ -816,19 +827,22 @@ public class NetworkProxy
     /**
      * Once learnsDevices is set, notes a contact's device from a sensor event (a state change); a frame with the state
      * unchanged is an answer.  True, and not delivered, when it is an answer older than a real event for the contact
-     * since its query (OB-418).  Stamps `message` with the passes under way (OB-490).
+     * since its query (OB-418).  Stamps `message` with the passes under way (OB-490) and, for an answer to a route's
+     * query no sync waits for, with who knows whether a train awaits the sensor (FR-372).
      */
     private boolean learn(byte[] frame, CANMessage message)
     {
         if (!isSensorFrame(frame)) return false;
 
         int contact = contactOf(frame);
+        boolean forARoute = frame[9] == frame[10] && isRecent(this.routeAsked.get(contact)) && !this.syncDue.contains(contact);
 
         synchronized (this.overtaken)
         {
             if (this.asks == 0 && System.nanoTime() - this.askEnded >= RESYNC_WAIT_NS) this.overtaken.clear();
 
-            if (message instanceof CS2Message) ((CS2Message) message).heardDuring(this.asks > 0, this.holds > 0);
+            if (message instanceof CS2Message) ((CS2Message) message).heardDuring(this.asks > 0 || forARoute
+                && isRecent(this.askedAgain.get(contact)), this.holds > 0, forARoute ? this.awaited : null);
         }
 
         if (frame[9] != frame[10])
@@ -841,6 +855,12 @@ public class NetworkProxy
         Long event = this.overtaken.get(contact);
 
         return event != null && event != 0 && System.nanoTime() - event < RESYNC_WAIT_NS;
+    }
+
+    /** Whether an answer to a query of then may still come: a later frame of no change is read as an event. */
+    private static boolean isRecent(Long asked)
+    {
+        return asked != null && System.nanoTime() - asked < RESYNC_WAIT_NS;
     }
 
     /**
@@ -871,17 +891,17 @@ public class NetworkProxy
     }
 
     /**
-     * Asks these contacts once, on a thread of its own (FR-372), but none `awaited`, asked once the pass is in `openPasses`:
-     * see dropAnswers.  Waits up to `waitMs` until the model holds the answers.  Nothing while a connection is replaced,
-     * whose own pass asks every sensor.
+     * Asks these contacts once, on a thread of its own (FR-372), but none `awaited` by then, whose answer would read as
+     * a train's arrival.  Waits up to `waitMs` until the model holds the answers.  Nothing while a connection is
+     * replaced, whose own pass asks every sensor.
      */
     public void askSensors(Collection<Integer> contacts, Predicate<Integer> awaited, long waitMs)
     {
         if (!this.learnsDevices || this.model == null || isReplacing() || isAwaitingTheStation()) return;
         int epoch = this.liveEpoch.get();
         boolean overTcp = !isUdpLive();
+        this.awaited = awaited;
         Set<Integer> pass = openPass(contacts);
-        pass.removeIf(awaited);
         Thread asking = new Thread(() ->
         {
             beginAsk(false);
@@ -900,19 +920,7 @@ public class NetworkProxy
         }
         model.awaitSensorsApplied();
     }
-    /** A train sets off over these contacts: an answer still due would read as its arrival there, and is dropped
-     * (FR-372).  Not while a connection is replaced: that pass goes on, and the train is given back. */
-    public synchronized void dropAnswers(Collection<Integer> contacts)
-    {
-        if (isReplacing() || isAwaitingTheStation()) return;
-        synchronized (this.resyncLock)
-        {
-            for (Set<Integer> pass : this.openPasses) pass.removeAll(contacts);
-            // Whichever was asked lately, as an older answer may have served its pass
-            for (Integer contact : contacts) this.overtaken.replace(contact, System.nanoTime());
-            this.resyncLock.notifyAll();
-        }
-    }
+
     private boolean isUdpLive()
     {
         synchronized (this.udpLock)
@@ -1080,22 +1088,26 @@ public class NetworkProxy
         }
     }
 
-    /** One pass: paced queries, then answers awaited until `until` (RESYNC_WAIT_NS when 0), and logged under `key` if
-     * any.  False once superseded. */
+    /** One pass: paced queries, then answers awaited until `until` (RESYNC_WAIT_NS when 0), and logged under `key`, null
+     * for a route's.  False once superseded. */
     private boolean askOnce(Set<Integer> pass, int skipped, boolean overTcp, int epoch, long until, String key)
     {
         List<Integer> contacts = new ArrayList<>(pass);
         int sent = 0;
         boolean current = true;
+        if (key != null) this.syncDue.addAll(pass);
 
         for (Integer contact : contacts)
         {
-            // Not in the pass: answered for another one since, or a train has set off over it
+            // Not in the pass: answered for another one since
             if (pass.contains(contact)) awaitTheTurn();
             synchronized (this)
             {
                 current = isLive(epoch);
                 if (!current) break;
+
+                // Set off over: its answer would come with that train on its way
+                if (key == null && this.awaited.test(contact)) pass.remove(contact);
 
                 if (!pass.contains(contact))
                 {
@@ -1113,6 +1125,10 @@ public class NetworkProxy
                 if (due) this.overtaken.putIfAbsent(contact, 0L);
                 else this.overtaken.put(contact, 0L);
 
+                if (due || isRecent(this.askedAgain.get(contact))) this.askedAgain.put(contact, System.nanoTime());
+                if (key == null) this.routeAsked.put(contact, System.nanoTime());
+                else this.routeAsked.remove(contact);
+
                 int device = deviceOf(contact);
                 byte[] query = new CS2Message(CS2Message.CMD_ACC_SENSOR, new byte[]
                     {(byte) (device >> 8), (byte) device, (byte) (contact >> 8), (byte) (int) contact}).getRawMessage();
@@ -1127,6 +1143,7 @@ public class NetworkProxy
         {
             this.openPasses.removeIf(each -> each == pass);
         }
+        if (key != null) this.syncDue.removeAll(pass);
         if (key != null && !this.stopRequested) model.logf(key, sent, contacts.size() - pass.size(), skipped);
         return current;
     }

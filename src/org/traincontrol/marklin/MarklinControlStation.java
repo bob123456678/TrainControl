@@ -3615,12 +3615,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
     }
 
     @Override
-    public void dropSensorAnswers(Set<Integer> s88)
-    {
-        if (this.isCS3 && this.NetworkInterface != null) this.NetworkInterface.dropAnswers(s88);
-    }
-
-    @Override
     public int getReplacementEpoch()
     {
         return this.NetworkInterface != null ? this.NetworkInterface.replacements() : 0;

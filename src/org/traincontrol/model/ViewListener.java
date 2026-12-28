@@ -230,13 +230,8 @@ public interface ViewListener
     /** Whether a lost connection to the station is not back, or its sensors not asked yet: no new route starts (OB-625). */
     public boolean isReplacingConnection();
 
-    /** Asks a CS3 for these sensors' states, not one `awaited` by a journey, and waits up to `waitMs`. */
+    /** Asks a CS3 for these sensors' states, waiting up to `waitMs`; for one `awaited` by a journey none is taken. */
     public default void askSensors(java.util.Set<Integer> s88, java.util.function.Predicate<Integer> awaited, long waitMs)
-    {
-    }
-
-    /** A train sets off over these: answers still due are dropped. */
-    public default void dropSensorAnswers(java.util.Set<Integer> s88)
     {
     }
 

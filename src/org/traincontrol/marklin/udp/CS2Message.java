@@ -1,5 +1,6 @@
 package org.traincontrol.marklin.udp;
 
+import java.util.function.Predicate;
 import org.traincontrol.base.udp.CANMessage;
 import org.traincontrol.util.Conversion;
 
@@ -27,6 +28,7 @@ public class CS2Message extends CANMessage
     private byte[] data;
     // For a CS3's sensor frame: heard during a pass of queries, and during a confirmation that holds routes (OB-490)
     private boolean heardAsking, heardConfirming;
+    private Predicate<Integer> awaited;
 
     // CAN message length
     public static final int MESSAGE_LENGTH = 13;
@@ -259,8 +261,9 @@ public class CS2Message extends CANMessage
 
     /* Public methods */
     /** Notes the passes under way as the proxy heard this frame, before it is handed on. */
-    void heardDuring(boolean asking, boolean confirming)
+    void heardDuring(boolean asking, boolean confirming, Predicate<Integer> awaited)
     {
+        this.awaited = awaited;
         this.heardAsking = asking;
         this.heardConfirming = confirming;
     }
@@ -269,6 +272,12 @@ public class CS2Message extends CANMessage
     public boolean heardAsking()
     {
         return this.heardAsking;
+    }
+
+    /** Whether this answers a route's query for a sensor a train awaits: applied, it would read as its arrival (FR-372). */
+    public boolean isAwaited()
+    {
+        return this.awaited != null && this.awaited.test(this.extractShortUID());
     }
 
     /** Whether this frame was heard during a CS3's confirmation after a connect or reconnect (D133). */
