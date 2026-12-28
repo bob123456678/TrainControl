@@ -3,6 +3,7 @@ package ui;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -181,7 +182,8 @@ public class testARouteOverATrainAtItsDoors extends ClosingTest
      * track a train is on, run anyway?) and Cancel runs none of it: no switch thrown, the power still on (MT-507).  The
      * same route with its emergency stop is asked about at neither door and runs guarded.
      *
-     * MUTATION: have either door fire on Cancel, or ask a route with a stop, and this fails.
+     * MUTATION: have either door fire on Cancel, or ask a route with a stop, or drop the log line at `REFUSED` in
+     * `RouteListPanel.executeRoute`, and this fails.
      */
     @Test
     public void testCancelAtEitherDoorRunsNothing() throws Exception
@@ -196,6 +198,7 @@ public class testARouteOverATrainAtItsDoors extends ClosingTest
         final List<boolean[]> after = new ArrayList<>();
         final String[] withAStop = new String[2];
         final boolean[][] guarded = new boolean[2][];
+        final int from = LogTap.loggedEntries().size();
 
         try
         {
@@ -248,6 +251,11 @@ public class testARouteOverATrainAtItsDoors extends ClosingTest
         {
             tile.getComponent().setRoute(tileWas);
         }
+
+        List<String> entries = LogTap.loggedEntries();
+
+        assertEquals(Collections.frequency(entries.subList(from, entries.size()), I18n.f("route.cancelledByOperator", ROUTE)),
+            2, "Cancel at each door is not in the log once for each");
 
         String expected = I18n.f("layout.ui.confirmRouteActiveRoute", ROUTE, accessoryName(SWITCH_A));
 

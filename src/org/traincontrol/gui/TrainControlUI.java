@@ -13751,10 +13751,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.model.logf("layout.ui.errorLayoutPageDoesNotExist", page);
     }
         
-    public RouteConflict askAboutRouteConflict(org.traincontrol.marklin.MarklinRoute route,
-        java.awt.Component over, String[] known)
+    public void executeRoute(String route, java.awt.Window asked)
     {
-        return this.routeListPanel.askAboutRouteConflict(route, over, known);
+        this.routeListPanel.executeRoute(route, asked);
     }
 
     public void childWindowKeyEvent(java.awt.event.KeyEvent evt)
@@ -17776,8 +17775,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (!(r instanceof org.traincontrol.marklin.MarklinRoute)) return false;
 
         // known != null, so NOTHING_TO_CONFIRM cannot come back here.
-        return askAboutRouteConflict((org.traincontrol.marklin.MarklinRoute) r, stillShowing(routeStartedFrom.get()),
-            new String[] {accessory, reason}) == RouteConflict.OVERRIDE;
+        return this.routeListPanel.askAboutRouteConflict((org.traincontrol.marklin.MarklinRoute) r,
+            stillShowing(routeStartedFrom.get()), new String[] {accessory, reason}) == RouteConflict.OVERRIDE;
     }
 
     @Override

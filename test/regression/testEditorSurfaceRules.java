@@ -532,7 +532,7 @@ public class testEditorSurfaceRules
     @Test
     public void testEveryDoorThatRunsARouteAsksIfItIsAlreadyRunning() throws Exception
     {
-        String funnel = SourceOf.codeOf("    public void executeRoute(String route)");
+        String funnel = SourceOf.codeOf("    public void executeRoute(String route, java.awt.Window asked)");
 
         assertTrue(funnel.contains("routesExecuting.contains(route)"),
             "executeRoute does not ask whether the route is already running, and it is the method "
