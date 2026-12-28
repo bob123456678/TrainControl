@@ -50,6 +50,7 @@ import javax.swing.text.DefaultFormatter;
 import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.View;
+import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.SetupTrains.FacingFacts;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -130,6 +131,10 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         void applyTrainLength(Locomotive l, int units);
         boolean anEditorIsOpenOrOnItsWay();
         void faceTrain(Component over, TileKey tile, Side facing);
+        boolean canTrainLandOn(String locomotive, TileKey to);
+        /** Control+V of this train there, or Delete over it where `to` is null, with their own questions (FR-366). */
+        void placeTrain(Locomotive train, TileKey to);
+        boolean refuseWhileEditorOpen(java.awt.Window asked);
         /** The setup as it is now, never built here: null until built, and while it cannot be read. */
         AutonomySession autonomySession();
         boolean isAlwaysOnTop();
@@ -212,6 +217,9 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
     /** Whether the unsaved-changes question is up. */
     private boolean asking;
+
+    /** The placement of the train a Save wrote, made once its door let go of the window: its question may wait on the diagram. */
+    private Runnable toPlace;
 
     /** Whether this opening of the window has written the duplicate report to the log. */
     private boolean reported;
@@ -671,7 +679,15 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
      */
     public boolean maySettleBeforeExit()
     {
-        return !isDirty() || settleUnsaved();
+        if (isDirty() && !settleUnsaved()) return false;
+
+        if (toPlace == null) return true;
+
+        // At once, as nothing runs after the exit; a window opened during its question is asked again
+        close();
+        place();
+
+        return !isDisplayable() || maySettleBeforeExit();
     }
 
     /** Out of the taskbar and in front: a door opened it, or its question is about to ask over it. */
@@ -731,9 +747,13 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             answer = java.util.Arrays.asList(options).indexOf(pane.getValue());
         }
 
-        if (answer == 0) return write();
+        if (answer != 0) return answer == 1;
 
-        return answer == 1;
+        if (!write()) return false;
+
+        SwingUtilities.invokeLater(this::place);
+
+        return true;
     }
 
     /** Save: writes, and closes when it went through.  Add stays open, on the locomotive it made. */
@@ -746,7 +766,18 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             return;
         }
 
-        if (write()) close();
+        if (!write()) return;
+
+        close();
+        place();
+    }
+
+    private void place()
+    {
+        final Runnable now = toPlace;
+        toPlace = null;
+
+        if (now != null) now.run();
     }
 
     /** Makes the locomotive typed on the first tab, and shows it with all its tabs. */
@@ -836,6 +867,8 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             return false;
         }
 
+        if (!autonomyTab.mayPlace()) return false;
+
         // Only what the operator changed from the loaded values: another door may have changed the rest since
         if (identity && !main.locomotiveActions().writeNameAndAddress(this, loc,
             locomotiveTab.nameChanged() ? locomotiveTab.name.getText() : null,
@@ -869,6 +902,15 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         if (autonomyTab.isDirty()) autonomyTab.apply();
 
         if (members && !main.locomotiveActions().applyLinkedLocomotives(this, loc, multiUnitTab.chosen())) return false;
+
+        // Last, as the new address and members count for it
+        if (autonomyTab.isPicked())
+        {
+            final Locomotive train = loc;
+            final TileKey to = autonomyTab.picked.square;
+
+            toPlace = () -> main.placeTrain(train, to);
+        }
 
         return true;
     }
@@ -1738,6 +1780,9 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         private final Integer loadedArrival = loc.getArrivalFunc();
         private final boolean loadedActive = !loc.isAutonomyPaused();
 
+        /** The places the Location list holds, to leave it alone while they stay the same. */
+        private List<Place> listed;
+
         /** What the operator wants in each box, kept apart from what a smaller decoder type lets it show. */
         private Integer wantedDeparture = loadedDeparture;
         private Integer wantedArrival = loadedArrival;
@@ -1750,17 +1795,24 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         final JComboBox<String> departure = functionChoices(loadedDeparture);
         final JComboBox<String> arrival = functionChoices(loadedArrival);
 
-        /** Which way the train faces, the button that turns it at once, and where it stands: no part of Save (FR-366). */
+        /** Which way the train faces, and the button that turns it at once: no part of Save (FR-366). */
         private final JLabel facing = new JLabel();
         private final JButton turn = UiStyle.button(new JButton(I18n.t("autosetup.ui.menuChangeDirectionUnknown")));
-        private final JLabel location = UiStyle.plain(new JLabel(I18n.t("loc.ui.settingsNotOnDiagram"))
+        private final JComboBox<Place> location = new JComboBox<Place>(new Place[] {new Place(null, null)})
         {
             @Override
             public String getToolTipText()
             {
-                return getWidth() < getUI().getPreferredSize(this).width ? super.getToolTipText() : null;
+                Component arrow = getComponent(0);
+                Component text = getRenderer().getListCellRendererComponent(new javax.swing.JList<>(),
+                    (Place) getSelectedItem(), -1, false, false);
+
+                return !isEnabled() || text.getPreferredSize().width > getWidth() - arrow.getWidth() - 4
+                    ? super.getToolTipText() : null;
             }
-        });
+        };
+        /** The place chosen and not saved, or null; the rest of Location follows the diagram. */
+        private Place picked;
         private TileKey square;
         private FacingFacts facts;
 
@@ -1798,10 +1850,18 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             facing.setName("autonomy.facing");
             turn.setName("autonomy.turn");
             turn.addActionListener(e -> turn());
-            location.setFont(regular);
+            UiStyle.plain((JComponent) location.getRenderer());
             location.setName("autonomy.location");
-            // As wide as its own text asks, as a longer name is cut and moves nothing, and as high as the button's row
-            location.setPreferredSize(new Dimension(location.getPreferredSize().width, turn.getPreferredSize().height));
+            // As wide as its own words ask, as a longer name is cut and moves nothing
+            location.setPreferredSize(location.getPreferredSize());
+            location.addActionListener(e ->
+            {
+                if (filling) return;
+
+                picked = (Place) location.getSelectedItem();
+                followFacing();
+                changed();
+            });
 
             length.addChangeListener(e -> changed());
             reversible.addItemListener(e -> changed());
@@ -1904,7 +1964,9 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             square = setup == null ? null : setup.trains().squareOfTrain(loc.getName());
             facts = square == null ? null : setup.trains().facingFacts(square);
 
-            String why = facts == null ? "autolayout.why.notOnGraph"
+            followLocation(setup);
+
+            String why = picked != null ? "loc.ui.settingsSaveLocationFirst" : facts == null ? "autolayout.why.notOnGraph"
                 : facts.facings.isEmpty() ? "autosetup.ui.hintFacingNoWayOut"
                 : facts.facings.size() == 1 ? "autosetup.ui.hintFacingOnlyOne"
                 : main.aRunHoldsTheSetup() ? ControlHints.NO_EDITS_WHILE_RUNNING
@@ -1912,10 +1974,101 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
             facing.setVisible(facts != null);
             facing.setText(facts == null ? "" : facingWord(facts.current()));
-            location.setText(facts == null ? I18n.t("loc.ui.settingsNotOnDiagram") : setup.stations().describeTile(square));
-            location.setToolTipText(TooltipText.wrappedIfLong(location.getText()));
             turn.setEnabled(why == null);
             turn.setToolTipText(TooltipText.wrapped(I18n.t(why == null ? "autosetup.ui.hintFacing" : why)));
+        }
+
+        /** Shows where the train stands, or the place waiting for Save, and lists where it may be put. */
+        private void followLocation(AutonomySession setup)
+        {
+            Layout railway = main.getModel().getAutoLayoutIfLoaded();
+            String why = setup == null || railway == null ? "layout.ui.hintNoAutonomyToEdit"
+                : main.aRunHoldsTheSetup() ? ControlHints.NO_EDITS_WHILE_RUNNING
+                : main.anEditorIsOpenOrOnItsWay() ? "autosetup.ui.menuEditorOpen" : null;
+
+            // Nor is a pick kept with no setup: Save could only refuse it, and the other fields with it
+            if (setup == null || railway == null || picked != null && Objects.equals(picked.square, square)) picked = null;
+
+            location.setEnabled(why == null);
+            if (why != null) location.hidePopup();
+
+            // An open list stays as it is under the pointer; Save asks again
+            if (!location.isPopupVisible()) fillLocation(setup, why == null, railway);
+
+            location.setToolTipText(why == null ? TooltipText.wrappedIfLong(location.getSelectedItem().toString())
+                : TooltipText.wrapped(I18n.t(why)));
+        }
+
+        private void fillLocation(AutonomySession setup, boolean open, Layout railway)
+        {
+            java.util.Vector<Place> places = new java.util.Vector<>();
+            Place here = new Place(null, null);
+            if (setup != null)
+            {
+                java.util.Set<TileKey> stations = setup.stations().allStations();
+                java.util.Set<String> names = new java.util.HashSet<>();
+                java.util.Set<String> twice = new java.util.HashSet<>();
+
+                for (TileKey each : stations)
+                {
+                    if (!names.add(setup.stations().describeTile(each))) twice.add(setup.stations().describeTile(each));
+                }
+
+                for (TileKey each : stations)
+                {
+                    if (open && mayStandAt(setup, each)) places.add(new Place(each, nameOf(setup, each, twice)));
+                }
+
+                if (square != null) places.add(here = new Place(square, nameOf(setup, square, twice)));
+            }
+
+            places.sort(java.util.Comparator.comparing(Place::toString, String.CASE_INSENSITIVE_ORDER));
+
+            // Off the diagram: where it is now, or where the railway has the train to take off
+            if (square == null) places.add(0, here);
+            else if (open && railway.getLocomotiveLocation(loc) != null) places.add(0, new Place(null, null));
+
+            filling = true;
+            if (!places.equals(listed)) location.setModel(new javax.swing.DefaultComboBoxModel<>(places));
+            listed = places;
+            // On the model, as a place taken since is not in the list and is shown all the same
+            location.getModel().setSelectedItem(picked != null ? picked : here);
+            filling = false;
+        }
+
+        private String nameOf(AutonomySession setup, TileKey station, java.util.Set<String> twice)
+        {
+            String name = setup.stations().describeTile(station);
+            return twice.contains(name) ? I18n.f("autosetup.ui.whyStationOnPage", name, station.getPage()) : name;
+        }
+
+        /** Whether the train may still go to the place picked, said over this window where not. */
+        boolean mayPlace()
+        {
+            if (!isPicked()) return true;
+
+            if (main.refuseWhileEditorOpen(LocomotiveSettingsWindow.this)) return false;
+
+            AutonomySession setup = main.autonomySession();
+            Layout railway = main.getModel().getAutoLayoutIfLoaded();
+
+            if (setup != null && railway != null && (picked.square == null ? railway.getLocomotiveLocation(loc) != null
+                : mayStandAt(setup, picked.square))) return true;
+
+            JOptionPane.showMessageDialog(LocomotiveSettingsWindow.this, I18n.f("loc.ui.errorLocationNotFree", picked));
+            return false;
+        }
+
+        /** Whether the railway takes this train there and puts no other off for it. */
+        private boolean mayStandAt(AutonomySession setup, TileKey station)
+        {
+            return setup.getStore().isStation(station) && setup.trains().isEmpty(station)
+                && main.canTrainLandOn(loc.getName(), station);
+        }
+
+        private boolean isPicked()
+        {
+            return picked != null && !Objects.equals(picked.square, square);
         }
 
         /** Turns the train to its one other facing, or offers the list, as its station's menu does. */
@@ -2003,7 +2156,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         {
             return lengthValue() != loadedLength || reversible.isSelected() != loadedReversible
                 || !Objects.equals(function(departure), loadedDeparture)
-                || !Objects.equals(function(arrival), loadedArrival) || active.isSelected() != loadedActive;
+                || !Objects.equals(function(arrival), loadedArrival) || active.isSelected() != loadedActive || isPicked();
         }
 
         /** Writes what changed onto the train, and into the setup's copies of it under `Point.toJSON`'s keys. */
@@ -2055,6 +2208,37 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             }
 
             main.repaintAutoLocList(false);
+        }
+    }
+
+    /** A place of the Location list: a station by its square, whatever it is called, or off the diagram (null). */
+    private static final class Place
+    {
+        private final TileKey square;
+        private final String name;
+
+        private Place(TileKey square, String name)
+        {
+            this.square = square;
+            this.name = square == null ? I18n.t("loc.ui.settingsNotOnDiagram") : name;
+        }
+
+        @Override
+        public boolean equals(Object other)
+        {
+            return other instanceof Place && Objects.equals(square, ((Place) other).square) && name.equals(((Place) other).name);
+        }
+
+        @Override
+        public int hashCode()
+        {
+            return name.hashCode();
+        }
+
+        @Override
+        public String toString()
+        {
+            return name;
         }
     }
 
