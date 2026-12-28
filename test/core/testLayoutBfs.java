@@ -136,6 +136,7 @@ public class testLayoutBfs
 
         assertWalkable(path, "S", "T");
         assertEquals(render(path), "S>T", "the single-edge route is shorter");
+        assertEquals(render(search(l, "S", "T", Arrays.asList(path))), "S>A>B>T", "with it excluded the longer one is left");
     }
 
     /**
@@ -295,6 +296,10 @@ public class testLayoutBfs
 
         assertWalkable(path, "A", "A");
         assertEquals(render(path), "A>B>A");
+
+        Layout two = graph(Arrays.asList("A"), "A>B", "B>A", "A>C", "C>A");
+
+        assertNotNull(search(two, "A", "A", Arrays.asList(search(two, "A", "A", null))), "with one loop excluded the other is left");
     }
 
     // Property-based tests over randomly generated graphs.
@@ -322,7 +327,7 @@ public class testLayoutBfs
         Map<String, List<String>> adjacency = new HashMap<>();
     }
 
-    /** A graph of up to 9 points, or a wide one of up to 12 with more edges. */
+    /** A graph of 7 points, or a wide one of up to 12 with more edges. */
     private RandomGraph randomGraph(long seed, boolean wide) throws Exception
     {
         Random random = new Random(seed);
@@ -443,7 +448,7 @@ public class testLayoutBfs
 
         for (long seed = 0; seed < RANDOM_SEEDS; seed++)
         {
-            RandomGraph g = randomGraph(seed, seed % 2 == 1);
+            RandomGraph g = randomGraph(seed, seed % 2 == 0);
 
             for (String startName : g.names)
             {
