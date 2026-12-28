@@ -17,8 +17,8 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * Finds runs of 60 or more tokens that stand twice in the sources, the way docs/tools/dupscan.py does (this is its port,
- * and `main` prints the numbers dupscan prints so the two can be compared).
+ * Finds runs of 60 or more tokens that stand twice in the sources.  `regression.testNoNewCopies` pins what it finds, and
+ * docs/tools/dupcheck.py and codesize.py read what `main` prints.
  *
  * A token is a keyword, a punctuation mark, or `I` for any name and `L` for any literal, so a copy with other names and
  * numbers is still a copy.  Comments, the NetBeans generated regions, import and package lines, a type's extends and
@@ -674,7 +674,7 @@ public final class CopyScan
         return new Tokens(id, line);
     }
 
-    /** Prints the clusters and duplicated tokens, then the baseline lines; a second argument pairs every run (as `test/` is). */
+    /** Prints the totals, then the baseline lines with their places; a second argument pairs every run (as `test/` is). */
     public static void main(String[] args) throws IOException
     {
         File src = new File(args.length > 0 ? args[0] : "src");
@@ -687,6 +687,6 @@ public final class CopyScan
 
         System.out.println(groups.size() + " clusters, " + dup + " duplicated tokens");
 
-        for (Group g : groups) System.out.println("        \"" + g.entry() + "\",");
+        for (Group g : groups) System.out.println("        \"" + g.entry() + "\", // " + String.join(" ", g.places));
     }
 }

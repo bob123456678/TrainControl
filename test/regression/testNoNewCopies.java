@@ -22,8 +22,8 @@ import support.CopyScan;
 /**
  * No new copies: `src/` holds the groups of copied code (a run of 60 tokens or more standing in two places, names and
  * literals not counted) pinned below, and none may appear or grow.  A group falls to a merge into one method, and the
- * baseline is lowered to bank it.  `support.CopyScan` is the port of docs/tools/dupscan.py (same clusters on the same
- * tree) and gives each group's places.
+ * baseline is lowered to bank it.  `support.CopyScan` finds the groups and gives each
+ * one's places.
  *
  * A group is named by the classes that hold its copies and how many each, so a class moving to another package, or a
  * copy edited in place, is the same group; two groups of one class set are told apart by their sizes.
