@@ -2065,11 +2065,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         HoverTooltips.install();
     }
 
-    public boolean hoverTooltipsHidden()
-    {
-        return HoverTooltips.hidden();
-    }
-
     public void refreshCaptionVisibility()
     {
         captionVisibility.refreshCaptionVisibility();
