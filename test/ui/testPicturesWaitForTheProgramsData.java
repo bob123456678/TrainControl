@@ -138,7 +138,7 @@ public class testPicturesWaitForTheProgramsData
     }
 
     /**
-     * A CS2's start does not wait: its pictures are asked for before the start is through.
+     * A CS2's start does not wait: its pictures are asked for before the start is through, and before the limit.
      *
      * MUTATION: in `MarklinControlStation.init`, hold the pictures whatever `confirms` says.
      */
@@ -147,7 +147,7 @@ public class testPicturesWaitForTheProgramsData
     {
         StandInStation station = new StandInStation(withPictures(StandInStation.cs2()));
 
-        try (AtLines lines = new AtLines(() -> Components.waitFor(() -> asked(station, CS2_PICTURES) > 0, WAIT), "ui.rendering");
+        try (AtLines lines = new AtLines(() -> Components.waitFor(() -> asked(station, CS2_PICTURES) > 0, WAIT / 2), "ui.rendering");
             StationRig rig = new StationRig(folder(), station, true, true, null))
         {
             assertEquals(lines.said, Collections.singletonList("ui.rendering true"), "whether the pictures came at once");
@@ -197,12 +197,13 @@ public class testPicturesWaitForTheProgramsData
         {
             opened.onItsWindow((rig, ui) ->
             {
+                // In the database's order, so the last of them has the most pictures of the list in front of it
                 List<Locomotive> trains = rig.model.getLocomotives().stream().filter(l -> l.getImageURL() != null
                     && l.getImageURL().startsWith("http")).collect(Collectors.toMap(Locomotive::getImageURL, l -> l, (a, b) -> a))
                     .values().stream().sorted(java.util.Comparator.comparing(Locomotive::getName)).collect(Collectors.toList());
                 assertTrue(trains.size() > 5, "precondition: too few pictures at the station: " + trains.size());
 
-                Locomotive here = trains.get(0), before = trains.get(1), waits = trains.get(2);
+                Locomotive here = trains.get(0), before = trains.get(1), waits = trains.get(trains.size() - 1);
                 JButton s = MainWindow.key(ui, KeyEvent.VK_S), d = MainWindow.key(ui, KeyEvent.VK_D), f = MainWindow.key(ui, KeyEvent.VK_F);
 
                 here.setLocalImageURL(own.toURI().toString());
@@ -217,9 +218,11 @@ public class testPicturesWaitForTheProgramsData
                 rig.station.forget();
                 ui.getLocSelector().refreshLocSelectorList();
                 Components.settle();
+
+                // Before S, whose picture then says that D was drawn again too
+                Components.run(() -> ui.repaintMappings(Collections.singletonList(before), true));
                 put(ui, f, waits);
                 put(ui, s, here);
-                Components.run(() -> ui.repaintMappings(Collections.singletonList(before), true));
 
                 assertTrue(Components.waitFor(() -> s.getIcon() != null && d.getIcon() != null, WAIT / 4),
                     "a picture on this PC waited: " + s.getIcon() + ", " + d.getIcon());
