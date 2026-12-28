@@ -225,7 +225,7 @@ public class testPicturesWaitForTheProgramsData
      *
      * MUTATION: in `StationPictures.load`, always take the station's line; in `repaintIcon` or `renderActiveLoc`,
      * load with `Turn.DATABASE`; in `repaintIcon`, leave out the first test of `pictureAsked`; in `renderActiveLoc`,
-     * leave the picture of the locomotive before.
+     * leave the picture of the locomotive before, or always take it away.
      */
     @Test
     public void testAKeyShowsWhatIsHereDuringASync() throws Exception
@@ -287,6 +287,15 @@ public class testPicturesWaitForTheProgramsData
                 // Three are fetched at a time, so one of the list may be under way with the two
                 assertEquals(Collections.frequency(pictures.subList(0, 3), pathOf(waits)), 2, "the first pictures asked for, of " + pictures);
                 assertEquals(rig.station.requests(pathOf(leaves)), 1, "requests for a picture only the database shows now");
+
+                // Where the next picture is on this PC the one before stays until it comes
+                JLabel driven = MainWindow.drivenPicture(ui);
+                assertTrue(Components.waitFor(() -> driven.getIcon() != null, WAIT), "the driven locomotive's picture never came");
+                List<Object> shown = Collections.synchronizedList(new java.util.ArrayList<>());
+                driven.addPropertyChangeListener("icon", e -> shown.add(String.valueOf(e.getNewValue())));
+                Components.run(d::doClick);
+                assertTrue(Components.waitFor(() -> !shown.isEmpty(), WAIT), "the next picture never came");
+                assertFalse(shown.contains("null"), "the throttle went blank: " + shown);
             });
         }
         finally
