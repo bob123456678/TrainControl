@@ -31,7 +31,7 @@ different settings, every command on it is refused.
   everything."* OK fires the whole route, the switch under the train included, because the operator has looked at the
   railway and said so. Cancel abandons **the rest** of the route:
   - the screen asked **before** the route starts refuses it outright: `askAboutRouteConflict` returns `REFUSED` and
-    neither caller calls `execRoute`, so not one command goes out;
+    `execRoute` is not called, so not one command goes out;
   - the question raised by a conflict that **appears while the route runs** stops it where it stands:
     `MarklinRoute.execRoute` returns from inside its command loop, so earlier commands have gone out and stand, *"once a
     command is refused the ones already sent stand, because
