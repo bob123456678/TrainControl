@@ -2,7 +2,6 @@ package ui;
 
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,7 +17,6 @@ import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
-import javax.imageio.ImageIO;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -321,7 +319,7 @@ public class testPicturesWaitForTheProgramsData
 
         BiFunction<String, Integer, byte[]> data = withPictures(StandInStation.cs3("260", null));
         String changed = paths.get(0);
-        StandInStation station = new StandInStation((path, n) -> path.equals(changed) ? png(60) : data.apply(path, n));
+        StandInStation station = new StandInStation((path, n) -> path.equals(changed) ? StandInStation.png(60) : data.apply(path, n));
         AtomicBoolean read = new AtomicBoolean();
 
         StationPictures.hold();
@@ -486,20 +484,7 @@ public class testPicturesWaitForTheProgramsData
 
     private static byte[] png()
     {
-        return png(120);
-    }
-
-    private static byte[] png(int width)
-    {
-        try (ByteArrayOutputStream out = new ByteArrayOutputStream())
-        {
-            ImageIO.write(new BufferedImage(width, 50, BufferedImage.TYPE_INT_ARGB), "png", out);
-            return out.toByteArray();
-        }
-        catch (IOException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return StandInStation.png(120);
     }
 
     private static File folder() throws IOException

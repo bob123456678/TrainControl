@@ -14,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
@@ -44,7 +44,7 @@ public final class StationPictures
 
     private static final Line HERE = new Line(4), STATION = new Line(2);
 
-    private static final ScheduledExecutorService LATER = Executors.newSingleThreadScheduledExecutor(StationPictures::thread);
+    private static final ScheduledThreadPoolExecutor LATER = new ScheduledThreadPoolExecutor(1, StationPictures::thread);
 
     /** The pictures this session has the station's answer about, or has asked about. */
     private static final Set<String> ASKED = ConcurrentHashMap.newKeySet();

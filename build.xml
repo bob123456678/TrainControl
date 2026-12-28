@@ -786,6 +786,7 @@
         <test-one-class class="testTheMainWindowScrollsOnASmallScreen"/>
         <test-one-class class="testTheFacingInLocomotiveSettings"/>
         <test-one-class class="testPicturesWaitForTheProgramsData"/>
+        <test-one-class class="testTheStationsPicturesAreKept"/>
     </target>
     <target name="package-for-store" depends="jar">
         <property name="store.jar.name" value="TrainControl"/>

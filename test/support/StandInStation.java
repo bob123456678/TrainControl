@@ -280,6 +280,20 @@ public final class StandInStation implements AutoCloseable
         this.server.stop(0);
     }
 
+    /** A picture this wide and 50 high, as a station sends one. */
+    public static byte[] png(int width)
+    {
+        try (java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream())
+        {
+            javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(width, 50, java.awt.image.BufferedImage.TYPE_INT_ARGB), "png", out);
+            return out.toByteArray();
+        }
+        catch (IOException e)
+        {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** A CS2's answers from the repository's fixtures: the railway test/layout, the lists of test/ beside it. */
     public static BiFunction<String, Integer, byte[]> cs2()
     {

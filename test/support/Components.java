@@ -185,6 +185,12 @@ public final class Components
         return (ThreadPoolExecutor) Reflect.get(threads.getClass(), threads, "threads");
     }
 
+    /** Whether a pool neither runs anything nor has anything waiting. */
+    public static boolean idle(ThreadPoolExecutor pool)
+    {
+        return pool.getQueue().isEmpty() && pool.getActiveCount() == 0;
+    }
+
     /** Every thread of the loader at the barrier: each picture task queued before it is done. */
     private static void pastEveryPictureOf(ThreadPoolExecutor loader) throws Exception
     {

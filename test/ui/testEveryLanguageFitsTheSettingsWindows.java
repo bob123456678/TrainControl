@@ -423,7 +423,7 @@ public class testEveryLanguageFitsTheSettingsWindows
     {
         java.util.concurrent.ThreadPoolExecutor loader = Components.pictures("HERE");
 
-        assertTrue(Components.waitFor(() -> loader.getActiveCount() == 0 && loader.getQueue().isEmpty(), 20000),
+        assertTrue(Components.waitFor(() -> Components.idle(loader), 20000),
             "precondition: the function icons never finished loading");
         Components.settle();
     }

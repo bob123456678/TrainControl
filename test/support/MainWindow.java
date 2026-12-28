@@ -724,7 +724,7 @@ public final class MainWindow
         // Not the station's threads: the held picture, asked for by the throttle and by its key, may have both
         ThreadPoolExecutor here = Components.pictures("HERE");
 
-        Assert.assertTrue(Components.waitFor(() -> here.getActiveCount() == 0 && here.getQueue().isEmpty(), 10000),
+        Assert.assertTrue(Components.waitFor(() -> Components.idle(here), 10000),
             "precondition: the pictures on this PC never finished loading");
 
         Components.drain(2);
@@ -749,8 +749,7 @@ public final class MainWindow
 
         Components.drain(2);
 
-        Assert.assertTrue(Components.waitFor(() -> loader.getActiveCount() == 0 && loader.getQueue().isEmpty()
-            && station.getActiveCount() == 0 && station.getQueue().isEmpty(), 10000),
+        Assert.assertTrue(Components.waitFor(() -> Components.idle(loader) && Components.idle(station), 10000),
             "precondition: the keys' pictures never finished loading");
 
         Components.drain(2);
