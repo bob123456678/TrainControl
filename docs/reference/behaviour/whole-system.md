@@ -286,6 +286,18 @@ Graceful Stop, a power cut or the exit drops it without a word. Only Return Home
 `core.testATrainIsDispatchedOnce.testAutonomySendsNothingWhileThePowerIsOff`,
 `testATimetableStartsNothingWhileThePowerIsOff`.
 
+**A sensor tripped while the track power is off ends the run gracefully** (FR-373; Adam: *"queue then initiate a graceful
+stop if sensors are tripped after the power is turned off."*). Any sensor that goes from clear to occupied, by the station's
+word or a click on the diagram, with Skip Missed Sensors on or off; not an answer of the station, nor a simulated train's own
+sensor. It is Graceful Stop's own stop (`RunControl.stopForATrip`), given at the trip: a train under way finishes once the
+power is back, a run with none ends at once, and nothing stays for the next run. The log says why, once. The power's and the
+sensors' frames are worked off on one thread, so the order the station said them in decides. Not covered: trains stopped with
+the power on, and a hand send without a run.
+`core.testATrainIsDispatchedOnce.testASensorTrippedWithThePowerOffEndsTheRun`,
+`testATrainUnderWayFinishesItsRouteAfterASensorTrippedWithThePowerOff`,
+`testASensorAndThePowerCountInTheOrderTheStationSaidThem`, `testAnAnswerWithThePowerOffEndsNoRun`,
+`testASimulationsOwnSensorsEndNoRunWithThePowerOff`.
+
 **Outside debug mode the log of a run holds its routes and its trouble** (OB-780; Adam: *"we only want to show to this kind
 of info in debug mode"*): each route set off and finished, every refusal, warning and error, and once for each timetable
 entry that it has to wait. The steps between (switches set, speeds, points reached, turns, no free path, yielding, a

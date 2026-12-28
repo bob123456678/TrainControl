@@ -57,6 +57,7 @@ What changed in each version, newest first: the main additions, then every chang
         - Autonomy
             - The `Autonomy` tab of `Locomotive Settings` shows which way the train faces and where it stands, and `Change Direction` turns it there at once.
             - `Skip Missed Sensors` is now on by default: a train carries on when one sensor misses it and a later one on its route sees it.  To turn it off, for example if your sensors sometimes trip by mistake, untick it under `Preferences` > `Autonomy`.  If you have already ticked or unticked it, your choice is kept.
+            - Autonomy, a timetable and `Return Home` now stop gracefully if a sensor is tripped while the track power is off, for example when you put a wagon back on the track.  Trains under way finish their routes once the power is back.
             - `Location` on the same tab is a list: choose a free station and save to move the train there, or take it off the track diagram.
             - `Return Home` works out its plan faster on crowded layouts.
         - Track Diagram

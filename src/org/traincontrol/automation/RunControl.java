@@ -146,6 +146,19 @@ public final class RunControl
             owner.gracefulStops.incrementAndGet();
         }
     }
+    /** Ends the run as Graceful Stop does, for this sensor tripped while the track power is off: trains under way finish
+     * once it is back.  Not for a simulated train's own, which are announced under the sensor's epoch (FR-373). */
+    public void stopForATrip(String s88)
+    {
+        Object announcing = owner.simFeedbackEpochs.get(s88);
+        if (owner.control.getPowerState() || announcing != null && Thread.holdsLock(announcing)) return;
+        synchronized (owner.stopLock)
+        {
+            if (!owner.running) return;
+            this.stopGracefully();
+        }
+        owner.control.logf("autolayout.infoStoppingSensorPowerOff");
+    }
     /** Graceful Stops pressed, read with stopsOrdered where a timetable run is chosen. */
     public int gracefulStops()
     {

@@ -748,7 +748,7 @@ public class testTheMenuBarIsWired
             + " preferences>trackDiagramPreferences>showAddresses LAYOUT_SHOW_ADDRESSES false;"
             + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.tabAutonomyEnhancedValidation ENHANCED_PATH_VALIDATION true;"
             + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.tabAutonomyCountLaterSensors Preference.COUNT_LATER_SENSORS"
-            + " false;"
+            + " true;"
             + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.menuShowInactiveLabels Preference.INACTIVE_LABELS"
             + " true; preferences>autolayout.ui.tabAutonomy>greyStationLabels Preference.GRAY_STATION_LABELS true;"
             + " preferences>autolayout.ui.tabAutonomy>restrictionArrows Preference.RESTRICTION_ARROWS true;"

@@ -263,7 +263,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     // route thread, the UI on the event thread); without a happens-before edge a route could run with the power off.
     private volatile boolean powerState = true; // default to true unless power is turned off
 
-    /** Whether this power cut has warned already; read and set on `locMessageProcessor` only. */
+    /** Whether this power cut has warned already; read and set on `feedbackMessageProcessor` only. */
     private boolean powerCutWarned;
         
     // Unique ID of the central station (0 for all stations)
@@ -3425,7 +3425,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
             || message.getSubCommand() == CS2Message.CMD_SYSSUB_STOP
             || message.getSubCommand() == CS2Message.CMD_SYSSUB_OVERLOAD))
         {
-            this.locMessageProcessor.submit(() ->
+            // With the sensors', so that a sensor and the power count in the order the station said them (FR-373)
+            this.feedbackMessageProcessor.submit(() ->
             {
                 boolean on = message.getSubCommand() == CS2Message.CMD_SYSSUB_GO;
 
@@ -3605,6 +3606,13 @@ public class MarklinControlStation implements ViewListener, ModelListener
     public void feedbackChanged(String name, boolean state)
     {
         if (this.view != null) this.view.feedbackChanged(name, state);
+    }
+
+    /** Tells the railway a sensor went from clear to occupied, by a press or a click, never by an answer (FR-373). */
+    void sensorTripped(String name)
+    {
+        final Layout layout = this.autoLayout;
+        if (layout != null) layout.runs().stopForATrip(name);
     }
 
     /**
