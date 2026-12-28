@@ -198,6 +198,26 @@ public final class RunControl
         return false;
     }
 
+    /** Asks the station for a route's sensors as it starts and ends, up to `waitMs` (FR-372).  None that a train on its way
+     * waits for: an answer is a state, and would read as its arrival. */
+    void askTheSensors(List<Edge> path, long waitMs)
+    {
+        if (!owner.isSimulate() && owner.isCurrentLayout())
+        {
+            owner.control.askSensors(sensorsOf(path), s88 -> whoseJourneyAwaits(s88, null) != null, waitMs);
+        }
+    }
+
+    /** The sensors along a route, its start's too. */
+    static Set<String> sensorsOf(List<Edge> path)
+    {
+        Set<String> s88 = new java.util.HashSet<>();
+        s88.add(path.get(0).getStart().getS88());
+        for (Edge e : path) s88.add(e.getEnd().getS88());
+        s88.remove(null);
+        return s88;
+    }
+
     /** The route each train is still locking, a copy.  Ask it BEFORE activeLocomotives: the hand-over drops a claim
      * only once the train is there, so it is then found in one of the two. */
     Map<Locomotive, List<Edge>> claimedPaths()

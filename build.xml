@@ -789,6 +789,7 @@
         <test-one-class class="testTheStationsPicturesAreKept"/>
         <test-one-class class="testTheLocationInLocomotiveSettings"/>
         <test-one-class class="testTcpIsTriedAgainLater"/>
+        <test-one-class class="testARouteAsksItsSensors"/>
     </target>
     <target name="package-for-store" depends="jar">
         <property name="store.jar.name" value="TrainControl"/>

@@ -1,0 +1,425 @@
+package core;
+
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.marklin.udp.NetworkProxy;
+import org.traincontrol.util.I18n;
+import support.Components;
+import support.FastSimulation;
+import support.LogTap;
+import support.Reflect;
+import support.StandInStation;
+import support.StationRig;
+import support.TcpStation;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertTrue;
+
+/**
+ * A journey asks a CS3 for the state of its route's sensors as it starts, before the route is checked and locked, and
+ * as it ends (FR-372), through the ask a sync and a reconnect use.  An answer is a state: never an arrival, nor a
+ * press of a sensor further along.  The station is a `support.TcpStation` on loopback, whose `sensorUnseen` is a change
+ * whose message was lost.
+ *
+ * @author Adam
+ */
+public class testARouteAsksItsSensors
+{
+    private static final long WAIT_MS = 10000;
+
+    /** Contacts of the station's Link S88: along the railway A - B - C - D, and one outside it. */
+    private static final int A = 901;
+    private static final int B = 902;
+    private static final int C = 903;
+    private static final int D = 904;
+    private static final int APART = 905;
+
+    /** The device of a contact this station does not answer for: the test does. */
+    private static final int MINE = 7;
+
+    private final List<String> log = Collections.synchronizedList(new ArrayList<>());
+
+    private TcpStation station;
+    private MarklinControlStation model;
+    private NetworkProxy proxy;
+    private Layout layout;
+    private MarklinLocomotive train;
+
+    private interface Claim
+    {
+        void run() throws Exception;
+    }
+
+    @AfterMethod(alwaysRun = true)
+    public void theSettingsBack()
+    {
+        Layout.COUNT_LATER_SENSORS = false;
+        NetworkProxy.restoreTcpTimeoutsAfterATest();
+    }
+
+    /** A CS3 over TCP that has shown A occupied and the others clear, and a train on A of the railway A - B - C - D. */
+    private void onTheRailway(Claim claim) throws Exception
+    {
+        this.log.clear();
+
+        try (TcpStation tcp = new TcpStation(); LogTap tap = LogTap.on(this.log))
+        {
+            this.station = tcp;
+
+            TcpStation.forSimulations(tcp.port(), () ->
+            {
+                try (StationRig rig = new StationRig(Files.createTempDirectory("tc-route-s88").toFile(),
+                    StandInStation.cs3("260", "{\"softwareVersion\":\"2.6.1 (Build 3)\"}"), false, true))
+                {
+                    this.model = rig.model;
+                    this.proxy = (NetworkProxy) Reflect.get(MarklinControlStation.class, rig.model, "NetworkInterface");
+                    assertComes(() -> tcp.connections() == 1 && !this.model.isConfirming(), "precondition: not on TCP");
+
+                    for (int contact : new int[] {A, B, C, D, APART})
+                    {
+                        tcp.sensor(contact, true);
+                        if (contact != A) tcp.sensor(contact, false);
+                    }
+
+                    assertComes(() -> shows(A, true) && shows(APART, false), "precondition: no contact was heard");
+                    this.layout = new Layout(this.model);
+                    this.layout.setSimulate(false);
+                    this.layout.createPoint("RA", true, "" + A);
+                    this.layout.createPoint("RB", true, "" + B);
+                    this.layout.createPoint("RC", true, "" + C);
+                    this.layout.createPoint("RD", true, "" + D);
+                    this.layout.createEdge("RA", "RB");
+                    this.layout.createEdge("RB", "RC");
+                    this.layout.createEdge("RC", "RD");
+                    this.layout.runs().makeCurrent();
+                    this.train = this.model.newMM2Locomotive("Asks 1", 61);
+                    this.layout.getPoint("RA").setLocomotive(this.train);
+
+                    try (FastSimulation fast = FastSimulation.unpace(this.layout))
+                    {
+                        claim.run();
+                    }
+                    finally
+                    {
+                        this.layout.stopLocomotives();
+                    }
+                }
+
+                return null;
+            });
+        }
+    }
+
+    private boolean shows(int contact, boolean occupied)
+    {
+        return this.model.isFeedbackSet("" + contact) && this.model.getFeedbackState("" + contact) == occupied;
+    }
+
+    private void assertComes(BooleanSupplier what, String failure)
+    {
+        assertTrue(Components.waitFor(what, WAIT_MS), failure + ": " + this.log);
+    }
+
+    /** Sends a train along the points named, on a thread of its own; whether its journey ran comes back. */
+    private CompletableFuture<Boolean> send(MarklinLocomotive loc, String... points)
+    {
+        List<Edge> path = new ArrayList<>();
+        for (int i = 1; i < points.length; i++) path.add(this.layout.getEdge(points[i - 1], points[i]));
+
+        CompletableFuture<Boolean> ran = new CompletableFuture<>();
+        Thread sending = new Thread(() ->
+        {
+            try
+            {
+                ran.complete(this.layout.executePath(path, loc, 30, null));
+            }
+            catch (Throwable e)
+            {
+                ran.completeExceptionally(e);
+            }
+        }, "asks-send");
+        sending.setDaemon(true);
+        sending.start();
+        return ran;
+    }
+
+    /** Whether the journey ran, once it has ended. */
+    private boolean ended(CompletableFuture<Boolean> journey) throws Exception
+    {
+        assertComes(journey::isDone, "the journey did not end");
+        return journey.get();
+    }
+
+    /** Once this returns the model holds every frame the station had sent. */
+    private void everyFrameIsIn(boolean next)
+    {
+        this.station.sensor(APART, next);
+        assertComes(() -> shows(APART, next), "a frame of the station was lost");
+    }
+
+    private int queriesFor(int contact)
+    {
+        return (int) this.station.queries().stream().filter(query -> query[1] == contact).count();
+    }
+
+    /**
+     * An "occupied" that was lost: the route is refused as for any occupied sensor, and nothing of it is commanded.
+     *
+     * MUTATION: in `Journeys.executePathInternal`, take out the first `askTheSensors`..
+     */
+    @Test(timeOut = 120000)
+    public void testARouteIsNotSentOverASensorWhoseMessageWasLost() throws Exception
+    {
+        onTheRailway(() ->
+        {
+            this.station.sensorUnseen(C, true);
+            CompletableFuture<Boolean> journey = send(this.train, "RA", "RB", "RC");
+
+            assertFalse(ended(journey), "the train was sent over a sensor the station knows is occupied");
+            assertEquals(this.train.getSpeed(), 0, "the train was given a speed");
+            assertTrue(this.log.stream().anyMatch(line -> line.contains(
+                I18n.f("autolayout.errorFeedbackNotClear", "" + C))),
+                "the refusal does not name the sensor: " + this.log);
+        });
+    }
+
+    /**
+     * A "clear" that was lost: the route goes.  And one lost on the way is put right as the journey ends, the sensors of
+     * its start and its end among those asked.
+     *
+     * MUTATION: in `Journeys.executePathInternal`, take out the first `askTheSensors`.  And: in `executePath`, the last.
+     */
+    @Test(timeOut = 120000)
+    public void testAStaleSensorHoldsNoRouteAndIsPutRightAtItsEnd() throws Exception
+    {
+        onTheRailway(() ->
+        {
+            this.station.sensor(C, true);
+            assertComes(() -> shows(C, true), "precondition: not occupied");
+            this.station.sensorUnseen(C, false);
+            CompletableFuture<Boolean> journey = send(this.train, "RA", "RB", "RC");
+            assertComes(() -> this.train.getSpeed() > 0 || journey.isDone(), "the train did not set off");
+            assertFalse(journey.isDone(), "the route was refused on a sensor the station knows is clear");
+
+            this.station.sensorUnseen(A, false);
+            this.station.sensor(B, true);
+            assertComes(() -> this.layout.getReachedMilestones(this.train).size() == 2, "precondition: B was not reached");
+            this.station.sensorUnseen(B, false);
+            this.station.sensor(C, true);
+
+            assertTrue(ended(journey), "the journey did not end");
+            assertComes(() -> shows(A, false) && shows(B, false), "the sensors behind the train stayed occupied");
+            assertTrue(shows(C, true), "the sensor the train stands on reads clear");
+        });
+    }
+
+    /**
+     * Answers that come after the start stopped waiting arrive nowhere: the train is on its way to the sensors by then,
+     * and an "occupied" would be its arrival, or with Skip Missed Sensors on, its progress.  Its real presses count.
+     *
+     * MUTATION: in `PathLocks.configureAndLockPath`, take out `dropSensorAnswers`.
+     */
+    @Test(timeOut = 120000)
+    public void testALateAnswerIsNoArrivalAndNoProgress() throws Exception
+    {
+        onTheRailway(() ->
+        {
+            Layout.COUNT_LATER_SENSORS = true;
+            // On a device this station does not answer for, so that the answers go when the claim says
+            for (int contact : new int[] {B, C}) this.station.send(TcpStation.event(MINE, contact, false));
+            everyFrameIsIn(true);
+            CompletableFuture<Boolean> journey = send(this.train, "RA", "RB", "RC");
+            assertComes(() -> queriesFor(B) == 1 && queriesFor(C) == 1, "nothing was asked at the start");
+            assertComes(() -> this.layout.runs().isOnATrip(this.train), "the start did not go on without an answer");
+            this.station.send(TcpStation.answer(MINE, C, true));
+            this.station.send(TcpStation.answer(MINE, B, true));
+            everyFrameIsIn(false);
+            assertComes(() -> this.train.getSpeed() > 0, "the train did not set off");
+
+            assertFalse(shows(B, true) || shows(C, true), "an answer older than the claim was taken");
+            assertFalse(journey.isDone(), "an answer was taken for the arrival: " + this.log);
+            assertEquals(this.layout.getReachedMilestones(this.train).size(), 1, "an answer was taken for progress");
+
+            this.station.sensor(B, true);
+            this.station.sensor(C, true);
+            assertTrue(ended(journey), "the train's own presses did not bring it in");
+        });
+    }
+
+    /**
+     * A journey that ends does not ask for a sensor another train's journey waits for: its answer would be that train's
+     * arrival.
+     *
+     * MUTATION: in `RunControl.askTheSensors`, `s88 -> false`.
+     */
+    @Test(timeOut = 120000)
+    public void testTheEndAsksForNoSensorAnotherTrainWaitsFor() throws Exception
+    {
+        onTheRailway(() ->
+        {
+            // Not atomic, so B is given back as the train reaches C; another square on B's sensor is the other's goal
+            this.layout.setAtomicRoutes(false);
+            this.layout.createPoint("RS", true, "" + APART);
+            this.layout.createPoint("RT", true, "" + B);
+            this.layout.createEdge("RS", "RT");
+            MarklinLocomotive other = this.model.newMM2Locomotive("Asks 2", 62);
+            this.layout.getPoint("RS").setLocomotive(other);
+
+            CompletableFuture<Boolean> first = send(this.train, "RA", "RB", "RC", "RD");
+            assertComes(() -> this.train.getSpeed() > 0, "precondition: the first train did not set off");
+            this.station.sensor(B, true);
+            assertComes(() -> this.layout.getReachedMilestones(this.train).size() == 2, "precondition: B was not reached");
+            this.station.sensor(B, false);
+            this.station.sensor(C, true);
+            assertComes(() -> this.layout.getReachedMilestones(this.train).size() == 3, "precondition: C was not reached");
+            assertComes(() -> shows(B, false), "precondition: B is not clear");
+            CompletableFuture<Boolean> second = send(other, "RS", "RT");
+            assertComes(() -> other.getSpeed() > 0 || second.isDone(), "precondition: the other train did not set off");
+            assertFalse(second.isDone(), "precondition: the other train was refused: " + this.log);
+
+            int askedB = queriesFor(B);
+            int askedD = queriesFor(D);
+            this.station.sensorUnseen(B, true);
+            this.station.sensor(D, true);
+            assertTrue(ended(first), "the first journey did not end");
+            assertComes(() -> queriesFor(D) > askedD && !this.proxy.isAsking(), "the end asked nothing");
+
+            assertEquals(queriesFor(B), askedB, "the end asked for the sensor the other train waits for");
+            assertFalse(second.isDone(), "the first train's end was the other's arrival");
+            this.station.sensorUnseen(B, false);
+            this.station.sensor(B, true);
+            assertTrue(ended(second), "the other train's own press did not bring it in");
+        });
+    }
+
+    /**
+     * One pass neither waits for another nor ends it: with a sensor that does not answer asked by one, the other's is
+     * answered at once.  And an answer due since before an event loses against the event though the sensor was asked
+     * again meanwhile (OB-418).
+     *
+     * MUTATION: in `NetworkProxy.askOnce`, hold `pacing` for the whole pass.  And: `overtaken.put` for the
+     * `putIfAbsent`.
+     */
+    @Test(timeOut = 120000)
+    public void testTwoPassesDoNotDisturbEachOther() throws Exception
+    {
+        onTheRailway(() ->
+        {
+            int silent = 801;
+            this.station.send(TcpStation.event(MINE, silent, false));
+            assertComes(() -> shows(silent, false), "precondition: the contact was not heard");
+
+            this.proxy.askSensors(Collections.singleton(silent), contact -> false, 0);
+            assertComes(() -> queriesFor(silent) == 1, "nothing was asked");
+            this.station.sensorUnseen(B, true);
+            this.proxy.askSensors(Collections.singleton(B), contact -> false, WAIT_MS);
+            assertTrue(shows(B, true), "the second pass has no answer");
+            assertTrue(this.proxy.isAsking(), "the second pass waited for the first, or ended it");
+
+            this.station.send(TcpStation.event(MINE, silent, true));
+            assertComes(() -> shows(silent, true), "a real event during the passes was lost");
+            this.proxy.askSensors(Collections.singleton(silent), contact -> false, 0);
+            assertComes(() -> queriesFor(silent) == 2, "it was not asked again");
+            this.station.send(TcpStation.answer(MINE, silent, false));
+            everyFrameIsIn(true);
+            assertTrue(shows(silent, true), "an answer from before the event undid it");
+        });
+    }
+
+    /**
+     * A Stop while the start waits for its answers goes out at once, and the train is not sent.
+     *
+     * MUTATION: in `Journeys.executePathInternal`, read `stopsAtDispatch` after `askTheSensors`.
+     */
+    @Test(timeOut = 120000)
+    public void testAStopDuringTheWaitSendsNothing() throws Exception
+    {
+        onTheRailway(() ->
+        {
+            this.station.answerLate(B, 5000);
+            this.station.onQuery(B, () -> this.layout.stopEveryTrainWhereItIs());
+            CompletableFuture<Boolean> journey = send(this.train, "RA", "RB");
+
+            assertFalse(ended(journey), "the train was sent after the stop");
+            assertTrue(this.log.stream().anyMatch(line -> LogTap.says(line, "autolayout.log.notSentAfterTheStop")),
+                "the log does not say why: " + this.log);
+        });
+    }
+
+    /**
+     * The connection lost while the start waits: the train is not sent, and the reconnect's own pass asks every sensor,
+     * the route's too.
+     *
+     * MUTATION: in `Journeys.executePathInternal`, ask after the `isReplacingConnection` check.
+     */
+    @Test(timeOut = 120000)
+    public void testAConnectionLostDuringTheWaitSendsNothing() throws Exception
+    {
+        NetworkProxy.setTcpTimeoutsForATest(500, 3, 300);
+
+        onTheRailway(() ->
+        {
+            this.station.sensorUnseen(B, true);
+            this.station.answerLate(B, 5000);
+            this.station.onQuery(C, () ->
+            {
+                try
+                {
+                    this.station.drop();
+                }
+                catch (java.io.IOException e)
+                {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            });
+
+            assertFalse(ended(send(this.train, "RA", "RB", "RC")), "the train was sent though the connection was lost");
+            assertComes(() -> this.station.connections() == 2 && !this.model.isReplacingConnection(), "TCP did not come back");
+            assertTrue(shows(B, true), "the reconnect did not ask for the route's sensors");
+        });
+    }
+
+    /**
+     * Nothing is asked for a CS2, in a simulated run, or while transmission is off, nor at the end of a journey refused.
+     *
+     * MUTATION: in `MarklinControlStation.askSensors`, take out `isCS3` or `on`.  And: in `RunControl.askTheSensors`,
+     * `isSimulate`.  And: in `Journeys.executePath`, `milestones != null`.
+     */
+    @Test(timeOut = 120000)
+    public void testOnlyARouteOnACS3Asks() throws Exception
+    {
+        onTheRailway(() ->
+        {
+            List<Edge> path = Arrays.asList(this.layout.getEdge("RA", "RB"));
+            this.station.sensor(B, true);
+            assertComes(() -> shows(B, true), "precondition: not occupied");
+            int before = this.station.queries().size();
+            assertFalse(this.layout.executePath(path, this.train, 30, null), "precondition: it was not refused");
+            assertComes(() -> !this.proxy.isAsking(), "the pass did not end");
+            assertEquals(this.station.queries().size(), before + 2, "a refused journey asked at its end, or not at its start");
+
+            StandInStation.setCS3(this.model, false);
+            assertFalse(this.layout.executePath(path, this.train, 30, null), "precondition: it was not refused");
+            StandInStation.setCS3(this.model, true);
+            this.model.setNetworkCommState(false);
+            assertFalse(this.layout.executePath(path, this.train, 30, null), "precondition: it was not refused");
+            this.model.setNetworkCommState(true);
+            Reflect.set(Layout.class, this.layout, "simulate", true);
+            assertFalse(this.layout.executePath(path, this.train, 30, null), "precondition: it was not refused");
+            Reflect.set(Layout.class, this.layout, "simulate", false);
+            everyFrameIsIn(true);
+            assertEquals(this.station.queries().size(), before + 2, "a CS2, a simulation or a station switched off was asked");
+        });
+    }
+}

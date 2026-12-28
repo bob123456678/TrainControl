@@ -245,6 +245,18 @@ public class testTheSyncAsksTheSensorsTheirState
     }
 
     /**
+     * The same for the sensors a journey asks for as it starts and ends (FR-372).
+     *
+     * MUTATION: in `NetworkProxy.askSensors`, take out `beginAsk` and `endAsk`.
+     */
+    @Test(timeOut = 120000)
+    public void testASensorAJourneyPutsRightFiresNoRoute() throws Exception
+    {
+        connected((rig, station) -> aCorrectionFiresNoRoute(rig, station, 2805, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            () -> rig.model.askSensors(java.util.Collections.singleton("2805"), s88 -> false, WAIT_MS)));
+    }
+
+    /**
      * The same after a reconnect: a route watching for its sensor to be made, then clear, does not fire on the new
      * connection's answer that says it is clear; the next real made, then clear, fires it once.
      *

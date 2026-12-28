@@ -58,6 +58,7 @@ What changed in each version, newest first: the main additions, then every chang
             - The `Autonomy` tab of `Locomotive Settings` shows which way the train faces and where it stands, and `Change Direction` turns it there at once.
             - `Location` on the same tab is a list: choose a free station and save to move the train there, or take it off the track diagram.
             - `Return Home` works out its plan faster on crowded layouts.
+            - On a Central Station 3, TrainControl now asks for the state of a route's sensors before a train leaves and after it arrives, so a lost sensor message no longer blocks a route or sends a train to an occupied station.
         - Track Diagram
             - `Save Changes` in the track diagram editor now stops, and names the file, when another program is using the page's file or the autonomy setup's.
             - The track diagram editor and the autonomy editor close faster when nothing was changed.
