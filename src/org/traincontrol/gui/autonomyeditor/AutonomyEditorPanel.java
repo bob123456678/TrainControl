@@ -68,6 +68,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import org.traincontrol.automationui.AutonomyBuilder;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.util.Preference;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomyCompanionStore;
@@ -104,7 +105,6 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.gui.util.UiStyle;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 
 /**
  * Setting autonomy up by clicking on the track it runs over.  Hand written, mounted into a container the editor
@@ -1857,10 +1857,8 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         if (given != null) return given;
 
-        // No is the default: Yes takes a name off the diagram.
-        return JOptionPane.showOptionDialog(owner(), question,
-            I18n.t("autosetup.ui.titleStationLabel"), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == 0;
+        return Dialogs.yesNo(owner(), question, I18n.t("autosetup.ui.titleStationLabel"), JOptionPane.QUESTION_MESSAGE,
+            false);
     }
 
     void promptStationLabel(TileKey tile, LayoutDiagramComponent component)
@@ -1871,14 +1869,8 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         if (!standing.isEmpty() && session.captions().getCaptionTarget(tile) == null)
         {
-            // showOptionDialog for TrainControl's button text
-            int answer = JOptionPane.showOptionDialog(owner(),
-                I18n.f("autosetup.ui.confirmReplaceText", standing),
-                I18n.t("autosetup.ui.titleStationLabel"),
-                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-                WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]);
-
-            if (answer != 0) return;
+            if (!Dialogs.yesNo(owner(), I18n.f("autosetup.ui.confirmReplaceText", standing),
+                I18n.t("autosetup.ui.titleStationLabel"), JOptionPane.QUESTION_MESSAGE, false)) return;
         }
 
         // A station labeling itself has nothing to ask.
@@ -2748,14 +2740,12 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         // A home it cannot rest at is warned about, not refused (OB-022): the track may not be finished.
         if (picked != null && !mayRestHere(tile, picked) && !confirmedAnyway(picked, tile)) return;
 
-        // A locomotive at home elsewhere is warned about: setting this one moves it, never silently.
+        // A locomotive at home elsewhere: setting this one moves it, never silently
         TileKey already = picked == null ? null : session.trains().homeElsewhere(tile, picked);
 
-        if (already != null && JOptionPane.showOptionDialog(owner(),
+        if (already != null && !Dialogs.yesNo(owner(),
             I18n.f("autolayout.ui.confirmHomeIsAlreadySet", picked, describeTile(already)),
-            I18n.t("autolayout.ui.dialogSetHomeLocomotive"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[0]) != JOptionPane.YES_OPTION)
+            I18n.t("autolayout.ui.dialogSetHomeLocomotive"), JOptionPane.PLAIN_MESSAGE, true))
         {
             return;
         }
@@ -2801,14 +2791,11 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             org.traincontrol.automation.HomeStaging.whyNotAHome(loc, point));
     }
 
-    /** Asks whether to set an unreachable home, defaulting to No. */
+    /** Whether to set an unreachable home. */
     private boolean confirmedAnyway(String locomotive, TileKey tile)
     {
-        return JOptionPane.showOptionDialog(owner(),
-            I18n.f("autolayout.ui.confirmCannotBeHomeHere", locomotive, describeTile(tile)),
-            I18n.t("autolayout.ui.dialogSetHomeLocomotive"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == JOptionPane.YES_OPTION;
+        return Dialogs.yesNo(owner(), I18n.f("autolayout.ui.confirmCannotBeHomeHere", locomotive, describeTile(tile)),
+            I18n.t("autolayout.ui.dialogSetHomeLocomotive"), JOptionPane.PLAIN_MESSAGE, false);
     }
 
     /** Every locomotive the control station knows about. */
@@ -4336,13 +4323,8 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         if (excluded)
         {
-            int answer = JOptionPane.showOptionDialog(owner(),
-                I18n.f("autosetup.ui.confirmExcludePage", page),
-                I18n.t("autosetup.ui.btnExcludeThisPage"),
-                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-                WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]);
-
-            if (answer != 0)
+            if (!Dialogs.yesNo(owner(), I18n.f("autosetup.ui.confirmExcludePage", page),
+                I18n.t("autosetup.ui.btnExcludeThisPage"), JOptionPane.QUESTION_MESSAGE, false))
             {
                 excludePage.setSelected(false);
                 return;

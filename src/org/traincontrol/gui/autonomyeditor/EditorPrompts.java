@@ -18,10 +18,10 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.util.TypedText;
 import org.traincontrol.gui.util.UiStyle;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
 /**
@@ -366,11 +366,9 @@ final class EditorPrompts
         String broken = AutonomyEditorPanel.homeBrokenBy(editor.session.stations().getHome(tile), chosen,
             which == AutonomySession.WhichTrains.WHITELIST);
 
-        return broken == null || JOptionPane.showOptionDialog(editor.owner(),
+        return broken == null || Dialogs.yesNo(editor.owner(),
             I18n.f("autolayout.ui.confirmExcludingHome", broken, editor.describeTile(tile)),
-            I18n.t("autosetup.ui.labelExcludedLocs"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == JOptionPane.YES_OPTION;
+            I18n.t("autosetup.ui.labelExcludedLocs"), JOptionPane.PLAIN_MESSAGE, false);
     }
 
     /**
