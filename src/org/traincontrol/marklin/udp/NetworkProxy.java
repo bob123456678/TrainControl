@@ -880,12 +880,10 @@ public class NetworkProxy
     public void askSensors(Collection<Integer> contacts, Predicate<Integer> awaited, long waitMs)
     {
         if (!this.learnsDevices || this.model == null || isReplacing() || isAwaitingTheStation()) return;
-
         int epoch = this.liveEpoch.get();
         boolean overTcp = !isUdpLive();
         Set<Integer> pass = openPass(contacts);
         pass.removeIf(awaited);
-
         Thread asking = new Thread(() ->
         {
             beginAsk(false);
@@ -893,7 +891,6 @@ public class NetworkProxy
         }, "cs2-s88-route");
         asking.setDaemon(true);
         asking.start();
-
         if (waitMs <= 0) return;
         try
         {
@@ -911,7 +908,6 @@ public class NetworkProxy
     public synchronized void dropAnswers(Collection<Integer> contacts)
     {
         if (isReplacing() || isAwaitingTheStation()) return;
-
         synchronized (this.resyncLock)
         {
             for (Set<Integer> pass : this.openPasses) for (Integer contact : contacts)
@@ -1041,9 +1037,7 @@ public class NetworkProxy
                 long until = n + 1 < passes ? start + RESYNC_AGAIN_NS : 0;
                 List<Integer> known = model.knownSensors();
                 Set<Integer> pass = given != null ? given : openPass(known);
-
                 if (!askOnce(pass, known.size() - pass.size(), overTcp, epoch, until, key)) return;
-
                 if (n + 1 < passes && !waitFor(start + RESYNC_AGAIN_NS, epoch, null)) return;
             }
         }
@@ -1053,7 +1047,6 @@ public class NetworkProxy
             {
                 this.asks--;
                 this.askEnded = System.nanoTime();
-
                 if (holding) this.holds--;
             }
         }
@@ -1063,14 +1056,11 @@ public class NetworkProxy
     private Set<Integer> openPass(Collection<Integer> contacts)
     {
         Set<Integer> pass = ConcurrentHashMap.newKeySet();
-
         for (Integer contact : contacts) if (deviceOf(contact) != null) pass.add(contact);
-
         synchronized (this.resyncLock)
         {
             this.openPasses.add(pass);
         }
-
         return pass;
     }
 
@@ -1084,7 +1074,6 @@ public class NetworkProxy
             wait = Math.max(0, this.nextQueryAt - now);
             this.nextQueryAt = now + wait + RESYNC_PACE_NS;
         }
-
         try
         {
             // Not parkNanos, which Windows rounds up to 15 ms
@@ -1093,15 +1082,6 @@ public class NetworkProxy
         catch (InterruptedException e)
         {
             Thread.currentThread().interrupt();
-        }
-    }
-
-    /** Whether another pass than this still waits for the contact's answer. */
-    private boolean isDue(Integer contact, Set<Integer> pass)
-    {
-        synchronized (this.resyncLock)
-        {
-            return this.openPasses.stream().anyMatch(other -> other != pass && other.contains(contact));
         }
     }
 
@@ -1117,7 +1097,6 @@ public class NetworkProxy
         {
             // Not in the pass: answered for another one since, or a train has set off over it
             if (pass.contains(contact)) awaitTheTurn();
-
             synchronized (this)
             {
                 current = isLive(epoch);
@@ -1131,7 +1110,12 @@ public class NetworkProxy
 
                 // Marked as it is written, so only a later event overtakes its answer; an answer another pass still
                 // waits for may be older than the event since its query, whose mark then stays
-                if (isDue(contact, pass)) this.overtaken.putIfAbsent(contact, 0L);
+                boolean due;
+                synchronized (this.resyncLock)
+                {
+                    due = this.openPasses.stream().anyMatch(other -> other != pass && other.contains(contact));
+                }
+                if (due) this.overtaken.putIfAbsent(contact, 0L);
                 else this.overtaken.put(contact, 0L);
 
                 int device = deviceOf(contact);
@@ -1148,9 +1132,7 @@ public class NetworkProxy
         {
             this.openPasses.removeIf(each -> each == pass);
         }
-
         if (key != null && !this.stopRequested) model.logf(key, sent, contacts.size() - pass.size(), skipped);
-
         return current;
     }
 

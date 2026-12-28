@@ -777,7 +777,6 @@ public final class Journeys
 
             // In a finally, as in runLocomotive: otherwise the layout reads as running for the rest of the session.
             if (owner.locomotiveThreads.decrementAndGet() == 0) owner.announceRunFinished();
-
             // Set off, and done waiting for them
             if (mine.milestones != null) owner.runs().askTheSensors(path, 0);
         }
@@ -867,7 +866,6 @@ public final class Journeys
 
         // For the check that locks the route
         owner.runs().askTheSensors(path, SENSORS_WAIT_MS);
-
         // No new route while the connection to the station is replaced; trains on their way carry on (FR-186).
         if (owner.control.isReplacingConnection())
         {
