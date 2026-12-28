@@ -424,9 +424,13 @@ public final class DiagramTrainKeys
             return true;
         }
 
-        if (this.saving != null) this.saving.moved = true;
-
-        if (!keepHeading) forgetCut(placing);
+        // Save lets go of the train it placed, and keeps another one that is cut
+        if (this.saving != null)
+        {
+            this.saving.moved = true;
+            forgetCut(placing);
+        }
+        else if (!keepHeading) this.held = null;
 
         return remembered(point, aimed, keepHeading);
     }
