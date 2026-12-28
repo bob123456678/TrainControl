@@ -80,15 +80,10 @@ public class testALaterSensorCountsTheTrain
     {
         assertFalse(onAfterStart, "a station without a window turned the option on");
 
-        List<java.net.URL> here = new ArrayList<>();
-
-        for (String entry : System.getProperty("java.class.path").split(java.io.File.pathSeparator))
-        {
-            here.add(new java.io.File(entry).toURI().toURL());
-        }
+        java.net.URL here = Layout.class.getProtectionDomain().getCodeSource().getLocation();
 
         // Loaded afresh, as a program just started has it
-        try (java.net.URLClassLoader fresh = new java.net.URLClassLoader(here.toArray(new java.net.URL[0]),
+        try (java.net.URLClassLoader fresh = new java.net.URLClassLoader(new java.net.URL[] {here},
             ClassLoader.getSystemClassLoader().getParent()))
         {
             Class<?> loaded = Class.forName(Layout.class.getName(), true, fresh);
