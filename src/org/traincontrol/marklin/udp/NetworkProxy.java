@@ -397,7 +397,7 @@ public class NetworkProxy
             if (filled == frame.length) filled = 0;
 
             long left = (limitNs - (System.nanoTime() - start)) / 1000000L;
-            if (left <= 0 || this.stopRequested) throw new IOException(I18n.f("network.tcpNoAnswer", Math.round(limitNs / 1e9)));
+            if (left <= 0 || this.stopRequested) throw new IOException(I18n.f("network.tcpNoAnswer", 1 + limitNs / 1000000000L));
 
             try
             {
