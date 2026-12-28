@@ -25,11 +25,13 @@ different settings, every command on it is refused.
 
 **Who is asked depends on who started it.**
 
-- **A person started it.** The dialog stands. *"Cancel should cancel everything. OK should fire
+- **A person started it.** Every door (the play button, the route's cell, Execute Route and the route's tile on the
+  diagram) runs it through `RouteListPanel.executeRoute`: the button is held at once, a second start within 0.6 s is
+  refused, and that and a Cancel are logged. The dialog stands. *"Cancel should cancel everything. OK should fire
   everything."* OK fires the whole route, the switch under the train included, because the operator has looked at the
   railway and said so. Cancel abandons **the rest** of the route:
   - the screen asked **before** the route starts refuses it outright: `askAboutRouteConflict` returns `REFUSED` and
-    neither caller calls `execRoute`, so not one command goes out;
+    `execRoute` is not called, so not one command goes out;
   - the question raised by a conflict that **appears while the route runs** stops it where it stands:
     `MarklinRoute.execRoute` returns from inside its command loop, so earlier commands have gone out and stand, *"once a
     command is refused the ones already sent stand, because

@@ -34,7 +34,6 @@ public final class LayoutMenus
         boolean anEditorIsOpenOrOnItsWay();
         void applyLayoutEditingAvailability();
         JMenuItem goToOpenEditorItem();
-        boolean hoverTooltipsHidden();
         void installHoverTooltips();
         boolean isLayoutLoaded();
         java.util.Map<String, Integer> layoutSizes();
@@ -101,8 +100,6 @@ public final class LayoutMenus
     {
         return managePagesItem;
     }
-
-    private JCheckBoxMenuItem allowedDirectionsMenuItem;
 
     /**
      * Grays the Layout menu while an editor has the diagram and offers the way back (OB-033): saving or rebuilding then
@@ -497,83 +494,41 @@ public final class LayoutMenus
     {
         final JMenu autonomyToolbarMenu = controls.autonomyToolbarMenu;
 
-        final java.util.prefs.Preferences prefs = Preference.node();
-
         if (autonomyToolbarMenu == null) return;
 
         autonomyToolbarMenu.addSeparator();
 
-        // Built here (generated blocks drop hand-written items).  On by default: a vanishing caption surprises more.
-        final JCheckBoxMenuItem show = new JCheckBoxMenuItem(
-            I18n.t("autolayout.ui.menuShowInactiveLabels"),
-            Preference.INACTIVE_LABELS.flag(prefs));
+        // Applied to what is already drawn; the grid rebuilds only for other reasons.
+        autonomyToolbarMenu.add(preferenceBox(Preference.INACTIVE_LABELS, I18n.t("autolayout.ui.menuShowInactiveLabels"),
+            I18n.t("autolayout.ui.tooltip.menuShowInactiveLabels"), ui::refreshCaptionVisibility));
 
-        show.setToolTipText(TooltipText.wrappedIfLong(I18n.t("autolayout.ui.tooltip.menuShowInactiveLabels")));
+        // The grid, not a repaint: a caption's color is chosen when it is built.
+        autonomyToolbarMenu.add(preferenceBox(Preference.GRAY_STATION_LABELS, I18n.t("ui.main.toolbar.greyStationLabels"),
+            I18n.t("ui.main.toolbar.tooltip.greyStationLabels"), ui::repaintLayout));
 
-        show.addActionListener(event ->
+        // The annotation layer, not the grid; handed the overlay's own state, which is safe with no setup loaded.
+        final Runnable redrawArrows = () -> ui.showStaticAutonomyLayer(ui.overlayShown());
+
+        // The red and the green (FR-110) are chosen apart: either, or both.
+        autonomyToolbarMenu.add(preferenceBox(Preference.RESTRICTION_ARROWS, I18n.t("ui.main.toolbar.restrictionArrows"),
+            I18n.t("ui.main.toolbar.tooltip.restrictionArrows"), redrawArrows));
+        autonomyToolbarMenu.add(preferenceBox(Preference.ALLOWED_DIRECTIONS, I18n.t("ui.main.toolbar.allowedDirections"),
+            I18n.t("ui.main.toolbar.tooltip.allowedDirections"), redrawArrows));
+    }
+
+    /** A box ticked while the preference is on, which stores each tick and then does `after`. */
+    private static JCheckBoxMenuItem preferenceBox(Preference held, String label, String tooltip, Runnable after)
+    {
+        final JCheckBoxMenuItem box = new JCheckBoxMenuItem(label, held.flag());
+
+        box.setToolTipText(TooltipText.wrappedIfLong(tooltip));
+        box.addActionListener(event ->
         {
-            prefs.putBoolean(Preference.INACTIVE_LABELS.key, show.isSelected());
-
-            // Applied to what is already drawn; the grid rebuilds only for other reasons.
-            ui.refreshCaptionVisibility();
+            Preference.node().putBoolean(held.key, box.isSelected());
+            after.run();
         });
 
-        autonomyToolbarMenu.add(show);
-
-        JCheckBoxMenuItem greyStationLabelsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.greyStationLabels"));
-
-        greyStationLabelsMenuItem.setToolTipText(
-            TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.greyStationLabels")));
-
-        greyStationLabelsMenuItem.setSelected(Preference.GRAY_STATION_LABELS.flag());
-
-        greyStationLabelsMenuItem.addActionListener(event ->
-        {
-            prefs.putBoolean(Preference.GRAY_STATION_LABELS.key,
-                greyStationLabelsMenuItem.isSelected());
-
-            // The grid, not a repaint: a caption's color is chosen when it is built.
-            ui.repaintLayout();
-        });
-
-        autonomyToolbarMenu.add(greyStationLabelsMenuItem);
-
-        JCheckBoxMenuItem restrictionArrowsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.restrictionArrows"));
-
-        restrictionArrowsMenuItem.setToolTipText(
-            TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.restrictionArrows")));
-
-        restrictionArrowsMenuItem.setSelected(
-            Preference.RESTRICTION_ARROWS.flag(prefs));
-
-        restrictionArrowsMenuItem.addActionListener(event ->
-        {
-            prefs.putBoolean(Preference.RESTRICTION_ARROWS.key,
-                restrictionArrowsMenuItem.isSelected());
-
-            // The annotation layer, not the grid; handed the overlay's own state, which is safe with no setup loaded.
-            ui.showStaticAutonomyLayer(ui.overlayShown());
-        });
-
-        autonomyToolbarMenu.add(restrictionArrowsMenuItem);
-
-        // And the green (FR-110), chosen apart from the red: either, or both.
-        this.allowedDirectionsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.allowedDirections"));
-
-        this.allowedDirectionsMenuItem.setToolTipText(
-            TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.allowedDirections")));
-
-        this.allowedDirectionsMenuItem.setSelected(Preference.ALLOWED_DIRECTIONS.flag());
-
-        this.allowedDirectionsMenuItem.addActionListener(event ->
-        {
-            prefs.putBoolean(Preference.ALLOWED_DIRECTIONS.key,
-                this.allowedDirectionsMenuItem.isSelected());
-
-            ui.showStaticAutonomyLayer(ui.overlayShown());
-        });
-
-        autonomyToolbarMenu.add(this.allowedDirectionsMenuItem);
+        return box;
     }
 
     /** Preferences &gt; Hide Hover Tooltips (FR-168); read when a menu opens, so it needs no refresh. */
@@ -583,14 +538,8 @@ public final class LayoutMenus
 
         if (controls.interfaceMenu == null) return;
 
-        final JCheckBoxMenuItem hide = new JCheckBoxMenuItem(
-            I18n.t("ui.main.toolbar.hideRightClickTips"),
-            ui.hoverTooltipsHidden());
-
-        hide.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.hideRightClickTips")));
-
-        hide.addActionListener(event ->
-            Preference.node().putBoolean(Preference.HIDE_HOVER_TOOLTIPS.key, hide.isSelected()));
+        final JCheckBoxMenuItem hide = preferenceBox(Preference.HIDE_HOVER_TOOLTIPS,
+            I18n.t("ui.main.toolbar.hideRightClickTips"), I18n.t("ui.main.toolbar.tooltip.hideRightClickTips"), () -> { });
 
         // Under Remember Window Locations, above the divider (MT-910).
         int under = controls.interfaceMenu.getPopupMenu().getComponentIndex(controls.rememberLocationMenuItem);

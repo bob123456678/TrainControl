@@ -725,7 +725,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
 
     /**
      * Somebody who says so can run the route anyway (MT-189): the MODEL half, that saying yes really sets the
-     * accessory.  The dialog is `TrainControlUI.askAboutRouteConflict`, checked by hand in MT-189.
+     * accessory.  The dialog is `RouteListPanel.askAboutRouteConflict`, checked by hand in MT-189.
      *
      * MUTATION: making `execRouteOverridingConflicts` pass `false` fails this test.
      */
