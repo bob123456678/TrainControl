@@ -24,6 +24,8 @@ import javax.swing.JComponent;
 import javax.swing.ToolTipManager;
 import javax.swing.UIManager;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.SegmentedControl;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
 
@@ -280,30 +282,10 @@ public class UsageChartPanel extends JComponent
         return new Rectangle(left, top, Math.max(1, getWidth() - left - right), Math.max(1, getHeight() - top - bottom));
     }
 
-    private static Color blend(Color from, Color to, double toShare)
-    {
-        return new Color(
-            (int) Math.round(from.getRed() * (1 - toShare) + to.getRed() * toShare),
-            (int) Math.round(from.getGreen() * (1 - toShare) + to.getGreen() * toShare),
-            (int) Math.round(from.getBlue() * (1 - toShare) + to.getBlue() * toShare));
-    }
-
-    private static Color themeColor(Color fallback, String... keys)
-    {
-        for (String key : keys)
-        {
-            Color c = UIManager.getColor(key);
-
-            if (c != null) return c;
-        }
-
-        return fallback;
-    }
-
     /** The bar color: the theme's accent. */
     public Color barColor()
     {
-        return themeColor(new Color(0x26, 0x75, 0xBF), "Component.accentColor", "Button.default.background",
+        return SegmentedControl.themeColor(new Color(0x26, 0x75, 0xBF), "Component.accentColor", "Button.default.background",
             "ProgressBar.foreground");
     }
 
@@ -318,8 +300,8 @@ public class UsageChartPanel extends JComponent
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 
-            Color background = themeColor(Color.WHITE, "Panel.background");
-            Color foreground = themeColor(Color.BLACK, "Label.foreground");
+            Color background = SegmentedControl.themeColor(Color.WHITE, "Panel.background");
+            Color foreground = SegmentedControl.themeColor(Color.BLACK, "Label.foreground");
 
             g2.setColor(background);
             g2.fillRect(0, 0, getWidth(), getHeight());
@@ -330,9 +312,9 @@ public class UsageChartPanel extends JComponent
 
             g2.setFont(font);
 
-            drawAxis(g2, fm, plot, blend(foreground, background, 0.88), blend(foreground, background, 0.35));
+            drawAxis(g2, fm, plot, UiStyle.blend(foreground, background, 0.88), UiStyle.blend(foreground, background, 0.35));
             drawBars(g2, plot, background, foreground);
-            drawDates(g2, fm, blend(foreground, background, 0.35));
+            drawDates(g2, fm, UiStyle.blend(foreground, background, 0.35));
         }
         finally
         {
@@ -373,7 +355,7 @@ public class UsageChartPanel extends JComponent
             int from = plot.x + (int) Math.round(hover * slot);
             int to = plot.x + (int) Math.round((hover + 1) * slot);
 
-            g2.setColor(blend(background, foreground, 0.05));
+            g2.setColor(UiStyle.blend(background, foreground, 0.05));
             g2.fillRect(from, plot.y, to - from, plot.height);
         }
 
@@ -390,7 +372,7 @@ public class UsageChartPanel extends JComponent
 
             shape.intersect(new Area(r));
 
-            g2.setColor(i == hover ? blend(bar, foreground, 0.18) : bar);
+            g2.setColor(i == hover ? UiStyle.blend(bar, foreground, 0.18) : bar);
             g2.fill(shape);
         }
     }

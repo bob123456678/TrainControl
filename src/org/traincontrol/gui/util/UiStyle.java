@@ -98,6 +98,15 @@ public final class UiStyle
         l.setForeground(BLUE);
     }
 
+    /** A color moved part of the way towards another: howFar 0 is `from` unchanged, 1 is `towards`. */
+    public static Color blend(Color from, Color towards, double howFar)
+    {
+        return new Color(
+            (int) Math.round(from.getRed() + (towards.getRed() - from.getRed()) * howFar),
+            (int) Math.round(from.getGreen() + (towards.getGreen() - from.getGreen()) * howFar),
+            (int) Math.round(from.getBlue() + (towards.getBlue() - from.getBlue()) * howFar));
+    }
+
     /**
      * Arrows for a plain text box, which keeps what is typed as typed; the caller makes the box its editor.  An arrow,
      * or the Up or Down key, writes `shown` of where `step` (1 or -1) goes, and stays for null; `value` is the box's.
