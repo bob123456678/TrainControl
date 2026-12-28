@@ -243,9 +243,15 @@ public final class RunControl
      * waits for: an answer is a state, and would read as its arrival. */
     void askTheSensors(List<Edge> path, long waitMs)
     {
-        if (!owner.isSimulate() && owner.isCurrentLayout()) owner.control.askSensors(path.stream().flatMap(e -> Stream.of(e.getStart(), e.getEnd()))
-            .filter(Point::hasS88).map(p -> Integer.valueOf(p.getS88().trim())).collect(Collectors.toSet()),
+        if (!owner.isSimulate() && owner.isCurrentLayout()) owner.control.askSensors(sensorsOf(path),
             s88 -> whoseJourneyAwaits(Integer.toString(s88), null) != null, waitMs);
+    }
+
+    /** The sensors along a route, its start's too. */
+    static Set<Integer> sensorsOf(List<Edge> path)
+    {
+        return path.stream().flatMap(e -> Stream.of(e.getStart(), e.getEnd())).filter(Point::hasS88)
+            .map(p -> Integer.valueOf(p.getS88().trim())).collect(Collectors.toSet());
     }
 
     /** The route each train is still locking, a copy.  Ask it BEFORE activeLocomotives: the hand-over drops a claim

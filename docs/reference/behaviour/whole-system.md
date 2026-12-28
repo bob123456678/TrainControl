@@ -379,11 +379,11 @@ loaded, is not asked about its trips. `core.testTcpIsTriedAgainLater`.
 locked, the state of each sensor on it is asked for, and the check waits at most 300 ms for the answers; without one it
 reads the state it knows. Once the journey has ended, however it did, they are asked again and nothing waits. An answer is
 a state: it fires no route, and is no arrival and no progress. So a sensor another train's journey waits for is not asked,
-and an answer that finds a train waiting for the sensor is not applied, if it was heard within a second of the query and no
-sync or reconnect waits for it: theirs brings a train in. A real event after the query beats the answer, though another
-journey asked again meanwhile (OB-418). It is the ask of a sync and a reconnect, whose passes take turns, 5 ms a query,
-and share their answers. Not on a CS2, in a simulated run, for a sensor whose device is not known, or while a connection
-is replaced, whose own pass asks every sensor. A state set by a click on the diagram gives way to the station's. `core.testARouteAsksItsSensors`,
+and an answer still due when a train claims the sensor is dropped, for the second an answer may take. A real event after
+the query beats the answer, though another journey asked again meanwhile (OB-418). It is the ask of a sync and a
+reconnect, whose passes take turns, 5 ms a query, and share their answers. Not on a CS2, in a simulated run, for a
+sensor whose device is not known, or while a connection is replaced, whose own pass asks every sensor. A state set by a
+click on the diagram gives way to the station's. `core.testARouteAsksItsSensors`,
 `core.testTheSyncAsksTheSensorsTheirState.testASensorAJourneyPutsRightFiresNoRoute`.
 
 **Nothing is held or sent again after a lost connection** (FR-186; Adam: *"I don't think we can do careful resend since

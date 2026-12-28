@@ -90,8 +90,6 @@ public class MarklinFeedback extends Feedback
                     // First, so a train arriving by it finds the run stopped; an answer is a state, no trip (FR-373)
                     if (state == 1 && !was && !answer && !confirming) this.network.sensorTripped(this.getName());
 
-                    if (m.isAwaited()) return;
-
                     this.changeTo(state == 1, confirming || (asking && answer));
                                         
                     this.updateTiles();
