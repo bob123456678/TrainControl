@@ -427,9 +427,11 @@ public class testTcpIsTriedAgainLater
         {
             MarklinLocomotive driven = this.model.newMM2Locomotive("Later 5", 65);
             boolean enabledThen = pressed.startsWith("a moment");
-            this.model.newRoute("Later 6", Arrays.asList(RouteCommand.RouteCommandLocomotiveSpeed("Later 5", 0)), THERE,
+            // A name of its own: an earlier row's monitor still waits under the name it had
+            String name = "Later " + System.nanoTime();
+            this.model.newRoute(name, Arrays.asList(RouteCommand.RouteCommandLocomotiveSpeed("Later 5", 0)), THERE,
                 MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, !enabledThen, null);
-            MarklinRoute route = this.model.getRoute("Later 6");
+            MarklinRoute route = this.model.getRoute(name);
             assertComes(() -> enabledThen || RouteMonitor.watching(route), 5000, "precondition: the route does not watch");
             driven.setSpeed(40);
             if (train.equals("stopped in TrainControl")) driven.setSpeed(0);
