@@ -1,5 +1,8 @@
 package core;
 
+import java.lang.management.ManagementFactory;
+import java.lang.management.MonitorInfo;
+import java.lang.management.ThreadInfo;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -360,6 +363,57 @@ public class testARouteAsksItsSensors
             everyFrameIsIn(true);
             assertTrue(shows(silent, true), "an answer from before the event undid it");
         });
+    }
+
+    /**
+     * While the start waits for the station, neither its thread nor the one that asks holds the railway, a locomotive, a
+     * sensor or the connection, which a sensor's or the power's frame may need.
+     *
+     * MUTATION: in `Journeys.executePathInternal`, `synchronized (loc)` around `askTheSensors`.  And: in
+     * `NetworkProxy.askSensors`, `synchronized (this)` around `asking.join(waitMs)`.
+     */
+    @Test(timeOut = 120000)
+    public void testNoLockIsHeldWhileTheStartWaits() throws Exception
+    {
+        onTheRailway(() ->
+        {
+            this.station.answerLate(B, 5000);
+            List<String> held = new ArrayList<>();
+            CompletableFuture<Boolean> seen = new CompletableFuture<>();
+            this.station.onQuery(B, () -> new Thread(() -> seen.complete(waitingWith(held)), "asks-look").start());
+            CompletableFuture<Boolean> journey = send(this.train, "RA", "RB");
+
+            assertComes(seen::isDone, "the start was not seen waiting");
+            assertTrue(seen.get(), "the start was not seen waiting");
+            assertEquals(held, Collections.emptyList(), "held while the start waits for the station");
+            assertComes(() -> this.train.getSpeed() > 0, "the start did not go on without an answer");
+            this.station.sensor(B, true);
+            assertTrue(ended(journey), "the train did not arrive");
+        });
+    }
+
+    /** Whether the start was found waiting, `held` then naming the locks its thread and the asking one hold. */
+    private static boolean waitingWith(List<String> held)
+    {
+        return Components.waitFor(() ->
+        {
+            held.clear();
+            boolean waits = false;
+
+            for (ThreadInfo each : ManagementFactory.getThreadMXBean().dumpAllThreads(true, false))
+            {
+                if (!each.getThreadName().equals("asks-send") && !each.getThreadName().equals("cs2-s88-route")) continue;
+
+                waits |= Arrays.stream(each.getStackTrace()).anyMatch(frame -> frame.getMethodName().equals("join"));
+                // Not the lock it waits on, which a wait gives back
+                for (MonitorInfo lock : each.getLockedMonitors())
+                {
+                    if (lock.getClassName().startsWith("org.traincontrol")) held.add(lock.getClassName());
+                }
+            }
+
+            return waits;
+        }, 250);
     }
 
     /**
