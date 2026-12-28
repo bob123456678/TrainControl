@@ -247,7 +247,7 @@ public class testTheSyncAsksTheSensorsTheirState
     /**
      * The same for the sensors a journey asks for as it starts and ends (FR-372).
      *
-     * MUTATION: in `NetworkProxy.askSensors`, take out `beginAsk` and `endAsk`.
+     * MUTATION: in `NetworkProxy.askSensors`, `askOnce` alone for `beginAsk` and `ask`.
      */
     @Test(timeOut = 120000)
     public void testASensorAJourneyPutsRightFiresNoRoute() throws Exception

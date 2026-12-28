@@ -20,7 +20,6 @@ import java.util.logging.Level;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Predicate;
 import org.traincontrol.base.udp.CANMessage;
 import org.traincontrol.model.ModelListener;
@@ -127,7 +126,7 @@ public class NetworkProxy
     private static final long CONFIRM_MARGIN_NS = 250L * 1000000L;
 
     /** The gap between two sensor queries: the Link S88 answers each within about 20 ms, 60 take 0.3 s. */
-    private static final long RESYNC_PACE_MS = 5;
+    private static final long RESYNC_PACE_NS = 5L * 1000000L;
 
     /** How long a resync waits for its answers after the last query. */
     private static final long RESYNC_WAIT_NS = 1000L * 1000000L;
@@ -234,14 +233,14 @@ public class NetworkProxy
     // Counted down when the UDP listener reads the datagram awaitTheBacklog sends this socket
     private volatile java.util.concurrent.CountDownLatch caughtUp = new java.util.concurrent.CountDownLatch(1);
 
-    // Held for one query and its gap, so that the passes take turns
-    private final ReentrantLock pacing = new ReentrantLock(true);
-
     // Woken by an answer, a change of live transport and a stop: what a resync waits on
     private final Object resyncLock = new Object();
 
-    // The passes under way, each the contacts it has not had answered; a pass that empties wakes resyncLock
-    private final List<Set<Integer>> openPasses = new java.util.concurrent.CopyOnWriteArrayList<>();
+    // Guarded by resyncLock.  The passes under way, each the contacts it has not had answered; one that empties wakes it
+    private final List<Set<Integer>> openPasses = new ArrayList<>();
+
+    // Guarded by resyncLock: when the next query of any pass may be written, so that they take turns
+    private long nextQueryAt = System.nanoTime();
 
     // The TCP listener thread, while there is one
     private volatile Thread tcpReader;
@@ -870,7 +869,7 @@ public class NetworkProxy
         }
 
         if (!begun) beginAsk(holding);
-        ask(overTcp, epoch, overTcp ? 1 : 2, "network.sensorsSynced", holding);
+        ask(null, overTcp, epoch, overTcp ? 1 : 2, "network.sensorsSynced", holding);
     }
 
     /**
@@ -890,14 +889,7 @@ public class NetworkProxy
         Thread asking = new Thread(() ->
         {
             beginAsk(false);
-            try
-            {
-                askOnce(pass, 0, overTcp, epoch, 0, null);
-            }
-            finally
-            {
-                endAsk(false);
-            }
+            ask(pass, overTcp, epoch, 1, null, false);
         }, "cs2-s88-route");
         asking.setDaemon(true);
         asking.start();
@@ -1007,7 +999,7 @@ public class NetworkProxy
         {
             try
             {
-                ask(overTcp, epoch, passes, "network.sensorsResynced", true);
+                ask(null, overTcp, epoch, passes, "network.sensorsResynced", true);
                 if (overTcp) model.awaitSensorsApplied();
             }
             finally
@@ -1037,8 +1029,9 @@ public class NetworkProxy
         }
     }
 
-    /** Asks `passes` times, each pass RESYNC_AGAIN_NS after the last one's start, until superseded; after beginAsk. */
-    private void ask(boolean overTcp, int epoch, int passes, String key, boolean holding)
+    /** Asks `given`, or else all, `passes` times, each RESYNC_AGAIN_NS after the last one's start, until superseded; after
+     * beginAsk. */
+    private void ask(Set<Integer> given, boolean overTcp, int epoch, int passes, String key, boolean holding)
     {
         try
         {
@@ -1047,7 +1040,7 @@ public class NetworkProxy
                 long start = System.nanoTime();
                 long until = n + 1 < passes ? start + RESYNC_AGAIN_NS : 0;
                 List<Integer> known = model.knownSensors();
-                Set<Integer> pass = openPass(known);
+                Set<Integer> pass = given != null ? given : openPass(known);
 
                 if (!askOnce(pass, known.size() - pass.size(), overTcp, epoch, until, key)) return;
 
@@ -1056,18 +1049,13 @@ public class NetworkProxy
         }
         finally
         {
-            endAsk(holding);
-        }
-    }
+            synchronized (this.overtaken)
+            {
+                this.asks--;
+                this.askEnded = System.nanoTime();
 
-    private void endAsk(boolean holding)
-    {
-        synchronized (this.overtaken)
-        {
-            this.asks--;
-            this.askEnded = System.nanoTime();
-
-            if (holding) this.holds--;
+                if (holding) this.holds--;
+            }
         }
     }
 
@@ -1078,8 +1066,43 @@ public class NetworkProxy
 
         for (Integer contact : contacts) if (deviceOf(contact) != null) pass.add(contact);
 
-        this.openPasses.add(pass);
+        synchronized (this.resyncLock)
+        {
+            this.openPasses.add(pass);
+        }
+
         return pass;
+    }
+
+    /** Waits until RESYNC_PACE_NS after the last query of any pass, without a lock. */
+    private void awaitTheTurn()
+    {
+        long wait;
+        synchronized (this.resyncLock)
+        {
+            long now = System.nanoTime();
+            wait = Math.max(0, this.nextQueryAt - now);
+            this.nextQueryAt = now + wait + RESYNC_PACE_NS;
+        }
+
+        try
+        {
+            // Not parkNanos, which Windows rounds up to 15 ms
+            java.util.concurrent.TimeUnit.NANOSECONDS.sleep(wait);
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Whether another pass than this still waits for the contact's answer. */
+    private boolean isDue(Integer contact, Set<Integer> pass)
+    {
+        synchronized (this.resyncLock)
+        {
+            return this.openPasses.stream().anyMatch(other -> other != pass && other.contains(contact));
+        }
     }
 
     /** One pass: paced queries, then answers awaited until `until` (RESYNC_WAIT_NS when 0), and logged under `key` if
@@ -1092,50 +1115,39 @@ public class NetworkProxy
 
         for (Integer contact : contacts)
         {
-            this.pacing.lock();
+            // Not in the pass: answered for another one since, or a train has set off over it
+            if (pass.contains(contact)) awaitTheTurn();
 
-            try
+            synchronized (this)
             {
-                synchronized (this)
+                current = isLive(epoch);
+                if (!current) break;
+
+                if (!pass.contains(contact))
                 {
-                    current = isLive(epoch);
-                    if (!current) break;
-
-                    // Asked and answered for another pass since, or a train has set off over it
-                    if (!pass.contains(contact))
-                    {
-                        sent++;
-                        continue;
-                    }
-
-                    // Marked as it is written, so only a later event overtakes its answer; an answer another pass still
-                    // waits for may be older than the event since its query, whose mark then stays
-                    this.overtaken.merge(contact, 0L, (at, none) -> this.openPasses.stream().anyMatch(other ->
-                        other != pass && other.contains(contact)) ? at : none);
-
-                    int device = deviceOf(contact);
-                    byte[] query = new CS2Message(CS2Message.CMD_ACC_SENSOR, new byte[]
-                        {(byte) (device >> 8), (byte) device, (byte) (contact >> 8), (byte) (int) contact}).getRawMessage();
-
-                    if (overTcp ? sendQuery(query) : sendUdp(query)) sent++;
+                    sent++;
+                    continue;
                 }
 
-                // Not parkNanos, which Windows rounds up to 15 ms
-                Thread.sleep(RESYNC_PACE_MS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
-            finally
-            {
-                this.pacing.unlock();
+                // Marked as it is written, so only a later event overtakes its answer; an answer another pass still
+                // waits for may be older than the event since its query, whose mark then stays
+                if (isDue(contact, pass)) this.overtaken.putIfAbsent(contact, 0L);
+                else this.overtaken.put(contact, 0L);
+
+                int device = deviceOf(contact);
+                byte[] query = new CS2Message(CS2Message.CMD_ACC_SENSOR, new byte[]
+                    {(byte) (device >> 8), (byte) device, (byte) (contact >> 8), (byte) (int) contact}).getRawMessage();
+
+                if (overTcp ? sendQuery(query) : sendUdp(query)) sent++;
             }
         }
 
         if (current) current = waitFor(until != 0 ? until : System.nanoTime() + RESYNC_WAIT_NS, epoch, pass);
 
-        this.openPasses.removeIf(each -> each == pass);
+        synchronized (this.resyncLock)
+        {
+            this.openPasses.removeIf(each -> each == pass);
+        }
 
         if (key != null && !this.stopRequested) model.logf(key, sent, contacts.size() - pass.size(), skipped);
 
@@ -1491,7 +1503,7 @@ public class NetworkProxy
             if (answer.getCount() > 0) return;
             try
             {
-                if (!this.stopRequested) ask(false, epoch, 2, "network.sensorsResynced", true);
+                if (!this.stopRequested) ask(null, false, epoch, 2, "network.sensorsResynced", true);
                 model.awaitSensorsApplied();
             }
             finally
