@@ -234,12 +234,12 @@ public interface ViewListener
      * Asks a CS3 for the state of these sensors and waits up to `waitMs` for the answers: not for one `awaited`, as a
      * journey waits for its press.
      */
-    public default void askSensors(java.util.Set<String> s88, java.util.function.Predicate<String> awaited, long waitMs)
+    public default void askSensors(java.util.Set<Integer> s88, java.util.function.Predicate<Integer> awaited, long waitMs)
     {
     }
 
     /** Drops the answers to askSensors still on their way, as a train sets off over these sensors. */
-    public default void dropSensorAnswers(java.util.Set<String> s88)
+    public default void dropSensorAnswers(java.util.Set<Integer> s88)
     {
     }
 

@@ -253,7 +253,7 @@ public class testTheSyncAsksTheSensorsTheirState
     public void testASensorAJourneyPutsRightFiresNoRoute() throws Exception
     {
         connected((rig, station) -> aCorrectionFiresNoRoute(rig, station, 2805, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
-            () -> rig.model.askSensors(java.util.Collections.singleton("2805"), s88 -> false, WAIT_MS)));
+            () -> rig.model.askSensors(java.util.Collections.singleton(2805), s88 -> false, WAIT_MS)));
     }
 
     /**

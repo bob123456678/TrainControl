@@ -73,7 +73,7 @@ public class testARouteAsksItsSensors
     {
         this.log.clear();
 
-        try (TcpStation tcp = new TcpStation(); LogTap tap = LogTap.on(this.log))
+        try (TcpStation tcp = new TcpStation().answering(true); LogTap tap = LogTap.on(this.log))
         {
             this.station = tcp;
 
@@ -191,6 +191,30 @@ public class testARouteAsksItsSensors
             assertTrue(this.log.stream().anyMatch(line -> line.contains(
                 I18n.f("autolayout.errorFeedbackNotClear", "" + C))),
                 "the refusal does not name the sensor: " + this.log);
+        });
+    }
+
+    /**
+     * The route is checked only once an answer received has set its sensor, however busy TrainControl is.
+     *
+     * MUTATION: in `NetworkProxy.askSensors`, take out `model.awaitSensorsApplied()`.
+     */
+    @Test(timeOut = 120000)
+    public void testTheCheckWaitsUntilTheAnswersAreIn() throws Exception
+    {
+        onTheRailway(() ->
+        {
+            this.station.sensorUnseen(C, true);
+            int asked = queriesFor(C);
+            CompletableFuture<Boolean> journey = Components.withTheMonitorHeld(this.model.newFeedback(C, null), () ->
+            {
+                CompletableFuture<Boolean> sent = send(this.train, "RA", "RB", "RC");
+                assertComes(() -> queriesFor(C) > asked && !this.proxy.isAsking(), "nothing was asked and answered");
+                assertFalse(Components.waitFor(() -> this.layout.runs().isOnATrip(this.train), 600),
+                    "the route was locked with an answer still on its way through TrainControl");
+                return sent;
+            });
+            assertFalse(ended(journey), "the train was sent over a sensor the station knows is occupied");
         });
     }
 

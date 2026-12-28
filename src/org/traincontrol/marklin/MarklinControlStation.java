@@ -3604,22 +3604,16 @@ public class MarklinControlStation implements ViewListener, ModelListener
     }
 
     @Override
-    public void askSensors(Set<String> s88, Predicate<String> awaited, long waitMs)
+    public void askSensors(Set<Integer> s88, Predicate<Integer> awaited, long waitMs)
     {
         // Not while transmission is off, as in a sync
-        if (this.isCS3 && this.on && this.NetworkInterface != null) this.NetworkInterface.askSensors(contactsOf(s88),
-            contact -> awaited.test(Integer.toString(contact)), waitMs);
+        if (this.isCS3 && this.on && this.NetworkInterface != null) this.NetworkInterface.askSensors(s88, awaited, waitMs);
     }
 
     @Override
-    public void dropSensorAnswers(Set<String> s88)
+    public void dropSensorAnswers(Set<Integer> s88)
     {
-        if (this.isCS3 && this.NetworkInterface != null) this.NetworkInterface.dropAnswers(contactsOf(s88));
-    }
-
-    private Set<Integer> contactsOf(Set<String> s88)
-    {
-        return s88.stream().filter(this::isFeedbackSet).map(Integer::valueOf).collect(Collectors.toSet());
+        if (this.isCS3 && this.NetworkInterface != null) this.NetworkInterface.dropAnswers(s88);
     }
 
     @Override

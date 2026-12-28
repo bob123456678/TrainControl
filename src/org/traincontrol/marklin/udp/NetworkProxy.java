@@ -20,7 +20,6 @@ import java.util.logging.Level;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.locks.LockSupport;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Predicate;
 import org.traincontrol.base.udp.CANMessage;
@@ -128,7 +127,7 @@ public class NetworkProxy
     private static final long CONFIRM_MARGIN_NS = 250L * 1000000L;
 
     /** The gap between two sensor queries: the Link S88 answers each within about 20 ms, 60 take 0.3 s. */
-    private static final long RESYNC_PACE_NS = 5L * 1000000L;
+    private static final long RESYNC_PACE_MS = 5;
 
     /** How long a resync waits for its answers after the last query. */
     private static final long RESYNC_WAIT_NS = 1000L * 1000000L;
@@ -241,8 +240,8 @@ public class NetworkProxy
     // Woken by an answer, a change of live transport and a stop: what a resync waits on
     private final Object resyncLock = new Object();
 
-    // The passes under way, each the contacts it has not had answered; guarded by resyncLock
-    private final List<Set<Integer>> openPasses = new ArrayList<>();
+    // The passes under way, each the contacts it has not had answered; a pass that empties wakes resyncLock
+    private final List<Set<Integer>> openPasses = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     // The TCP listener thread, while there is one
     private volatile Thread tcpReader;
@@ -1045,21 +1044,8 @@ public class NetworkProxy
 
         for (Integer contact : contacts) if (deviceOf(contact) != null) pass.add(contact);
 
-        synchronized (this.resyncLock)
-        {
-            this.openPasses.add(pass);
-        }
-
+        this.openPasses.add(pass);
         return pass;
-    }
-
-    /** Whether another pass still waits for this contact. */
-    private boolean isDueElsewhere(Integer contact, Set<Integer> pass)
-    {
-        synchronized (this.resyncLock)
-        {
-            return this.openPasses.stream().anyMatch(other -> other != pass && other.contains(contact));
-        }
     }
 
     /** One pass: paced queries, then answers awaited until `until` (RESYNC_WAIT_NS when 0), and logged under `key` if
@@ -1090,8 +1076,8 @@ public class NetworkProxy
 
                     // Marked as it is written, so only a later event overtakes its answer; an answer another pass still
                     // waits for may be older than the event since its query, whose mark then stays
-                    if (isDueElsewhere(contact, pass)) this.overtaken.putIfAbsent(contact, 0L);
-                    else this.overtaken.put(contact, 0L);
+                    this.overtaken.merge(contact, 0L, (at, none) -> this.openPasses.stream().anyMatch(other ->
+                        other != pass && other.contains(contact)) ? at : none);
 
                     int device = deviceOf(contact);
                     byte[] query = new CS2Message(CS2Message.CMD_ACC_SENSOR, new byte[]
@@ -1100,7 +1086,12 @@ public class NetworkProxy
                     if (overTcp ? sendQuery(query) : sendUdp(query)) sent++;
                 }
 
-                LockSupport.parkNanos(RESYNC_PACE_NS);
+                // Not parkNanos, which Windows rounds up to 15 ms
+                Thread.sleep(RESYNC_PACE_MS);
+            }
+            catch (InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
             }
             finally
             {
@@ -1110,15 +1101,9 @@ public class NetworkProxy
 
         if (current) current = waitFor(until != 0 ? until : System.nanoTime() + RESYNC_WAIT_NS, epoch, pass);
 
-        int got;
+        this.openPasses.removeIf(each -> each == pass);
 
-        synchronized (this.resyncLock)
-        {
-            got = contacts.size() - pass.size();
-            this.openPasses.removeIf(each -> each == pass);
-        }
-
-        if (key != null && !this.stopRequested) model.logf(key, sent, got, skipped);
+        if (key != null && !this.stopRequested) model.logf(key, sent, contacts.size() - pass.size(), skipped);
 
         return current;
     }
