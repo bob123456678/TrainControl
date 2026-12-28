@@ -24,7 +24,7 @@ public class testTestSleepsOnlyGoDown
     private static final int SLEEPS_ALLOWED = 168;
 
     /** The milliseconds those sleeps and the quiet waits over 1,000 ms add up to, as far as they are plain numbers. */
-    private static final long SLEEP_MS_ALLOWED = 126543;
+    private static final long SLEEP_MS_ALLOWED = 126243;
 
     /** The waits with no plain number, which the sum cannot see: a swap to a constant lands here. */
     private static final long UNSUMMED_ALLOWED = 35;
