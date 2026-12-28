@@ -523,7 +523,7 @@ public class testMessageBundles
      * nowhere else, because every other confirmation goes through `Dialogs.yesNo`, which passes its own Yes and No;
      * its message is a parameter, so in `Dialogs` any showConfirmDialog is a fault.
      *
-     * MUTATION: ask with showConfirmDialog in `Dialogs.yesNo`, or in place of any call of it, and this names the file.
+     * MUTATION: ask with showConfirmDialog in `Dialogs.yesNo`, or in place of a call of it whose message names a key, and this names the file.
      *
      * What this allows is a confirmation whose MESSAGE is a component rather than a string.  Those are
      * input dialogs wearing a confirmation's clothes - a panel of controls with OK and Cancel - and
