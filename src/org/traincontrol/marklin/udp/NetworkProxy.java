@@ -1142,10 +1142,8 @@ public class NetworkProxy
         }
     }
 
-    /**
-     * With no connection, tries for one until it has taken over from UDP, saying nothing of a try that fails; false on
-     * a stop and after the last fall back to UDP (FR-370).
-     */
+    /** With no connection, tries for one until it has taken over from UDP, saying nothing of a try that fails; false on
+     * a stop and after the last fall back to UDP (FR-370). */
     private boolean connectLater()
     {
         int longer = this.falls > 1 ? LATER_LONGER : 1;
@@ -1200,10 +1198,8 @@ public class NetworkProxy
         return System.nanoTime() - this.sentOverUdpAt > QUIET_NS;
     }
 
-    /**
-     * Makes a later connection the transport if nothing is under way.  A trip setting off sees the hold, or is seen
-     * here, or finds a replacement counted since its dispatch; a route's first command over UDP ends the quiet.
-     */
+    /** Makes a later connection the transport if nothing is under way.  A trip setting off sees the hold, or is seen
+     * here, or finds a replacement counted since its dispatch; a route's first command over UDP ends the quiet. */
     private boolean takesOver(Socket fresh)
     {
         this.takingOver = true;

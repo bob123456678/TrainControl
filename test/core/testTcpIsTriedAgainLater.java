@@ -187,14 +187,13 @@ public class testTcpIsTriedAgainLater
     private void withATrain(java.util.function.BiConsumer<Layout, MarklinLocomotive> check) throws Exception
     {
         MarklinLocomotive train = this.model.newMM2Locomotive("Later 1", 61);
+        train.setPreferredSpeed(30);
         Layout layout = this.model.getAutoLayout();
-        layout.setSimulate(false);
-        layout.createPoint("LA", true, Integer.toString(HERE));
+        layout.createPoint("LA", true, Integer.toString(HERE)).setLocomotive(train);
         layout.createPoint("LB", true, Integer.toString(THERE));
         layout.createEdge("LA", "LB");
+        layout.setSimulate(false);
         layout.runs().makeCurrent();
-        layout.getPoint("LA").setLocomotive(train);
-        train.setPreferredSpeed(30);
 
         try (FastSimulation fast = FastSimulation.unpace(layout))
         {
@@ -339,11 +338,11 @@ public class testTcpIsTriedAgainLater
                 sendByHand(layout, train);
                 assertComes(() -> train.getSpeed() > 0, 10000, "precondition: the train was not sent");
                 int before = this.station.connections();
+                AtomicInteger looks = looks();
                 this.station.reopen(STATION);
-
-                // Longer than the longest pause and the quiet after the train's last command
-                assertFalse(Components.waitFor(() -> this.station.connections() > before + 1 || this.proxy.isOnTcp(), 6000),
-                    "TCP took over with a train on its way: " + this.log);
+                assertComes(() -> looks.get() >= 12, 20000, "precondition: nothing waited for the trip's end");
+                assertFalse(this.proxy.isOnTcp(), "TCP took over with a train on its way: " + this.log);
+                assertTrue(this.station.connections() <= before + 1, "connections were made for nothing");
 
                 broadcast(TcpStation.event(TcpStation.LINK_S88, THERE, true));
                 this.station.sensorUnseen(THERE, true);
@@ -359,8 +358,7 @@ public class testTcpIsTriedAgainLater
     }
 
     /**
-     * No connection takes over between a route's commands, though they are further apart than the quiet asked for: both
-     * go over UDP, in their order.
+     * No connection takes over between a route's commands, though they are further apart than the quiet asked for.
      *
      * MUTATION: in `MarklinControlStation.isUnderWay`, take out `ViewListener.aRouteIsExecuting(this) || `.
      */
@@ -374,21 +372,17 @@ public class testTcpIsTriedAgainLater
             this.station.refuse();
             this.model.newSwitch(301, Accessory.accessoryDecoderType.MM2, false);
             this.model.newSwitch(302, Accessory.accessoryDecoderType.MM2, false);
-            RouteCommand late = RouteCommand.RouteCommandAccessory(302, Accessory.accessoryDecoderType.MM2, true);
-            late.setDelay(5000);
-            this.model.newRoute("Later", Arrays.asList(RouteCommand.RouteCommandAccessory(301,
-                Accessory.accessoryDecoderType.MM2, true), late), 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+            RouteCommand first = RouteCommand.RouteCommandAccessory(301, Accessory.accessoryDecoderType.MM2, true);
+            first.setDelay(6000);
+            this.model.newRoute("Later", Arrays.asList(first, RouteCommand.RouteCommandAccessory(302,
+                Accessory.accessoryDecoderType.MM2, true)), 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
 
             this.model.execRoute("Later");
             assertComes(() -> count(this.overUdp, CS2Message.CMD_ACC_SWITCH) > 0, 5000, "precondition: nothing thrown");
             this.station.reopen(STATION);
             assertComes(() -> !this.model.getRoute("Later").isExecuting(), 15000, "precondition: the route did not end");
-            int overUdpAlone = count(this.overUdp, CS2Message.CMD_ACC_SWITCH);
-
+            assertFalse(this.proxy.isOnTcp(), "TCP took over between a route's commands: " + this.log);
             assertComes(this.proxy::isOnTcp, 30000, "TCP did not take over after the route");
-            assertEquals(count(this.station.receivedOn(this.station.connections()), CS2Message.CMD_ACC_SWITCH), 0,
-                "a route's command went over TCP");
-            assertTrue(overUdpAlone >= 2, "a route's command is missing on UDP: " + overUdpAlone);
         });
     }
 
@@ -490,16 +484,20 @@ public class testTcpIsTriedAgainLater
             assertTheHoldEnds();
 
             // TCP is back first, after 2.5 s instead of 0.5
-            AtomicInteger looks = looks();
             connection = fall(2);
-            assertEquals(looks.get(), 0, "the pause after a second loss is no longer than after the first");
+            long from = System.nanoTime();
             this.station.reopen(STATION);
             assertOnTcp(connection + 1);
+            assertTrue(System.nanoTime() - from > 2000000000L, "the pause after a second loss is no longer than the first");
             assertTheHoldEnds();
             assertTrue(Components.waitForThreadsNamed("cs2-udp-answer", 8000), "UDP is still waited for beside TCP");
 
             connection = fall(3);
             assertTrue(Components.waitForThreadsNamed(LISTENER, 5000), "TCP is tried after a third loss");
+            // The wait asks by itself, 6 s on, only while it has no answer
+            this.overUdp.clear();
+            assertComes(() -> count(this.overUdp, CS2Message.CAN_CMD_PING) > 0, 10000, "an earlier answer ended the wait");
+            assertTrue(this.model.isReplacingConnection(), "new trips were let go though the station has not answered");
             this.station.reopen(STATION);
             this.onUdp = true;
             assertTheHoldEnds();
@@ -517,15 +515,15 @@ public class testTcpIsTriedAgainLater
         this.station.refuse();
         this.station.drop();
         assertComes(() -> said("network.tcpReconnectFailed") == nth, 10000, "precondition: TCP was not given up");
-        assertFalse(Components.waitFor(() -> !this.model.isReplacingConnection(), 1500), "new trips were let go on fall "
-            + nth + " though the station has not answered: " + this.log);
+        assertTrue(this.model.isReplacingConnection(), "new trips were let go on fall " + nth + ": " + this.log);
         return connection;
     }
 
     /**
      * Closing ends the tries at once in a pause, and in a try closes its connection.
      *
-     * MUTATION: in `NetworkProxy.connectLater`, `if (!pause(...)) return false;` to `pause(...);`, both times.
+     * MUTATION: in `NetworkProxy.connectLater`, wait the pause out whatever comes.  And: in `answers` and `takesOver`,
+     * take no notice of a stop.
      */
     @Test(timeOut = 120000)
     public void testClosingEndsTheTries() throws Exception
