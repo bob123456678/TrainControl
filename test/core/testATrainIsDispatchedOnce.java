@@ -4163,16 +4163,19 @@ public class testATrainIsDispatchedOnce
         return new Object[][] {
             // How many sensors it has reached, those tripped after the cut, whether by clicks, whether the run goes on
             {0, "RLX", false, true}, {0, "RLX", true, true}, {0, "RLX RLB", false, true}, {4, "RLD", false, true},
-            // Further along; the one just passed, which the route crosses again later; that later crossing; past a turn
-            {0, "RLB", false, false}, {1, "RLX", false, false}, {2, "RLY", false, true}, {3, "RLT RLD", false, false}};
+            // Its next axle on the one just passed; on the one before that; further along; one passed twice, long ago; its
+            // second crossing; past a turn
+            {1, "RLX", false, true}, {1, "RLA", false, false}, {0, "RLB", false, false}, {4, "RLX", false, false},
+            {2, "RLY", false, true}, {3, "RLT RLD", false, false}};
     }
 
     /**
-     * A train that rolls onto its next sensor just after the cut, or over two in a row, ends no run and counts there; any
-     * other sensor ends it, and "next" is what its journey waits for, not the sensor's number (FR-373).
+     * A train that rolls onto its next sensor just after the cut, or over two in a row, ends no run and counts there; nor
+     * does its next axle on the one it was last counted at, which counts nothing.  Any other sensor ends it, and "next" is
+     * what its journey waits for, not the sensor's number (FR-373).
      *
      * MUTATION: in `RunControl.isNextOfATrain`, return false; look at the first sensor alone; look past a clear one; begin
-     * at the start of the path; or leave out the turn: each fails a row.
+     * at the start of the path; or leave out the turn or the last one counted: each fails a row.
      */
     @Test(dataProvider = "rolling")
     public void testATrainRollingOntoItsNextSensorAfterTheCutEndsNoRun(int reached, String tripped, boolean clicked,
@@ -4210,8 +4213,21 @@ public class testATrainIsDispatchedOnce
         assertEquals(rail.runs().gracefulStops(), goesOn ? 0 : 1, "the stops of the run");
 
         if (tripped.equals("RLX RLB")) itWaitsFor(rail, t, "RLY");
+        if (reached == 1 && goesOn)
+        {
+            // Counted nowhere: its next sensor takes it one step on
+            sensor(rail, "RLX", false);
+            sensor(rail, "RLB", true);
+            itWaitsFor(rail, t, "RLY");
+        }
         if (tripped.equals("RLD")) assertTrue(until(() -> rail.getPoint("RLD").getCurrentLocomotive() == t
             && t.getSpeed() == 0, 10000), "the train did not arrive at its last sensor");
+    }
+
+    @DataProvider(name = "itsLastAndItsNext")
+    public static Object[][] itsLastAndItsNext()
+    {
+        return new Object[][] {{"RTA"}, {"RTB"}};
     }
 
     /**
@@ -4219,8 +4235,8 @@ public class testATrainIsDispatchedOnce
      *
      * MUTATION: in `RunControl`, make `ROLLING_MS` 1999 or 2001, or have `isNextOfATrain` look at one trip alone.
      */
-    @Test
-    public void testEachTrainMayRollOntoItsNextSensorForTwoSeconds() throws Exception
+    @Test(dataProvider = "itsLastAndItsNext")
+    public void testEachTrainMayRollOntoItsNextSensorForTwoSeconds(String later) throws Exception
     {
         final Locomotive t = train(3), u = train(4);
         final Layout rail = loaded(railway(TrackPlan.on(new Layout(model), model, 3011).stations("RTA", "RTC", "RUA", "RUC")
@@ -4240,10 +4256,10 @@ public class testATrainIsDispatchedOnce
         }
 
         thePowerIsHeardGoing(false);
-        for (String next : new String[] {"RTB", "RUB"}) rail.runs().stopForATrip(rail.getPoint(next).getS88(), 1999);
-        assertTrue(rail.isAutoRunning(), "a train's next sensor ended the run within two seconds of the cut");
+        for (String next : new String[] {"RTA", "RTB", "RUA", "RUB"}) rail.runs().stopForATrip(rail.getPoint(next).getS88(), 1999);
+        assertTrue(rail.isAutoRunning(), "a train's last or next sensor ended the run within two seconds of the cut");
 
-        rail.runs().stopForATrip(rail.getPoint("RTB").getS88(), 2000);
+        rail.runs().stopForATrip(rail.getPoint(later).getS88(), 2000);
         assertFalse(rail.isAutoRunning(), "two seconds after the cut the run goes on past a sensor tripped");
     }
 

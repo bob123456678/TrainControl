@@ -295,11 +295,12 @@ sensors' frames are worked off on one thread, so the order the station said them
 the power on, and a hand send without a run.
 
 **Nor does a train still rolling end it** (Adam's ruling D593): for 2 s from the first word of a cut, a sensor that a train under
-way waits for now ends nothing. The journey says which (`RunControl.isNextOfATrain`): the crossing it has yet to reach, not
+way waits for now ends nothing, nor does the one it was last counted at (its next axle, `getLatestMilestoneS88`), which
+counts nothing either. The journey says which it waits for (`RunControl.isNextOfATrain`): the crossing it has yet to reach, not
 the sensor's number, and never past a turn it has yet to make. A journey takes 201 ms to read a contact, so a sensor already
 occupied is taken as reached and the one after it as next: two contacts in a row end nothing. A train that stands, its route
-being set or turning on the way, waits for nothing. Anything else in those 2 s ends the run, the sensor a train just passed
-and one Skip Missed Sensors would count included.
+being set or turning on the way, waits for nothing. Anything else in those 2 s ends the run, one Skip Missed
+Sensors would count included.
 `testATrainRollingOntoItsNextSensorAfterTheCutEndsNoRun`, `testEachTrainMayRollOntoItsNextSensorForTwoSeconds`,
 `testTheTimeToRollRunsFromTheFirstWordOfTheCut`, `testTheNextSensorOfATrainThatStandsEndsTheRun`.
 
