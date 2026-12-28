@@ -35,6 +35,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.logging.ConsoleHandler;
@@ -3175,7 +3176,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         return this.NetworkInterface != null && this.NetworkInterface.isConfirming();
     }
 
-    /** Whether any pass of sensor queries to a CS3, a sync's included, is under way. */
+    /** Whether a sync or a reconnect is asking a CS3's sensors. */
     final boolean isAskingSensors()
     {
         return this.NetworkInterface != null && this.NetworkInterface.isAsking();
@@ -3608,16 +3609,10 @@ public class MarklinControlStation implements ViewListener, ModelListener
     }
 
     @Override
-    public void askSensors(Set<Integer> s88, Predicate<Integer> awaited, long waitMs)
+    public void askSensors(Set<Integer> s88, Function<Integer, Object> awaiting, long waitMs)
     {
         // Not while transmission is off, as in a sync
-        if (this.isCS3 && this.on && this.NetworkInterface != null) this.NetworkInterface.askSensors(s88, awaited, waitMs);
-    }
-
-    @Override
-    public void dropSensorAnswers(Set<Integer> s88)
-    {
-        if (this.isCS3 && this.NetworkInterface != null) this.NetworkInterface.dropAnswers(s88);
+        if (this.isCS3 && this.on && this.NetworkInterface != null) this.NetworkInterface.askSensors(s88, awaiting, waitMs);
     }
 
     @Override

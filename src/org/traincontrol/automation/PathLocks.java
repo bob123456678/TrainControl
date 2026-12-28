@@ -303,7 +303,6 @@ public final class PathLocks
 
             // Claimed in the same monitor as the cap check, so another thread's check cannot fall between them.
             owner.trips.put(loc, mine);
-            owner.control.dropSensorAnswers(RunControl.sensorsOf(path));
             this.stopsAtChoice = stops;
 
             try

@@ -378,12 +378,14 @@ loaded, is not asked about its trips. `core.testTcpIsTriedAgainLater`.
 **A journey asks a CS3 for its route's sensors as it starts and as it ends** (FR-372). Before the route is checked and
 locked, the state of each sensor on it is asked for, and the check waits at most 300 ms for the answers; without one it
 reads the state it knows. Once the journey has ended, however it did, they are asked again and nothing waits. An answer is
-a state: it fires no route, and is no arrival and no progress. So a sensor another train's journey waits for is not asked,
-and an answer still due when a train claims the sensor is dropped, for the second an answer may take. A real event after
-the query beats the answer, though another journey asked again meanwhile (OB-418). It is the ask of a sync and a
-reconnect, whose passes take turns, 5 ms a query, and share their answers. Not on a CS2, in a simulated run, for a
-sensor whose device is not known, or while a connection is replaced, whose own pass asks every sensor. A state set by a
-click on the diagram gives way to the station's. `core.testARouteAsksItsSensors`,
+a state, however late it comes and whoever asked: it fires no route, and is no arrival and no progress. It is told from a
+press by its frame, whose old state equals its new. That holds for a sensor that has changed since TrainControl started,
+as its presses are changes; from another one such a frame is still read as a press. A sensor another train's journey waits
+for is not asked, and a state is not applied while a journey waits for the sensor, unless a sync or a reconnect asked for
+it during that same journey: theirs brings a train in. A journey asks only sensors that have both changed and answered. A
+real event after the query beats the answer, though another journey asked again meanwhile (OB-418). It is the ask of a
+sync and a reconnect, whose passes take turns, 5 ms a query, and share their answers. Not on a CS2, in a simulated run, or
+while a connection is replaced, whose own pass asks every sensor. A state set by a click on the diagram gives way to the station's. `core.testARouteAsksItsSensors`,
 `core.testTheSyncAsksTheSensorsTheirState.testASensorAJourneyPutsRightFiresNoRoute`.
 
 **Nothing is held or sent again after a lost connection** (FR-186; Adam: *"I don't think we can do careful resend since

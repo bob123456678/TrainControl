@@ -211,4 +211,4 @@ changed, the sync deletes it and adds the station's under the same id (`adoptCen
 armed exactly when the old one was; a route left unarmed stays unarmed. A route that comes back with no sensor (a
 firmware that drops its items' `typ`) keeps the flag but cannot fire, and the log says so; the sync that brings its
 sensor back arms it. A carried route is an ordinary armed route: it fires on a sensor's next real change only, never on
-a state a connect's confirmation (D133) or a sync's pass puts right (but see OB-490).
+a state a connect's confirmation (D133), a sync's pass or a late answer (FR-372) puts right (but see OB-490).
