@@ -21,8 +21,8 @@ import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 import static org.testng.Assert.*;
 
 /**

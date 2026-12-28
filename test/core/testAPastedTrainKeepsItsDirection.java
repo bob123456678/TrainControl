@@ -17,8 +17,8 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.marklin.file.CS2File;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 import support.SourceOf;
 
 /**

@@ -11,8 +11,8 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinLocomotive;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * A running path blocks the rail it runs over and the same rail the other way, and nothing beyond that (OB-269).

@@ -19,8 +19,8 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.automation.TrainFit;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * The station's size is an allowance; the squares a train stands on are track, its own square included (OB-278).

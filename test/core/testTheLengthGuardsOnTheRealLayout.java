@@ -23,8 +23,8 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automation.TrainFit;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 import support.TileLengths;
 import support.TrackPlan;
 

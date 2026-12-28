@@ -21,9 +21,9 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import support.ScenarioTest;
 import support.Reflect;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * The setup check is worked out once until something it reads changes (OB-459), and the configuration build works out

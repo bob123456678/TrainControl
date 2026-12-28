@@ -18,8 +18,8 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinLocomotive;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * A train standing with no road is drawn in orange over the switches its tail lies across (OB-348): its tail is

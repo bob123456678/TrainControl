@@ -26,9 +26,9 @@ import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.base.Locomotive;
-import support.ScenarioTest;
 import support.Diagrams;
 import support.Scenario;
+import support.ScenarioTest;
 import support.TileLengths;
 
 /**

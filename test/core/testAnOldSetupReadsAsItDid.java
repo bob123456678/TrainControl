@@ -14,9 +14,9 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import support.ScenarioTest;
 import support.DiskState;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * An old setup needs no conversion (FR-111): on the frozen real railway, written before the new settings, every station

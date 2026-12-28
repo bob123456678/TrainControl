@@ -16,8 +16,8 @@ import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.GraphReducer.ReducedPoint;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * How many Points each of Adam's squares becomes: the guard the two-copies decision rests on

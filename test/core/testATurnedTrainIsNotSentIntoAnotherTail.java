@@ -19,10 +19,10 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import support.ScenarioTest;
 import support.LayoutSandbox;
 import support.Reflect;
 import support.Scenario;
+import support.ScenarioTest;
 import static support.StandingTrain.squareNamed;
 
 /**

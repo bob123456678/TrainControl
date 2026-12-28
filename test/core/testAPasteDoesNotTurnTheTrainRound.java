@@ -29,8 +29,8 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.gui.autonomy.FacingPrompt;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 import support.SourceOf;
 import static support.StandingTrain.squareNamed;
 

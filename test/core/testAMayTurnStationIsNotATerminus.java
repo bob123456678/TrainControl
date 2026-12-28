@@ -18,8 +18,8 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.DestinationTable;
 import org.traincontrol.util.I18n;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * A train that cannot reverse may still be sent to a station trains MAY turn at (Adam, MT-367).

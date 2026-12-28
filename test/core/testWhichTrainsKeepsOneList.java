@@ -17,9 +17,9 @@ import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
-import support.ScenarioTest;
 import support.LayoutSandbox;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * Which Trains (FR-111): All, All except or Only sharing one list.  All keeps the list and the railway never sees

@@ -10,9 +10,9 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
-import support.ScenarioTest;
 import support.Reflect;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * The same setup gives the same Return Home plan every time, on any machine at any load (OB-413): the search's budget

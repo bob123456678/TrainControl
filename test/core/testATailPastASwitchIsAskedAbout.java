@@ -17,9 +17,9 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
-import support.ScenarioTest;
 import support.Components;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * A train at BottomSecondary whose tail has passed switch 51 without reaching a sensor is asked which way it lies, and

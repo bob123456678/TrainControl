@@ -9,8 +9,8 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * What TrainControl treats as a parking berth, now that it is two facts rather than a flag (FR-060): `autoDestination`

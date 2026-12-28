@@ -15,9 +15,9 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import support.ScenarioTest;
 import support.DiskState;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * A 2.7.4c import brings the settings across, and nothing else (MT-296).  The fixtures are Adam's own:

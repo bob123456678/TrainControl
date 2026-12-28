@@ -15,9 +15,9 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.gui.TrainControlUI;
-import support.ScenarioTest;
 import support.Display;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * Where a placed train came in from, as the rule works it out, and the lengths a train is offered.

@@ -19,8 +19,8 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.I18n;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 import static org.testng.Assert.*;
 
 /**

@@ -7,8 +7,8 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * Control+S names a sensor, and does nothing on plain track (MT-313): the panel owns the predicate and both doors ask

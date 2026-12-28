@@ -37,13 +37,13 @@ import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.I18n;
 import support.AutonomyPanel;
-import support.ScenarioTest;
 import support.Components;
 import support.Diagrams;
 import support.DiskState;
 import support.LayoutSandbox;
 import support.Menus;
 import support.Scenario;
+import support.ScenarioTest;
 import support.Trees;
 
 /**

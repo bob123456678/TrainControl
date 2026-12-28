@@ -13,8 +13,8 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * A tail across a double curve grays the road it lies on, not the whole square (OB-280, MT-475 step 4).

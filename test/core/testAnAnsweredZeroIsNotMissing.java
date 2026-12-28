@@ -28,8 +28,8 @@ import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.I18n;
 import support.AutonomyPanel;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 import support.TileLengths;
 import support.TrackPlan;
 

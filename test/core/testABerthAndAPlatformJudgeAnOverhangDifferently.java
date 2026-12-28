@@ -17,8 +17,8 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.automation.TrainFit;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * A train may overhang the points at a station, and may not at a parking berth (Adam: "we need a clear rule to

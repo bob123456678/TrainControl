@@ -8,8 +8,8 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import support.ScenarioTest;
 import support.Scenario;
+import support.ScenarioTest;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
