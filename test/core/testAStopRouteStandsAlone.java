@@ -10,7 +10,6 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
@@ -20,6 +19,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
+import support.ClosingTest;
 import support.DiskState;
 import support.Reflect;
 import support.SourceOf;
@@ -43,15 +43,14 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
  *
  * @author Adam
  */
-public class testAStopRouteStandsAlone
+public class testAStopRouteStandsAlone extends ClosingTest
 {
     private static final String HIS = "Auto Emergency Stop Bottom Secondary";
 
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         if (System.getProperty(Util.DATA_DIR_PROPERTY) == null)
         {
@@ -60,15 +59,9 @@ public class testAStopRouteStandsAlone
         }
 
         // BEFORE the model: `init` reads the machine-global layout preference (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulatedInDebug();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

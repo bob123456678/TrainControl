@@ -10,10 +10,10 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
+import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * A one-unit train does not make a station on the far side of the run unreachable (Adam, OB-207).
@@ -24,11 +24,8 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public class testAShortTrainDoesNotBlockTheWholeRun
+public class testAShortTrainDoesNotBlockTheWholeRun extends ScenarioTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
     private static Layout layout;
 
     /** The square the short train stands on. */
@@ -41,13 +38,9 @@ public class testAShortTrainDoesNotBlockTheWholeRun
     private static Integer travellingLengthWas;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-        model = support.TestStation.simulated();
-
-        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
+        use(Scenario.open("live-snapshot"));
 
         session.rebuild();
 
@@ -79,18 +72,11 @@ public class testAShortTrainDoesNotBlockTheWholeRun
     }
 
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
+    public void tearDownClass() throws Exception
     {
-        try
-        {
-            if (standing != null) standing.setTrainLength(standingLengthWas);
+        if (standing != null) standing.setTrainLength(standingLengthWas);
 
-            if (travelling != null) travelling.setTrainLength(travellingLengthWas);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (travelling != null) travelling.setTrainLength(travellingLengthWas);
     }
 
     /**
@@ -244,7 +230,7 @@ public class testAShortTrainDoesNotBlockTheWholeRun
     }
 
     /** The Point standing for a square, by the name the setup gives it. */
-    private static Point pointAt(TileKey square, String expected)
+    private Point pointAt(TileKey square, String expected)
     {
         String name = session.getStationIndex().nameOf(square);
 

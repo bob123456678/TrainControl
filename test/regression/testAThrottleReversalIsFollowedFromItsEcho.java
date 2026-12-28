@@ -22,6 +22,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.udp.CS2Message;
+import support.ClosingTest;
 import support.Components;
 import support.MainWindow;
 import support.Railway;
@@ -48,7 +49,7 @@ import support.Settle;
  *
  * @author Adam
  */
-public class testAThrottleReversalIsFollowedFromItsEcho
+public class testAThrottleReversalIsFollowedFromItsEcho extends ClosingTest
 {
     private static final String PROBE = "throttle follow probe";
 
@@ -62,9 +63,9 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     private static boolean echoWas;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        railway = Railway.open("live-snapshot");
+        railway = closing(Railway.open("live-snapshot"));
         model = railway.model;
         ui = railway.ui;
         session = railway.session();
@@ -99,10 +100,6 @@ public class testAThrottleReversalIsFollowedFromItsEcho
         }
         catch (Exception alreadyGone)
         {
-        }
-        finally
-        {
-            if (railway != null) railway.close();
         }
     }
 

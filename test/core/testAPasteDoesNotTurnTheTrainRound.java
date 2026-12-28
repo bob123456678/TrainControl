@@ -17,13 +17,11 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.automationui.TilePorts.Side;
@@ -32,6 +30,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.gui.autonomy.FacingPrompt;
 import support.Scenario;
+import support.ScenarioTest;
 import support.SourceOf;
 import static support.StandingTrain.squareNamed;
 
@@ -43,7 +42,7 @@ import static support.StandingTrain.squareNamed;
  *
  * @author Adam
  */
-public class testAPasteDoesNotTurnTheTrainRound
+public class testAPasteDoesNotTurnTheTrainRound extends ScenarioTest
 {
     /** The train Adam asked about. */
     private static final String LOCO = "2-8-4 3505 SP";
@@ -61,8 +60,6 @@ public class testAPasteDoesNotTurnTheTrainRound
     /** Enough repeats that a coin toss cannot pass by luck: forty agreeing calls at an even split is 2^-39. */
     private static final int PASTES = 40;
 
-    private static Scenario scenario;
-    private static AutonomySession session;
     private static Layout built;
 
     private static TileKey onto;
@@ -73,10 +70,9 @@ public class testAPasteDoesNotTurnTheTrainRound
      * ON BottomMainB, the square being pasted onto, so the fixture moves it.
      */
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = Scenario.open("live-snapshot");
-        session = scenario.getSession();
+        use(Scenario.open("live-snapshot"));
 
         onto = squareNamed(session, ONTO);
         from = squareNamed(session, FROM);
@@ -87,12 +83,6 @@ public class testAPasteDoesNotTurnTheTrainRound
         session.trains().setFacing(from, Side.E);
 
         built = scenario.build();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     /**
@@ -404,7 +394,7 @@ public class testAPasteDoesNotTurnTheTrainRound
     }
 
     /** Put down where it cannot be driven, this train keeps the heading it has. */
-    private static void assertKeepsItsHeading(String train, Side heading, TileKey target)
+    private void assertKeepsItsHeading(String train, Side heading, TileKey target)
     {
         assertEquals(session.facingByPath(built, train, target), heading,
             "put down on " + session.getStore().getPointName(target) + " with no way to drive there, "
@@ -415,7 +405,7 @@ public class testAPasteDoesNotTurnTheTrainRound
     }
 
     /** A split square that can hold this heading and that the train cannot be driven to, or null. */
-    private static TileKey aSquareItCannotReach(Locomotive train, Side heading)
+    private TileKey aSquareItCannotReach(Locomotive train, Side heading)
     {
         Map<String, Integer> reach = walkFrom(built.getLocomotiveLocation(train), false);
 
@@ -434,7 +424,7 @@ public class testAPasteDoesNotTurnTheTrainRound
      * A way a train can leave the landing that is not its first departable copy's: the copies are in build order and the
      * first is what the no-path arm answers without the rule, so the heading kept must not be the first.
      */
-    private static Side aHeadingBuildOrderWouldFlip()
+    private Side aHeadingBuildOrderWouldFlip()
     {
         List<Side> departable = new ArrayList<>();
 
@@ -457,7 +447,7 @@ public class testAPasteDoesNotTurnTheTrainRound
     }
 
     /** A locomotive standing on no Point, those outside the diagram's squares included: such a train is walked from too. */
-    private static String aTrainOffTheRailway()
+    private String aTrainOffTheRailway()
     {
         for (String name : scenario.getModel().getLocList())
         {
@@ -469,7 +459,7 @@ public class testAPasteDoesNotTurnTheTrainRound
     }
 
     /** A square other than the landing with no train in the setup, that can hold one facing this way. */
-    private static TileKey anEmptySquareFacing(Side heading)
+    private TileKey anEmptySquareFacing(Side heading)
     {
         for (TileKey square : session.getStore().getNamedTiles())
         {
@@ -643,7 +633,7 @@ public class testAPasteDoesNotTurnTheTrainRound
     }
 
     /** The sides of the tile its routes touch, whichever way its switch lies. */
-    private static Set<Side> sidesWithRail(TileKey square)
+    private Set<Side> sidesWithRail(TileKey square)
     {
         LayoutDiagramComponent tile = session.getGraph().getTiles().get(square);
 
@@ -670,7 +660,7 @@ public class testAPasteDoesNotTurnTheTrainRound
     }
 
     /** The facing of the nearest copy of the target that a train could simply be standing on. */
-    private static Side standingCopyFacing()
+    private Side standingCopyFacing()
     {
         Map<String, Integer> reach = distances();
 
@@ -701,7 +691,7 @@ public class testAPasteDoesNotTurnTheTrainRound
     }
 
     /** How far every Point is from where Adam's train stands, in edges. */
-    private static Map<String, Integer> distances()
+    private Map<String, Integer> distances()
     {
         Point start = built.getLocomotiveLocation(scenario.getModel().getLocByName(LOCO));
 

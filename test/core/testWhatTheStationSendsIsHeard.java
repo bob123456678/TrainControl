@@ -26,6 +26,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.marklin.udp.CS2Message;
+import support.ClosingTest;
 import support.Components;
 import support.LayoutSandbox;
 import support.Packets;
@@ -45,7 +46,7 @@ import support.TestStation;
  *
  * @author Adam
  */
-public class testWhatTheStationSendsIsHeard
+public class testWhatTheStationSendsIsHeard extends ClosingTest
 {
     /** Sensors, turnouts, routes and locomotives of this class only, clear of the fixture's own. */
     private static final int SENSOR = 4710;
@@ -55,16 +56,15 @@ public class testWhatTheStationSendsIsHeard
     /** How long a frame takes to be acted on: the model hands each to an executor. */
     private static final long HEARD_MS = 5000;
 
-    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
 
     /** Every command the model put on the wire, as `exec` was handed it. */
     private static final List<CS2Message> SENT = Collections.synchronizedList(new ArrayList<>());
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         model = TestStation.simulatedInDebug();
 
@@ -74,32 +74,18 @@ public class testWhatTheStationSendsIsHeard
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
+        if (model != null)
         {
-            if (model != null)
+            model.setSentMessageObserver(null);
+
+            for (String name : new ArrayList<>(model.getRouteList()))
             {
-                model.setSentMessageObserver(null);
-
-                for (String name : new ArrayList<>(model.getRouteList()))
+                if (name.startsWith(PREFIX))
                 {
-                    if (name.startsWith(PREFIX))
-                    {
-                        model.getRoute(name).disable();
-                        model.deleteRoute(name);
-                    }
+                    model.getRoute(name).disable();
+                    model.deleteRoute(name);
                 }
-
-                for (String name : new ArrayList<>(model.getLocList()))
-                {
-                    if (name.startsWith(PREFIX)) model.deleteLoc(name);
-                }
-
-                model.stop();
             }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
         }
     }
 

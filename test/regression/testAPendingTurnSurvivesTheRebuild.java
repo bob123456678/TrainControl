@@ -52,6 +52,7 @@ import org.traincontrol.util.Preference;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertNull;
 import static support.MainWindow.showsSomethingRuns;
+import support.ClosingTest;
 import support.Components;
 import support.MainWindow;
 import support.PageWindow;
@@ -73,7 +74,7 @@ import support.Settle;
  *
  * @author Adam
  */
-public class testAPendingTurnSurvivesTheRebuild
+public class testAPendingTurnSurvivesTheRebuild extends ClosingTest
 {
     private static Railway railway;
     private static MarklinControlStation model;
@@ -90,9 +91,9 @@ public class testAPendingTurnSurvivesTheRebuild
     private static final String PENDING_POINT = "D3C5 no such point";
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        railway = Railway.open("live-snapshot");
+        railway = closing(Railway.open("live-snapshot"));
         model = railway.model;
         ui = railway.ui;
         session = railway.session();
@@ -117,14 +118,7 @@ public class testAPendingTurnSurvivesTheRebuild
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (model != null && model.hasAutoLayout()) model.getAutoLayout().stopLocomotives();
-        }
-        finally
-        {
-            if (railway != null) railway.close();
-        }
+        if (model != null && model.hasAutoLayout()) model.getAutoLayout().stopLocomotives();
     }
 
     /** The turn the railway owes the setup is still owed after the setup is rebuilt. */

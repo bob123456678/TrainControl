@@ -53,9 +53,9 @@ How the test code is built (`test/README.md` lists the layers).  For a new test,
 1. A test class holds claims.  Opening, pressing, finding and comparing belong to `test/support`; look there before
    writing a helper.
 2. One owner for each job: a second class that needs your helper means the helper moves to its owner, in the same commit.
-3. A class gets its railway in one call: `Scenario` (no window), `FrozenEditor` through `FrozenWindowTest` (one hidden
-   window for the class), `Railway` through `WindowPerClaimTest` (a new window for each claim), `StationRig` (a station
-   that answers).
+3. A class gets its railway in one call: `Scenario` through `ScenarioTest` (no window), `FrozenEditor` through
+   `FrozenWindowTest` (one hidden window for the class), `Railway` through `WindowPerClaimTest` (a new window for each
+   claim), `StationRig` (a station that answers).
 4. Private members of a window are named only in its driver (`MainWindow`, `EditorWindow`, `AutonomyPanel`); a test asks
    the driver.
 5. Work on the event thread goes through `Components.run` or `onTheEventThread`; never a try and catch inside
@@ -66,7 +66,8 @@ How the test code is built (`test/README.md` lists the layers).  For a new test,
 8. A driver fails only with "precondition:"; what a claim is about is asserted in the claim, with a message that says
    what broke.
 9. No test class calls another test class.
-10. What a class opens it closes, in the fixture and whatever failed before; a claim never relies on the claim before it.
+10. What a class opens it closes, in the fixture and whatever failed before: `closing(...)` of `ClosingTest` where it is
+    opened.  A claim never relies on the claim before it.
 
 A new driver goes into `DRIVERS` in `docs/tools/affected.py` with the window it drives, and a new method that opens a
 window behind its own sandbox into `WINDOW_HELPERS` of `testSwitchingToACentralStationLayout`.

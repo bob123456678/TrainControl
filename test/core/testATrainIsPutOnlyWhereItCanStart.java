@@ -8,7 +8,6 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
@@ -18,6 +17,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.SourceOf;
 
 /**
@@ -34,7 +34,7 @@ import support.SourceOf;
  *
  * @author Adam
  */
-public class testATrainIsPutOnlyWhereItCanStart
+public class testATrainIsPutOnlyWhereItCanStart extends ClosingTest
 {
     private static final String PROBE = "start copy probe";
 
@@ -43,9 +43,9 @@ public class testATrainIsPutOnlyWhereItCanStart
     private static List<LayoutDiagram> pages;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulatedInDebug();
         model.stop();
@@ -55,19 +55,6 @@ public class testATrainIsPutOnlyWhereItCanStart
         for (String page : model.getLayoutList()) pages.add(model.getLayout(page));
 
         assertNotNull(model.newMM2Locomotive(PROBE, 2396), "could not create this class's train");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        try
-        {
-            if (model != null) model.deleteLoc(PROBE);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
     }
 
     /**

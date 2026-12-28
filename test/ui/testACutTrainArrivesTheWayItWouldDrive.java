@@ -15,6 +15,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.LayoutSandbox;
@@ -33,7 +34,7 @@ import static support.StandingTrain.squareNamed;
  *
  * @author Adam
  */
-public class testACutTrainArrivesTheWayItWouldDrive
+public class testACutTrainArrivesTheWayItWouldDrive extends ClosingTest
 {
     private static final String OUR_TRAIN = "cut and paste probe";
 
@@ -47,12 +48,12 @@ public class testACutTrainArrivesTheWayItWouldDrive
     private static Locomotive train;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the paste door belongs to a window, and a window needs a display");
 
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111).
-        railway = Railway.open("live-snapshot");
+        railway = closing(Railway.open("live-snapshot"));
 
         session = railway.session();
 
@@ -79,14 +80,7 @@ public class testACutTrainArrivesTheWayItWouldDrive
 
         if (railway == null) return;
 
-        try
-        {
-            railway.model.deleteLoc(OUR_TRAIN);
-        }
-        finally
-        {
-            railway.close();
-        }
+        railway.model.deleteLoc(OUR_TRAIN);
     }
 
     /**

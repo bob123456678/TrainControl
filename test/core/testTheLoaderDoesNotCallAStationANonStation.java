@@ -17,6 +17,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 
 /**
  * Loading a configuration does not call a station a non-station.
@@ -34,22 +35,21 @@ import org.traincontrol.util.I18n;
  *
  * @author Adam
  */
-public class testTheLoaderDoesNotCallAStationANonStation
+public class testTheLoaderDoesNotCallAStationANonStation extends ClosingTest
 {
     private static final String BARRED = "BottomMainA (westbound)";
     private static final String PLAIN = "BottomMainAPre (westbound)";
 
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
 
     private static final List<String> logged = Collections.synchronizedList(new ArrayList<>());
     private static Handler tap;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // BEFORE the model: `init` reads the machine-global layout preference (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
 
@@ -61,14 +61,7 @@ public class testTheLoaderDoesNotCallAStationANonStation
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (tap != null) Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (tap != null) Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
     }
 
     /**

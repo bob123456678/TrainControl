@@ -22,6 +22,7 @@ import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Diagrams;
 import support.Reflect;
 
@@ -42,7 +43,7 @@ import support.Reflect;
  *
  * @author Adam
  */
-public class testATrainDoesNotRunIntoItsOwnTail
+public class testATrainDoesNotRunIntoItsOwnTail extends ClosingTest
 {
     private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
@@ -60,9 +61,9 @@ public class testATrainDoesNotRunIntoItsOwnTail
     private static final List<Integer> lowerFrontWas = new ArrayList<>();
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulated();
 
@@ -112,26 +113,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            for (int i = 0; i < lowerFront.size(); i++) lowerFront.get(i).setMaxTrainLength(lowerFrontWas.get(i));
-
-            if (model != null) model.deleteLoc(OUR_TRAIN);
-        }
-        catch (Exception alreadyGone)
-        {
-        }
-        finally
-        {
-            try
-            {
-                if (model != null) model.stop();
-            }
-            finally
-            {
-                if (sandbox != null) sandbox.close();
-            }
-        }
+        for (int i = 0; i < lowerFront.size(); i++) lowerFront.get(i).setMaxTrainLength(lowerFrontWas.get(i));
     }
 
     @AfterMethod(alwaysRun = true)

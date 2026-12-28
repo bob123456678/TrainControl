@@ -33,7 +33,7 @@ import org.traincontrol.util.Conversion;
  *
  * @author Adam
  */
-public final class WireRecorder
+public final class WireRecorder implements AutoCloseable
 {
     /**
      * What a direction command looks like in the log, built from the constant it IS: `CS2Message.toString` prints the

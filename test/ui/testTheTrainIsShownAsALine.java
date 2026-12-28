@@ -30,6 +30,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.ClosingTest;
 import support.Components;
 import support.CoveredMarks;
 import support.Display;
@@ -52,7 +53,7 @@ import support.TileLengths;
  *
  * @author Adam
  */
-public class testTheTrainIsShownAsALine
+public class testTheTrainIsShownAsALine extends ClosingTest
 {
     private static Railway railway;
     private static MarklinControlStation model;
@@ -86,14 +87,14 @@ public class testTheTrainIsShownAsALine
     }
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("painting a tile needs a display");
 
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111): `cs2_sample_layout` moves as Adam runs trains on
         // it, and a class that skips everything reads as a green one.  `live-snapshot` is the same railway with the
         // clock stopped, and `LayoutSandbox` copies what it names before anything reads it.
-        railway = Railway.open("live-snapshot");
+        railway = closing(Railway.open("live-snapshot"));
         model = railway.model;
         ui = railway.ui;
 
@@ -150,17 +151,10 @@ public class testTheTrainIsShownAsALine
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (layout != null) layout.stopLocomotives();
+        if (layout != null) layout.stopLocomotives();
 
-            // PUT BACK: init() opens Adam's own locomotive database.
-            if (train != null) train.setTrainLength(trainLengthWas == null ? 0 : trainLengthWas);
-        }
-        finally
-        {
-            if (railway != null) railway.close();
-        }
+        // PUT BACK: init() opens Adam's own locomotive database.
+        if (train != null) train.setTrainLength(trainLengthWas == null ? 0 : trainLengthWas);
     }
 
     /** The mark is there, and it is orange. */

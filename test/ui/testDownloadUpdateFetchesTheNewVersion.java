@@ -29,6 +29,7 @@ import org.traincontrol.util.I18n;
 import org.traincontrol.util.SelfUpdate;
 import org.traincontrol.util.Util;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 
 /**
@@ -45,12 +46,11 @@ import support.Components;
  * and the MT-774 claim); the download's `finally` leaving the item grayed (the MT-774 claim, and every claim after it,
  * which starts from an enabled item).
  */
-public class testDownloadUpdateFetchesTheNewVersion
+public class testDownloadUpdateFetchesTheNewVersion extends ClosingTest
 {
     /** A version no release will ever have, so the download's file name is ours alone. */
     private static final String VERSION = "99.0.1";
 
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
 
@@ -66,11 +66,11 @@ public class testDownloadUpdateFetchesTheNewVersion
     private static String urlWas;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
 
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 
@@ -122,28 +122,21 @@ public class testDownloadUpdateFetchesTheNewVersion
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
+        UpdateFlow.LATEST_VERSION = latestWas;
+        UpdateFlow.LATEST_DOWNLOAD_URL = urlWas;
+
+        TrainControlUI.getPrefs().putBoolean(Preference.CHECK_FOR_UPDATES.key, checkedWas);
+
+        if (ui != null)
         {
-            UpdateFlow.LATEST_VERSION = latestWas;
-            UpdateFlow.LATEST_DOWNLOAD_URL = urlWas;
+            final TrainControlUI closing = ui;
 
-            TrainControlUI.getPrefs().putBoolean(Preference.CHECK_FOR_UPDATES.key, checkedWas);
-
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(closing::dispose);
-            }
-
-            if (model != null) model.stop();
-
-            if (server != null) server.stop(0);
+            SwingUtilities.invokeAndWait(closing::dispose);
         }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+
+        if (model != null) model.stop();
+
+        if (server != null) server.stop(0);
     }
 
     @AfterMethod(alwaysRun = true)

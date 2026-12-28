@@ -6,7 +6,6 @@ import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -18,8 +17,9 @@ import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
 import support.LayoutSandbox;
+import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * Which Trains (FR-111): All, All except or Only sharing one list.  All keeps the list and the railway never sees
@@ -27,11 +27,8 @@ import support.LayoutSandbox;
  *
  * @author Adam
  */
-public class testWhichTrainsKeepsOneList
+public class testWhichTrainsKeepsOneList extends ScenarioTest
 {
-    private static support.Scenario scenario;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
     private static List<LayoutDiagram> pages;
     private static Locomotive listed;
     private static Locomotive unlisted;
@@ -39,15 +36,11 @@ public class testWhichTrainsKeepsOneList
     private static JSONObject pristine;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = support.Scenario.open("single-switch");
-
-        model = scenario.getModel();
+        use(Scenario.open("single-switch"));
 
         pages = scenario.getPages();
-
-        session = scenario.getSession();
 
         square = new TileKey(pages.get(0).getName(), 3, 3);
 
@@ -57,19 +50,13 @@ public class testWhichTrainsKeepsOneList
         pristine = session.edits().snapshotSetup();
     }
 
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
-    }
-
     @BeforeMethod
     public void aFreshSetup() throws Exception
     {
         session.edits().restoreSetup(new JSONObject(pristine.toString()));
     }
 
-    private static Point built() throws Exception
+    private Point built() throws Exception
     {
         Layout railway = scenario.build();
 

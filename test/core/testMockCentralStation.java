@@ -45,6 +45,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Components;
 import support.LayoutSandbox;
 import support.LogTap;
@@ -65,7 +66,7 @@ import support.TestStationAddress;
  * file; the locomotive one is a ratchet against a wipe that does not exist yet.  The port is chosen by the operating
  * system, so two of these can run at once.
  */
-public class testMockCentralStation
+public class testMockCentralStation extends ClosingTest
 {
     /** What becomes of one file on its way from the station: a real fault is ONE config file broken. */
     private enum Fault
@@ -129,13 +130,10 @@ public class testMockCentralStation
     /** Page requests past this count are not found, as from a station failing part way through its pages. */
     private static volatile int pagesAnswered;
 
-    /** Syncs read the diagrams from a copy of the fixture, as from a user's own folder, unless a test points them here. */
-    private static LayoutSandbox sandbox;
-
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
         theStationIsWell();
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> serve(exchange));
@@ -168,7 +166,6 @@ public class testMockCentralStation
     {
         if (address != null && model != null) TestStationAddress.set(addressWas);
         if (server != null) server.stop(0);
-        if (sandbox != null) sandbox.close();
     }
 
     /** Every file is served again as it is on disk. */

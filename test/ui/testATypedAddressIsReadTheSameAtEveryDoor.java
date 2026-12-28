@@ -1,5 +1,6 @@
 package ui;
 
+import support.ClosingTest;
 import support.Reflect;
 import java.util.List;
 import javax.swing.SwingUtilities;
@@ -19,7 +20,7 @@ import support.Components;
  * A typed locomotive address is read the same way at its three doors, all in the Locomotive Settings window: Add
  * Locomotive's Add, Check Duplicates, and Save.  "0x" means hex for an MFX decoder and is not a number for any other.
  */
-public class testATypedAddressIsReadTheSameAtEveryDoor
+public class testATypedAddressIsReadTheSameAtEveryDoor extends ClosingTest
 {
     private static final String MFX = "P3 typed mfx";
     private static final String DCC = "P3 typed dcc";
@@ -31,16 +32,15 @@ public class testATypedAddressIsReadTheSameAtEveryDoor
 
     private static final long WAIT = 10000;
 
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the doors are dialogs");
 
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulatedWithWindowInDebug();
 
@@ -59,33 +59,26 @@ public class testATypedAddressIsReadTheSameAtEveryDoor
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
+        if (model != null)
         {
-            if (model != null)
+            for (String name : NAMES)
             {
-                for (String name : NAMES)
-                {
-                    if (model.getLocByName(name) != null) model.deleteLoc(name);
-                }
+                if (model.getLocByName(name) != null) model.deleteLoc(name);
             }
-
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    Reflect.call(TrainControlUI.class, closing, "stopDrivingTrainsFromTheWholeWindow");
-                    closing.dispose();
-                });
-            }
-
-            if (model != null) model.stop();
         }
-        finally
+
+        if (ui != null)
         {
-            if (sandbox != null) sandbox.close();
+            final TrainControlUI closing = ui;
+
+            SwingUtilities.invokeAndWait(() ->
+            {
+                Reflect.call(TrainControlUI.class, closing, "stopDrivingTrainsFromTheWholeWindow");
+                closing.dispose();
+            });
         }
+
+        if (model != null) model.stop();
     }
 
     /**

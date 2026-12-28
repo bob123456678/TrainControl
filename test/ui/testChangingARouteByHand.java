@@ -31,6 +31,7 @@ import org.traincontrol.gui.util.FallbackFonts;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.Keys;
 import support.RouteListDoors;
@@ -45,7 +46,7 @@ import static support.RouteEditing.*;
  *
  * The program runs with its window over a copy of the test layout; nothing is saved to its database.
  */
-public class testChangingARouteByHand
+public class testChangingARouteByHand extends ClosingTest
 {
     private static final String PREFIX = "CH ";
     private static final String LIGHTS = PREFIX + "Yard lights";
@@ -57,12 +58,12 @@ public class testChangingARouteByHand
     private static support.YardRoute yard;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the route editor is a window");
 
         // Never restarted here: the class only needs the window over a sandbox, which this closes as one.
-        restart = support.Restart.open(new java.io.File("test/test_layout"));
+        restart = closing(support.Restart.open(new java.io.File("test/test_layout")));
         model = restart.getModel();
         ui = (TrainControlUI) model.getGUI();
 
@@ -75,18 +76,11 @@ public class testChangingARouteByHand
     {
         if (restart == null) return;
 
-        try
-        {
-            closeEditors();
+        closeEditors();
 
-            for (String name : new ArrayList<>(model.getRouteList()))
-            {
-                if (name.startsWith(PREFIX)) model.deleteRoute(name);
-            }
-        }
-        finally
+        for (String name : new ArrayList<>(model.getRouteList()))
         {
-            restart.close();
+            if (name.startsWith(PREFIX)) model.deleteRoute(name);
         }
     }
 

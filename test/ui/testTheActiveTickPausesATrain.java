@@ -38,6 +38,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.AutonomyPanel;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.EditorWindow;
@@ -61,7 +62,7 @@ import support.StationDoors;
  *
  * @author Adam
  */
-public class testTheActiveTickPausesATrain
+public class testTheActiveTickPausesATrain extends ClosingTest
 {
     private static final String HIS_TRAIN = "75 407 DB";
 
@@ -78,7 +79,7 @@ public class testTheActiveTickPausesATrain
     private static LayoutEditor editor;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the diagram's menus belong to a window, and a window needs a display");
 
@@ -88,7 +89,7 @@ public class testTheActiveTickPausesATrain
         databaseModified = databaseFile.lastModified();
         databaseLength = databaseFile.length();
 
-        opened = Railway.open("live-snapshot");
+        opened = closing(Railway.open("live-snapshot"));
 
         model = opened.model;
         ui = opened.ui;
@@ -127,14 +128,7 @@ public class testTheActiveTickPausesATrain
             }
             finally
             {
-                try
-                {
-                    assertTheDatabaseFileWasNotWritten();
-                }
-                finally
-                {
-                    if (opened != null) opened.close();
-                }
+                assertTheDatabaseFileWasNotWritten();
             }
         }
     }

@@ -15,6 +15,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.LayoutSandbox;
 import support.LogTap;
 import support.TestStation;
@@ -32,10 +33,8 @@ import static org.testng.Assert.assertTrue;
  *
  * @author Adam
  */
-public class testReturnHomeSaysWhy
+public class testReturnHomeSaysWhy extends ClosingTest
 {
-    private static LayoutSandbox sandbox;
-
     private static MarklinControlStation model;
 
     /** Clear of testHomeStaging's 8890s. */
@@ -54,11 +53,11 @@ public class testReturnHomeSaysWhy
     private static final Handler listening = LogTap.messagesInto(logged);
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // BEFORE the model: `init` reads the machine-global layout preference and would otherwise open Adam's real
         // railway (OB-111).
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         model = TestStation.simulated();
         model.stop();
@@ -73,12 +72,6 @@ public class testReturnHomeSaysWhy
     public static void tearDownClass() throws Exception
     {
         Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(listening);
-
-        if (model != null) model.deleteLoc(LOC);
-
-        if (model != null) model.deleteLoc(OTHER);
-
-        if (sandbox != null) sandbox.close();
     }
 
     @BeforeMethod

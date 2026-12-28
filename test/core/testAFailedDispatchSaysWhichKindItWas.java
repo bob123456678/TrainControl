@@ -28,6 +28,7 @@ import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 
 /**
  * A dispatch that fails says the right thing about restarting (MT-327, MT-328): a hand dispatch with autonomy stopped
@@ -41,16 +42,9 @@ import org.traincontrol.util.I18n;
  *
  * @author Adam
  */
-public class testAFailedDispatchSaysWhichKindItWas
+public class testAFailedDispatchSaysWhichKindItWas extends ClosingTest
 {
     private static MarklinControlStation model;
-
-    /**
-     * A copy of a fixture, so `init` does not load whatever railway this machine happens to have: nothing here reads
-     * the diagram, but `init` points at the layout preference regardless.
-     * `regression.testSwitchingToACentralStationLayout` ratchets the number of classes that skip this.
-     */
-    private static support.LayoutSandbox sandbox;
 
     /** Everything the model logged while a claim was running */
     private static final List<String> LOGGED = Collections.synchronizedList(new ArrayList<String>());
@@ -58,9 +52,9 @@ public class testAFailedDispatchSaysWhichKindItWas
     private static java.util.logging.Handler tap;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("single-switch"));
+        closing(support.LayoutSandbox.open(support.Scenario.folderFor("single-switch")));
 
         model = support.TestStation.simulatedInDebug();
 
@@ -74,17 +68,10 @@ public class testAFailedDispatchSaysWhichKindItWas
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
+        if (tap != null)
         {
-            if (tap != null)
-            {
-                java.util.logging.Logger.getLogger(MarklinControlStation.class.getName())
-                    .removeHandler(tap);
-            }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
+            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName())
+                .removeHandler(tap);
         }
     }
 

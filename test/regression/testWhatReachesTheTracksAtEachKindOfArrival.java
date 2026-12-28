@@ -1,13 +1,13 @@
 package regression;
 
 import java.util.List;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.LayoutSandbox;
 import support.Settle;
 import support.TestStation;
@@ -44,11 +44,9 @@ import static org.testng.Assert.assertTrue;
  *
  * @author Adam
  */
-public class testWhatReachesTheTracksAtEachKindOfArrival
+public class testWhatReachesTheTracksAtEachKindOfArrival extends ClosingTest
 {
     private static MarklinControlStation model;
-
-    private static LayoutSandbox sandbox;
 
     private static WireRecorder wire;
 
@@ -60,11 +58,11 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
     private static final int FIRST_SENSOR = 8460;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // Before the model: init reads the layout preference and would otherwise open Adam's own
         // railway (OB-111).
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         // DEBUG, and it is not optional: `setSimulate` refuses outside it, and the not-connected branch of `exec` only
         // logs the message it would have sent while debugging, which is how this class sees the wire.
@@ -80,17 +78,7 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
         // destination here has.
         model.getLocByName(DRIVER).setReversible(true);
 
-        wire = WireRecorder.open();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (wire != null) wire.close();
-
-        if (model != null) model.deleteLoc(DRIVER);
-
-        if (sandbox != null) sandbox.close();
+        wire = closing(WireRecorder.open());
     }
 
     /**

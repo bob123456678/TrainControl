@@ -27,7 +27,6 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
@@ -43,6 +42,7 @@ import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.EditorWindow;
 import support.FrozenEditor;
@@ -56,7 +56,7 @@ import support.Reflect;
  *
  * @author Adam
  */
-public class testTheEditorsKeysFollowARestingPointer
+public class testTheEditorsKeysFollowARestingPointer extends ClosingTest
 {
     private static FrozenEditor frozen;
     private static AutonomySession session;
@@ -68,16 +68,10 @@ public class testTheEditorsKeysFollowARestingPointer
     private boolean gridWas;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        frozen = FrozenEditor.open();
+        frozen = closing(FrozenEditor.open());
         session = frozen.session;
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (frozen != null) frozen.close();
     }
 
     @BeforeMethod

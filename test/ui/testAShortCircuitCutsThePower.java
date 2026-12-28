@@ -1,7 +1,6 @@
 package ui;
 
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import javax.swing.JOptionPane;
@@ -9,6 +8,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.Packets;
@@ -17,24 +17,17 @@ import support.Packets;
  * A short circuit: the station cuts the track power by itself and may say only Overload, never Stop (OB-426).
  * TrainControl shows the power off and warns, once per cut.
  */
-public class testAShortCircuitCutsThePower
+public class testAShortCircuitCutsThePower extends ClosingTest
 {
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the warning is a window, and a window needs a display");
 
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("single-switch"));
+        closing(support.LayoutSandbox.open(support.Scenario.folderFor("single-switch")));
         model = support.TestStation.simulatedWithWindowInDebug();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

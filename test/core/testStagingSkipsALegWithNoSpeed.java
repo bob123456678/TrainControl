@@ -9,6 +9,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.LayoutSandbox;
 import support.Settle;
 import support.TestStation;
@@ -24,25 +25,19 @@ import static org.testng.Assert.*;
  *
  * @author Adam
  */
-public class testStagingSkipsALegWithNoSpeed
+public class testStagingSkipsALegWithNoSpeed extends ClosingTest
 {
     private static MarklinControlStation model;
-
-    /**
-     * Points the layout preference somewhere that is not Adam's railway (OB-111): `init` loads whatever layout it
-     * names.
-     */
-    private static LayoutSandbox sandbox;
 
     /** Addresses of their own, so this class can run beside testHomeStaging's 81-and-up. */
     private static final String LOC_STUCK = "SG stuck";
     private static final String LOC_MOVING = "SG moving";
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // BEFORE the model, not just before a window (OB-111)
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         // Debug mode last, because simulation requires it
         model = TestStation.simulatedInDebug();
@@ -55,15 +50,7 @@ public class testStagingSkipsALegWithNoSpeed
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        if (model != null)
-        {
-            if (model.getAutoLayout() != null) model.getAutoLayout().stopLocomotives();
-
-            model.deleteLoc(LOC_STUCK);
-            model.deleteLoc(LOC_MOVING);
-        }
-
-        if (sandbox != null) sandbox.close();
+        if (model != null && model.hasAutoLayout()) model.getAutoLayout().stopLocomotives();
     }
 
     /**

@@ -21,11 +21,6 @@ public class testLocomotive
     public static MarklinLocomotive l;
     public static MarklinLocomotive l2;
 
-    /** What the class files in the database, by the claims that need it. */
-    private static final String[] FILED = {"Test loc 3", "Test loc 4", "Test loc 5", "Test loc 6", "Test loc 7",
-        "Test loc 8", "Test loc 88", "Test loc 888", "Test loc 9", "Test loc MU", "Test loc child 1", "Test loc child 2",
-        "Test loc child 3"};
-
     /**
      * Test locomotive class functionality
      */
@@ -672,11 +667,6 @@ public class testLocomotive
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        if (model != null)
-        {
-            for (String name : FILED) model.deleteLoc(name);
-        }
-
         // Two claims here set it.  Left true, testAutoLayoutRace.testWaitingForPowerGivesUp could have its GO echoed
         // back and waitForPowerState(true, 400) return true, in a class that never touched the flag itself.
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;

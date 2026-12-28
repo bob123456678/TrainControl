@@ -59,6 +59,7 @@ import org.traincontrol.gui.widgets.TabIcons;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.ImageUtil;
 import org.traincontrol.util.SharpIcon;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.EditorWindow;
@@ -75,7 +76,7 @@ import support.TestStation;
  * locomotive and function pictures are drawn at the screen's real pixels from finer art, not stretched (MT-1053); at
  * scale 1, and so on Java 8, exactly as before.  Painted through a scaled Graphics2D, so no scaled screen is needed.
  */
-public class testPicturesAreSharpOnAScaledScreen
+public class testPicturesAreSharpOnAScaledScreen extends ClosingTest
 {
     private static final int MEDIUM = ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE");
 
@@ -84,12 +85,12 @@ public class testPicturesAreSharpOnAScaledScreen
     private static TrainControlUI ui;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("a diagram square needs the window's picture loader");
 
         // Before the model: MarklinControlStation.init reads the layout preference too (OB-111)
-        held.hold(LayoutSandbox.open());
+        closing(held).hold(LayoutSandbox.open());
         model = TestStation.simulatedInDebug();
         ui = held.openWindow(model);
     }
@@ -97,14 +98,7 @@ public class testPicturesAreSharpOnAScaledScreen
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (model != null) model.stop();
-        }
-        finally
-        {
-            held.close();
-        }
+        if (model != null) model.stop();
     }
 
     /**

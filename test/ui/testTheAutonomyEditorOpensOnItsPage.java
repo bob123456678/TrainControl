@@ -19,6 +19,7 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import support.ClosingTest;
 import support.Components;
 import support.EditorWindow;
 import support.MainWindow;
@@ -30,21 +31,20 @@ import support.Settle;
  * The autonomy editor opened on a page (FR-334): on the page the main window shows, the main window's diagram is left
  * as it was; on another page, the main window turns to it first.  On a copy of the frozen railway.
  */
-public class testTheAutonomyEditorOpensOnItsPage
+public class testTheAutonomyEditorOpensOnItsPage extends ClosingTest
 {
     private static final String PAGE = "1 - Main";
     private static final String OTHER_PAGE = "2 - Bottom";
 
-    private static support.LayoutSandbox sandbox;
     private static TrainControlUI ui;
     private static boolean opensAutonomy;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Railway opened = Railway.open("live-snapshot");
 
-        sandbox = opened.sandbox;
+        closing(opened.sandbox);
         ui = opened.ui;
         // The menu's door remembers the editor chosen; put back after
         opensAutonomy = TrainControlUI.getPrefs().getBoolean(Preference.EDIT_OPENS_AUTONOMY.key, false);
@@ -54,14 +54,7 @@ public class testTheAutonomyEditorOpensOnItsPage
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, opensAutonomy);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, opensAutonomy);
     }
 
     @AfterMethod(alwaysRun = true)
