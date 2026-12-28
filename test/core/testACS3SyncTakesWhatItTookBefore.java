@@ -17,6 +17,7 @@ import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
+import support.DiskState;
 import support.StandInStation;
 import support.StationRig;
 
@@ -40,7 +41,7 @@ public class testACS3SyncTakesWhatItTookBefore
 
     private static JSONArray locomotives() throws Exception
     {
-        return new JSONArray(new String(Files.readAllBytes(new File("test/CS3_loks_v260.json").toPath()), StandardCharsets.UTF_8));
+        return new JSONArray(DiskState.text(new File("test/CS3_loks_v260.json")));
     }
 
     private static JSONArray routes()

@@ -540,8 +540,7 @@ public class testTheArrowsKeepTheirAim
 
         assertTrue(file.isFile(), "no file for " + page + " at " + file);
 
-        String body = new String(java.nio.file.Files.readAllBytes(file.toPath()),
-            java.nio.charset.StandardCharsets.UTF_8);
+        String body = support.DiskState.text(file);
 
         java.util.regex.Matcher m = java.util.regex.Pattern
             .compile("\\.typ=pfeil[\\s\\S]*?\\.artikel=(-?\\d+)").matcher(body);

@@ -16,6 +16,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.DiskState;
 
 /**
  * Every autonomy file the repository holds, the configuration the live snapshot's setup builds, and a file using every
@@ -266,8 +267,8 @@ public class testTheLoaderReadsEveryFileAsBefore
             model.newMM2Locomotive(ONE, 72);
             model.newMM2Locomotive(TWO, 73);
 
-            AutonomySession session = new AutonomySession(sandbox.getFolder());
-            session.open(support.LayoutSandbox.wiredPages(model));
+            AutonomySession session = support.LayoutSandbox.sessionOn(sandbox.getFolder(),
+                support.LayoutSandbox.wiredPages(model));
             String built = session.buildConfiguration();
 
             logger.addHandler(tap);
@@ -276,7 +277,7 @@ public class testTheLoaderReadsEveryFileAsBefore
             for (String file : FILES)
             {
                 out.add("== file " + file);
-                load(model, said, out, new String(Files.readAllBytes(new File(file).toPath()), StandardCharsets.UTF_8),
+                load(model, said, out, DiskState.text(new File(file)),
                     false, true);
             }
 
@@ -366,7 +367,7 @@ public class testTheLoaderReadsEveryFileAsBefore
             sandbox = support.LayoutSandbox.open();
             model = support.TestStation.simulated();
 
-            String old = new String(Files.readAllBytes(new File("test/autonomy_sanity.json").toPath()), StandardCharsets.UTF_8);
+            String old = DiskState.text(new File("test/autonomy_sanity.json"));
 
             assertTrue(new JSONObject(old).optBoolean("simulate"), "precondition: the fixture has \"simulate\": true");
             logger.addHandler(tap);

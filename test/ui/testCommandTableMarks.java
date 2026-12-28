@@ -3,11 +3,11 @@ package ui;
 import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
-import org.traincontrol.base.Accessory;
 import org.traincontrol.base.CommandRow;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.util.I18n;
+import support.AccessoryCommands;
 import support.Components;
 import support.Display;
 import support.RouteEditing;
@@ -32,7 +32,7 @@ public class testCommandTableMarks
         RouteEditing.with(() -> new RouteEditorWindow(null, null), frame ->
         {
             // Three rows, each identifiable by its accessory address
-            RouteEditing.append(frame, turned(11), turned(12), turned(13));
+            RouteEditing.append(frame, AccessoryCommands.turn(11), AccessoryCommands.turn(12), AccessoryCommands.turn(13));
 
             assertEquals(frame.commandRowCountForTest(), 3, "the three rows were not added");
 
@@ -110,7 +110,7 @@ public class testCommandTableMarks
             assertFalse(Components.onTheEventThread(frame::problemsForTest).contains(alone),
                 "CONTROL: an emergency stop on its own is refused");
 
-            RouteEditing.append(frame, turned(11));
+            RouteEditing.append(frame, AccessoryCommands.turn(11));
 
             List<String> problems = Components.onTheEventThread(frame::problemsForTest);
 
@@ -119,12 +119,6 @@ public class testCommandTableMarks
             assertTrue(problems.contains(alone), "the editor would save an emergency stop among other commands: "
                 + problems);
         });
-    }
-
-    /** The command that turns the MM2 accessory at this address. */
-    private static RouteCommand turned(int address)
-    {
-        return RouteCommand.RouteCommandAccessory(address, Accessory.accessoryDecoderType.MM2, true);
     }
 
     /** What a command row names. */

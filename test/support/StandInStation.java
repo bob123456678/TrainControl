@@ -170,14 +170,7 @@ public final class StandInStation implements AutoCloseable
 
         this.heldAsked.countDown();
 
-        try
-        {
-            until.await(60, TimeUnit.SECONDS);
-        }
-        catch (InterruptedException e)
-        {
-            Thread.currentThread().interrupt();
-        }
+        Settle.await(until, 60, TimeUnit.SECONDS);
     }
 
     /** How many requests a path has had since the last forget. */

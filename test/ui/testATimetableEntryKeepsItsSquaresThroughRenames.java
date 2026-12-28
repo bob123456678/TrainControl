@@ -647,9 +647,8 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
         assertStoredTheWholeWay(session, after + ", in the setup");
 
-        AutonomySession reread = new AutonomySession(sandbox.getFolder());
-
-        reread.open(model.getLayoutList().stream().map(model::getLayout).collect(Collectors.toList()));
+        AutonomySession reread = LayoutSandbox.sessionOn(sandbox.getFolder(),
+            model.getLayoutList().stream().map(model::getLayout).collect(Collectors.toList()));
 
         assertStoredTheWholeWay(reread, after + ", in the file");
     }

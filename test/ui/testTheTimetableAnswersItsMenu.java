@@ -59,6 +59,7 @@ import support.Questions;
 import support.Reflect;
 import support.RouteListDoors;
 import support.Scenario;
+import support.Settle;
 import support.TestStation;
 
 /**
@@ -993,14 +994,7 @@ public class testTheTimetableAnswersItsMenu
     {
         return () ->
         {
-            try
-            {
-                held.await(PATIENCE_MS, TimeUnit.MILLISECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
+            Settle.await(held, PATIENCE_MS, TimeUnit.MILLISECONDS);
         };
     }
 

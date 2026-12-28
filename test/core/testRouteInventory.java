@@ -21,6 +21,7 @@ import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.DiskState;
 import support.LayoutSandbox;
 import support.Scenario;
 import support.TestStation;
@@ -157,7 +158,7 @@ public class testRouteInventory
         }
 
         RouteInventoryResult result = report("3-hand-authored-2.8.1",
-            new String(Files.readAllBytes(hand.toPath()), StandardCharsets.UTF_8));
+            DiskState.text(hand));
 
         assertTrue(result.valid,
             "test/test_layout/config/autorun/autonomy.json must build into a valid layout");
@@ -171,8 +172,7 @@ public class testRouteInventory
     {
         AutonomySession session = opened(scratchLayout());
 
-        int filled = session.imports().importBundle("probe", new JSONObject(
-            new String(Files.readAllBytes(bundle.toPath()), StandardCharsets.UTF_8)));
+        int filled = session.imports().importBundle("probe", new JSONObject(DiskState.text(bundle)));
         System.out.println("  imported " + filled + " values from " + bundle.getName());
 
         return session.buildConfiguration();
@@ -190,10 +190,7 @@ public class testRouteInventory
         List<LayoutDiagram> pages = new ArrayList<>();
         for (String name : model.getLayoutList()) pages.add(model.getLayout(name));
 
-        AutonomySession session = new AutonomySession(folder);
-        session.open(pages);
-
-        return session;
+        return LayoutSandbox.sessionOn(folder, pages);
     }
 
     /** A folder with no autonomy setup in it, so an imported bundle has nothing to merge against. */

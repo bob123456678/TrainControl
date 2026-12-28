@@ -683,7 +683,7 @@ public class testTheSyncAsksTheSensorsTheirState
                         port));
                 }
             }
-            catch (java.io.IOException | ReflectiveOperationException e)
+            catch (java.io.IOException e)
             {
                 throw new IllegalStateException(e);
             }
@@ -741,17 +741,10 @@ public class testTheSyncAsksTheSensorsTheirState
     /** Whether this route's own monitor, not an earlier model's of the same name, waits for its sensor to be made. */
     private static boolean waitsForTheMade(MarklinRoute route)
     {
-        try
-        {
-            Thread monitor = (Thread) Reflect.get(MarklinRoute.class, route, "monitorThread");
+        Thread monitor = (Thread) Reflect.get(MarklinRoute.class, route, "monitorThread");
 
-            return monitor.getState() == Thread.State.WAITING && Arrays.stream(monitor.getStackTrace())
-                .anyMatch(f -> "waitForOccupiedFeedback".equals(f.getMethodName()));
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return monitor.getState() == Thread.State.WAITING && Arrays.stream(monitor.getStackTrace())
+            .anyMatch(f -> "waitForOccupiedFeedback".equals(f.getMethodName()));
     }
 
     /**

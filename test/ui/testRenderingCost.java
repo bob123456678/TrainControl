@@ -22,7 +22,6 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
 import support.Components;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Display;
@@ -111,13 +110,7 @@ public class testRenderingCost
     /** The sample layout's pages, read afresh. */
     private static List<LayoutDiagram> theSampleLayout() throws Exception
     {
-        String path = "file:///" + SAMPLE.getAbsolutePath().replace('\\', '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-
-        parser.setLayoutDataLoc(path);
-
-        return LayoutSandbox.wired(model, parser);
+        return LayoutSandbox.pagesIn(model, SAMPLE);
     }
 
     /** Builds a page's labels in a main window of the claim's own, closed again whatever the claim finds. */

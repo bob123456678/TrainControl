@@ -20,6 +20,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
+import support.DiskState;
 import support.Reflect;
 import support.SourceOf;
 import static org.traincontrol.marklin.MarklinControlStation.init;
@@ -463,9 +464,7 @@ public class testAStopRouteStandsAlone
     /** The routes file of his frozen railway, read as the Import door reads it. */
     private static JSONObject hisRoutesFile() throws Exception
     {
-        return new JSONObject(new String(java.nio.file.Files.readAllBytes(new java.io.File(
-            support.Scenario.folderFor("live-snapshot"), "config/gleisbilder/routes.json").toPath()),
-            java.nio.charset.StandardCharsets.UTF_8));
+        return new JSONObject(DiskState.text(new java.io.File(support.Scenario.folderFor("live-snapshot"), "config/gleisbilder/routes.json")));
     }
 
     /** His mixed route in a routes file; the claim fails when the file has none. */

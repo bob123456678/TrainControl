@@ -4,7 +4,9 @@ import java.awt.Component;
 import java.awt.Container;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
+import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.event.MenuListener;
@@ -119,6 +121,29 @@ public final class Menus
             Components.settle();
 
             return answering.questions();
+        }
+    }
+
+    /** Every tooltip on a menu, its items and its submenus. */
+    public static void tipsIn(Container menu, Set<String> into)
+    {
+        if (menu == null) return;
+
+        if (menu instanceof JComponent && ((JComponent) menu).getToolTipText() != null)
+        {
+            into.add(((JComponent) menu).getToolTipText());
+        }
+
+        Component[] items = menu instanceof JMenu
+            ? ((JMenu) menu).getMenuComponents() : menu.getComponents();
+
+        for (Component item : items)
+        {
+            if (item instanceof JMenu) tipsIn((JMenu) item, into);
+            else if (item instanceof JComponent && ((JComponent) item).getToolTipText() != null)
+            {
+                into.add(((JComponent) item).getToolTipText());
+            }
         }
     }
 }

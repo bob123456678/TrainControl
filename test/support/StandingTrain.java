@@ -303,4 +303,26 @@ public final class StandingTrain
 
         model.deleteLoc(train);
     }
+
+    /** Every square the active configuration stands a train on, with the train's name. */
+    public static java.util.Map<String, String> placements(AutonomySession session)
+    {
+        java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
+        String active = session.getStore().getActiveConfiguration();
+        org.json.JSONObject configuration = active == null ? null : session.getStore().getConfiguration(active);
+        org.json.JSONObject points = configuration == null ? null : configuration.optJSONObject("points");
+
+        if (points == null) return out;
+
+        for (String key : points.keySet())
+        {
+            org.json.JSONObject extras = points.optJSONObject(key);
+            org.json.JSONObject standing = extras == null ? null : extras.optJSONObject("loc");
+            String name = standing == null ? "" : standing.optString("name", "");
+
+            if (!name.trim().isEmpty()) out.put(key, name);
+        }
+
+        return out;
+    }
 }

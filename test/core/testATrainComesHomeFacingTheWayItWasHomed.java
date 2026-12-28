@@ -56,9 +56,7 @@ public class testATrainComesHomeFacingTheWayItWasHomed
 
         for (String page : model.getLayoutList()) pages.add(model.getLayout(page));
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(pages);
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
         // Both plain copies of BottomMainA placeable - see the class comment.
         TileKey mainA = null;

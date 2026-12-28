@@ -33,6 +33,7 @@ import support.Display;
 import support.LayoutSandbox;
 import support.MainWindow;
 import support.Mouse;
+import support.Prefs;
 import support.SandboxedWindow;
 import support.SourceOf;
 import support.TestStation;
@@ -80,8 +81,7 @@ public class testTheWindowTakesTheKeyboard
         }
         finally
         {
-            if (onTopWas == null) TrainControlUI.getPrefs().remove(Preference.ALWAYS_ON_TOP.key);
-            else TrainControlUI.getPrefs().put(Preference.ALWAYS_ON_TOP.key, onTopWas);
+            Prefs.putBack(Preference.ALWAYS_ON_TOP.key, onTopWas);
 
             window.close();
         }

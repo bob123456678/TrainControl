@@ -11,6 +11,7 @@ import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
+import java.util.concurrent.TimeUnit;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.DataProvider;
@@ -784,7 +785,7 @@ public class testAFailedDispatchSaysWhichKindItWas
                 if (calledFrom("pathFromWhereItStands"))
                 {
                     trying.countDown();
-                    await(cleaning);
+                    support.Settle.await(cleaning, 10, TimeUnit.SECONDS);
                 }
 
                 return super.isEmpty();
@@ -799,7 +800,7 @@ public class testAFailedDispatchSaysWhichKindItWas
         {
             if (sent[0]++ > 0) return;
 
-            await(trying);
+            support.Settle.await(trying, 10, TimeUnit.SECONDS);
             throw new IllegalStateException("deliberate");
         });
         two.hook((said, on) ->
@@ -986,7 +987,7 @@ public class testAFailedDispatchSaysWhichKindItWas
         underWay.adding = () ->
         {
             program.start();
-            await(looked);
+            support.Settle.await(looked, 10, TimeUnit.SECONDS);
         };
         underWay.removed = () ->
         {
@@ -1117,7 +1118,7 @@ public class testAFailedDispatchSaysWhichKindItWas
         {
             two.train.setSpeed(30);
             program.start();
-            await(half);
+            support.Settle.await(half, 10, TimeUnit.SECONDS);
             assertTrue(two.layout.runs().isAlreadyUnderway(two.train), "precondition: the train is no longer under way");
             throw failure;
         });
@@ -1982,12 +1983,6 @@ public class testAFailedDispatchSaysWhichKindItWas
                 return turn;
             }
         };
-    }
-
-    /** Waits for the latch, ten seconds at most. */
-    private static void await(CountDownLatch latch)
-    {
-        support.Settle.until(() -> latch.getCount() == 0, 10000);
     }
 
     /** What a claim does at a log line, given its key, or at any other call, given its name, and the train being dispatched by this thread's innermost lock. */

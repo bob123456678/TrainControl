@@ -20,7 +20,6 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
-import org.traincontrol.marklin.file.CS2File;
 
 /**
  * Adam's own railway, read and checked, and never written to.  Every other test runs against a frozen copy, so this is
@@ -77,12 +76,7 @@ public class testTheGoldenLayoutHoldsTogether
 
         model = support.TestStation.simulatedInDebug();
 
-        String path = "file:///" + working.getAbsolutePath().replace('\\', '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        pages = support.LayoutSandbox.wired(model, parser);
+        pages = support.LayoutSandbox.pagesIn(model, working);
 
         store = new AutonomyCompanionStore(working);
 

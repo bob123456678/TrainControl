@@ -45,8 +45,7 @@ public class WindowsNotOnTop implements ISuiteListener
 
             try
             {
-                String text = new String(java.nio.file.Files.readAllBytes(source.toPath()),
-                    java.nio.charset.StandardCharsets.UTF_8);
+                String text = DiskState.text(source);
 
                 if (text.contains("AlwaysOnTop") || text.contains("ONTOP_SETTING_PREF") || text.contains("ON_TOP_KEY"))
                 {

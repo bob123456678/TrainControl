@@ -322,14 +322,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
     /** Has the railway say that autonomy, or a timetable, runs, or no more. */
     private static void sayItRuns(Layout layout, boolean running)
     {
-        try
-        {
-            Reflect.set(Layout.class, layout, "running", running);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError(e);
-        }
+        Reflect.set(Layout.class, layout, "running", running);
     }
 
     /** Does this while the railway says autonomy runs. */
@@ -473,9 +466,8 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
             assertHomed(session.trains().placementsAutonomyWillWrite(), homes, stray, "the live setup");
 
             // AND THE FILE A RELOAD READS
-            AutonomySession reloaded = new AutonomySession(sandboxed.sandbox().getFolder());
-
-            reloaded.open(LayoutSandbox.wiredPages((MarklinControlStation) ui.getModel()));
+            AutonomySession reloaded = LayoutSandbox.sessionOn(sandboxed.sandbox().getFolder(),
+                LayoutSandbox.wiredPages((MarklinControlStation) ui.getModel()));
 
             assertHomed(reloaded.trains().placementsAutonomyWillWrite(), homes, stray, "the setup read back from disk");
 

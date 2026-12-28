@@ -52,9 +52,7 @@ public class testTheGreyNamesTheRoadOnADoubleCurve
 
         model = support.TestStation.simulated();
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         for (TileKey tile : new TileKey[] {BERTH, CURVE, BELOW}) session.lengths().setTileLength(tile, 1);
 

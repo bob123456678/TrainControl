@@ -51,9 +51,7 @@ public class testAMayTurnStationIsNotATerminus
 
         model = support.TestStation.simulated();
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         model.parseAuto(session.buildConfiguration());
 

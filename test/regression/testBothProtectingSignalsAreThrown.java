@@ -7,7 +7,6 @@ import java.lang.management.ThreadMXBean;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -1443,14 +1442,7 @@ public class testBothProtectingSignalsAreThrown
                 {
                     refreshIsReading.countDown();
 
-                    try
-                    {
-                        letTheRefreshGo.await(RACE_BOUND_MS, TimeUnit.MILLISECONDS);
-                    }
-                    catch (InterruptedException e)
-                    {
-                        Thread.currentThread().interrupt();
-                    }
+                    Settle.await(letTheRefreshGo, RACE_BOUND_MS, TimeUnit.MILLISECONDS);
                 }
 
                 return super.getConfigCommands();
@@ -1798,16 +1790,6 @@ public class testBothProtectingSignalsAreThrown
     private static String aspects()
     {
         return "near " + aspect(near) + ", far " + aspect(far);
-    }
-
-    /** The layout's existing edges from each point to the next, in order. */
-    private static List<Edge> edgesAlong(Layout layout, String... points)
-    {
-        List<Edge> path = new LinkedList<>();
-
-        for (int i = 0; i + 1 < points.length; i++) path.add(layout.getEdge(points[i], points[i + 1]));
-
-        return path;
     }
 
     /** Runs `reading` when the locomotive's route starts, ahead of the start callback it had. */

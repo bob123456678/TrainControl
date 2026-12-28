@@ -47,26 +47,12 @@ public final class AutonomyPanel
     @SuppressWarnings("unchecked")
     public static <T> T part(AutonomyEditorPanel panel, String name)
     {
-        try
-        {
-            return (T) Reflect.get(AutonomyEditorPanel.class, panel, name);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(name + " is not on the autonomy editor's panel: " + missing, missing);
-        }
+        return (T) Reflect.get(AutonomyEditorPanel.class, panel, name);
     }
 
     private static void set(AutonomyEditorPanel panel, String name, Object value)
     {
-        try
-        {
-            Reflect.set(AutonomyEditorPanel.class, panel, name, value);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(name + " is not on the autonomy editor's panel: " + missing, missing);
-        }
+        Reflect.set(AutonomyEditorPanel.class, panel, name, value);
     }
 
     /** Calls a private method of the panel on this thread, as {@link Reflect#call}. */
@@ -250,14 +236,7 @@ public final class AutonomyPanel
     {
         assertNotNull(panel.notice(), "precondition: the editor has no strip");
 
-        try
-        {
-            return (T) Reflect.get(AutonomyBanner.class, panel.notice(), name);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(name + " is not on the editor's strip: " + missing, missing);
-        }
+        return (T) Reflect.get(AutonomyBanner.class, panel.notice(), name);
     }
 
     /** Its message line as it was given, mark-up included; null when it says nothing. */

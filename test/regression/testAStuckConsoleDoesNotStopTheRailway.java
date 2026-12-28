@@ -29,6 +29,7 @@ import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
 import support.Components;
 import support.Packets;
+import support.Settle;
 
 /**
  * A console that stops taking output (a selection in a Windows console, a full pipe) does not stop the railway
@@ -439,15 +440,8 @@ public class testAStuckConsoleDoesNotStopTheRailway
             {
                 this.entered.countDown();
 
-                try
-                {
-                    // Bounded, so that no claim can leave a JVM stuck for good
-                    holding.await(CLAIM_MS, TimeUnit.MILLISECONDS);
-                }
-                catch (InterruptedException e)
-                {
-                    Thread.currentThread().interrupt();
-                }
+                // Bounded, so that no claim can leave a JVM stuck for good
+                Settle.await(holding, CLAIM_MS, TimeUnit.MILLISECONDS);
             }
 
             synchronized (this.kept)

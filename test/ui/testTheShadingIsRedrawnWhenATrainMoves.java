@@ -66,9 +66,7 @@ public class testTheShadingIsRedrawnWhenATrainMoves
 
         model = support.TestStation.simulatedInDebug();
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         javax.swing.SwingUtilities.invokeAndWait(new Runnable()
         {

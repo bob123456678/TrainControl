@@ -59,6 +59,7 @@ import support.Components;
 import support.EditorWindow;
 import support.FrozenEditor;
 import support.FrozenWindowTest;
+import support.HeldState;
 import support.Pixels;
 import support.Questions;
 import support.Reflect;
@@ -400,11 +401,11 @@ public class testSeveralStationsAtOnce extends FrozenWindowTest
                 + " them all");
         }
 
-        String before = setup();
+        String before = HeldState.setup(session);
 
         StationDoors.typeAndEnter(window, "station.priority", "");
 
-        assertEquals(setup(), before, "a blank Enter on the priority they differ on wrote to the stations");
+        assertEquals(HeldState.setup(session), before, "a blank Enter on the priority they differ on wrote to the stations");
     }
 
     /**
@@ -614,11 +615,11 @@ public class testSeveralStationsAtOnce extends FrozenWindowTest
 
         assertFalse(StationDoors.on(window, "station.fullAutonomy"), "a box they differ on is ticked");
 
-        String before = setup();
+        String before = HeldState.setup(session);
 
         StationDoors.typeAndEnter(window, "station.maxLength", "");
 
-        assertEquals(setup(), before, "Enter on the blank they differ on wrote to the stations");
+        assertEquals(HeldState.setup(session), before, "Enter on the blank they differ on wrote to the stations");
 
         StationDoors.withAdvanced(window);
 
@@ -730,7 +731,7 @@ public class testSeveralStationsAtOnce extends FrozenWindowTest
     {
         List<TileKey> three = stations(3);
 
-        String opened = setup();
+        String opened = HeldState.setup(session);
 
         Map<String, String> together = saved(three, true);
 
@@ -1240,14 +1241,14 @@ public class testSeveralStationsAtOnce extends FrozenWindowTest
 
             assertFalse(StationDoors.live(window, "station.preset.TERMINUS"), "a preset is live during a run");
 
-            String before = setup();
+            String before = HeldState.setup(session);
 
             List<String> said = StationDoors.pressThoughGrayed(StationDoors.part(window, "station.preset.TERMINUS",
                 AbstractButton.class));
 
             assertTrue(said.contains(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)), "a press during a run did not say why: " + said);
 
-            assertEquals(setup(), before, "a press during a run wrote to the stations");
+            assertEquals(HeldState.setup(session), before, "a press during a run wrote to the stations");
         }
         finally
         {
@@ -1431,10 +1432,4 @@ public class testSeveralStationsAtOnce extends FrozenWindowTest
     {
         return Components.onTheEventThread(question);
     }
-
-    private static String setup()
-    {
-        return Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
-    }
-
 }

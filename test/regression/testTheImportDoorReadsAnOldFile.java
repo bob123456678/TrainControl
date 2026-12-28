@@ -89,6 +89,7 @@ import support.LogTap;
 import support.MainWindow;
 import support.Menus;
 import support.PopupShape;
+import support.Prefs;
 import support.Questions;
 import support.Reflect;
 import support.SandboxedWindow;
@@ -274,8 +275,7 @@ public class testTheImportDoorReadsAnOldFile
                 + log);
         }, ui ->
         {
-            if (loadAutonomyWas == null) TrainControlUI.getPrefs().remove(Preference.LOAD_AUTONOMY.key);
-            else TrainControlUI.getPrefs().put(Preference.LOAD_AUTONOMY.key, loadAutonomyWas);
+            Prefs.putBack(Preference.LOAD_AUTONOMY.key, loadAutonomyWas);
         });
     }
 
@@ -1887,15 +1887,115 @@ public class testTheImportDoorReadsAnOldFile
     private static void pressYesAt(TrainControlUI ui, String door) throws Exception
     {
         final Layout railway = ui.getModel().getAutoLayout();
-        List<String> asked = Answering.answeringYes(() ->
-        {
-            if (door.startsWith("a load")) ui.getAutonomyViewerPanel().load(ui.getActiveDiagramConfiguration(), true);
-            else ui.autonomyLifecycle().unloadAutonomy();
-        });
+        List<String> asked = Answering.answeringYes(() -> take(ui, door));
 
         assertTrue(asked.contains(I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives")), "precondition: "
             + door + " did not ask to stop the trains: " + asked);
         assertFalse(railway.isCurrentLayout(), "precondition: " + door + " left the railway in use");
+    }
+
+    private static void take(TrainControlUI ui, String door)
+    {
+        if (door.startsWith("a load")) ui.getAutonomyViewerPanel().load(ui.getActiveDiagramConfiguration(), true);
+        else ui.autonomyLifecycle().unloadAutonomy();
+    }
+
+    @DataProvider
+    public Object[][] stopsInATurnedTrainsPause()
+    {
+        return new Object[][] {{"a load"}, {"Unload Autonomy"}, {"a program's stop"}};
+    }
+
+    /**
+     * A train sent by hand, turned, and caught by a load or Unload in its pause before it sets off is said not to be sent,
+     * once and by its name (OB-849).  A program's own stop leaves it its route, so nothing is said.
+     *
+     * MUTATION: in `Journeys.executePathInternal`, leave out the return after the pause, and the two doors fail; have
+     * `RunControl.pauseUnlessReplaced` answer false after any stop, and the program's does.
+     */
+    @Test(dataProvider = "stopsInATurnedTrainsPause", timeOut = 180000)
+    public void testAHandSendCaughtInItsPauseIsSaidOnce(String stop) throws Exception
+    {
+        SandboxedWindow.onAPoweredWindow(ui ->
+        {
+            final Layout railway = ui.getModel().getAutoLayout();
+            final boolean program = stop.startsWith("a program");
+            final List<Edge> route = aRouteSetOffTurned(railway);
+            final Locomotive sent = railway.getPoints().stream().filter(p -> p.isSamePlaceAs(route.get(0).getStart()))
+                .map(Point::getCurrentLocomotive).filter(java.util.Objects::nonNull).findFirst().get();
+            final boolean forward = sent.goingForward();
+
+            railway.setSimulate(false);
+            railway.setMaxDelay(5);
+            railway.setMinDelay(5);
+
+            final List<String> said;
+            try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+            {
+                Components.run(() -> ui.sendATrainByHand(railway, route, sent));
+                assertTrue(Components.waitFor(() -> sent.goingForward() != forward, 30000), "precondition: it was not turned");
+                // The send's own question is answered by then
+                final int asked = answering.asked().size();
+                assertEquals(sent.getSpeed(), 0, "precondition: its pause was over");
+
+                if (program)
+                {
+                    railway.stopEveryTrainWhereItIs();
+                    railway.runs().endTheStoppedJourneys();
+                }
+                else Components.run(() -> take(ui, stop));
+
+                assertTrue(Components.waitFor(() -> !railway.isRunning() && Thread.getAllStackTraces().keySet().stream()
+                    .noneMatch(thread -> "sent by hand".equals(thread.getName())), 30000), "the send did not end");
+                Components.settle();
+                Questions.awaitAnswered();
+                said = new ArrayList<>(answering.asked().subList(asked, answering.asked().size()));
+            }
+
+            assertEquals(sent.getSpeed(), 0, "the train was sent");
+            said.remove(I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives"));
+            assertEquals(String.join(" | ", said),
+                program ? "" : I18n.f("autolayout.log.notSentAfterTheStop", sent.getName()), "what was said");
+        }, testTheImportDoorReadsAnOldFile::leaveItAtRest);
+    }
+
+    /** A route its train sets off on turned: one of the trains is put on the square it leaves from, free until then. */
+    private static List<Edge> aRouteSetOffTurned(Layout railway) throws Exception
+    {
+        final Point.Allowed any = new Point.Allowed(Collections.<Locomotive>emptySet(), false);
+
+        for (Point plain : railway.getPoints()) for (Point turning : railway.getPoints())
+        {
+            if (plain == turning || !plain.isSamePlaceAs(turning) || plain.isTerminus() || plain.isReversing()
+                || !turning.isTerminus() && !turning.isReversing()
+                || plain.getCurrentLocomotive() != null || turning.getCurrentLocomotive() != null) continue;
+
+            final String side = turning.getArrivalSide() == null ? "W" : turning.getArrivalSide();
+
+            for (Locomotive train : railway.getLocomotivesToRun())
+            {
+                final Point home = railway.getLocomotiveLocation(train);
+                if (home == null || !train.isReversible()) continue;
+
+                home.setLocomotive(null);
+                plain.setLocomotive(train);
+                plain.setCellsBySide(new JSONObject(), side, any, new Point.Allowed(Collections.singleton(train), false));
+                turning.setCellsBySide(new JSONObject(), side, any, any);
+
+                for (List<Edge> way : railway.getPossiblePaths(train, true))
+                {
+                    final Point end = way.get(way.size() - 1).getEnd();
+                    if (way.get(0).getStart() == turning && !end.isTerminus() && !end.isReversing()) return way;
+                }
+
+                plain.setCellsBySide(null, null, null, null);
+                turning.setCellsBySide(null, null, null, null);
+                plain.setLocomotive(null);
+                home.setLocomotive(train);
+            }
+        }
+
+        throw new AssertionError("precondition: no train could set off turned");
     }
 
     @DataProvider
@@ -2069,14 +2169,7 @@ public class testTheImportDoorReadsAnOldFile
     /** The squares the diagram washes as covered by a train. */
     private static Map<?, ?> theCoveredTrack(Object view)
     {
-        try
-        {
-            return (Map<?, ?>) Reflect.get(CoveredTrackView.class, view, "coveredTrack");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return (Map<?, ?>) Reflect.get(CoveredTrackView.class, view, "coveredTrack");
     }
 
     /**
@@ -2570,8 +2663,7 @@ public class testTheImportDoorReadsAnOldFile
                 + " Trains on, where something else is on top");
         }, ui ->
         {
-            if (trainsWas == null) viewPrefs.remove("autonomyEditorTrains");
-            else viewPrefs.put("autonomyEditorTrains", trainsWas);
+            Prefs.putBack("autonomyEditorTrains", trainsWas);
 
             if (ui != null) AutonomyPanel.closeTheEditor(ui);
         });

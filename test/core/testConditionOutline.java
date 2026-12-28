@@ -12,6 +12,7 @@ import org.traincontrol.base.NodeOr;
 import org.traincontrol.base.NodeGroup;
 import org.traincontrol.base.NodeRouteCommand;
 import org.traincontrol.base.RouteCommand;
+import support.DiskState;
 
 /**
  * Conditions as an indented list, where the joining words are indented too: a word says which level it joins at, so
@@ -925,8 +926,7 @@ public class testConditionOutline
             throw new AssertionError("no frozen copy of the operator's routes at " + file);
         }
 
-        String text = new String(java.nio.file.Files.readAllBytes(file.toPath()),
-            java.nio.charset.StandardCharsets.UTF_8);
+        String text = DiskState.text(file);
 
         // The file is an object with a "routes" array, the shape MarklinRoute writes.
         org.json.JSONArray routes = new org.json.JSONObject(text).getJSONArray("routes");

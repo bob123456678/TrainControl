@@ -33,6 +33,7 @@ import static org.testng.Assert.*;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.DiskState;
 import support.ReportsStarted;
 
 /**
@@ -519,6 +520,6 @@ public class testTheLastReleaseUpdatesToThisBuild
 
     private static String read(File file) throws Exception
     {
-        return file.exists() ? new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8) : "(none)";
+        return file.exists() ? DiskState.text(file) : "(none)";
     }
 }

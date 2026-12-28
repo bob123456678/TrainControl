@@ -5,9 +5,6 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.testng.annotations.BeforeClass;
@@ -20,7 +17,6 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
-import support.Components;
 import support.LogTap;
 import support.Reflect;
 import support.Settle;
@@ -91,26 +87,6 @@ public class testLayoutTimetable
     private List<Edge> path(Layout layout)
     {
         return TrackPlan.path(layout, "TT_A", "TT_B");
-    }
-
-    /** What the program logs while this runs. */
-    private static List<String> saidWhile(Components.Action work) throws Exception
-    {
-        List<String> said = new CopyOnWriteArrayList<>();
-        Handler tap = LogTap.messagesInto(said);
-        Logger log = Logger.getLogger(MarklinControlStation.class.getName());
-        log.addHandler(tap);
-
-        try
-        {
-            work.run();
-        }
-        finally
-        {
-            log.removeHandler(tap);
-        }
-
-        return said;
     }
 
     /** Runs it on a thread that cannot hold the JVM open. */
@@ -325,7 +301,7 @@ public class testLayoutTimetable
 
         // WHICH REFUSAL SPOKE (FR-136).  This layout's locomotive stands nowhere, so executePath also refuses at "not
         // at the start of the path" with the validity check deleted; the log says which of the two it was.
-        List<String> logged = saidWhile(() ->
+        List<String> logged = LogTap.during(() ->
         {
             // The log drops a message that repeats the last one, so the last one is made to be something else.
             model.log("before the refused path");
@@ -511,7 +487,7 @@ public class testLayoutTimetable
 
         try
         {
-            List<String> logged = saidWhile(() ->
+            List<String> logged = LogTap.during(() ->
             {
                 Thread runner = started(() -> completed[0] = layout.executeTimetable());
                 runner.join(30000);
@@ -578,7 +554,7 @@ public class testLayoutTimetable
             // ON A THREAD OF ITS OWN, with a limit: refused, it returns at once; run, it would wait on a sensor nobody plays
             final boolean[] ran = {true};
 
-            List<String> logged = saidWhile(() ->
+            List<String> logged = LogTap.during(() ->
             {
                 Thread run = started(() -> ran[0] = layout.executePath(TrackPlan.path(layout, "LAP_A", "LAP_B", "LAP_A"),
                     train, 30, null));
@@ -593,7 +569,6 @@ public class testLayoutTimetable
         }
         finally
         {
-
             layout.moveLocomotive(null, "LAP_A", false);
             layout.moveLocomotive(null, "LAP_B", false);
         }

@@ -12,6 +12,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.marklin.file.CS3TrackPlan;
+import support.DiskState;
 import support.StandInStation;
 
 /**
@@ -49,8 +50,7 @@ public class testCS3InputsParseAsBefore
     /** An automatics list: the 2.5 file is an object holding the list, the 2.6 one is the list. */
     private static JSONArray automatics(String path) throws Exception
     {
-        String text = new String(java.nio.file.Files.readAllBytes(new File(path).toPath()),
-            java.nio.charset.StandardCharsets.UTF_8).trim();
+        String text = DiskState.text(new File(path)).trim();
         return text.startsWith("[") ? new JSONArray(text) : new JSONObject(text).getJSONArray("automatics");
     }
 

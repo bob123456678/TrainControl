@@ -29,6 +29,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.AutonomyPanel;
+import support.DiskState;
 
 /**
  * The sample layout Create New Layout unpacks says nothing about moves no train can make (OB-361): "it is impossible
@@ -57,9 +58,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
 
             model = support.TestStation.simulated();
 
-            session = new AutonomySession(sandbox.getFolder());
-
-            session.open(support.LayoutSandbox.wiredPages(model));
+            session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
         }
         catch (Exception | Error failed)
         {
@@ -337,8 +336,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
 
         File setup = new File(folder, "config/autonomy/setup.json");
 
-        org.json.JSONObject written = new org.json.JSONObject(new String(Files.readAllBytes(setup.toPath()),
-            java.nio.charset.StandardCharsets.UTF_8));
+        org.json.JSONObject written = new org.json.JSONObject(DiskState.text(setup));
 
         written.put("tileDirections", new org.json.JSONObject());
 
@@ -427,11 +425,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
     /** A session on a folder of the sample, opened on the model's pages. */
     private static AutonomySession openOn(File folder) throws Exception
     {
-        AutonomySession opened = new AutonomySession(folder);
-
-        opened.open(support.LayoutSandbox.wiredPages(model));
-
-        return opened;
+        return support.LayoutSandbox.sessionOn(folder, support.LayoutSandbox.wiredPages(model));
     }
 
     /**

@@ -103,12 +103,7 @@ public class testLayoutFolderRobustness
 
             model.stop();
 
-            String path = "file:///" + folder.getAbsolutePath().replace('\\', '/') + "/";
-
-            CS2File parser = new CS2File(path, model);
-            parser.setLayoutDataLoc(path);
-
-            List<LayoutDiagram> loaded = support.LayoutSandbox.wired(model, parser);
+            List<LayoutDiagram> loaded = support.LayoutSandbox.pagesIn(model, folder);
 
             assertNotNull(loaded, "a missing page took the whole layout down");
 
@@ -140,9 +135,7 @@ public class testLayoutFolderRobustness
 
         try
         {
-            AutonomySession session = new AutonomySession(folder);
-
-            session.open(Arrays.asList(page("main")));
+            AutonomySession session = support.LayoutSandbox.sessionOn(folder, Arrays.asList(page("main")));
 
             session.getStore().setStation(new TileKey("main", 1, 1), true);
             session.getStore().setPointName(new TileKey("main", 1, 1), "Platform 3");
@@ -559,9 +552,7 @@ public class testLayoutFolderRobustness
 
         try
         {
-            AutonomySession session = new AutonomySession(folder);
-
-            session.open(Arrays.asList(page("main")));
+            AutonomySession session = support.LayoutSandbox.sessionOn(folder, Arrays.asList(page("main")));
 
             session.getStore().setStation(new TileKey("main", 1, 1), true);
             session.getStore().save();

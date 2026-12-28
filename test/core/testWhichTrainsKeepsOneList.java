@@ -19,6 +19,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.LayoutSandbox;
 
 /**
  * Which Trains (FR-111): All, All except or Only sharing one list.  All keeps the list and the railway never sees
@@ -217,9 +218,7 @@ public class testWhichTrainsKeepsOneList
 
         session.save();
 
-        AutonomySession reopened = new AutonomySession(scenario.getFolder());
-
-        reopened.open(pages);
+        AutonomySession reopened = LayoutSandbox.sessionOn(scenario.getFolder(), pages);
 
         assertEquals(reopened.stations().getTrainList(square), theList(), "a reopen lost the list");
 

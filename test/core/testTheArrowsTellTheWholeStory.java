@@ -41,6 +41,7 @@ import support.AutonomyPanel;
 import support.Components;
 import support.Diagrams;
 import support.DiskState;
+import support.LayoutSandbox;
 import support.Menus;
 import support.Scenario;
 import support.Trees;
@@ -513,11 +514,7 @@ public class testTheArrowsTellTheWholeStory
     /** The railway opened again from the setup on disk. */
     private static AutonomySession openedAgain() throws IOException
     {
-        AutonomySession read = new AutonomySession(scenario.getFolder());
-
-        read.open(scenario.getPages());
-
-        return read;
+        return LayoutSandbox.sessionOn(scenario.getFolder(), scenario.getPages());
     }
 
     /** Writes the ways of the switch's two roads straight into the setup, as no door does. */
@@ -1035,9 +1032,7 @@ public class testTheArrowsTellTheWholeStory
                 Diagrams.feedback(page, square.getX() + 1, square.getY(), sensor, sensor++);
             }
 
-            session = new AutonomySession(folder);
-
-            session.open(Arrays.asList(page));
+            session = LayoutSandbox.sessionOn(folder, Arrays.asList(page));
             session.initialize("OB-351");
         }
 

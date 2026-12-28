@@ -34,7 +34,6 @@ import support.Components;
 import support.CoveredMarks;
 import support.Display;
 import support.LayoutSandbox;
-import support.MainWindow;
 import support.Pixels;
 import support.Railway;
 import support.Reflect;
@@ -141,7 +140,7 @@ public class testTheTrainIsShownAsALine
         layTheTrain(0);
         redrawTheMark(tile);
 
-        assertFalse(covered(covered),
+        assertFalse(CoveredMarks.covers(ui, covered),
             "the square is still reported as covered with the train's length cleared, so the second "
             + "picture is of the same state as the first");
 
@@ -282,7 +281,7 @@ public class testTheTrainIsShownAsALine
 
         try
         {
-            assertTrue(covered(covered), "precondition: the train's length back, the square is not covered");
+            assertTrue(CoveredMarks.covers(ui, covered), "precondition: the train's length back, the square is not covered");
 
             claim.run();
         }
@@ -326,7 +325,7 @@ public class testTheTrainIsShownAsALine
     {
         for (TileKey square : TileLengths.onTheEdges(session))
         {
-            if (covered(square) && artOn(square) != null) return square;
+            if (CoveredMarks.covers(ui, square) && artOn(square) != null) return square;
         }
 
         return null;
@@ -554,7 +553,7 @@ public class testTheTrainIsShownAsALine
 
         for (TileKey square : TileLengths.onTheEdges(session))
         {
-            if (!covered(square) || artOn(square) == null) continue;
+            if (!CoveredMarks.covers(ui, square) || artOn(square) == null) continue;
 
             List<TilePorts.Side> open = new ArrayList<>();
 
@@ -566,7 +565,7 @@ public class testTheTrainIsShownAsALine
 
                 if (beside == null) continue;
 
-                if (covered(beside)) runsOn = true;
+                if (CoveredMarks.covers(ui, beside)) runsOn = true;
                 else open.add(side);
             }
 
@@ -693,7 +692,7 @@ public class testTheTrainIsShownAsALine
 
         for (TileKey square : squares)
         {
-            if (covered(square)) out.put(square, new LinkedHashSet<>(ui.coveredRoutesAt(square)));
+            if (CoveredMarks.covers(ui, square)) out.put(square, new LinkedHashSet<>(ui.coveredRoutesAt(square)));
         }
 
         return out;
@@ -724,11 +723,5 @@ public class testTheTrainIsShownAsALine
             case W: return orangePixels(shot.getSubimage(0, 0, 1, h));
             default: return orangePixels(shot.getSubimage(w - 1, 0, 1, h));
         }
-    }
-
-    /** Whether the window draws a standing train across `square`. */
-    private static boolean covered(TileKey square)
-    {
-        return MainWindow.<Boolean>call(ui, "isTrackCovered", square);
     }
 }

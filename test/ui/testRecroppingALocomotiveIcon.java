@@ -12,7 +12,6 @@ import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -46,6 +45,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 import support.Components;
+import support.DiskState;
 import support.Display;
 import support.LayoutSandbox;
 import support.MainWindow;
@@ -411,7 +411,7 @@ public class testRecroppingALocomotiveIcon
 
             assertTrue(note.isFile(), "the new crop has no note");
 
-            assertEquals(new String(Files.readAllBytes(note.toPath()), StandardCharsets.UTF_8)
+            assertEquals(DiskState.text(note)
                 .split("\n")[0].trim(), photograph.getAbsolutePath(), "the new crop's note lost the path of the photograph");
         }
         finally

@@ -18,12 +18,12 @@ import javax.swing.table.TableModel;
 import javax.swing.text.JTextComponent;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
-import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
+import support.AccessoryCommands;
 import support.Components;
 import support.Contrast;
 import support.Display;
@@ -97,7 +97,7 @@ public class testRouteEditorLocked
     @Test
     public void testALockedRouteRefusesACapturedCommand() throws Exception
     {
-        final RouteCommand captured = turned(90);
+        final RouteCommand captured = AccessoryCommands.turn(90);
 
         changesOnlyAnOrdinaryRoute(frame -> RouteEditing.append(frame, captured), +1,
             "the line did not append to an ordinary route either, so this test proves nothing about "
@@ -537,7 +537,7 @@ public class testRouteEditorLocked
     {
         List<RouteCommand> commands = new ArrayList<>();
 
-        for (int address : addresses) commands.add(turned(address));
+        for (int address : addresses) commands.add(AccessoryCommands.turn(address));
 
         MarklinRoute route = new MarklinRoute(null, "Imported", 4242, commands, 0,
             Route.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
@@ -545,11 +545,6 @@ public class testRouteEditorLocked
         route.setLocked(owned);
 
         return route;
-    }
-
-    private static RouteCommand turned(int address)
-    {
-        return RouteCommand.RouteCommandAccessory(address, Accessory.accessoryDecoderType.MM2, true);
     }
 
     private static RouteEditorWindow editorOf(Route route)

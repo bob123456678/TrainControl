@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import support.DiskState;
 
 /**
  * Every test class is in `ant test`, and this notices when one is not.  `build.xml` names each test class on its own
@@ -39,8 +40,7 @@ public class testEveryTestIsInTheBattery
         // WITHOUT its comments: the check below is a substring search for a `test-one-class` line, and a line inside
         // `<!-- -->` is still a substring, so commenting a class out (to skip a slow class while debugging) satisfied
         // this guard while `ant test` stopped running it.
-        String xml = withoutXmlComments(
-            new String(Files.readAllBytes(build.toPath()), StandardCharsets.UTF_8));
+        String xml = withoutXmlComments(DiskState.text(build));
 
         List<String> missing = new ArrayList<>();
 
@@ -62,7 +62,7 @@ public class testEveryTestIsInTheBattery
                 name = name.substring(0, name.length() - 5);
 
                 // A file with no @Test is a fixture, not a test - see test/support
-                if (!new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)
+                if (!DiskState.text(file)
                     .contains("@Test")) continue;
 
                 if (excused(name)) continue;
@@ -129,8 +129,7 @@ public class testEveryTestIsInTheBattery
     @Test
     public void testTheUnitSuiteBuildsNoWindowOrStation() throws Exception
     {
-        assertTrue(withoutXmlComments(new String(Files.readAllBytes(new File("build.xml").toPath()),
-            StandardCharsets.UTF_8)).contains("testincludes=\"unit/**/*.java\""), "build.xml no longer runs test/unit");
+        assertTrue(withoutXmlComments(DiskState.text(new File("build.xml"))).contains("testincludes=\"unit/**/*.java\""), "build.xml no longer runs test/unit");
 
         List<String> wrong = new ArrayList<>();
 
@@ -190,8 +189,7 @@ public class testEveryTestIsInTheBattery
 
                 if (excused.contains(file.getName())) continue;
 
-                String source = new String(java.nio.file.Files.readAllBytes(file.toPath()),
-                    java.nio.charset.StandardCharsets.UTF_8);
+                String source = DiskState.text(file);
 
                 // The call, not the words: LayoutSandbox.wired contains this text itself, inside the
                 // helper that does the wiring, and naming it here would report the cure as the disease.

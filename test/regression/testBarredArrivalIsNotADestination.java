@@ -16,6 +16,7 @@ import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import support.Diagrams;
+import support.LayoutSandbox;
 import static support.Trees.delete;
 
 /**
@@ -433,9 +434,7 @@ public class testBarredArrivalIsNotADestination
         // Somebody else's layout, exported
         java.io.File theirs = java.nio.file.Files.createTempDirectory("tc-fr007-from").toFile();
 
-        AutonomySession exporter = new AutonomySession(theirs);
-
-        exporter.open(java.util.Arrays.asList(threeSensors()));
+        AutonomySession exporter = LayoutSandbox.sessionOn(theirs, java.util.Arrays.asList(threeSensors()));
 
         exporter.getStore().configurationFiles().createConfiguration("Theirs", null);
         exporter.getStore().setActiveConfiguration("Theirs");
@@ -449,9 +448,7 @@ public class testBarredArrivalIsNotADestination
         // A layout that has never had autonomy set up on it
         java.io.File mine = java.nio.file.Files.createTempDirectory("tc-fr007-to").toFile();
 
-        AutonomySession fresh = new AutonomySession(mine);
-
-        fresh.open(java.util.Arrays.asList(threeSensors()));
+        AutonomySession fresh = LayoutSandbox.sessionOn(mine, java.util.Arrays.asList(threeSensors()));
 
         assertFalse(fresh.exists(), "the fixture is not a fresh layout, so this proves nothing");
 
@@ -477,9 +474,7 @@ public class testBarredArrivalIsNotADestination
             "the station's name did not come across");
 
         // And it is on disk, so the next start finds it
-        AutonomySession reopened = new AutonomySession(mine);
-
-        reopened.open(java.util.Arrays.asList(threeSensors()));
+        AutonomySession reopened = LayoutSandbox.sessionOn(mine, java.util.Arrays.asList(threeSensors()));
 
         assertTrue(reopened.exists(), "the imported setup was not written, so it is gone on restart");
 

@@ -65,6 +65,7 @@ import support.MainWindow;
 import support.Mouse;
 import support.OwnClipboard;
 import support.Pixels;
+import support.Prefs;
 import support.Questions;
 import support.Reflect;
 import support.SandboxedWindow;
@@ -131,8 +132,7 @@ public class testTheKeyboardPages
     {
         try
         {
-            if (pagesPrefWas == null) TrainControlUI.getPrefs().remove(Preference.LOC_MAPPING_PAGES.key);
-            else TrainControlUI.getPrefs().put(Preference.LOC_MAPPING_PAGES.key, pagesPrefWas);
+            Prefs.putBack(Preference.LOC_MAPPING_PAGES.key, pagesPrefWas);
 
             if (model != null) deleteOurLocomotives();
 

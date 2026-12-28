@@ -1,13 +1,11 @@
 package regression;
 
 import java.awt.Component;
-import java.awt.Container;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
@@ -23,6 +21,7 @@ import support.Components;
 import support.Display;
 import support.LayoutSandbox;
 import support.MainWindow;
+import support.Menus;
 import support.Reflect;
 import support.SandboxedWindow;
 import support.Teardown;
@@ -284,7 +283,7 @@ public class testTheMenusComeBackAtOneMoment
 
             Components.run(() ->
             {
-                for (int i = 0; i < ui.getJMenuBar().getMenuCount(); i++) tipsIn(ui.getJMenuBar().getMenu(i), tips);
+                for (int i = 0; i < ui.getJMenuBar().getMenuCount(); i++) Menus.tipsIn(ui.getJMenuBar().getMenu(i), tips);
             });
 
             assertTrue(tips.size() > 10, "precondition: the menu bar carries only " + tips.size() + " tooltips, so the walk"
@@ -309,29 +308,6 @@ public class testTheMenusComeBackAtOneMoment
             assertTrue(wrong.isEmpty(), wrong.size() + " tooltips on the menu bar are too long or too wide (FR-112): "
                 + wrong);
         });
-    }
-
-    /** Every tooltip on a menu, its items and its submenus. */
-    private static void tipsIn(Container menu, Set<String> into)
-    {
-        if (menu == null) return;
-
-        if (menu instanceof JComponent && ((JComponent) menu).getToolTipText() != null)
-        {
-            into.add(((JComponent) menu).getToolTipText());
-        }
-
-        Component[] items = menu instanceof JMenu
-            ? ((JMenu) menu).getMenuComponents() : menu.getComponents();
-
-        for (Component item : items)
-        {
-            if (item instanceof JMenu) tipsIn((JMenu) item, into);
-            else if (item instanceof JComponent && ((JComponent) item).getToolTipText() != null)
-            {
-                into.add(((JComponent) item).getToolTipText());
-            }
-        }
     }
 
     /**

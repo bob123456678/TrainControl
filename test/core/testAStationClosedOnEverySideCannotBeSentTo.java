@@ -95,9 +95,7 @@ public class testAStationClosedOnEverySideCannotBeSentTo
 
         page.setPageId("1");
 
-        AutonomySession s = new AutonomySession(folder);
-
-        s.open(Arrays.asList(page));
+        AutonomySession s = support.LayoutSandbox.sessionOn(folder, Arrays.asList(page));
         s.initialize(tag);
 
         TileKey[] squares = {new TileKey("main", 1, 1), new TileKey("main", 3, 1), new TileKey("main", 5, 1)};

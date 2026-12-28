@@ -55,6 +55,7 @@ import support.EditorWindow;
 import support.FrozenEditor;
 import support.FrozenWindowTest;
 import support.Keys;
+import support.LayoutSandbox;
 import support.MainWindow;
 import support.Mouse;
 import support.Reflect;
@@ -1143,9 +1144,8 @@ public class testATrainDragsFromStationToStation extends FrozenWindowTest
     /** The setup, the file and the railway on these squares: each train, its facing and its tail. */
     private static String storesOn(TileKey... squares) throws Exception
     {
-        AutonomySession onDisk = new AutonomySession(sandbox.getFolder());
-
-        onDisk.open(model.getLayoutList().stream().map(model::getLayout).collect(Collectors.toList()));
+        AutonomySession onDisk = LayoutSandbox.sessionOn(sandbox.getFolder(),
+            model.getLayoutList().stream().map(model::getLayout).collect(Collectors.toList()));
 
         StringBuilder out = new StringBuilder();
 

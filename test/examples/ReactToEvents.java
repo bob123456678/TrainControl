@@ -122,8 +122,12 @@ public class ReactToEvents
         {
             station.setFeedbackState(arrival, true);
             holdForAWhile();
+
+            // This clear is waited for twice: it ends the first wait and begins the second
             station.setFeedbackState(arrival, false);
             holdForAWhile();
+            holdForAWhile();
+
             station.setFeedbackState(arrival, true);
             holdForAWhile();
             station.setFeedbackState(arrival, false);

@@ -1,7 +1,6 @@
 package regression;
 
 import java.util.Arrays;
-import java.util.LinkedHashSet;
 import java.util.Set;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
@@ -13,6 +12,7 @@ import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import support.Components;
 import support.Diagrams;
 import support.Display;
 import support.Reflect;
@@ -44,10 +44,10 @@ public class testLayoutEditorBulkEdits
         store.setStation(was, true);
         store.setPointName(was, "BottomInner");
         store.setTileLength(was, 42);
-        store.setBarredArrivals(was, sides(TilePorts.Side.N));
+        store.setBarredArrivals(was, Components.setOf(TilePorts.Side.N));
         store.setTileDirection(was, new RouteId(0, 0), Direction.TOWARD_A);
 
-        apply(store, plan(true, 5, 9, 8, occupied(3), true));
+        apply(store, plan(true, 5, 9, 8, Components.setOf(3), true));
 
         TileKey now = at(9, 3);
 
@@ -59,7 +59,7 @@ public class testLayoutEditorBulkEdits
 
         assertEquals(store.getTileLength(now), 42, "the length stayed behind");
 
-        assertEquals(store.getBarredArrivals(now), sides(TilePorts.Side.N),
+        assertEquals(store.getBarredArrivals(now), Components.setOf(TilePorts.Side.N),
             "the arrival restriction stayed behind, so trains may now arrive from a side the "
             + "operator had shut");
 
@@ -87,7 +87,7 @@ public class testLayoutEditorBulkEdits
         store.setLinkName(was, "ToTheLowerLevel");
         store.setPortalDisabled(was, true);
 
-        apply(store, plan(true, 5, 9, 8, occupied(3), true));
+        apply(store, plan(true, 5, 9, 8, Components.setOf(3), true));
 
         TileKey now = at(9, 3);
 
@@ -121,7 +121,7 @@ public class testLayoutEditorBulkEdits
         store.setCaption(labelOnTheColumn, station);
         store.setCaption(labelElsewhere, station);
 
-        apply(store, plan(true, 5, 9, 8, occupied(3, 4), true));
+        apply(store, plan(true, 5, 9, 8, Components.setOf(3, 4), true));
 
         assertEquals(store.getCaptionTarget(at(9, 4)), at(9, 3),
             "the caption that moved with the column is naming the square the station used to be on");
@@ -147,7 +147,7 @@ public class testLayoutEditorBulkEdits
         store.setTileLength(doomed, 12);
         store.setPortalDisabled(doomed, true);
 
-        apply(store, plan(true, 5, 9, 8, occupied(3), true));
+        apply(store, plan(true, 5, 9, 8, Components.setOf(3), true));
 
         assertFalse(store.isStation(doomed),
             "a square that has been built over is still a station - it is now a different piece of "
@@ -175,7 +175,7 @@ public class testLayoutEditorBulkEdits
         store.setStation(doomed, true);
         store.setPointName(doomed, "SomethingElse");
 
-        apply(store, plan(true, 5, 9, 8, occupied(3), false));
+        apply(store, plan(true, 5, 9, 8, Components.setOf(3), false));
 
         assertTrue(store.isStation(source), "the copy took the station away from the square copied FROM");
 
@@ -199,7 +199,7 @@ public class testLayoutEditorBulkEdits
         store.setStation(was, true);
         store.setPointName(was, "BottomInner");
 
-        apply(store, plan(false, 5, 9, 8, occupied(3), true));
+        apply(store, plan(false, 5, 9, 8, Components.setOf(3), true));
 
         assertTrue(store.isStation(at(3, 9)),
             "the row moved along the wrong axis - x and y are swapped somewhere");
@@ -613,16 +613,6 @@ public class testLayoutEditorBulkEdits
         Set<Integer> occupied, boolean move)
     {
         return support.TileLine.of(PAGE, column, from, to, span, occupied, move);
-    }
-
-    private static Set<Integer> occupied(Integer... indices)
-    {
-        return new LinkedHashSet<>(Arrays.asList(indices));
-    }
-
-    private static Set<TilePorts.Side> sides(TilePorts.Side... sides)
-    {
-        return new LinkedHashSet<>(Arrays.asList(sides));
     }
 
     private static TileKey at(int x, int y)
