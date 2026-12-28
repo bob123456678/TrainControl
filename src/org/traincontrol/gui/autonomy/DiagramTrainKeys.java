@@ -2,7 +2,6 @@ package org.traincontrol.gui.autonomy;
 
 import java.awt.event.KeyEvent;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
 import javax.swing.JOptionPane;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
@@ -79,7 +78,7 @@ public final class DiagramTrainKeys
         return lastSeenDirection;
     }
 
-    /** Lets go of the cut train when it is `l`, a locomotive being deleted, so a paste cannot bring it back. */
+    /** Lets go of the cut train when it is `l`, one placed or being deleted, so a paste cannot bring it back. */
     public void forgetCut(Locomotive l)
     {
         if (this.held != null && l.equals(this.held.train)) this.held = null;
@@ -224,57 +223,6 @@ public final class DiagramTrainKeys
         return takeOff(point, aimed, cut, false);
     }
 
-    /** What Locomotive Settings' Save adds to the placement it is making (FR-366), else null; event thread only. */
-    private Save saving;
-
-    private static final class Save
-    {
-        /** The length the same Save writes, which the question about the tail goes by. */
-        private final int length;
-        private final BooleanSupplier write;
-        private TailCrossedPrompt.Answer tail;
-        private boolean moved;
-
-        private Save(int length, BooleanSupplier write)
-        {
-            this.length = length;
-            this.write = write;
-        }
-    }
-
-    /**
-     * Locomotive Settings' Save (FR-366): places the train as Control+V does, or takes it off as Delete does where `to` is
-     * null.  Every question comes first, over the window whose door this is, and closing one changes nothing; then `write`
-     * saves the other fields, and the train moves only if it could: with the address and members it has from now on.
-     *
-     * @return whether the train was moved
-     */
-    public boolean placeAtSave(Locomotive train, TileGraph.TileKey to, int length, BooleanSupplier write)
-    {
-        if (to == null)
-        {
-            if (!write.getAsBoolean()) return false;
-
-            Point from = ui.getModel().getAutoLayout().getLocomotiveLocation(train);
-            if (from != null) takeOff(from, ui.getAutonomySession().getStationIndex().squareOf(from), false, false);
-            return ui.getModel().getAutoLayout().getLocomotiveLocation(train) == null;
-        }
-
-        final Save save = new Save(length, write);
-        this.saving = save;
-
-        try
-        {
-            place(train, to, ui.stationCaptions().getAutonomyPointForTile(to), false);
-        }
-        finally
-        {
-            this.saving = null;
-        }
-
-        return save.moved;
-    }
-
     /** The diagram's one placement: Control+V, a drag, the right-click Place; `keepHeading` asks no facing (MT-581). */
     public boolean place(Locomotive placing, TileGraph.TileKey aimed, Point point, boolean keepHeading)
     {
@@ -407,27 +355,14 @@ public final class DiagramTrainKeys
             || ui.getAutonomySession().getStationIndex() == null
             ? null : ui.getAutonomySession().getStationIndex().squareOf(wasOn);
 
-        if (this.saving != null)
-        {
-            this.saving.tail = TailCrossedPrompt.askAfterPlacement(ui.getModel().getAutoLayout(), point, this.tailAtTheLanding,
-                this.saving.length, placing.getName(), ui.dialogParent(), onto.stations()::baseNameOf, this.roadBeforeTheLanding);
-
-            if (this.saving.tail.wasDismissed() || !this.saving.write.getAsBoolean()) return true;
-        }
-
         if (!ui.getModel().getAutoLayout().moveLocomotive(placing.getName(), point.getName(), false, true))
         {
             // The clipboard still holds it, so the next square accepts the same paste.
             return true;
         }
 
-        // Save lets go of the train it placed, and keeps another one that is cut
-        if (this.saving != null)
-        {
-            this.saving.moved = true;
-            forgetCut(placing);
-        }
-        else if (!keepHeading) this.held = null;
+        // The clipboard's own train with Control+V; one that is still cut stays when Locomotive Settings places another
+        if (!keepHeading) forgetCut(placing);
 
         return remembered(point, aimed, keepHeading);
     }
@@ -667,7 +602,7 @@ public final class DiagramTrainKeys
 
             setupStands = TailCrossedPrompt.recordTheTail(session, tile, ui.getModel().getAutoLayout(),
                 point, tail, point.getCurrentLocomotive().getName(), roadBefore, sameSquareAsBefore, sideBefore, ui,
-                ui.frame(), saved -> early[0] = saved, this.saving == null ? null : this.saving.tail);
+                ui.frame(), saved -> early[0] = saved);
 
             report.accept(early[0]);
         }

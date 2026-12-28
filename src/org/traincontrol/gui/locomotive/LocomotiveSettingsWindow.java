@@ -22,7 +22,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -52,7 +51,6 @@ import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.View;
 import org.traincontrol.automation.Layout;
-import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.SetupTrains.FacingFacts;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -134,8 +132,8 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         boolean anEditorIsOpenOrOnItsWay();
         void faceTrain(Component over, TileKey tile, Side facing);
         boolean canTrainLandOn(String locomotive, TileKey to);
-        /** The diagram's own placement, or its take-off where `to` is null; false where nothing was changed (FR-366). */
-        boolean placeAtSave(Locomotive train, TileKey to, int length, BooleanSupplier write);
+        /** Control+V of this train there, or Delete over it where `to` is null, with their own questions (FR-366). */
+        void placeTrain(Locomotive train, TileKey to);
         boolean refuseWhileEditorOpen(java.awt.Window asked);
         /** The setup as it is now, never built here: null until built, and while it cannot be read. */
         AutonomySession autonomySession();
@@ -731,9 +729,15 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             answer = java.util.Arrays.asList(options).indexOf(pane.getValue());
         }
 
-        if (answer == 0) return write();
+        if (answer != 0) return answer == 1;
 
-        return answer == 1;
+        final Runnable place = adding ? () -> { } : autonomyTab.placing();
+
+        if (!write()) return false;
+
+        place.run();
+
+        return true;
     }
 
     /** Save: writes, and closes when it went through.  Add stays open, on the locomotive it made. */
@@ -746,7 +750,12 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             return;
         }
 
-        if (write()) close();
+        final Runnable place = autonomyTab.placing();
+
+        if (!write()) return;
+
+        close();
+        place.run();
     }
 
     /** Makes the locomotive typed on the first tab, and shows it with all its tabs. */
@@ -836,15 +845,16 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             return false;
         }
 
-        // Only what the operator changed from the loaded values: another door may have changed the rest since
-        return !identity ? autonomyTab.move(() -> writeTheRest(members)) : main.locomotiveActions().writeNameAndAddress(this, loc,
-            locomotiveTab.nameChanged() ? locomotiveTab.name.getText() : null, address, locomotiveTab.decoderToWrite(),
-            write -> autonomyTab.move(() -> write.getAsBoolean() && writeTheRest(members)));
-    }
+        if (!autonomyTab.mayPlace()) return false;
 
-    /** Writes every field but the name, the address and the train's place; false where something was refused. */
-    private boolean writeTheRest(boolean members)
-    {
+        // Only what the operator changed from the loaded values: another door may have changed the rest since
+        if (identity && !main.locomotiveActions().writeNameAndAddress(this, loc,
+            locomotiveTab.nameChanged() ? locomotiveTab.name.getText() : null,
+            address, locomotiveTab.decoderToWrite()))
+        {
+            return false;
+        }
+
         setTitle(I18n.f("loc.ui.settingsTitle", loc.getName()));
 
         if (locomotiveTab.speedChanged())
@@ -2002,40 +2012,34 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         }
 
         /**
-         * Has `write` save the other fields and moves the train to the place picked, as the diagram does.  Where that is
-         * refused or not answered nothing is written, and it is false.
+         * The train put at the place picked, or taken off, as the diagram's keys do: run once everything else is saved, as
+         * the new address and members decide which trains can stand together.
          */
-        boolean move(BooleanSupplier write)
+        Runnable placing()
         {
-            if (!isPicked()) return write.getAsBoolean();
+            final Locomotive train = loc;
+            final Place to = isPicked() ? picked : null;
 
-            final Place to = picked;
-            final Layout railway = main.getModel().getAutoLayoutIfLoaded();
-            final Point from = railway == null ? null : railway.getLocomotiveLocation(loc);
-            final boolean[] moved = new boolean[1];
-
-            if (!mayGo(to, railway, from)) return false;
-
-            main.pressFromWindow(LocomotiveSettingsWindow.this, () -> moved[0] = main.placeAtSave(loc, to.square,
-                lengthValue(), () -> mayGo(to, railway, from) && write.getAsBoolean()));
-            refresh();
-            return moved[0];
+            return () ->
+            {
+                if (to != null) main.placeTrain(train, to.square);
+            };
         }
 
-        /** Whether the train may still go there, said over this window where not; asked before the questions and after. */
-        private boolean mayGo(Place to, Layout railway, Point from)
+        /** Whether the train may still go to the place picked, said over this window where not. */
+        boolean mayPlace()
         {
-            if (LocomotiveEditRule.refuseIfNotEditable(main, loc, LocomotiveSettingsWindow.this)
-                || main.refuseWhileARunHoldsTheSetup(LocomotiveSettingsWindow.this)
-                || main.refuseWhileEditorOpen(LocomotiveSettingsWindow.this)) return false;
+            if (!isPicked()) return true;
+
+            if (main.refuseWhileEditorOpen(LocomotiveSettingsWindow.this)) return false;
 
             AutonomySession setup = main.autonomySession();
+            Layout railway = main.getModel().getAutoLayoutIfLoaded();
 
-            if (setup != null && railway != null && main.getModel().getAutoLayoutIfLoaded() == railway
-                && railway.getLocomotiveLocation(loc) == from && (to.square == null ? from != null
-                    : mayStandAt(setup, to.square))) return true;
+            if (setup != null && railway != null && (picked.square == null ? railway.getLocomotiveLocation(loc) != null
+                : mayStandAt(setup, picked.square))) return true;
 
-            JOptionPane.showMessageDialog(LocomotiveSettingsWindow.this, I18n.f("loc.ui.errorLocationNotFree", to));
+            JOptionPane.showMessageDialog(LocomotiveSettingsWindow.this, I18n.f("loc.ui.errorLocationNotFree", picked));
             return false;
         }
 

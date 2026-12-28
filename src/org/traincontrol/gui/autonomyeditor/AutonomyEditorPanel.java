@@ -3000,7 +3000,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
             boolean stands = TailCrossedPrompt.recordTheTail(session, tile, running, point, side, name, roadBefore,
                 sameSquare, sideBefore, ui, menuOnly ? ui.frame() : owner(),
-                saved -> AutonomyReport.show(owner(), saved), null);
+                saved -> AutonomyReport.show(owner(), saved));
 
             // Nothing was written in a run, whose declined rebuild would report an edit not applied
             if (stands && !ui.isAutonomyBusy()) placementChanged(null);

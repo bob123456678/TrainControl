@@ -450,15 +450,13 @@ public final class SettingsWindow
 
         final java.lang.reflect.Method write = Reflect.method(actions.getClass(), "writeNameAndAddress",
             Component.class, Locomotive.class, String.class, String.class,
-            Locomotive.decoderType.class, java.util.function.Predicate.class);
+            Locomotive.decoderType.class);
 
         try (Answering answering = Answering.start(message -> null))
         {
             final Object[] done = new Object[1];
 
-            Components.run(() -> done[0] = write.invoke(actions, ui, train, name, "",
-                train.getDecoderType(), (java.util.function.Predicate<java.util.function.BooleanSupplier>)
-                java.util.function.BooleanSupplier::getAsBoolean));
+            Components.run(() -> done[0] = write.invoke(actions, ui, train, name, "", train.getDecoderType()));
 
             org.testng.Assert.assertEquals(done[0], Boolean.TRUE, "the rename to " + name + " was refused: " + answering.asked());
         }

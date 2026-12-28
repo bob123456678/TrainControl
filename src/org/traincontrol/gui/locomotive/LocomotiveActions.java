@@ -10,8 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import javax.swing.ButtonGroup;
 import javax.swing.JCheckBox;
@@ -112,10 +110,10 @@ public final class LocomotiveActions
      * is asked first (OB-301), so a refusal returns before anything has changed.  A route that drives the locomotive is
      * asked again here, before anything is written, because it can start while a window is open.  A null name or an
      * empty address keeps the old one; true when the write went through, false when something was refused or failed
-     * (and said so).  `save` is given the write after the last refusal, to ask and to write its own around it.
+     * (and said so).
      */
     boolean writeNameAndAddress(Component source, Locomotive l, String newName, String newAddress,
-        decoderType newDecoderType, Predicate<BooleanSupplier> save)
+        decoderType newDecoderType)
     {
         try
         {
@@ -161,10 +159,10 @@ public final class LocomotiveActions
 
             if (this.ui.refuseWhileARouteDrivesIt(source, l.getName())) return false;
 
-            Integer proposedAddress = null;
-
             if (newAddress != null && !"".equals(newAddress.trim()))
             {
+                Integer proposedAddress;
+
                 try
                 {
                     proposedAddress = Conversion.parseTypedAddress(newAddress, newDecoderType == decoderType.MFX);
@@ -175,8 +173,7 @@ public final class LocomotiveActions
                     return false;
                 }
 
-                if (proposedAddress == l.getAddress() && newDecoderType == l.getDecoderType()) proposedAddress = null;
-                else
+                if (proposedAddress != l.getAddress() || newDecoderType != l.getDecoderType())
                 {
                     if (this.ui.refuseALinkOrSyncWhileEditorOpen(source)) return false;
 
@@ -194,30 +191,18 @@ public final class LocomotiveActions
                         JOptionPane.showMessageDialog(source, problem);
                         return false;
                     }
+
+                    this.ui.getModel().changeLocAddress(l.getName(), proposedAddress, newDecoderType);
                 }
             }
 
-            final Integer to = proposedAddress;
-            final boolean saved = save.test(() ->
-            {
-                try
-                {
-                    if (to != null) this.ui.getModel().changeLocAddress(l.getName(), to, newDecoderType);
-                }
-                catch (Exception e)
-                {
-                    throw new IllegalStateException(e.getMessage(), e);
-                }
+            if (renaming) this.ui.getModel().renameLoc(l.getName(), newName);
 
-                if (renaming) this.ui.getModel().renameLoc(l.getName(), newName);
-
-                refreshAfterEdit(Collections.singletonList(l));
-                return true;
-            });
-
+            refreshAfterEdit(Collections.singletonList(l));
             this.ui.sayAfterRenames(source, null, Collections.emptyList(),
                 I18n.t("autolayout.ui.tabAutonomy"), JOptionPane.INFORMATION_MESSAGE);
-            return saved;
+
+            return true;
         }
         catch (Exception e)
         {
