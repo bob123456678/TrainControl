@@ -21,7 +21,7 @@ import support.SourceOf;
  */
 public class testTestSleepsOnlyGoDown
 {
-    private static final int SLEEPS_ALLOWED = 169;
+    private static final int SLEEPS_ALLOWED = 168;
 
     /** The milliseconds those sleeps and the quiet waits over 1,000 ms add up to, as far as they are plain numbers. */
     private static final long SLEEP_MS_ALLOWED = 126543;

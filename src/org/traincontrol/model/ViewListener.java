@@ -233,7 +233,7 @@ public interface ViewListener
     /** How many replacements of that connection have begun: two reads tell whether one began and ended in between. */
     public int getReplacementEpoch();
 
-    /** Waits, not for ever, until every sensor and power frame heard so far has been worked off. */
+    /** Waits until the sensor and power frames heard are read. */
     public default void awaitSensorsApplied()
     {
     }

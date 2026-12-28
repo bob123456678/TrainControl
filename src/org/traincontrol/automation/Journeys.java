@@ -875,9 +875,8 @@ public final class Journeys
         {
             mine.unrunAt = stood;
             // While its route was set, a stop was ordered, the track power went off, even briefly (by epoch), or the
-            // connection was replaced: a switch frame written into the lost one is not sent again (FR-186).  The power's
-            // word is worked off with the sensors': one heard before the last switch's answer is read first (FR-373).
-            owner.control.awaitSensorsApplied();
+            // connection was replaced: a switch frame written into the lost one is not sent again (FR-186).
+            owner.control.awaitSensorsApplied(); // the power's word too, heard before the last switch's answer (FR-373)
             String why = owner.stopsOrdered.get() != stopsAtDispatch ? "autolayout.log.notSentAfterTheStop"
                 : !owner.control.getPowerState() || owner.control.getPowerEpoch() != powerAtDispatch
                     ? "autolayout.log.notSentPowerOff"

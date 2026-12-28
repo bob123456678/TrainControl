@@ -4092,6 +4092,8 @@ public class testATrainIsDispatchedOnce
                 + confirming + ": " + said);
         }
 
+        // Another frame between, as the same one again at once is dropped
+        model.receiveMessage(Packets.s88(2908, false));
         model.receiveMessage(Packets.s88(2909, true));
         model.awaitSensorsApplied();
         assertTrue(rail.isAutoRunning(), "an occupied sensor reported again ended the run: " + said);
