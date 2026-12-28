@@ -99,6 +99,7 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where saved locomotives, window settings or a layout page could be missing at the next start when TrainControl was ended in the middle of a save.
             - Fixed a bug where changes to locomotives, keys and the trains' places were lost when Windows shut down, restarted or logged off with TrainControl open.
             - Fixed a bug where a name of exactly 30 characters was refused when adding a locomotive.
+            - Fixed a bug where a thin white line could stay across the main window when it came back from beyond the edge of the screen, on a scaled display with Java 9 or later.
         - Automation API
             - Fixed a bug where a train stopped short of its destination when a program had taken one of its callbacks off with `null`.
             - Fixed a bug where one of two routes that join again was found only some of the time when the tracks named no switch settings on a railway built in code.

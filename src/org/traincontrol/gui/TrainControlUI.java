@@ -4973,7 +4973,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Asked again once a move has rested, as it may have ended on another screen
         addComponentListener(new java.awt.event.ComponentAdapter()
         {
-            private final javax.swing.Timer rested = new javax.swing.Timer(500, moved -> fitTheScreen());
+            private final javax.swing.Timer rested = new javax.swing.Timer(500, moved ->
+            {
+                fitTheScreen();
+                // Java 9 and later can leave a white row where a part comes back from beyond the edge (OB-853)
+                repaint();
+            });
 
             @Override
             public void componentMoved(java.awt.event.ComponentEvent e)

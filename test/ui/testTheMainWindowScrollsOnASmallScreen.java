@@ -12,6 +12,7 @@ import javax.swing.JComponent;
 import javax.swing.JMenuBar;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
+import javax.swing.RepaintManager;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNull;
@@ -215,6 +216,40 @@ public class testTheMainWindowScrollsOnASmallScreen
         assertTrue(Components.waitFor(() -> ui.getContentPane() == content, 10000), "the bars stayed on the large screen");
         Components.settle();
         assertEquals(ui.getSize(), was, "the window did not get its size back");
+    }
+
+    /**
+     * Once a move has rested the whole window is drawn again: with Java 9 and later on a scaled display, a part that
+     * comes back from beyond the screen's edge can keep a white row (OB-853), which only the screen shows.
+     *
+     * MUTATION: in `TrainControlUI.display`, leave out the move listener's `repaint`.
+     */
+    @Test
+    public void testAMoveDrawsTheWholeWindowAgain() throws Exception
+    {
+        shownOn(LARGE);
+
+        final java.util.concurrent.atomic.AtomicBoolean whole = new java.util.concurrent.atomic.AtomicBoolean();
+        final RepaintManager was = RepaintManager.currentManager(ui);
+
+        try
+        {
+            Components.run(() -> RepaintManager.setCurrentManager(new RepaintManager()
+            {
+                @Override
+                public void addDirtyRegion(java.awt.Window window, int x, int y, int w, int h)
+                {
+                    if (window == ui && x == 0 && y == 0 && w == ui.getWidth() && h == ui.getHeight()) whole.set(true);
+                    super.addDirtyRegion(window, x, y, w, h);
+                }
+            }));
+            Components.run(() -> ui.setLocation(ui.getX() + 1, ui.getY()));
+            assertTrue(Components.waitFor(whole::get, 5000), "the window was not drawn again after the move");
+        }
+        finally
+        {
+            Components.run(() -> RepaintManager.setCurrentManager(was));
+        }
     }
 
     /**
