@@ -834,7 +834,7 @@ public class testEditorSurfaceRules
      * `whyAutonomyEditorCannotOpen` must answer for every refusal `openLayoutEditor` shows, matched by MESSAGE KEY.
      *
      * MUTATION: adding a fifth refusal to openLayoutEditor without answering for it here; replacing the menu item's
-     * `refusal == null` with a hand-written condition.
+     * `refusal != null` with a hand-written condition.
      */
     @Test
     public void testTheFullEditorShortcutAsksTheEditorsOwnRefusals() throws Exception
@@ -900,7 +900,7 @@ public class testEditorSurfaceRules
 
         String answer = setup.substring(names + 1, assignment);
 
-        assertTrue(setup.contains("if (" + answer + " == null)"),
+        assertTrue(setup.contains("if (" + answer + " != null)"),
             "the shortcut asks whyAutonomyEditorCannotOpen and then decides on something else, so "
             + "the refusal it was told about is not what greys it. That is the same rule in two "
             + "places again, which is the whole reason the method exists");
