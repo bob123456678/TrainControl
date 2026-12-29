@@ -5,6 +5,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import org.traincontrol.gui.util.PopupMenuTrigger;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**
@@ -34,102 +35,59 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
 
         public RightClickMenu(LocomotiveKeyboardPages.Keyboard ui, MouseEvent e)
         {
-            menuItem = new JMenuItem(
-                I18n.f("page.ui.menuRenamePage", ui.getLocMappingNumber())
-            );
-            menuItem.addActionListener(event -> ui.locMappingPages().renameCurrentPage(ui.frame()));
-            add(menuItem);
+            add(UiStyle.item(I18n.f("page.ui.menuRenamePage", ui.getLocMappingNumber()),
+                () -> ui.locMappingPages().renameCurrentPage(ui.frame())));
             addMove(ui, "page.ui.menuMovePageLeft", -1, "layout.ui.tooltipPageIsFirst");
             addMove(ui, "page.ui.menuMovePageRight", 1, "layout.ui.tooltipPageIsLast");
 
             addSeparator();
 
-            menuItem = new JMenuItem(
-                I18n.t("page.ui.menuCopyMappings")
-            );
-            menuItem.addActionListener(event -> ui.locMappingPages().copyCurrentPage());
-            add(menuItem);
+            add(UiStyle.item(I18n.t("page.ui.menuCopyMappings"),
+                () -> ui.locMappingPages().copyCurrentPage()));
 
-            menuItem = new JMenuItem(
-                I18n.t("page.ui.menuPasteMappings")
-            );
-            if (ui.locMappingPages().pageCopied())
-            {
-                menuItem.addActionListener(event -> ui.locMappingPages().pasteCopiedPage(ui.frame()));
-            }
-            else
-            {
-                menuItem.setEnabled(false);
-            }
-            add(menuItem);
+            menuItem = add(UiStyle.item(I18n.t("page.ui.menuPasteMappings"),
+                () -> ui.locMappingPages().pasteCopiedPage(ui.frame())));
+            menuItem.setEnabled(ui.locMappingPages().pageCopied());
             addSeparator();
 
-            menuItem = new JMenuItem(
-                I18n.t("page.ui.menuMapUnassignedLocomotives")
-            );
-            menuItem.addActionListener(event -> ui.locMappingPages().mapUnassignedLocomotives());
+            menuItem = add(UiStyle.item(I18n.t("page.ui.menuMapUnassignedLocomotives"),
+                () -> ui.locMappingPages().mapUnassignedLocomotives()));
             menuItem.setToolTipText(I18n.t("page.ui.tooltip.fillHint"));
-            add(menuItem);
             addSeparator();
 
-            menuItem = new JMenuItem(
-                I18n.t("page.ui.menuResetCurrentMappings")
-            );
-            menuItem.addActionListener(event -> ui.locMappingPages().clearCurrentPage(ui.frame()));
-            add(menuItem);
+            add(UiStyle.item(I18n.t("page.ui.menuResetCurrentMappings"),
+                () -> ui.locMappingPages().clearCurrentPage(ui.frame())));
             addSeparator();
 
             // No number on this one, though Delete below has one: "Add Page 11" beside "Delete Page 4" invites working
             // out how they relate, which is not at all.  Delete keeps its number because it names something that
             // exists.
-            menuItem = new JMenuItem(
-                I18n.t("page.ui.menuAddPage")
-            );
+            menuItem = add(UiStyle.item(I18n.t("page.ui.menuAddPage"),
+                () -> ui.locMappingPages().addLocMappingPage(ui.frame())));
             // Grayed at the ceiling, with the reason on it, as Delete does below.
-            if (ui.canAddLocMappingPage())
-            {
-                menuItem.addActionListener(event -> ui.locMappingPages().addLocMappingPage(ui.frame()));
-                menuItem.setToolTipText(I18n.t("page.ui.tooltipAddPage"));
-            }
-            else
-            {
-                menuItem.setEnabled(false);
-                menuItem.setToolTipText(
-                    I18n.f("page.ui.errorTooManyPages", LocomotiveKeyboardPages.MAX_LOC_MAPPINGS));
-            }
-            add(menuItem);
+            menuItem.setEnabled(ui.canAddLocMappingPage());
+            menuItem.setToolTipText(menuItem.isEnabled() ? I18n.t("page.ui.tooltipAddPage")
+                : I18n.f("page.ui.errorTooManyPages", LocomotiveKeyboardPages.MAX_LOC_MAPPINGS));
 
             // Offered and refused rather than hidden, with the reason on it: an item that comes and goes reads as an
             // interface that cannot make up its mind.
-            menuItem = new JMenuItem(
-                I18n.f("page.ui.menuDeletePage", ui.getLocMappingNumber())
-            );
-            if (ui.locMappingPages().canDeleteCurrentPage())
-            {
-                menuItem.addActionListener(event -> ui.locMappingPages().deleteCurrentLocMappingPage(ui.frame()));
-            }
-            else
-            {
-                menuItem.setEnabled(false);
-            }
-
+            menuItem = add(UiStyle.item(I18n.f("page.ui.menuDeletePage", ui.getLocMappingNumber()),
+                () -> ui.locMappingPages().deleteCurrentLocMappingPage(ui.frame())));
+            menuItem.setEnabled(ui.locMappingPages().canDeleteCurrentPage());
             menuItem.setToolTipText(I18n.t("page.ui.tooltipDeletePage"));
-            add(menuItem);
         }
 
         /** The item that moves the page showing by `by` places (FR-351), grayed with `atTheEnd` where there is none. */
         private void addMove(LocomotiveKeyboardPages.Keyboard ui, String text, int by, String atTheEnd)
         {
-            JMenuItem item = new JMenuItem(I18n.t(text));
-            item.addActionListener(event ->
-                ui.locMappingPages().movePage(ui.getLocMappingNumber(), ui.getLocMappingNumber() + by));
+            JMenuItem item = add(UiStyle.item(I18n.t(text),
+                () -> ui.locMappingPages().movePage(ui.getLocMappingNumber(), ui.getLocMappingNumber() + by)));
 
             if (!ui.locMappingPages().canMovePage(ui.getLocMappingNumber(), ui.getLocMappingNumber() + by))
             {
                 item.setEnabled(false);
                 item.setToolTipText(I18n.t(atTheEnd));
             }
-            add(item);
         }
     }
 }

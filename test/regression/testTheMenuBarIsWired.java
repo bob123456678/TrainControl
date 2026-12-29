@@ -742,7 +742,7 @@ public class testTheMenuBarIsWired
             + " preferences>locControl>showKeyboardControlHints SHOW_KEYBOARD_HINTS_PREF true;"
             + " preferences>locControl>activeLocInPopupTitles ACTIVE_LOC_IN_TITLE true;"
             + " preferences>locControl>showPagesAsTabs TABS_SETTING_PREF false;"
-            + " preferences>locControl>showPageNumbers SHOW_PAGE_NUMBERS false;"
+            + " preferences>locControl>showPageNumbers Preference.PAGE_NUMBERS false;"
             + " preferences>locControl>qwertyKeyboard KEYBOARD_LAYOUT 0; preferences>locControl>qwertzKeyboard KEYBOARD_LAYOUT 1;"
             + " preferences>locControl>azertyKeyboard KEYBOARD_LAYOUT 2;"
             + " preferences>trackDiagramPreferences>showAddresses LAYOUT_SHOW_ADDRESSES false;"

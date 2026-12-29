@@ -4083,7 +4083,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         whySetup = null;
         runLeaders = session.directions().runLeaders();
 
-        // The box says what the setup says.
         boolean ignored = page != null && session.getStore().getExcludedPages().contains(page);
 
         if (excludePage != null) excludePage.setSelected(ignored);
@@ -4106,11 +4105,11 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         if (pickButton != null) pickButton.setEnabled(!ignored || tool == Tool.STATIONS);
 
-        // Findings over the whole layout, as a load refuses on any problem; the count adds errors and warnings only.
+        // Over the whole layout, as a load refuses on any problem; the count adds errors and warnings only
         Map<AutonomyChecks.Severity, List<Object[]>> sorted =
             AutonomyConfigurationsPanel.findingRows(session.checks().check(), this::describeTile);
 
-        // Severity first everywhere, this page first within each, to agree with the count; rows elsewhere say where.
+        // Severity first, then this page first, to agree with the count; rows elsewhere say where
         for (List<Object[]> rows : sorted.values())
         {
             List<Object[]> elsewhere = new ArrayList<>();
@@ -4294,14 +4293,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             if (named == null || named.trim().isEmpty()) out.add(point.getTile());
         }
 
-        Collections.sort(out, new java.util.Comparator<TileKey>()
-        {
-            @Override
-            public int compare(TileKey a, TileKey b)
-            {
-                return a.getY() != b.getY() ? a.getY() - b.getY() : a.getX() - b.getX();
-            }
-        });
+        out.sort(java.util.Comparator.comparingInt(TileKey::getY).thenComparingInt(TileKey::getX));
 
         return out;
     }
@@ -4355,7 +4347,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         {
             TileKey tile = unnamed.get(i);
 
-            // Shown first, outlined as well as flashed, as the walk lasts minutes.
+            // Outlined as well as flashed, as the walk lasts minutes
             selection.clear();
             selection.add(tile);
             refresh();
