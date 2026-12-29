@@ -207,10 +207,11 @@ public class testARouteAsksItsSensors
             Collections.singletonList(this.layout.getEdge(from, to)), 0L);
     }
 
-    /** Whether any ask is under way, a route's too. */
+    /** Whether any ask is under way or waits for its turn, a route's too. */
     private boolean asking()
     {
-        return !((List<?>) Reflect.get(NetworkProxy.class, this.proxy, "openPasses")).isEmpty();
+        return Thread.getAllStackTraces().keySet().stream().anyMatch(each ->
+            Arrays.asList("cs2-s88-route", "cs2-s88-resync", "asks-sync").contains(each.getName()));
     }
 
     private void aSync()
@@ -446,10 +447,10 @@ public class testARouteAsksItsSensors
     }
 
     /**
-     * A sensor asked for one train and then for another: the first answer lets the second train go, and the answer to its
-     * own question, however late, is no arrival either.
+     * A sensor asked for one train, without an answer in time, and then for another: the first answer lets the second train
+     * go, and the answer to its own question, however late, is no arrival either.
      *
-     * MUTATION: in `NetworkProxy.learn`, call `awaitedIf` only while a pass in `openPasses` has the contact.
+     * MUTATION: in `NetworkProxy.learn`, call `awaitedIf` only while `unanswered` has the contact.
      */
     @Test(timeOut = 120000, dataProvider = "late")
     public void testAnAnswerAfterAnothersIsNoArrival(boolean skipMissed, long lateMs) throws Exception
@@ -459,7 +460,7 @@ public class testARouteAsksItsSensors
             Layout.COUNT_LATER_SENSORS = skipMissed;
             answeredByTheClaim(B);
             anotherJourneyAsks("RA", "RB");
-            assertComes(() -> queriesFor(B) == 1, "nothing was asked for the first train");
+            assertComes(() -> queriesFor(B) == 1 && !asking(), "nothing was asked for the first train, or its pass did not end");
             CompletableFuture<Boolean> journey = send(this.train, "RA", "RB");
             assertComes(() -> queriesFor(B) == 2, "nothing was asked at the start");
             this.station.send(TcpStation.answer(MINE, B, false));
@@ -733,38 +734,54 @@ public class testARouteAsksItsSensors
     }
 
     /**
-     * One pass neither waits for another nor ends it: with a sensor that does not answer asked by one, the other's is
-     * answered at once.  And an answer due since before an event loses against the event though the sensor was asked
-     * again meanwhile (OB-418).
+     * One pass at a time.  A start whose turn does not come in its 300 ms goes by the state known, and its sensors are not
+     * asked any more; the end of a journey asks once its turn comes.
      *
-     * MUTATION: in `NetworkProxy.askOnce`, hold `pacing` for the whole pass.  And: `overtaken.put` for the `merge`.
-     * And: take out `this.askEnded = System.nanoTime()`.
+     * MUTATION: in `NetworkProxy.askSensors`, take out `pass.clear()`.  And: do it for a `waitMs` of 0 too.
      */
     @Test(timeOut = 120000)
-    public void testTwoPassesDoNotDisturbEachOther() throws Exception
+    public void testAStartDoesNotWaitLongForItsTurn() throws Exception
     {
         onTheRailway(() ->
         {
-            int silent = 801;
-            hasAnswered(silent);
-            assertComes(() -> shows(silent, false), "precondition: the contact was not heard");
+            int before = queriesFor(D);
+            CompletableFuture<Boolean> journey = Components.withTheMonitorHeld(
+                Reflect.get(NetworkProxy.class, this.proxy, "passLock"), () ->
+            {
+                CompletableFuture<Boolean> sent = send(this.train, "RA", "RB");
+                assertComes(() -> this.train.getSpeed() > 0, "the start waited for another pass");
+                anotherJourneyAsks("RC", "RD");
+                return sent;
+            });
+            assertComes(() -> !asking(), "the passes did not end");
+
+            assertEquals(queriesFor(B), 0, "the start asked though it had gone on");
+            assertEquals(queriesFor(D), before + 1, "the end of a journey did not ask when its turn came");
+            this.station.sensor(B, true);
+            assertTrue(ended(journey), "the train did not arrive");
+        });
+    }
+
+    /**
+     * An answer due since before an event loses against the event, for a route's question too (OB-418).
+     *
+     * MUTATION: in `NetworkProxy.askOnce`, take out `this.askEnded = System.nanoTime()`.
+     */
+    @Test(timeOut = 120000)
+    public void testAnAnswerFromBeforeAnEventDoesNotUndoIt() throws Exception
+    {
+        onTheRailway(() ->
+        {
+            answeredByTheClaim(B);
             // No pass lately, by which its marks would be kept anyway
             Reflect.set(NetworkProxy.class, this.proxy, "askEnded", System.nanoTime() - 2000000000L);
+            anotherJourneyAsks("RA", "RB");
+            assertComes(() -> queriesFor(B) == 1, "nothing was asked");
 
-            this.proxy.askSensors(Collections.singleton(silent), contact -> null, 0);
-            assertComes(() -> queriesFor(silent) == 1, "nothing was asked");
-            this.station.sensorUnseen(B, true);
-            this.proxy.askSensors(Collections.singleton(B), contact -> null, WAIT_MS);
-            assertTrue(shows(B, true), "the second pass has no answer");
-            assertTrue(asking(), "the second pass waited for the first, or ended it");
-
-            this.station.send(TcpStation.event(MINE, silent, true));
-            assertComes(() -> shows(silent, true), "a real event during the passes was lost");
-            this.proxy.askSensors(Collections.singleton(silent), contact -> null, 0);
-            assertComes(() -> queriesFor(silent) == 2, "it was not asked again");
-            this.station.send(TcpStation.answer(MINE, silent, false));
-            everyFrameIsIn(true);
-            assertTrue(shows(silent, true), "an answer from before the event undid it");
+            this.station.send(TcpStation.event(MINE, B, true));
+            this.station.send(TcpStation.answer(MINE, B, false));
+            everyFrameIsIn(false);
+            assertTrue(shows(B, true), "an answer from before the event undid it");
         });
     }
 
