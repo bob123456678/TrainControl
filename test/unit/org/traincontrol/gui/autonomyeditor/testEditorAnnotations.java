@@ -243,9 +243,9 @@ public class testEditorAnnotations
     public void testALinkSwitchedOffIsGray() throws Exception
     {
         LayoutDiagram page = new LayoutDiagram("links", 5, 3, null, null);
-        page.addComponent(componentType.LINK, 1, 1, 0, 0, 0, 0, accessoryDecoderType.MM2, null);
-        page.addComponent(componentType.FEEDBACK, 2, 1, 0, 0, 71, 71, accessoryDecoderType.MM2, null);
-        page.addComponent(componentType.STRAIGHT, 3, 1, 0, 0, 0, 0, accessoryDecoderType.MM2, null);
+        int at = 0;
+        for (componentType kind : new componentType[] {componentType.LINK, componentType.FEEDBACK, componentType.STRAIGHT})
+            page.addComponent(kind, ++at, 1, 0, 0, at == 2 ? 71 : 0, at == 2 ? 71 : 0, accessoryDecoderType.MM2, null);
         openInTheEditor(page);
 
         for (int x : new int[] {1, 3})
