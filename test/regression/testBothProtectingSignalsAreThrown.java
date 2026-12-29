@@ -1694,13 +1694,13 @@ public class testBothProtectingSignalsAreThrown
 
         final AtomicBoolean asked = new AtomicBoolean();
 
-        // Asked once its claim is taken - the configuration preview before it is let through
+        // Asked once its first track is taken - the configuration preview before it is let through
         Edge second = new Edge(layout.getPoint("TX M"), layout.getPoint("TX B"))
         {
             @Override
             public Map<String, Accessory.accessorySetting> getConfigCommands()
             {
-                if (layout.runs().isAlreadyUnderway(loc) && asked.compareAndSet(false, true))
+                if (layout.getEdge("TX T", "TX M").isLockHeld(loc) && asked.compareAndSet(false, true))
                 {
                     read[0] = aspect(near);
 

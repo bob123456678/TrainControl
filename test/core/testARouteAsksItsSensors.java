@@ -533,8 +533,9 @@ public class testARouteAsksItsSensors
      * A sensor that turns occupied just as a train claims its route, by an answer or by a press: the route is refused as for
      * any occupied sensor, nothing of it is commanded, and the next send goes.
      *
-     * MUTATION: in `PathLocks.configureAndLockPath`, `isPathClear` before the claim.  And, for the answer half read: take
-     * out `synchronized (Locomotive.monitor)` there, or in `MarklinFeedback.parseMessage`.
+     * MUTATION: in `PathLocks.configureAndLockPath`, `isPathClear` before the claim; and `journeys().endTrip` for
+     * `trips.remove`.  And, for the answer half read: take out `synchronized (Locomotive.monitor)` there, or in
+     * `MarklinFeedback.parseMessage`.
      */
     @Test(timeOut = 120000, dataProvider = "atTheClaim")
     public void testASensorThatTurnsOccupiedAtTheClaimIsNoArrival(boolean skipMissed, String by) throws Exception
@@ -545,6 +546,10 @@ public class testARouteAsksItsSensors
             answeredByTheClaim(B);
             Accessory turnout = this.model.newSwitch(233, Accessory.accessoryDecoderType.MM2, false);
             this.layout.getEdge("RA", "RB").addConfigCommand(turnout.getName(), Accessory.accessorySetting.TURN);
+            // The signal of the station it stands at, set to green by hand
+            Accessory guard = this.model.newSignal(234, Accessory.accessoryDecoderType.MM2, false);
+            this.layout.getPoint("RA").setProtectingSignal(guard.getName());
+            guard.setState(Accessory.accessorySetting.GREEN);
             AtomicBoolean claims = new AtomicBoolean(true);
             Reflect.set(Layout.class, this.layout, "trips", new ConcurrentHashMap<Object, Object>()
             {
@@ -561,6 +566,7 @@ public class testARouteAsksItsSensors
             assertFalse(claims.get(), "precondition: nothing was claimed");
             assertTrue(journey.isDone() && !journey.get(), "the train was sent over it, and counts it: " + this.log);
             assertFalse(turnout.isSwitched(), "the route was set");
+            assertFalse(guard.isRed(), "a refusal set a signal");
             assertFalse(this.layout.runs().isOnATrip(this.train), "the claim was not given back");
             assertTrue(this.log.stream().anyMatch(line -> line.contains(
                 I18n.f("autolayout.errorFeedbackNotClear", "" + B))), "the refusal does not name it: " + this.log);

@@ -306,7 +306,7 @@ public final class PathLocks
             if (!owner.isPathClear(path, loc))
             {
                 owner.routes().logRefusal(mine, "autolayout.log.notSent", loc.getName(), owner.routes().whyRefused());
-                owner.journeys().endTrip(loc, mine);
+                owner.trips.remove(loc, mine);
                 return false;
             }
 
