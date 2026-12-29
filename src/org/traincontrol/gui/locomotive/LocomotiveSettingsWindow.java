@@ -164,7 +164,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             if (text != null && !text.isEmpty())
             {
                 putClientProperty(BasicHTML.propertyKey, BasicHTML.createHTMLView(this, "<html>"
-                    + text.replace("&", "&amp;").replace("<", "&lt;") + "</html>"));
+                    + TooltipText.escaped(text) + "</html>"));
             }
         }
 
@@ -500,7 +500,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         if (sharedOpen)
         {
             sharedText.setText("<html><div style='width:360px'>"
-                + I18n.f("loc.ui.settingsAlsoUsedBy", String.join(", ", sharers)).replace("&", "&amp;").replace("<", "&lt;")
+                + TooltipText.escaped(I18n.f("loc.ui.settingsAlsoUsedBy", String.join(", ", sharers)))
                 + "</div></html>");
         }
 
@@ -1317,7 +1317,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         /** What a picture mark does, and that it does it at once. */
         private String noted(String what)
         {
-            return "<html>" + what.replace("&", "&amp;").replace("<", "&lt;") + "<br>"
+            return "<html>" + TooltipText.escaped(what) + "<br>"
                 + I18n.t("loc.ui.settingsPictureNote") + "</html>";
         }
 

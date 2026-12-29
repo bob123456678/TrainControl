@@ -22,6 +22,7 @@ import javax.swing.plaf.basic.BasicHTML;
 import javax.swing.text.View;
 import org.traincontrol.automationui.DiagramColours;
 import org.traincontrol.gui.util.FallbackFonts;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.ImageUtil;
 
 /**
@@ -570,7 +571,7 @@ public class StationCaption extends JLabel
         if (isNeutralGrey(wanted))
         {
             // Still dimmer than a name, but readable on the navy and pale gray fills.
-            return blend(readable, fill, 0.45);
+            return UiStyle.blend(readable, fill, 0.45);
         }
 
         return readable;
@@ -589,15 +590,6 @@ public class StationCaption extends JLabel
         int r = wanted.getRed();
 
         return r == wanted.getGreen() && r == wanted.getBlue() && r > 60 && r < 220;
-    }
-
-    /** A color moved part of the way towards another: howFar 0 is `from` unchanged, 1 is `towards`. */
-    private static Color blend(Color from, Color towards, double howFar)
-    {
-        return new Color(
-            (int) Math.round(from.getRed() + (towards.getRed() - from.getRed()) * howFar),
-            (int) Math.round(from.getGreen() + (towards.getGreen() - from.getGreen()) * howFar),
-            (int) Math.round(from.getBlue() + (towards.getBlue() - from.getBlue()) * howFar));
     }
 
     /**

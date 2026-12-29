@@ -85,7 +85,7 @@ public class testATestedPathStaysOnItsRail
     private static int furthestFromTheRail(List<TileAnnotation.Trace> traces)
     {
         TileAnnotation annotation = new TileAnnotation(null, -1, false, null, false, false, false,
-            traces);
+            traces, false, null);
 
         BufferedImage image = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
 

@@ -1104,15 +1104,7 @@ public class GraphReducer
             {
                 for (String location : locationsOf(step))
                 {
-                    List<ReducedEdge> here = byLocation.get(location);
-
-                    if (here == null)
-                    {
-                        here = new ArrayList<>();
-                        byLocation.put(location, here);
-                    }
-
-                    here.add(edge);
+                    byLocation.computeIfAbsent(location, k -> new ArrayList<>()).add(edge);
                 }
             }
         }
@@ -1246,14 +1238,6 @@ public class GraphReducer
 
     private void lock(ReducedEdge a, ReducedEdge b)
     {
-        Set<ReducedEdge> set = locks.get(a);
-
-        if (set == null)
-        {
-            set = new LinkedHashSet<>();
-            locks.put(a, set);
-        }
-
-        set.add(b);
+        locks.computeIfAbsent(a, k -> new LinkedHashSet<>()).add(b);
     }
 }

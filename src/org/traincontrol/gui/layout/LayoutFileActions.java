@@ -84,7 +84,8 @@ public final class LayoutFileActions
      */
     private void keepLinksAimedWithout(LayoutDiagram gone, List<String> layoutList)
     {
-        for (LayoutDiagram changed : LayoutDiagram.repointLinksForNewOrder(this.everyLoadedPage(), layoutList, null))
+        for (LayoutDiagram changed : LayoutDiagram.repointLinksForNewOrder(
+            LayoutPageEdit.loadedPages(this.ui.getModel()), layoutList, null))
         {
             // A save would bring its file back
             if (changed == gone) continue;
@@ -299,7 +300,7 @@ public final class LayoutFileActions
     public java.util.function.BooleanSupplier switchTo(String folder)
     {
         final Runnable putBack = switchPrefsPutBack();
-        final List<LayoutDiagram> pages = everyLoadedPage();
+        final List<LayoutDiagram> pages = LayoutPageEdit.loadedPages(this.ui.getModel());
 
         layoutFolderIs(folder);
 
@@ -307,7 +308,7 @@ public final class LayoutFileActions
         {
             // A read puts new page objects in; a failed one (the folder changed after its check) keeps the old, or falls
             // back to the station's, and the layout in use and its own pages go back as they were (FR-245)
-            List<LayoutDiagram> now = everyLoadedPage();
+            List<LayoutDiagram> now = LayoutPageEdit.loadedPages(this.ui.getModel());
             boolean same = now.size() == pages.size();
 
             for (int i = 0; same && i < now.size(); i++) same = now.get(i) == pages.get(i);
@@ -454,17 +455,7 @@ public final class LayoutFileActions
     {
         final Component over = editor == null ? this.ui.frame() : editor.frame();
 
-        // The same rule as deleting and renaming: this writes a new page and rebuilds the session.
-        if (this.ui.refuseWhileARunHoldsTheSetup(over)) return;
-
-        if (editor == null && this.ui.refuseWhileEditorOpen()) return;
-
-        if (!this.ui.isLocalLayout())
-        {
-            JOptionPane.showMessageDialog(over,
-                I18n.t("layout.ui.errorCannotManipulateRemoteLayouts"));
-            return;
-        }
+        if (refusedAsAPageEdit(editor)) return;
 
         final String from = this.ui.shownPage().toString();
 
@@ -484,24 +475,7 @@ public final class LayoutFileActions
 
         final String combined = name.trim();
 
-        // And no other page's file: a character a file name cannot hold comes to the same file as a page with an
-        // underscore there.
-        String usesThatFile = LayoutPageEdit.pageUsingTheFileOf(this.ui.getModel().getLayoutList(), combined, null);
-
-        if (usesThatFile != null)
-        {
-            JOptionPane.showMessageDialog(over,
-                I18n.f("layout.ui.errorPageAlreadyExistsDeleteOrRenameFirst", usesThatFile));
-
-            return;
-        }
-
-        if (this.ui.getModel().getLayoutList().contains(combined))
-        {
-            JOptionPane.showMessageDialog(over,
-                I18n.f("layout.ui.errorPageAlreadyExistsDeleteOrRenameFirst", combined));
-            return;
-        }
+        if (refusedAsTaken(over, combined, null)) return;
 
         // The ceiling, asked before anything is made, and not in `fillCombinedPage`, which runs after the page is
         // written and indexed.
@@ -612,7 +586,7 @@ public final class LayoutFileActions
     {
         Map<String, Integer> written = LayoutDiagram.readLayoutIndexIds(this.ui.localLayoutPath());
         Map<String, String> ids = new java.util.LinkedHashMap<>();
-        for (LayoutDiagram page : this.everyLoadedPage())
+        for (LayoutDiagram page : LayoutPageEdit.loadedPages(this.ui.getModel()))
         {
             Integer id = page.isUnreadable() ? null : written.get(page.getName());
             if (id != null) ids.put(page.getName(), id.toString());
@@ -726,11 +700,11 @@ public final class LayoutFileActions
     }
 
     /**
-     * The refusals every page edit that rewrites the index shares, in the order they are asked: an open editor (the
+     * The refusals every page edit shares, in the order they are asked: an open editor (the
      * Layouts menu's edits only; the editor that asked steps aside), a running railway, and a Central Station layout.
      * True when the edit is refused, the user told why.
      */
-    private boolean refusedAsAPageEdit(DiagramEditing from)
+    public boolean refusedAsAPageEdit(DiagramEditing from)
     {
         final Component over = from == null ? this.ui.frame() : from.frame();
 
@@ -749,6 +723,22 @@ public final class LayoutFileActions
         }
 
         return false;
+    }
+
+    /**
+     * True, the user told, when a page is called `name` or is written to its file: a name differing only in case, or in
+     * a character a file name cannot hold.  `except` is the page being renamed, or null.
+     */
+    private boolean refusedAsTaken(Component over, String name, String except)
+    {
+        List<String> pages = this.ui.getModel().getLayoutList();
+        String taken = pages.contains(name) ? name : LayoutPageEdit.pageUsingTheFileOf(pages, name, except);
+
+        if (taken == null) return false;
+
+        JOptionPane.showMessageDialog(over, I18n.f("layout.ui.errorPageAlreadyExistsDeleteOrRenameFirst", taken));
+
+        return true;
     }
 
     /** How long a page edit waits for a file another program holds before it is refused, in milliseconds. */
@@ -870,29 +860,8 @@ public final class LayoutFileActions
         // Refused at the entry, as by the end the page is written.
         if (refusedAsAPageEdit(from)) return;
 
-        if (this.ui.getModel().getLayoutList().contains(newLayoutName))
-        {
-            JOptionPane.showMessageDialog(
-                over,
-                I18n.f(
-                    "layout.ui.errorPageAlreadyExistsDeleteOrRenameFirst",
-                    newLayoutName
-                )
-            );
-            return;
-        }
-
-        // NOR ONE WHOSE FILE ANOTHER PAGE USES: a name differing only in case, or in a character a file name cannot
-        // hold, is written to that page's file.  A page renamed to its own name in another case keeps its own file.
-        String usesThatFile = LayoutPageEdit.pageUsingTheFileOf(this.ui.getModel().getLayoutList(),
-            newLayoutName, rename ? this.ui.shownPage().toString() : null);
-
-        if (usesThatFile != null)
-        {
-            JOptionPane.showMessageDialog(over, I18n.f("layout.ui.errorPageAlreadyExistsDeleteOrRenameFirst", usesThatFile));
-
-            return;
-        }
+        // A page renamed to its own name in another case keeps its own file.
+        if (refusedAsTaken(over, newLayoutName, rename ? this.ui.shownPage().toString() : null)) return;
 
         final boolean[] leftOut = new boolean[1];
         runPageEdit(from, rename ? this.ui.shownPage().toString() : null, newLayoutName, newLayoutName, () ->
@@ -1055,21 +1024,6 @@ public final class LayoutFileActions
                 }
             }
         });
-    }
-
-    /** Every page of the local layout, as objects, in the order the window lists them. */
-    private List<LayoutDiagram> everyLoadedPage()
-    {
-        List<LayoutDiagram> pages = new ArrayList<>();
-
-        for (String name : this.ui.getModel().getLayoutList())
-        {
-            LayoutDiagram page = this.ui.getModel().getLayout(name);
-
-            if (page != null) pages.add(page);
-        }
-
-        return pages;
     }
 
     /**

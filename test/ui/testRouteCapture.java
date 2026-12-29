@@ -15,7 +15,6 @@ import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import support.ClosingTest;
-import support.Components;
 import support.Display;
 import support.LayoutSandbox;
 import support.RouteEditing;
@@ -114,7 +113,7 @@ public class testRouteCapture extends ClosingTest
         {
             RouteEditing.append(frame, signal.toAccessorySettingString());
 
-            assertEquals(frame.commandCount(), 1,
+            assertEquals(RouteEditing.commandTable(frame).getRowCount(), 1,
                 "a captured command did not reach the command list, so the box would tick and nothing "
                 + "would happen");
         });
@@ -235,13 +234,13 @@ public class testRouteCapture extends ClosingTest
             // An editable command, one the editor has no controls for, then another editable one
             RouteEditing.append(frame, switchLine(1, true), RouteCommand.RouteCommandRoute("Yard"), switchLine(5, true));
 
-            assertEquals(frame.commandCount(), 3,
+            assertEquals(RouteEditing.commandTable(frame).getRowCount(), 3,
                 "a command with no controls must still occupy a row - hiding it is what let it drift");
 
             assertTrue(frame.commandsAsSaved().get(1).isRoute(),
                 "the kept command should sit between the two turnouts, where it was put");
 
-            Components.run(() -> frame.removeCommandAt(0));
+            RouteEditing.clickCell(RouteEditing.commandTable(frame), 0, RouteEditing.COMMAND_TRASH, 0, 1);
 
             List<RouteCommand> after = frame.commandsAsSaved();
 
@@ -266,7 +265,7 @@ public class testRouteCapture extends ClosingTest
         {
             RouteEditing.append(frame, "this is not a command", null, "");
 
-            assertEquals(frame.commandCount(), 0,
+            assertEquals(RouteEditing.commandTable(frame).getRowCount(), 0,
                 "rubbish was captured as a command");
         });
     }
@@ -291,22 +290,22 @@ public class testRouteCapture extends ClosingTest
 
         RouteEditing.with(() -> new RouteEditorWindow(null, null), frame ->
         {
-            Components.run(() -> frame.setCapturingIntoConditions(true));
+            RouteEditing.captureInto(frame, "route.ui.frameCaptureIntoConditions");
 
             RouteEditing.append(frame, captured, captured);
 
             assertEquals(frame.conditionCount(), 2,
                 "a capture pointed at the conditions did not reach them");
 
-            assertEquals(frame.commandCount(), 0,
+            assertEquals(RouteEditing.commandTable(frame).getRowCount(), 0,
                 "it went into the commands as well, so the destination is not being honoured");
 
             // And back the other way, so the control is a control rather than a one-way switch
-            Components.run(() -> frame.setCapturingIntoConditions(false));
+            RouteEditing.captureInto(frame, "route.ui.frameCaptureIntoCommands");
 
             RouteEditing.append(frame, captured);
 
-            assertEquals(frame.commandCount(), 1, "pointing it back at the commands had no effect");
+            assertEquals(RouteEditing.commandTable(frame).getRowCount(), 1, "pointing it back at the commands had no effect");
             assertEquals(frame.conditionCount(), 2, "and it must not have added another condition");
         });
     }

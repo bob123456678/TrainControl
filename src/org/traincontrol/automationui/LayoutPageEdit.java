@@ -226,8 +226,8 @@ public class LayoutPageEdit
         }
     }
 
-    /** Every page of the layout as objects; empty when there is no model (nothing to re-aim). */
-    private static List<LayoutDiagram> loadedPages(ViewListener model)
+    /** Every page of the layout as objects, in the layout's order; empty when there is no model (nothing to re-aim). */
+    public static List<LayoutDiagram> loadedPages(ViewListener model)
     {
         List<LayoutDiagram> pages = new java.util.ArrayList<>();
 

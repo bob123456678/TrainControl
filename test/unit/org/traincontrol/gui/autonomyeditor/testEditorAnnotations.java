@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import static org.testng.Assert.*;
@@ -13,6 +14,10 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.base.Accessory.accessoryDecoderType;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import support.Components;
 
 /**
@@ -89,23 +94,76 @@ public class testEditorAnnotations
     }
 
     /**
-     * A station's sensor wears a station badge, in its drawing too; plain track wears none.
+     * A sensor's badge gives the same eleven answers in the autonomy editor and on the track diagram, whatever the
+     * square is for; only a plain point is bare on the track diagram, and plain track is bare in both.
      *
-     * MUTATION: have `EditorAnnotations.badgeFor` return null for every square, and this fails.
+     * MUTATION: change any one of the eleven answers in `SetupDirections.badgeOf`, or have either window hand
+     * `TileAnnotation` a badge of its own (the editor's without the stop-only dot, say), and this fails.
      */
     @Test
-    public void testAStationWearsItsBadge()
+    public void testBothWindowsDrawTheSameBadge() throws Exception
     {
-        TileKey station = new TileKey("main", 1, 1);
+        LayoutDiagram page = new LayoutDiagram("kinds", 5, 3, null, null);
 
-        TileAnnotation.Badge badge = Components.onTheEventThread(() -> badgeFor(station));
+        for (int x = 1; x <= 4; x++)
+        {
+            boolean sensor = x != 3;
 
-        assertNotNull(badge, "a station's sensor has no badge");
-        assertTrue(badge.isStation(), "a station's badge does not say it is a station");
-        assertEquals(Components.onTheEventThread(() -> panel.annotations.annotationFor(station).getBadge()), badge,
-            "the station's drawing does not carry its badge");
-        assertNull(Components.onTheEventThread(() -> badgeFor(run.get(1))),
-            "plain track wears a badge");
+            page.addComponent(sensor ? componentType.FEEDBACK : componentType.STRAIGHT, x, 1, 0, 0, sensor ? 70 + x : 0,
+                sensor ? 70 + x : 0, accessoryDecoderType.MM2, null);
+        }
+        page.setPageId("1");
+
+        session = new AutonomySession(Files.createDirectory(new File(folder, "kinds").toPath()).toFile());
+        session.open(Collections.singletonList(page));
+        session.initialize("Kinds");
+        panel = Components.onTheEventThread(() -> new AutonomyEditorPanel(session, "kinds", () -> { }));
+
+        TileKey end = new TileKey("kinds", 1, 1), middle = new TileKey("kinds", 2, 1);
+
+        bothDraw("plain track", new TileKey("kinds", 3, 1), null, null);
+
+        TileAnnotation.Badge plain = badge(false, false, false, false, false, false, false, null, false);
+
+        bothDraw("a plain point", middle, plain, null);
+
+        use(middle, false, true, true, true, false);
+        bothDraw("a point where trains may turn", middle, badge(false, false, true, false, false, true, false, null, false));
+
+        use(middle, false, true, true, false, true);
+        bothDraw("a point where trains must turn", middle, badge(false, false, true, false, false, false, false, null, false));
+
+        use(middle, false, true, true, false, false);
+        use(middle, false, false, true, false, false);
+        bothDraw("a point nothing can pass", middle, badge(false, false, false, true, false, false, true, null, false));
+
+        use(middle, true, true, true, false, false);
+        bothDraw("a station without a name", middle, badge(true, false, false, false, false, false, false, null, false));
+
+        session.getStore().setPointName(middle, "Middle");
+        bothDraw("a station", middle, badge(true, false, false, false, true, false, false, null, false));
+
+        use(middle, true, false, true, false, false);
+        bothDraw("a stop-only station", middle, badge(true, false, false, false, true, false, false, null, true));
+
+        use(middle, true, true, true, true, false);
+        bothDraw("a station where trains may turn", middle, badge(true, true, false, false, true, true, false, null, false));
+
+        use(middle, true, true, true, false, true);
+        bothDraw("a station where trains must turn", middle, badge(true, true, false, false, true, false, false, null, false));
+
+        use(middle, true, true, false, false, false);
+        bothDraw("a parking berth", middle, badge(true, false, false, true, true, false, false, null, false));
+
+        use(middle, true, true, true, false, false);
+        use(middle, false, false, true, false, false);
+        bothDraw("a station out of service", middle, badge(true, false, false, true, true, false, true, null, false));
+
+        use(end, true, true, true, false, false);
+        bothDraw("a station where the track ends", end, badge(true, false, false, false, false, false, false, Side.W, false));
+
+        use(end, false, true, true, true, false);
+        bothDraw("a turning point where the track ends", end, badge(false, false, true, false, false, true, false, null, false));
     }
 
     /**
@@ -136,11 +194,35 @@ public class testEditorAnnotations
         }
     }
 
-    private TileAnnotation.Badge badgeFor(TileKey square) throws Exception
+    /** What Station Settings writes for a square's use and its turning. */
+    private void use(TileKey square, boolean stops, boolean runsThrough, boolean auto, boolean may, boolean must)
     {
-        java.lang.reflect.Method door = EditorAnnotations.class.getDeclaredMethod("badgeFor", TileKey.class);
+        session.stations().setStopsAndRunsThrough(square, stops, runsThrough);
+        session.stations().setAutoDestination(square, auto);
+        session.stations().setTurning(square, may, must);
+    }
 
-        door.setAccessible(true);
-        return (TileAnnotation.Badge) door.invoke(panel.annotations, square);
+    /** The badge these answers make on the straight road east to west. */
+    private static TileAnnotation.Badge badge(boolean station, boolean terminus, boolean reversing, boolean parking,
+        boolean named, boolean mayTurn, boolean shut, Side deadEnd, boolean stopOnly)
+    {
+        return new TileAnnotation.Badge(station, terminus, reversing, parking, named, Side.E, Side.W, mayTurn, shut, deadEnd,
+            stopOnly);
+    }
+
+    private void bothDraw(String what, TileKey square, TileAnnotation.Badge badge)
+    {
+        bothDraw(what, square, badge, badge);
+    }
+
+    private void bothDraw(String what, TileKey square, TileAnnotation.Badge inTheEditor, TileAnnotation.Badge onTheDiagram)
+    {
+        session.rebuild();
+
+        TileAnnotation diagram = session.directions().staticAnnotationFor(square);
+
+        assertEquals(Components.onTheEventThread(() -> panel.annotations.annotationFor(square)).getBadge(), inTheEditor,
+            what + ": the autonomy editor's badge");
+        assertEquals(diagram == null ? null : diagram.getBadge(), onTheDiagram, what + ": the track diagram's badge");
     }
 }

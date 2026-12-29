@@ -372,8 +372,12 @@ until the sensors have been asked, as after a reconnect, and a trip dispatched j
 first failure is logged,
 later ones are not, and the change is. At the start and at each quick try after a loss, too, a connection is used only
 once the station has answered on it, within 2 s of the try; until then UDP carries every command, and what the station
-sent on the connection before its answer counts as heard over UDP (OB-854). Known limit: a railway a program built for itself, not the one TrainControl has
-loaded, is not asked about its trips. `core.testTcpIsTriedAgainLater`.
+sent on the connection before its answer counts as heard over UDP (OB-854). Known limits: a UDP frame that comes later
+than that answer is not heard at all, so a sensor pressed in that moment sets off no route and, with the power off
+during a run, does not end the run, and a speed, function, switch, Stop or Go set at the station then is shown wrong
+until it next changes (a sensor is not, as it is asked; no train on a trip is touched, as no change happens then); and a
+railway a program built for itself, not the one TrainControl has loaded, is not asked about its trips.
+`core.testTcpIsTriedAgainLater`.
 
 **A journey asks a CS3 for its route's sensors as it starts and as it ends** (FR-372). Before the route is checked and
 locked, the state of each sensor on it is asked for, and the check waits at most 300 ms for the answers; without one it

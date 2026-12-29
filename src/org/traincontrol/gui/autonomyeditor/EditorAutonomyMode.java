@@ -12,6 +12,7 @@ import org.traincontrol.gui.autonomy.AutonomyBanner;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.HandPointer;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 
 /** The track editor's autonomy mode: its tools wired to the editor, and what a click, the pointer and a resize do. */
@@ -131,13 +132,7 @@ final class EditorAutonomyMode
         String says = turns && !host.squareClicked() ? I18n.t("autosetup.ui.tooltipClickToChangeDirections") : null;
 
         label.setToolTipText(name == null ? says : says == null ? name
-            : "<html>" + escaped(name) + "<br>" + escaped(says) + "</html>");
-    }
-
-    /** Text as HTML shows it literally. */
-    private static String escaped(String text)
-    {
-        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+            : "<html>" + TooltipText.escaped(name) + "<br>" + TooltipText.escaped(says) + "</html>");
     }
 
     /** A click in autonomy mode configures the track: the right button opens the square's menu. */

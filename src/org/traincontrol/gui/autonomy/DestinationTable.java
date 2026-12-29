@@ -162,7 +162,7 @@ public final class DestinationTable
         if (autonomyWillNotStart != null)
         {
             out.append("<table cellspacing=0 cellpadding=1><tr><td width=").append(TooltipText.TOOLTIP_WIDTH)
-                .append('>').append(escape(I18n.f("autolayout.ui.whyAutonomyWillNotStart", autonomyWillNotStart)))
+                .append('>').append(TooltipText.escaped(I18n.f("autolayout.ui.whyAutonomyWillNotStart", autonomyWillNotStart)))
                 .append("</td></tr></table>");
         }
 
@@ -171,7 +171,7 @@ public final class DestinationTable
         for (String heading : new String[] {"autolayout.ui.whyColumnStation", "autolayout.ui.whyColumnStatus",
             "autolayout.ui.whyColumnReason"})
         {
-            out.append("<th align=left").append(GAP).append('>').append(escape(I18n.t(heading))).append("</th>");
+            out.append("<th align=left").append(GAP).append('>').append(TooltipText.escaped(I18n.t(heading))).append("</th>");
         }
 
         out.append("</tr>");
@@ -188,9 +188,10 @@ public final class DestinationTable
 
             Row row = shown.get(i);
 
-            out.append("<tr><td valign=top").append(GAP).append('>').append(escape(row.station))
+            out.append("<tr><td valign=top").append(GAP).append('>').append(TooltipText.escaped(row.station))
                 .append("</td><td valign=top nowrap").append(GAP).append("><font color=").append(row.status.colour).append('>')
-                .append(escape(I18n.t(row.status.key))).append("</font></td><td valign=top>").append(escape(row.reason).replace("\n", "<br>"))
+                .append(TooltipText.escaped(I18n.t(row.status.key))).append("</font></td><td valign=top>")
+                .append(TooltipText.escaped(row.reason).replace("\n", "<br>"))
                 .append("</td></tr>");
         }
 
@@ -199,11 +200,6 @@ public final class DestinationTable
 
     /** The room right of a column, so its words do not run into the next one's. */
     private static final String GAP = " style=\"padding-right:12px\"";
-
-    private static String escape(String text)
-    {
-        return text.replace("&", "&amp;").replace("<", "&lt;");
-    }
 
     /** One station's line. */
     public static final class Row

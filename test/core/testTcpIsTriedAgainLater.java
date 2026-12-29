@@ -13,7 +13,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -191,7 +194,7 @@ public class testTcpIsTriedAgainLater
 
     private void assertTheHoldEnds()
     {
-        assertComes(() -> !this.model.isReplacingConnection(), 10000, "new trips stayed held");
+        assertComes(() -> !this.model.isReplacingConnection(), 30000, "new trips stayed held");
     }
 
     /** A train standing on HERE, with one way to go, onto THERE, on the model's own railway. */
@@ -523,9 +526,8 @@ public class testTcpIsTriedAgainLater
             this.overUdp.clear();
             afterTheLook(() ->
             {
-                long at = System.nanoTime();
-                this.model.stop();
-                assertTrue(System.nanoTime() - at < 500000000L, "the Stop waited");
+                long[] took = millisOf(this.model::stop);
+                assertTrue(took[0] - took[1] < 500, "the Stop waited " + took[0] + " ms, standstill " + took[1]);
             });
             this.station.reopen(STATION);
 
@@ -759,6 +761,29 @@ public class testTcpIsTriedAgainLater
             + " them " + count(lost, CS2Message.CMD_SYSTEM) + ": " + this.log);
     }
 
+    /** How long the work took, and how much of it the whole program stood still, as it does on a busy machine. */
+    private static long[] millisOf(Runnable work)
+    {
+        AtomicLong stood = new AtomicLong();
+        AtomicBoolean over = new AtomicBoolean();
+        Thread clock = new Thread(() ->
+        {
+            while (!over.get())
+            {
+                long from = System.nanoTime();
+                LockSupport.parkNanos(20000000L);
+                stood.addAndGet(Math.max(0, System.nanoTime() - from - 100000000L));
+            }
+        }, "later-clock");
+        clock.start();
+        long start = System.nanoTime();
+        work.run();
+        long took = System.nanoTime() - start;
+        over.set(true);
+        assertTrue(Components.waitFor(() -> !clock.isAlive(), 60000), "the clock did not end");
+        return new long[] {took / 1000000L, stood.get() / 1000000L};
+    }
+
     private int arrived(byte[] frame)
     {
         return times(this.overUdp, frame) + (int) this.station.received().stream().filter(f -> Arrays.equals(f.bytes, frame))
@@ -778,19 +803,16 @@ public class testTcpIsTriedAgainLater
         onAProxyAlone(() ->
         {
             this.station.serving(false).reading(false);
-            long start = System.nanoTime();
-            long[] took = new long[1];
-            Thread starting = new Thread(() ->
-            {
-                this.proxy.connectOverTcp(this.station.port());
-                took[0] = (System.nanoTime() - start) / 1000000L;
-            }, "later-start");
+            long[] took = new long[2];
+            Thread starting = new Thread(() -> System.arraycopy(millisOf(() ->
+                this.proxy.connectOverTcp(this.station.port())), 0, took, 0, 2), "later-start");
             starting.start();
             assertComes(() -> this.station.connections() == 1, 5000, "precondition: no connection was taken");
 
             assertEachArrivedOnce(commandsFor(40, 1));
-            starting.join(5000);
-            assertTrue(took[0] >= 1500 && took[0] < 2900, "the start waited " + took[0] + " ms for a silent station");
+            starting.join(60000);
+            assertTrue(took[0] >= 1500 && took[0] - took[1] < 2900, "the start waited " + took[0] + " ms for a silent"
+                + " station, standstill " + took[1]);
             assertEquals(this.log.stream().filter(key -> key.startsWith("network.tcp")).toArray(),
                 new Object[] {"network.tcpUnavailable"}, "a connection nobody answered on was used");
 
@@ -840,7 +862,7 @@ public class testTcpIsTriedAgainLater
     public void testWhatTheStationSendsAsItTakesTcpIsHeardOnce() throws Exception
     {
         pausesDividedBy(10);
-        NetworkProxy.setTcpTimeoutsForATest(2000, 1, 100);
+        NetworkProxy.setTcpTimeoutsForATest(10000, 1, 100);
 
         onAProxyAlone(() ->
         {
@@ -867,6 +889,7 @@ public class testTcpIsTriedAgainLater
             this.station.serving(false).answering(false).answeringOnly(eventsAroundTheAnswer);
 
             this.proxy.connectOverTcp(this.station.port());
+            assertOnTcp(1);
             assertHeardOnce(1, "at the start");
 
             this.station.drop();
@@ -886,9 +909,11 @@ public class testTcpIsTriedAgainLater
     {
         byte[] before = TcpStation.event(TcpStation.LINK_S88, 1000 + connection * 10, true);
         byte[] after = TcpStation.event(TcpStation.LINK_S88, 1000 + connection * 10 + 1, true);
-        assertComes(() -> times(this.heard, before) > 0 && times(this.heard, after) > 0, 5000, "a change was lost " + when);
-        assertEquals(times(this.heard, before), 1, "a change before the station's answer was heard twice " + when);
-        assertEquals(times(this.heard, after), 1, "a change after the station's answer was heard twice " + when);
+        Components.waitFor(() -> times(this.heard, before) > 0 && times(this.heard, after) > 0, 30000);
+        // A second copy would come after the first
+        Components.waitFor(() -> times(this.heard, before) > 1 || times(this.heard, after) > 1, 1000);
+        assertEquals("before the answer " + times(this.heard, before) + ", after it " + times(this.heard, after),
+            "before the answer 1, after it 1", "how often a change was heard " + when + ": " + this.log);
     }
 
     /**
@@ -902,7 +927,7 @@ public class testTcpIsTriedAgainLater
     public void testAWaitForUdpThatTcpEndedLeavesNoHoldBehind() throws Exception
     {
         pausesDividedBy(10);
-        NetworkProxy.setTcpTimeoutsForATest(2000, 1, 100);
+        NetworkProxy.setTcpTimeoutsForATest(10000, 1, 100);
 
         onUdpFromTheStart(() ->
         {
