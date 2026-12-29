@@ -630,7 +630,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
      * A side trains may not arrive by is not an approach, and its run-in is not compared with the maximum (MT-552).
      * The control first: with both sides open the short side is reported, so the fixture can say it.
      *
-     * MUTATION: judge every arriving edge in `runInsShorterThanTheBerth` again, and this fails.
+     * MUTATION: judge every arriving edge in `runInFigures` again, and this fails.
      */
     @Test
     public void testABarredApproachIsNotJudgedForItsRunIn() throws Exception
