@@ -282,7 +282,7 @@ public class testManualOnlyPathsAreADifferentColour
     {
         TileAnnotation annotation = new TileAnnotation(null, -1, false, null, false, false, false,
             Arrays.asList(new TileAnnotation.Trace(TilePorts.Side.W, TilePorts.Side.E, forward,
-                manualOnly)));
+                manualOnly)), false, null);
 
         int size = 60;
 

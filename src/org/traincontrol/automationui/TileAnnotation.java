@@ -149,27 +149,9 @@ public class TileAnnotation
         private final boolean stopOnly;
 
         public Badge(boolean station, boolean terminus, boolean reversing, boolean parking,
-            boolean named)
-        {
-            this(station, terminus, reversing, parking, named, null, null);
-        }
-
-        public Badge(boolean station, boolean terminus, boolean reversing, boolean parking,
             boolean named, Side a, Side b)
         {
-            this(station, terminus, reversing, parking, named, a, b, false);
-        }
-
-        public Badge(boolean station, boolean terminus, boolean reversing, boolean parking,
-            boolean named, Side a, Side b, boolean optional)
-        {
-            this(station, terminus, reversing, parking, named, a, b, optional, false);
-        }
-
-        public Badge(boolean station, boolean terminus, boolean reversing, boolean parking,
-            boolean named, Side a, Side b, boolean optional, boolean shut)
-        {
-            this(station, terminus, reversing, parking, named, a, b, optional, shut, null);
+            this(station, terminus, reversing, parking, named, a, b, false, false, null, false);
         }
 
         public Badge(boolean station, boolean terminus, boolean reversing, boolean parking,
@@ -441,31 +423,7 @@ public class TileAnnotation
     public TileAnnotation(List<Mark> marks, int length, boolean selected, Badge badge,
         boolean ignored)
     {
-        this(marks, length, selected, badge, ignored, false);
-    }
-
-    public TileAnnotation(List<Mark> marks, int length, boolean selected, Badge badge,
-        boolean ignored, boolean curved)
-    {
-        this(marks, length, selected, badge, ignored, curved, false);
-    }
-
-    public TileAnnotation(List<Mark> marks, int length, boolean selected, Badge badge,
-        boolean ignored, boolean curved, boolean portal)
-    {
-        this(marks, length, selected, badge, ignored, curved, portal, null);
-    }
-
-    public TileAnnotation(List<Mark> marks, int length, boolean selected, Badge badge,
-        boolean ignored, boolean curved, boolean portal, List<Trace> traces)
-    {
-        this(marks, length, selected, badge, ignored, curved, portal, traces, false);
-    }
-
-    public TileAnnotation(List<Mark> marks, int length, boolean selected, Badge badge,
-        boolean ignored, boolean curved, boolean portal, List<Trace> traces, boolean blockedOnly)
-    {
-        this(marks, length, selected, badge, ignored, curved, portal, traces, blockedOnly, null);
+        this(marks, length, selected, badge, ignored, false, false, null, false, null);
     }
 
     public TileAnnotation(List<Mark> marks, int length, boolean selected, Badge badge,
