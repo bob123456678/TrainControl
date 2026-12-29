@@ -2416,9 +2416,17 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         // Interactive loads only: the stop is for choosing a different railway, not for an edit to the running setup,
         // which also comes through here.  Closing the track diagram editor does not stop the trains.
-        if (!resumed)
+        if (!resumed && this.stopOrdered == null)
         {
             AltEmergencyStopActionPerformed(null);
+        }
+        // Stopped at the door already: after that stop, only where a train has set off again
+        else if (!resumed)
+        {
+            this.stopOrdered.whenCompleteAsync((done, failed) ->
+            {
+                if (!locomotivesMoving().isEmpty()) this.model.stopAllLocs();
+            }, work -> new Thread(work).start());
         }
 
         this.autonomyLifecycle.setAutonomyDependentTabs(true);
@@ -15646,15 +15654,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         throw new Exception(I18n.t(planStopped || this.stopUnderWay
             ? "autolayout.errorStopRequestAlreadyIssuedWaitForTrains" : "autolayout.ui.errorNoAutonomyToStop"));
     }
-    /** Force End Autonomy (FR-330): asks; with the power on at OK, sends Stop All, then the power off (OB-583). */
+    /** Force End Autonomy (FR-330): OK to the question for the power on sends Stop All, then the power off (OB-583). */
     public void forceEndAutonomy()
     {
-        final boolean poweredAtTheQuestion = this.model.getPowerState();
-        if (!forceEndAgreed(poweredAtTheQuestion)) return;
+        boolean stopping = this.model.getPowerState();
+        if (!forceEndAgreed(stopping)) return;
 
         // The power came on while the plain question was open: only the question that says what OK then does lets it
-        if (!poweredAtTheQuestion && this.model.getPowerState() && !forceEndAgreed(true)) return;
-        if (!this.model.getPowerState())
+        if (!stopping && this.model.getPowerState())
+        {
+            stopping = true;
+            if (!forceEndAgreed(true)) return;
+        }
+        if (!stopping)
         {
             forceEndTheRun();
             return;
@@ -15674,13 +15686,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             javax.swing.SwingUtilities.invokeLater(this::forceEndTheRun);
         }).start();
     }
-    /** Force End's question, the one for the power on or off, answered OK while a run is still on. */
+    /**
+     * Force End's question, answered OK: the one for the power on, which promises to stop every train, whether or not
+     * the run is still on (OB-855); the one for the power off only while it is.
+     */
     private boolean forceEndAgreed(boolean powerOn)
     {
         return JOptionPane.showOptionDialog(this, I18n.t(powerOn ? "autosetup.ui.confirmForceEndPowerOn"
             : "autosetup.ui.confirmForceEnd"), I18n.t("ui.dialogConfirm"), JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.WARNING_MESSAGE, null, WrappingOptionPaneUI.OK_CANCEL_OPTS, WrappingOptionPaneUI.OK_CANCEL_OPTS[1]) == 0
-            && isAutonomyBusy();
+            && (powerOn || isAutonomyBusy());
     }
     /** Stops the run as Graceful Stop does and ends every journey at once; with the power still on, only says so. */
     private void forceEndTheRun()
@@ -15786,14 +15801,26 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return moving;
     }
 
-    public void reloadActiveDiagramConfiguration()
+    /** Through a reload, the stop of every train its door has ordered, or null. */
+    private java.util.concurrent.CompletableFuture<Void> stopOrdered;
+
+    /** Loads the running configuration again; `stop` is the stop of every train the caller has ordered, or null (OB-855). */
+    public void reloadActiveDiagramConfiguration(java.util.concurrent.CompletableFuture<Void> stop)
     {
         if (getActiveDiagramConfiguration() != null && !isAutonomyBusy()
             && getAutonomyViewerPanel() != null)
         {
             // Interactive: somebody who has just ticked a page out of autonomy is waiting, and a refused rebuild would
             // leave the old layout running while the menu and strip say the page is out.
-            getAutonomyViewerPanel().load(getActiveDiagramConfiguration(), true);
+            this.stopOrdered = stop;
+            try
+            {
+                getAutonomyViewerPanel().load(getActiveDiagramConfiguration(), true);
+            }
+            finally
+            {
+                this.stopOrdered = null;
+            }
         }
     }
 
