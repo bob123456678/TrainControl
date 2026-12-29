@@ -282,7 +282,6 @@ public final class RouteListPanel
         if (conflict == null) return RouteConflict.NOTHING_TO_CONFIRM;
 
         Object[] options = { I18n.t("ui.ok"), I18n.t("ui.cancel") };
-        final int[] choice = {JOptionPane.CLOSED_OPTION};
 
         // The reason the route gave: `heldReason` tells a turnout on a locked path from a signal protecting a platform
         // with a train PARKED at it, and the dialog must not ask about a moving train in both cases.
@@ -295,26 +294,13 @@ public final class RouteListPanel
             : "route.refusedSignalProtectingReservedPlatform".equals(reason)
                 ? "layout.ui.confirmRouteProtectingReservedSignal" : "layout.ui.confirmRouteActiveRoute";
 
-        Runnable ask = () -> choice[0] = JOptionPane.showOptionDialog(
+        // Only an explicit OK; Escape and the close box mean no.
+        return Dialogs.askAndWait(() -> JOptionPane.showOptionDialog(
             Dialogs.owner(over, this.ui.frame()),
             I18n.f(question, route.getName(), conflict),
             I18n.t("layout.ui.dialogPleaseConfirm"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[1]);
-
-        try
-        {
-            if (SwingUtilities.isEventDispatchThread()) ask.run();
-            else SwingUtilities.invokeAndWait(ask);
-        }
-        catch (InterruptedException | java.lang.reflect.InvocationTargetException couldNotAsk)
-        {
-            this.ui.getModel().log(couldNotAsk);
-
-            return RouteConflict.REFUSED;
-        }
-
-        // Only an explicit OK; Escape and the close box mean no.
-        return choice[0] == 0 ? RouteConflict.OVERRIDE : RouteConflict.REFUSED;
+            JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[1]) == 0
+                ? RouteConflict.OVERRIDE : RouteConflict.REFUSED, e -> this.ui.getModel().log(e), RouteConflict.REFUSED);
     }
 
     /** Marks a route as running (`route` is its name) and starts the animation. */

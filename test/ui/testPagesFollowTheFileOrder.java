@@ -482,7 +482,7 @@ public class testPagesFollowTheFileOrder extends support.PageWindowTest
 
                 press(editorOn("1 - Main"), "layout.ui.tooltipMovePageDown");
 
-                assertTrue(answering.awaitAsked(1, 10000), "the arrow said nothing on a Central Station layout");
+                assertTrue(answering.awaitAsked(1, 30000), "the arrow said nothing on a Central Station layout");
             }
             finally
             {

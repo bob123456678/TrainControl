@@ -240,6 +240,8 @@ final class LocomotivePicker extends JPanel
         out.setFont(UiStyle.TEXT_FONT);
         out.setOpaque(false);
         out.setFocusPainted(false);
+        // The whole width, for the band behind the row that has the keyboard (MT-1163: no outline)
+        out.setMaximumSize(new Dimension(Integer.MAX_VALUE, out.getPreferredSize().height));
         out.addFocusListener(new KeyboardOnRow());
         return out;
     }
@@ -251,7 +253,15 @@ final class LocomotivePicker extends JPanel
         public void focusGained(java.awt.event.FocusEvent e)
         {
             AbstractButton row = (AbstractButton) e.getComponent();
+            row.setBackground(UiStyle.KEYBOARD_HERE);
             if (row.getVisibleRect().isEmpty()) show(row);
+        }
+
+        @Override
+        public void focusLost(java.awt.event.FocusEvent e)
+        {
+            // The list's own again
+            e.getComponent().setBackground(null);
         }
     }
 
