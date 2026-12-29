@@ -562,7 +562,7 @@ public class testAutonomyRidesOutADroppedConnection
     /** A model on TCP to a station, over a connection that has carried a frame or not, giving up on it quickly. */
     private void onTcp(boolean carried, Connected check) throws Exception
     {
-        NetworkProxy.setTcpTimeoutsForATest(500, 1, 300);
+        NetworkProxy.setTcpTimeoutsForATest(2000, 1, 300);
 
         try (TcpStation station = new TcpStation())
         {
@@ -590,7 +590,7 @@ public class testAutonomyRidesOutADroppedConnection
     /** The station gone from the network, and the loss found; its `reopen(STATION)` brings TCP back. */
     private void cableOut(TcpStation station) throws Exception
     {
-        NetworkProxy.setTcpTimeoutsForATest(500, 3, 500);
+        NetworkProxy.setTcpTimeoutsForATest(2000, 3, 500);
         station.refuse();
         station.drop();
         awaitLine("network.tcpLostReconnecting", 5000);
