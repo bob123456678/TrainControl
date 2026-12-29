@@ -4213,8 +4213,8 @@ public class testATrainIsDispatchedOnce extends ClosingTest
      * Nor does the next axle of a train that has just reached its station, its trip over or not; any other sensor ends
      * the run, as does its own later on (FR-373).
      *
-     * MUTATION: in `RunControl.isNextOfATrain`, ask what the train waits for before the last sensor it was counted at;
-     * leave out the arrivals; or take an arrival however long ago.
+     * MUTATION: in `RunControl.isNextOfATrain`, leave out the arrivals; take one however long ago; or count its two
+     * seconds to the press, not to the cut.
      */
     @Test(dataProvider = "atItsStation")
     public void testTheNextAxleAtItsStationEndsNoRun(boolean tripOver, String ending) throws Exception
@@ -4246,8 +4246,15 @@ public class testATrainIsDispatchedOnce extends ClosingTest
             sensor(rail, "REB", true);
             assertTrue(rail.isAutoRunning(), "the next axle at its station ended the run: " + said);
 
-            if (ending.equals("REB")) aTrainRollsFor(0);
-            rail.runs().stopForATrip(rail.getPoint(ending).getS88(), -1);
+            if (ending.equals("REB"))
+            {
+                aTrainRollsFor(2000);
+                arrivedBefore(rail, 3000);
+                rail.runs().stopForATrip(rail.getPoint("REB").getS88(), 1999);
+                assertTrue(rail.isAutoRunning(), "arrived a second before the cut, its next axle ended the run: " + said);
+                arrivedBefore(rail, 4100);
+            }
+            rail.runs().stopForATrip(rail.getPoint(ending).getS88(), 1999);
             assertFalse(rail.isAutoRunning(), ending + ", tripped as the train stood there, did not end the run");
         }
         finally
@@ -4255,6 +4262,14 @@ public class testATrainIsDispatchedOnce extends ClosingTest
             goesOn.countDown();
             t.setCallback(Layout.CB_ROUTE_END, atItsEnd);
         }
+    }
+
+    /** Has every arrival on this railway lie so long back. */
+    @SuppressWarnings("unchecked")
+    private static void arrivedBefore(Layout rail, long ms) throws Exception
+    {
+        ((Map<String, Long>) Reflect.get(Layout.class, rail, "lastArrival")).replaceAll((at, when) ->
+            System.currentTimeMillis() - ms);
     }
 
     @DataProvider(name = "itsLastAndItsNext")

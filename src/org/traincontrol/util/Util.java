@@ -619,7 +619,7 @@ public class Util
 
     /**
      * Clears what killed writes left for targets matching the pattern `target`, and no write owns: a file one took away
-     * and did not replace is put back, the newest new contents first (OB-811), and the rest is deleted once a minute old.
+     * and did not replace is put back, the newest contents first (OB-811), and the rest is deleted once a minute old.
      */
     private static void sweepStaleStaging(File folder, String target)
     {
@@ -627,9 +627,9 @@ public class Util
 
         if (left == null) return;
 
-        // New contents before the ones they replace, whose time stamp may be from another clock
-        java.util.Arrays.sort(left, java.util.Comparator.comparing((File one) -> one.getName().endsWith(".old"))
-            .thenComparing(File::lastModified, java.util.Comparator.reverseOrder()));
+        // By the new contents' time, and those first: the replaced file's own may be from another clock
+        java.util.Arrays.sort(left, java.util.Comparator.comparingLong((File one) ->
+            new File(one.getPath().replaceFirst("\\.old$", "")).lastModified()).reversed().thenComparing(File::getName));
 
         for (File one : left)
         {
