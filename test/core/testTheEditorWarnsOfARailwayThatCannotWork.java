@@ -18,7 +18,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.automationui.SetupChecks;
+import org.traincontrol.automationui.BuiltReach;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.Direction;
@@ -724,13 +724,13 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         session.rebuild();
 
-        assertTrue(session.checks().destinationCopiesWithNoWayOut().isEmpty(),
+        assertTrue(reach().copiesWithNoWayOut().isEmpty(),
             "an ordinary two-way run reports a station a train cannot leave: "
-            + session.checks().destinationCopiesWithNoWayOut());
+            + reach().copiesWithNoWayOut());
 
-        assertTrue(session.checks().destinationCopiesWithNoWayIn().isEmpty(),
+        assertTrue(reach().copiesWithNoWayIn().isEmpty(),
             "an ordinary two-way run reports a station nothing can reach: "
-            + session.checks().destinationCopiesWithNoWayIn());
+            + reach().copiesWithNoWayIn());
 
         // THE NO-WAY-IN HALF, BY INJECTION (FR-136).  No diagram provokes it, so the built graph the check reads is
         // handed one with every way into a copy of the middle station cut: the copy has to be named, and only that one.
@@ -750,7 +750,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         assertNotNull(cutCopy, "the middle station built to no copy, so there is none to cut the ways into");
 
-        assertTrue(copiesNoTrainReaches(injected).isEmpty(),
+        assertTrue(reachOver(injected).copiesWithNoWayIn().isEmpty(),
             "control: the intact graph reports a copy nothing can reach");
 
         JSONArray kept = new JSONArray();
@@ -773,7 +773,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         injected.put("edges", kept);
 
-        Map<?, ?> unreachable = copiesNoTrainReaches(injected);
+        Map<?, ?> unreachable = reachOver(injected).copiesWithNoWayIn();
 
         assertEquals(unreachable.get(middle), cutCopy,
             "a copy of a healthy station with every way into it cut was not reported: " + unreachable);
@@ -791,14 +791,14 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         session.directions().setDirection(far, Direction.TOWARD_A);
         session.rebuild();
 
-        String outA = String.valueOf(session.checks().destinationCopiesWithNoWayOut());
-        String inA = String.valueOf(session.checks().destinationCopiesWithNoWayIn());
+        String outA = String.valueOf(reach().copiesWithNoWayOut());
+        String inA = String.valueOf(reach().copiesWithNoWayIn());
 
         session.directions().setDirection(far, Direction.TOWARD_B);
         session.rebuild();
 
-        String outB = String.valueOf(session.checks().destinationCopiesWithNoWayOut());
-        String inB = String.valueOf(session.checks().destinationCopiesWithNoWayIn());
+        String outB = String.valueOf(reach().copiesWithNoWayOut());
+        String inB = String.valueOf(reach().copiesWithNoWayIn());
 
         assertTrue(outA.contains("Middle") || outB.contains("Middle"),
             "barring the far section one way leaves the middle station an arrival with no track out "
@@ -824,10 +824,16 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             "the session knows about the trapped arrival but the editor never reports it");
     }
 
-    /** What the check names in this built railway: each station's copy that no train can arrive at. */
-    private Map<?, ?> copiesNoTrainReaches(JSONObject built)
+    /** Where trains can get to on this built railway of the session's setup. */
+    private BuiltReach reachOver(JSONObject built)
     {
-        return Reflect.call(SetupChecks.class, session.checks(), "destinationCopiesWithNoWayIn", built, null);
+        return BuiltReach.of(built, session.builder(null).tilesByName());
+    }
+
+    /** Where trains can get to on the session's setup as it builds now. */
+    private BuiltReach reach()
+    {
+        return reachOver(new JSONObject(session.buildConfigurationForInspection()));
     }
 
     /**
@@ -861,9 +867,9 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         session.rebuild();
 
-        assertTrue(session.checks().destinationCopiesReachingNoStation().isEmpty(),
+        assertTrue(reach().copiesReachingNoStation().isEmpty(),
             "with the stub a station, every arrival gets somewhere - and "
-            + "this reported one that does not: " + session.checks().destinationCopiesReachingNoStation());
+            + "this reported one that does not: " + reach().copiesReachingNoStation());
 
         // NOW THE STUB IS NO STATION, which is the whole change: the train gets there and still has nowhere it may stop,
         // the control for reporting on STATIONS rather than Points.
@@ -871,13 +877,13 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         session.rebuild();
 
-        Map<TileKey, String> stranded = session.checks().destinationCopiesReachingNoStation();
+        Map<TileKey, String> stranded = reach().copiesReachingNoStation();
 
         assertFalse(stranded.isEmpty(),
             "a station whose eastward arrival can only carry on into a dead end nothing may turn at "
             + "reaches no other station, and nothing said so.  This is the shape Adam asked for: a "
             + "way in, a way out, and nowhere to go.  Copies: " + stranded
-            + "  no way out: " + session.checks().destinationCopiesWithNoWayOut());
+            + "  no way out: " + reach().copiesWithNoWayOut());
 
         assertTrue(String.valueOf(stranded).contains("Middle"),
             "the station that reaches nothing is Middle, and this named something else: " + stranded);
@@ -1256,8 +1262,8 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         String asked = SourceOf.fileDeclaring("public final class SetupChecks").replaceAll("\\s+", " ");
 
-        assertTrue(asked.contains("checkReversingGoesSomewhere(reducer, owner.stations().mayTurnTiles(), mustTurn, reach,")
-            && asked.contains("checkStations(reducer, termini, mustTurn, owner.guards().shutTiles(), reach)"),
+        assertTrue(asked.contains("checkReversingGoesSomewhere(reducer, owner.stations().mayTurnTiles(), mustTurn, reached,")
+            && asked.contains("checkStations(reducer, termini, mustTurn, owner.guards().shutTiles(), reached)"),
             "the two reachability checks are no longer both given the build's reach");
     }
 

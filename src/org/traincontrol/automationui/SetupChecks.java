@@ -124,131 +124,23 @@ public final class SetupChecks
     }
 
     /**
-     * Squares with an arrival copy a train can be sent to and never leave, read off the graph as built (square-level
-     * checks pass while one copy is stuck).  Maps each to the copy at fault.
-     */
-    public Map<TileKey, String> destinationCopiesWithNoWayOut()
-    {
-        return badCopies(true, builtForInspection(), null);
-    }
-
-    /** The same, over a graph somebody has already built (a null `built` or `byName` is built or asked for here). */
-    Map<TileKey, String> destinationCopiesWithNoWayOut(JSONObject built,
-        Map<String, TileKey> byName)
-    {
-        return badCopies(true, built, byName);
-    }
-
-    /**
-     * The same for a copy nothing can reach: a train left there by hand is one Return Home never moves, so on a through
-     * route it blocks everything behind it.
-     */
-    public Map<TileKey, String> destinationCopiesWithNoWayIn()
-    {
-        return badCopies(false, builtForInspection(), null);
-    }
-
-    /** The same, over a graph somebody has already built (a null `built` or `byName` is built or asked for here). */
-    Map<TileKey, String> destinationCopiesWithNoWayIn(JSONObject built,
-        Map<String, TileKey> byName)
-    {
-        return badCopies(false, built, byName);
-    }
-
-    /** Reads the built configuration for destination copies with no way out (`wantNoWayOut`) or none in. */
-    private Map<TileKey, String> badCopies(boolean wantNoWayOut,
-        JSONObject built, Map<String, TileKey> named)
-    {
-        Map<TileKey, String> out = new LinkedHashMap<>();
-
-        if (owner.reducer == null) return out;
-
-        if (built == null || !built.has("points") || !built.has("edges")) return out;
-
-        Set<String> stations = new HashSet<>();
-
-        JSONArray points = built.getJSONArray("points");
-
-        for (int i = 0; i < points.length(); i++)
-        {
-            JSONObject p = points.getJSONObject(i);
-
-            if (p.optBoolean("station", false)) stations.add(p.getString("name"));
-        }
-
-        Set<String> hasOut = new HashSet<>();
-        Set<String> hasIn = new HashSet<>();
-
-        JSONArray edges = built.getJSONArray("edges");
-
-        for (int i = 0; i < edges.length(); i++)
-        {
-            JSONObject e = edges.getJSONObject(i);
-
-            hasOut.add(e.getString("start"));
-            hasIn.add(e.getString("end"));
-        }
-
-        // The builder's own mapping: a copy name taken apart finds nothing on an unnamed square.
-        Map<String, TileKey> byName = named != null ? named : owner.builder(null).tilesByName();
-
-        Set<String> good = wantNoWayOut ? hasOut : hasIn;
-
-        for (String copy : stations)
-        {
-            if (good.contains(copy)) continue;
-
-            TileKey tile = byName.get(copy);
-
-            if (tile == null || out.containsKey(tile)) continue;
-
-            // Only where the square is otherwise healthy: an all-stuck square is the square-level checks' to report.
-            if (!hasAHealthySibling(copy, tile, good, stations, byName)) continue;
-
-            out.put(tile, copy);
-        }
-
-        return out;
-    }
-
-    /**
      * Stations whose arrival copy has no outgoing edge, for arrivals a train can make (OB-361), with the sides those
      * arrivals come in by (OB-201).  Empty when the setup will not build.
      */
-    private Map<TileKey, Set<Side>> tilesWithATrappedArrival(JSONObject built,
-        Map<String, TileKey> named, Map<String, Side> arrivals)
+    private Map<TileKey, Set<Side>> tilesWithATrappedArrival(BuiltReach reach)
     {
         Map<TileKey, Set<Side>> out = new LinkedHashMap<>();
 
-        if (built == null || !built.has("points") || !built.has("edges")) return out;
+        if (reach == null) return out;
 
-        Set<String> hasOut = new HashSet<>();
+        Map<String, Side> arrivals = owner.builder(null).arrivalByName();
 
-        JSONArray edges = built.getJSONArray("edges");
-
-        for (int i = 0; i < edges.length(); i++)
+        for (Map.Entry<String, TileKey> copy : reach.arrivalsWithNoWayOn().entrySet())
         {
-            hasOut.add(edges.getJSONObject(i).getString("start"));
-        }
+            TileKey tile = copy.getValue();
 
-        Map<String, TileKey> byName = named != null ? named : owner.builder(null).tilesByName();
-
-        JSONArray points = built.getJSONArray("points");
-
-        Set<String> reached = copiesATrainReaches(built);
-
-        for (int i = 0; i < points.length(); i++)
-        {
-            String name = points.getJSONObject(i).getString("name");
-
-            if (hasOut.contains(name)) continue;
-
-            TileKey tile = byName.get(name);
-
-            if (tile == null) continue;
-
-            // Not a plain point, nor an arrival no train makes (OB-361)
-            if (!owner.store.isStation(tile) || !reached.contains(name)) continue;
+            // Not a plain point
+            if (!owner.store.isStation(tile)) continue;
 
             // Turning is the way out of a square trains may turn at.
             if (owner.stations().isTurnAround(tile)) continue;
@@ -256,7 +148,7 @@ public final class SetupChecks
             // A square never split has no arrival to trap: with no way out it is a dead end.
             if (owner.stations().arrivalSides(tile).isEmpty()) continue;
 
-            Side side = arrivals == null ? null : arrivals.get(name);
+            Side side = arrivals.get(copy.getKey());
 
             // A barred side is no trap: closing it is advice the finding gives, and must silence it.
             if (side != null && owner.stations().getBarredArrivals(tile).contains(side)) continue;
@@ -273,57 +165,6 @@ public final class SetupChecks
         }
 
         return out;
-    }
-
-    /** The copies a train can arrive at on the built railway, walking on from stations and standing trains (OB-361). */
-    private static Set<String> copiesATrainReaches(JSONObject built)
-    {
-        Map<String, List<String>> onward = new HashMap<>();
-
-        JSONArray edges = built.getJSONArray("edges");
-
-        for (int i = 0; i < edges.length(); i++)
-        {
-            JSONObject edge = edges.getJSONObject(i);
-
-            onward.computeIfAbsent(edge.getString("start"), k -> new ArrayList<String>()).add(edge.getString("end"));
-        }
-
-        Set<String> reached = new HashSet<>();
-        Set<String> seen = new HashSet<>();
-        Deque<String> toVisit = new ArrayDeque<>();
-
-        JSONArray points = built.getJSONArray("points");
-
-        for (int i = 0; i < points.length(); i++)
-        {
-            JSONObject point = points.getJSONObject(i);
-
-            boolean standing = point.has(AutonomyBuilder.LOCOMOTIVE);
-
-            if (standing) reached.add(point.getString("name"));
-
-            if ((standing || point.optBoolean("station", false)) && seen.add(point.getString("name")))
-            {
-                toVisit.add(point.getString("name"));
-            }
-        }
-
-        while (!toVisit.isEmpty())
-        {
-            List<String> next = onward.get(toVisit.poll());
-
-            if (next == null) continue;
-
-            for (String copy : next)
-            {
-                reached.add(copy);
-
-                if (seen.add(copy)) toVisit.add(copy);
-            }
-        }
-
-        return reached;
     }
 
     /** The trapped squares whose trapped sides the arrivals menu can close (`arrivalsCanBeClosed`). */
@@ -468,85 +309,6 @@ public final class SetupChecks
     }
 
     /**
-     * Station copies a train can leave but from which it reaches no other station square (its own turning twin does not
-     * count).  Copies with no way out at all are left to the check above.  Empty when the setup will not build.
-     */
-    public Map<TileKey, String> destinationCopiesReachingNoStation()
-    {
-        return destinationCopiesReachingNoStation(builtForInspection(), null);
-    }
-
-    /** The same, over a graph somebody has already built (a null `built` or `named` is built or asked for here). */
-    Map<TileKey, String> destinationCopiesReachingNoStation(JSONObject built,
-        Map<String, TileKey> named)
-    {
-        Map<TileKey, String> out = new LinkedHashMap<>();
-
-        if (owner.reducer == null) return out;
-
-        if (built == null || !built.has("points") || !built.has("edges")) return out;
-
-        Map<String, TileKey> byName = named != null ? named : owner.builder(null).tilesByName();
-
-        BuiltReach reach = BuiltReach.of(built, byName);
-
-        Set<String> stations = new HashSet<>();
-
-        JSONArray points = built.getJSONArray("points");
-
-        for (int i = 0; i < points.length(); i++)
-        {
-            String copy = points.getJSONObject(i).getString("name");
-
-            if (reach.isStation(copy)) stations.add(copy);
-        }
-
-        for (String copy : stations)
-        {
-            if (!reach.leaves(copy)) continue;
-
-            TileKey here = byName.get(copy);
-
-            if (here == null || out.containsKey(here)) continue;
-
-            // Not stopped by a square out of service: this finding is a WARNING, and a closure is the operator's to make
-            // and undo.
-            if (reach.reachesAStation(copy)) continue;
-
-            // Only where a sibling copy does get somewhere (`badCopies`).
-            boolean healthySquare = false;
-
-            for (String sibling : stations)
-            {
-                if (sibling.equals(copy) || !here.equals(byName.get(sibling))) continue;
-
-                if (reach.leaves(sibling) && reach.reachesAStation(sibling))
-                {
-                    healthySquare = true;
-                    break;
-                }
-            }
-
-            if (healthySquare) out.put(here, copy);
-        }
-
-        return out;
-    }
-
-    /**
-     * Each square to the other stations a train there can be sent to, off the build (`BuiltReach.bySquare`): the one
-     * answer every reachability finding reads.  Null where the setup does not build.
-     */
-    Map<TileKey, Set<TileKey>> reachForInspection(JSONObject built, Map<String, TileKey> named)
-    {
-        if (owner.reducer == null || built == null) return null;
-
-        BuiltReach reach = BuiltReach.of(built, named != null ? named : owner.builder(null).tilesByName());
-
-        return reach == null ? null : reach.bySquare();
-    }
-
-    /**
      * For the editor's path test: each split square to the arrival sides of the copies the findings start a train from
      * there (`BuiltReach.startsOf`).  A square left out, or every square when the setup does not build, faces every
      * way.
@@ -580,20 +342,6 @@ public final class SetupChecks
         }
 
         return out;
-    }
-
-    /** Whether another copy of the square is in `good` (copies with a way out, or in). */
-    private boolean hasAHealthySibling(String copy, TileKey tile, Set<String> good,
-        Set<String> stations, Map<String, TileKey> byName)
-    {
-        for (String sibling : stations)
-        {
-            if (sibling.equals(copy)) continue;
-
-            if (tile.equals(byName.get(sibling)) && good.contains(sibling)) return true;
-        }
-
-        return false;
     }
 
     /**
@@ -826,11 +574,13 @@ public final class SetupChecks
 
         SetupGuards.GuardNotices guards = owner.guards().guardNotices(inspected, namesForInspection);
 
-        // and each copy's arrival side, which names a trapped arrival (OB-201)
-        Map<String, Side> arrivalsForInspection = inspected == null ? null : owner.builder(null).arrivalByName();
+        // Where trains can get to, off the same build, red arrows (OB-120) and shut squares included
+        BuiltReach reach = BuiltReach.of(inspected, namesForInspection);
 
-        // Squares a train can reach and then not leave, off the built graph
-        Map<TileKey, Set<Side>> trapped = tilesWithATrappedArrival(inspected, namesForInspection, arrivalsForInspection);
+        Map<TileKey, Set<TileKey>> reached = reach == null ? null : reach.bySquare();
+
+        // Squares a train can reach and then not leave
+        Map<TileKey, Set<Side>> trapped = tilesWithATrappedArrival(reach);
 
         // Captions sitting over the user's own text, which the grid hides (MT-017)
         Map<TileKey, TileKey> covered = new LinkedHashMap<>();
@@ -856,9 +606,6 @@ public final class SetupChecks
 
         Map<TileKey, int[]> runIns = owner.lengths().runInFigures(givenNoRoom, inspected, namesForInspection);
 
-        // Where trains can get to, off the same build, red arrows (OB-120) and shut squares included
-        Map<TileKey, Set<TileKey>> reach = reachForInspection(inspected, namesForInspection);
-
         Set<TileKey> mustTurn = owner.stations().mandatoryTurnTiles();
 
         // Stations never chosen, so a pocket of only those still leads nowhere
@@ -879,23 +626,22 @@ public final class SetupChecks
         found.addAll(AutonomyChecks.checkNames(reducer));
         found.addAll(AutonomyChecks.checkTurning(reducer, pointless));
         found.addAll(AutonomyChecks.checkReversingGoesSomewhere(reducer, owner.stations().mayTurnTiles(), mustTurn,
-            reach, neverChosen));
+            reached, neverChosen));
         found.addAll(AutonomyChecks.checkTrappedArrivals(trapped, arrivalsClosableAt(trapped)));
         found.addAll(AutonomyChecks.checkCoveredCaptions(reducer, covered));
-        found.addAll(AutonomyChecks.checkStations(reducer, termini, mustTurn, owner.guards().shutTiles(), reach));
+        found.addAll(AutonomyChecks.checkStations(reducer, termini, mustTurn, owner.guards().shutTiles(), reached));
         found.addAll(AutonomyChecks.checkStationLabels(reducer, owner.captions().getLabelledStationTiles()));
         found.addAll(AutonomyChecks.checkIsolatedPoints(reducer));
         found.addAll(AutonomyChecks.checkClosedRuns(owner.graph));
         found.addAll(AutonomyChecks.checkHomesThatNeedReversing(reducer, owner.trains().homeTiles(), mustTurn,
             neverChosen, berthsATrainCanBackInto(inspected, namesForInspection)));
         found.addAll(AutonomyChecks.checkReversalsWithoutLength(reducer, owner.lengths().reversalsWithoutLength()));
-        // Per-copy checks, all off one build: three builds per right-click would be too slow
-        found.addAll(AutonomyChecks.checkBadCopies(destinationCopiesWithNoWayOut(inspected, namesForInspection),
-            AutonomyChecks.COPY_NO_WAY_OUT));
-        found.addAll(AutonomyChecks.checkBadCopies(destinationCopiesWithNoWayIn(inspected, namesForInspection),
-            AutonomyChecks.COPY_NO_WAY_IN));
-        found.addAll(AutonomyChecks.checkBadCopies(destinationCopiesReachingNoStation(inspected, namesForInspection),
-            AutonomyChecks.COPY_REACHES_NOTHING));
+        if (reach != null)
+        {
+            found.addAll(AutonomyChecks.checkBadCopies(reach.copiesWithNoWayOut(), AutonomyChecks.COPY_NO_WAY_OUT));
+            found.addAll(AutonomyChecks.checkBadCopies(reach.copiesWithNoWayIn(), AutonomyChecks.COPY_NO_WAY_IN));
+            found.addAll(AutonomyChecks.checkBadCopies(reach.copiesReachingNoStation(), AutonomyChecks.COPY_REACHES_NOTHING));
+        }
         found.addAll(AutonomyChecks.checkProtectingSignals(reducer, owner.guards().signalsThatAreGone()));
         found.addAll(AutonomyChecks.checkStationsWithoutSignals(reducer, owner.guards().stationsWithNoSignal()));
         found.addAll(AutonomyChecks.checkGuards(owner.guards().guardsOnBothLists(), AutonomyChecks.GUARD_IS_BOTH,
