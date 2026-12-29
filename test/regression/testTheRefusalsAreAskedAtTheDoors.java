@@ -54,15 +54,16 @@ public class testTheRefusalsAreAskedAtTheDoors
     }
 
     /**
-     * Every page edit that rewrites the index asks the shared refusals first (`refusedAsAPageEdit`): the DOORS list
-     * checks the helper's content, and this checks that its callers call it.
+     * Every page edit asks the shared refusals first (`refusedAsAPageEdit`): the DOORS list checks the helper's
+     * content, and this checks that its callers call it.
      *
-     * MUTATION: take the call out of `duplicateOrRenameCurrentLayout` or `reorder`, and this names it.
+     * MUTATION: take the call out of any of the four, and this names it.
      */
     @Test
     public void testEveryPageEditCallsTheSharedRefusals() throws Exception
     {
-        for (String door : new String[] {"    public void duplicateOrRenameCurrentLayout(", "    private void reorder("})
+        for (String door : new String[] {"    public void duplicateOrRenameCurrentLayout(", "    private void reorder(",
+            "    public void combineLinkedPages(", "private void deleteLayoutMenuItemActionPerformed("})
         {
             assertTrue(code(door).contains("refusedAsAPageEdit("), door.trim() + " does not ask the page edits' shared"
                 + " refusals before it writes");
@@ -73,7 +74,7 @@ public class testTheRefusalsAreAskedAtTheDoors
      * Every door that names a page asks whose file the name is: Rename, Duplicate and Add Blank Page through one
      * method, Duplicate's own choice of name, and Combine Linked Pages.
      *
-     * MUTATION: take the question out of any of the three, and this fails, naming it.
+     * MUTATION: take the question out of any of the three, or out of `refusedAsTaken`, and this fails, naming it.
      */
     @Test
     public void testEveryPageDoorAsksWhoseFileTheNameIs() throws Exception
@@ -81,7 +82,10 @@ public class testTheRefusalsAreAskedAtTheDoors
         for (String door : new String[] {"    public void duplicateOrRenameCurrentLayout(", "    public void combineLinkedPages(",
             "private void duplicateLayoutMenuItemActionPerformed("})
         {
-            String body = SourceOf.declaration(door);
+            String body = code(door);
+
+            // Two of them through the method that also says it
+            if (body.contains("refusedAsTaken(")) body = code("    private boolean refusedAsTaken(");
 
             assertTrue(body.contains("LayoutPageEdit.pageUsingTheFileOf("), door + " does not ask whose file the new page's"
                 + " name is, so a name differing only in case - or in a character a file name cannot hold - writes over"
@@ -197,12 +201,9 @@ public class testTheRefusalsAreAskedAtTheDoors
             "a full sync rewrites the locomotive database under a running railway"},
         {"static int[] apply(Main ui, Locomotive only, Component c, RenameProposals asked,", AUTONOMY,
             "the renames the Sync's table applies rename locomotives in the database a run is driving"},
-        {"private void deleteLayoutMenuItemActionPerformed(", SETUP + "|" + EDITOR,
-            "deleting a page the running railway or an open editor is using"},
-        {"    private boolean refusedAsAPageEdit(", SETUP + "|" + EDITOR,
-            "renaming, duplicating, adding and moving pages move what the setup and the editor both point at"},
-        {"    public void combineLinkedPages(", SETUP + "|" + EDITOR,
-            "combining rewrites several pages into one"},
+        {"    public boolean refusedAsAPageEdit(", SETUP + "|" + EDITOR,
+            "renaming, duplicating, adding, moving, combining and deleting pages change what the setup and the editor"
+            + " both point at"},
         // Not Add Route or Edit Route: routes are not the setup (Adam: "Allow the route editor while the autonomy editor
         // is open, since the other order already works").
         {"public void doSync(", AUTONOMY,

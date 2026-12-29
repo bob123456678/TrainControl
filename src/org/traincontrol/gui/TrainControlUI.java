@@ -16285,9 +16285,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         String newName = this.LayoutList.getSelectedItem().toString() + " copy";
 
         // Check if the new name already exists in the layout list - or another page's file is its file
-        while (this.model.getLayoutList().contains(newName)
-            || org.traincontrol.automationui.LayoutPageEdit.pageUsingTheFileOf(this.model.getLayoutList(), newName, null)
-                != null)
+        while (org.traincontrol.automationui.LayoutPageEdit.pageUsingTheFileOf(this.model.getLayoutList(), newName, null)
+            != null)
         {
             newName += " " + I18n.t("layout.ui.copy");
         }
@@ -16305,21 +16304,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         final Component over = from == null ? this : from;
 
-        // Refused while a run holds the setup: deleting a page rebuilds the autonomy session under moving trains
-        // (MT-141: "Never allow any modifications to a running layout.").
-        if (refuseWhileARunHoldsTheSetup(over)) return;
+        if (this.layoutFileActions.refusedAsAPageEdit(from)) return;
 
-        if (from == null && refuseWhileEditorOpen()) return;
-
-        if (!this.isLocalLayout())
-        {
-            JOptionPane.showMessageDialog(
-                over,
-                I18n.t("layout.ui.errorCannotManipulateRemoteLayouts")
-            );
-            return;
-        }
-        
         if (from == null) showLayoutTab();
         
         javax.swing.SwingUtilities.invokeLater(() -> 
