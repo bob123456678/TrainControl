@@ -9,9 +9,11 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
@@ -19,6 +21,7 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.RunControl;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
@@ -513,6 +516,88 @@ public class testARouteAsksItsSensors
             this.station.sensor(C, true);
             assertTrue(ended(journey), "the train's own press did not bring it in");
         });
+    }
+
+    /** What sets B as the train claims its route, with Skip Missed Sensors off and on. */
+    @DataProvider(name = "atTheClaim")
+    public Object[][] atTheClaim()
+    {
+        return new Object[][] {{false, "an answer"}, {true, "an answer"}, {false, "a press"}, {true, "a press"},
+            {false, "an answer half read"}, {true, "an answer half read"}};
+    }
+
+    /**
+     * A sensor that turns occupied just as a train claims its route, by an answer or by a press: the route is refused as for
+     * any occupied sensor, nothing of it is commanded, and the next send goes.
+     *
+     * MUTATION: in `PathLocks.configureAndLockPath`, `isPathClear` before the claim.  And, for the answer half read: take
+     * out `synchronized (Locomotive.monitor)` there, or in `MarklinFeedback.parseMessage`.
+     */
+    @Test(timeOut = 120000, dataProvider = "atTheClaim")
+    public void testASensorThatTurnsOccupiedAtTheClaimIsNoArrival(boolean skipMissed, String by) throws Exception
+    {
+        onTheRailway(() ->
+        {
+            Layout.COUNT_LATER_SENSORS = skipMissed;
+            answeredByTheClaim(B);
+            Accessory turnout = this.model.newSwitch(233, Accessory.accessoryDecoderType.MM2, false);
+            this.layout.getEdge("RA", "RB").addConfigCommand(turnout.getName(), Accessory.accessorySetting.TURN);
+            AtomicBoolean claims = new AtomicBoolean(true);
+            Reflect.set(Layout.class, this.layout, "trips", new ConcurrentHashMap<Object, Object>()
+            {
+                @Override
+                public Object put(Object loc, Object trip)
+                {
+                    if (claims.getAndSet(false)) turnsOccupied(by);
+                    return super.put(loc, trip);
+                }
+            });
+
+            CompletableFuture<Boolean> journey = send(this.train, "RA", "RB", "RC");
+            assertComes(() -> this.train.getSpeed() > 0 || journey.isDone(), "no answer to the start");
+            assertFalse(claims.get(), "precondition: nothing was claimed");
+            assertTrue(journey.isDone() && !journey.get(), "the train was sent over it, and counts it: " + this.log);
+            assertFalse(turnout.isSwitched(), "the route was set");
+            assertFalse(this.layout.runs().isOnATrip(this.train), "the claim was not given back");
+            assertTrue(this.log.stream().anyMatch(line -> line.contains(
+                I18n.f("autolayout.errorFeedbackNotClear", "" + B))), "the refusal does not name it: " + this.log);
+
+            this.station.send(TcpStation.event(MINE, B, false));
+            assertComes(() -> !shows(B, true), "B did not clear");
+            CompletableFuture<Boolean> again = send(this.train, "RA", "RB", "RC");
+            assertComes(() -> this.train.getSpeed() > 0 || again.isDone(), "no answer to the next start");
+            assertFalse(again.isDone(), "the next send was refused: " + this.log);
+            this.station.send(TcpStation.event(MINE, B, true));
+            assertComes(() -> this.layout.getReachedMilestones(this.train).size() == 2, "the press at B did not count");
+            this.station.sensor(C, true);
+            assertTrue(ended(again), "the press at C did not bring it in");
+        });
+    }
+
+    /** B turns occupied while the claim is about to be made, or its answer has come as far as asking who awaits B. */
+    private void turnsOccupied(String by)
+    {
+        AtomicBoolean halfRead = new AtomicBoolean();
+        boolean half = by.equals("an answer half read");
+        if (half) Reflect.set(NetworkProxy.class, this.proxy, "awaiting", (Function<Integer, Object>) contact ->
+        {
+            halfRead.set(true);
+            Components.waitFor(() -> this.train.getSpeed() > 0, 1500);
+            return null;
+        });
+
+        try
+        {
+            this.station.send(by.equals("a press") ? TcpStation.event(MINE, B, true) : TcpStation.answer(MINE, B, true));
+            BooleanSupplier there = () -> half ? halfRead.get() : shows(B, true);
+            // A sensor is set under this monitor, which a wait gives back
+            if (!Thread.holdsLock(Locomotive.monitor)) assertComes(there, "B was not set");
+            else for (int n = 0; n < 500 && !there.getAsBoolean(); n++) Locomotive.monitor.wait(20);
+        }
+        catch (Exception e)
+        {
+            throw new IllegalStateException(e);
+        }
     }
 
     /**

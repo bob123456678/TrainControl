@@ -294,16 +294,21 @@ public final class PathLocks
                 return owner.routes().notSent(mine, "autolayout.log.notSentAfterTheStop", loc.getName());
             }
 
+            // Claimed in the same monitor as the cap check, so another thread's check cannot fall between them.  And before
+            // the sensors are looked at: from the claim on no answer sets one, and none is being set as it is made (FR-372).
+            synchronized (Locomotive.monitor)
+            {
+                owner.trips.put(loc, mine);
+            }
+            this.stopsAtChoice = stops;
+
             // Return if this path isn't clear
             if (!owner.isPathClear(path, loc))
             {
                 owner.routes().logRefusal(mine, "autolayout.log.notSent", loc.getName(), owner.routes().whyRefused());
+                owner.journeys().endTrip(loc, mine);
                 return false;
             }
-
-            // Claimed in the same monitor as the cap check, so another thread's check cannot fall between them.
-            owner.trips.put(loc, mine);
-            this.stopsAtChoice = stops;
 
             try
             {

@@ -2,6 +2,7 @@ package org.traincontrol.marklin;
 
 import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.Feedback;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RemoteDevice;
 import java.util.Set;
 import org.traincontrol.marklin.udp.CS2Message;
@@ -91,8 +92,12 @@ public class MarklinFeedback extends Feedback
                     // First, so a train arriving by it finds the run stopped; an answer is a state, no trip (FR-373)
                     if (state == 1 && !was && !answer && !confirming) this.network.sensorTripped(this.getName());
 
-                    if (m.isAwaited()) return;
-                    this.changeTo(state == 1, confirming || (asking && answer));
+                    // No train claims its route in between
+                    synchronized (Locomotive.monitor)
+                    {
+                        if (m.isAwaited()) return;
+                        this.changeTo(state == 1, confirming || (asking && answer));
+                    }
                                         
                     this.updateTiles();
 
