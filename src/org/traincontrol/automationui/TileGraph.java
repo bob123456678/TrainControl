@@ -503,13 +503,7 @@ public class TileGraph
 
     public void setDirection(TileKey tile, RouteId routeId, Direction direction)
     {
-        Map<RouteId, Direction> perTile = directions.get(tile);
-
-        if (perTile == null)
-        {
-            perTile = new HashMap<>();
-            directions.put(tile, perTile);
-        }
+        Map<RouteId, Direction> perTile = directions.computeIfAbsent(tile, k -> new HashMap<>());
 
         if (direction == null || direction == defaultDirection(tile, routeId))
         {
