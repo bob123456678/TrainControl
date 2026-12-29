@@ -15643,15 +15643,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         throw new Exception(I18n.t(planStopped || this.stopUnderWay
             ? "autolayout.errorStopRequestAlreadyIssuedWaitForTrains" : "autolayout.ui.errorNoAutonomyToStop"));
     }
-    /** Force End Autonomy (FR-330): asks; with the power on at OK, sends Stop All, then the power off (OB-583). */
+    /** Force End Autonomy (FR-330): OK to the question for the power on sends Stop All, then the power off (OB-583). */
     public void forceEndAutonomy()
     {
-        final boolean poweredAtTheQuestion = this.model.getPowerState();
-        if (!forceEndAgreed(poweredAtTheQuestion)) return;
+        boolean stopping = this.model.getPowerState();
+        if (!forceEndAgreed(stopping)) return;
 
         // The power came on while the plain question was open: only the question that says what OK then does lets it
-        if (!poweredAtTheQuestion && this.model.getPowerState() && !forceEndAgreed(true)) return;
-        if (!this.model.getPowerState())
+        if (!stopping && this.model.getPowerState())
+        {
+            stopping = true;
+            if (!forceEndAgreed(true)) return;
+        }
+        if (!stopping)
         {
             forceEndTheRun();
             return;
@@ -15671,13 +15675,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             javax.swing.SwingUtilities.invokeLater(this::forceEndTheRun);
         }).start();
     }
-    /** Force End's question, the one for the power on or off, answered OK while a run is still on. */
+    /** Force End's question answered OK; with the power on it promises to stop every train, run or no run (OB-855). */
     private boolean forceEndAgreed(boolean powerOn)
     {
         return JOptionPane.showOptionDialog(this, I18n.t(powerOn ? "autosetup.ui.confirmForceEndPowerOn"
             : "autosetup.ui.confirmForceEnd"), I18n.t("ui.dialogConfirm"), JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.WARNING_MESSAGE, null, WrappingOptionPaneUI.OK_CANCEL_OPTS, WrappingOptionPaneUI.OK_CANCEL_OPTS[1]) == 0
-            && isAutonomyBusy();
+            && (powerOn || isAutonomyBusy());
     }
     /** Stops the run as Graceful Stop does and ends every journey at once; with the power still on, only says so. */
     private void forceEndTheRun()
