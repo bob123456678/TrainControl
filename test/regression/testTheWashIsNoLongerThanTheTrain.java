@@ -30,7 +30,7 @@ import support.TileLengths;
  * the diagram says WHERE THE TRAIN IS, so the wash is a subset of what is blocked, the safe direction.  Every tile is
  * measured at ONE here, so a length is a number of squares.
  *
- * MUTATION: put the whole-edge loop back in `AutonomySession.tilesCoveredByStandingTrains` and
+ * MUTATION: put the whole-edge loop back in `CoveredSquares.routesCoveredByStandingTrains` and
  * `testATrainOfLengthOneCoversOneSquare` fails with the number of squares in the edge behind the train.  Stop the walk
  * one tile early and `testALongerTrainCoversMoreOfIt` fails.
  *
