@@ -141,10 +141,10 @@ public class testTheAutonomyEditorKnowsWhichSquare extends FrozenWindowTest
 
         assertTrue(at > 0, "the Control+S branch is gone from the editor altogether");
 
-        // The branch's own body: from the test down to the next `return;`.
-        int ends = body.indexOf("return;", at);
+        // The branch's own body: from the test down to the next branch.
+        int ends = body.indexOf("else if", at);
 
-        assertTrue(ends > at, "the Control+S branch never returns, so its body cannot be read");
+        assertTrue(ends > at, "no branch follows the Control+S one, so its body cannot be read");
 
         String branch = body.substring(at, ends);
 
