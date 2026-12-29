@@ -502,9 +502,9 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     }
 
     /**
-     * An arrival no train can make is not said to be trapped (OB-361).
+     * An arrival no train can make is not said to be trapped (OB-361), until a train stands there.
      *
-     * MUTATION: say it for a copy no train reaches, and this fails.
+     * MUTATION: say it for a copy no train reaches, or forget the standing trains (`BuiltReach.standing`), and this fails.
      */
     @Test
     public void testAnArrivalNoTrainMakesIsNotTrapped() throws Exception
@@ -523,6 +523,14 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         assertNull(trappedAt(beta), "an arrival at 3,1 from the west, which no train can make, is said to be trapped"
             + " (OB-361): " + session.checks().check());
+
+        // A TRAIN PUT THERE BY HAND, facing east, stands on the copy it cannot leave
+        session.trains().placeLocomotive(beta, "OB-361 train");
+        session.trains().setFacing(beta, Side.E);
+        session.rebuild();
+
+        assertNotNull(trappedAt(beta), "a train stands at 3,1 as if it had come from the west, with no way on, and is not"
+            + " said to be trapped: " + session.checks().check());
     }
 
     /** Whether the built railway has a copy of this square that no edge leaves. */
