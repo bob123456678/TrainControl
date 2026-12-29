@@ -3299,7 +3299,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
         catch (Exception e)
         {
-            this.parent.getModel().log(e.getMessage());
             this.parent.getModel().log(e);
         }
     }
@@ -3399,7 +3398,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
         catch (Exception e)
         {
-            this.parent.getModel().log(e.getMessage());
             this.parent.getModel().log(e);
         }
     }
@@ -3428,7 +3426,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
         catch (Exception e)
         {
-            this.parent.getModel().log(e.getMessage());
             this.parent.getModel().log(e);
         }   
     }
@@ -3522,7 +3519,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
         catch (Exception e)
         {
-            this.parent.getModel().log(e.getMessage());
             this.parent.getModel().log(e);
         }
     }

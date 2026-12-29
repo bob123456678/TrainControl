@@ -107,7 +107,6 @@ final class LayoutEditorSelection
         }
         catch (IOException ex)
         {
-            this.editor.parent.getModel().log(ex.getMessage());
             this.editor.parent.getModel().log(ex);
         }
                         

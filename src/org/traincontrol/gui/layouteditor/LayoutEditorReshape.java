@@ -162,7 +162,6 @@ final class LayoutEditorReshape
         }
         catch (Exception e)
         {
-            this.editor.parent.getModel().log(e.getMessage());
             this.editor.parent.getModel().log(e);
         }
     }
@@ -225,7 +224,6 @@ final class LayoutEditorReshape
         }
         catch (Exception e)
         {
-            this.editor.parent.getModel().log(e.getMessage());
             this.editor.parent.getModel().log(e);
         }
     }
@@ -291,7 +289,6 @@ final class LayoutEditorReshape
         }
         catch (Exception e)
         {
-            this.editor.parent.getModel().log(e.getMessage());
             this.editor.parent.getModel().log(e);
         }
     }
@@ -317,7 +314,6 @@ final class LayoutEditorReshape
         }
         catch (Exception e)
         {
-            this.editor.parent.getModel().log(e.getMessage());
             this.editor.parent.getModel().log(e);
         }
     }
