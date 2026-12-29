@@ -706,18 +706,8 @@ public class AutonomyBuilder
     }
 
     /** Edges by their start square, then their end: the order the build writes edges and locks in. */
-    private static final Comparator<ReducedEdge> BY_START_THEN_END = new Comparator<ReducedEdge>()
-    {
-        @Override
-        public int compare(ReducedEdge a, ReducedEdge b)
-        {
-            int byStart = a.getStart().toString().compareTo(b.getStart().toString());
-
-            if (byStart != 0) return byStart;
-
-            return a.getEnd().toString().compareTo(b.getEnd().toString());
-        }
-    };
+    private static final Comparator<ReducedEdge> BY_START_THEN_END = Comparator.<ReducedEdge, String>comparing(
+        edge -> edge.getStart().toString()).thenComparing(edge -> edge.getEnd().toString());
 
     /** Every square's name, for nodeName, worked out once by each caller from its own uniqueNames(). */
     private static Set<String> namesTaken(Map<TileKey, String> names)
@@ -751,21 +741,13 @@ public class AutonomyBuilder
             root.put(entry.getKey(), entry.getValue());
         }
 
-        // Names are what the model keys on, so they have to be unique.  Two sensors legitimately share an
-        // s88 - a station and its approach guards - so uniqueness is enforced here rather than assumed.
+        // Made unique, as the model keys on names and two sensors may share an s88 (a station and its approach guard)
         Map<TileKey, String> names = uniqueNames();
 
         Set<String> taken = namesTaken(names);
 
         List<ReducedPoint> points = new ArrayList<>(reducer.getPoints().values());
-        Collections.sort(points, new Comparator<ReducedPoint>()
-        {
-            @Override
-            public int compare(ReducedPoint a, ReducedPoint b)
-            {
-                return a.getTile().toString().compareTo(b.getTile().toString());
-            }
-        });
+        points.sort(Comparator.comparing(point -> point.getTile().toString()));
 
         JSONArray pointList = new JSONArray();
 
@@ -1277,14 +1259,7 @@ public class AutonomyBuilder
         for (Map.Entry<TileKey, String> out0 : namesOutOfPlay.entrySet()) named.putIfAbsent(out0.getKey(), out0.getValue());
 
         List<TileKey> squares = new ArrayList<>(named.keySet());
-        Collections.sort(squares, new Comparator<TileKey>()
-        {
-            @Override
-            public int compare(TileKey a, TileKey b)
-            {
-                return a.toString().compareTo(b.toString());
-            }
-        });
+        squares.sort(Comparator.comparing(TileKey::toString));
 
         for (TileKey square : squares)
         {

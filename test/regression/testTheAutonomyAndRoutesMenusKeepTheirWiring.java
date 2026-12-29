@@ -182,8 +182,8 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
      * Each item that may change the setup tells the window once it has acted, which shows the setup again: the five of
      * the Manage list, and the two offered before anything is set up.  Export..., which changes nothing, does not.
      *
-     * MUTATION: in `AutonomyMenu`, make one of these seven items by `item` instead of `acted`, or have `acted` leave out
-     * `autonomyMenuActed`, and this fails.
+     * MUTATION: in `AutonomyMenu`, make one of these seven items by `UiStyle.item` instead of `acted`, or have `acted`
+     * leave out `autonomyMenuActed`, and this fails.
      */
     @Test
     public void testAnItemThatMayChangeTheSetupTellsTheWindow() throws Exception
