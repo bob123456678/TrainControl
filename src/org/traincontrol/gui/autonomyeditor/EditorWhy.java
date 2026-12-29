@@ -181,7 +181,7 @@ final class EditorWhy extends SettledQuestion
         String detail = table.points().isEmpty()
             ? "<br>" + TooltipText.escaped(I18n.f("autosetup.ui.whyNothingConsidered",
                 countStations(layout), countDestinations(layout),
-                TooltipText.escaped(describeBlock(layout.getLocomotiveLocation(standing)))))
+                describeBlock(layout.getLocomotiveLocation(standing))))
             : "<br>" + table.html(Integer.MAX_VALUE);
 
         // The reason behind the reason: "No track route leads there", said once per station, is what a severed railway
