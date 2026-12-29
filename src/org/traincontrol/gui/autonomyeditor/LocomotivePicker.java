@@ -240,6 +240,15 @@ final class LocomotivePicker extends JPanel
         out.setFont(UiStyle.TEXT_FONT);
         out.setOpaque(false);
         out.setFocusPainted(false);
+        // Tab may land on a row out of sight; one partly in sight stays, as a click on it may be under way
+        out.addFocusListener(new java.awt.event.FocusAdapter()
+        {
+            @Override
+            public void focusGained(java.awt.event.FocusEvent e)
+            {
+                if (out.getVisibleRect().isEmpty()) show(out);
+            }
+        });
         return out;
     }
 
@@ -409,8 +418,13 @@ final class LocomotivePicker extends JPanel
         if (to < 0 || to >= shown.size()) return;
         AbstractButton row = shown.get(to);
         row.requestFocusInWindow();
-        row.scrollRectToVisible(new java.awt.Rectangle(row.getSize()));
+        show(row);
         if (single) tick(nameOf(row), true);
+    }
+
+    private static void show(AbstractButton row)
+    {
+        row.scrollRectToVisible(new java.awt.Rectangle(row.getSize()));
     }
 
     /** The names chosen, in the rows' order; none for the none row. */

@@ -4462,6 +4462,8 @@ public class testStationSettingsWindow extends FrozenWindowTest
             "Another Locomotive... is not centered over Information For");
         JTextField find = StationDoors.part(another, "trainsForAnother.find", JTextField.class);
         assertSame(Keys.focusOwnerOf(another), find, "the keyboard does not start in Find");
+        assertEquals(StationDoors.part(another, "trainsForAnother.prompt", javax.swing.JLabel.class).getText(),
+            I18n.t("autosetup.ui.trainsForAnotherExplain"), "nothing says which locomotives are listed");
         assertEquals(StationDoors.pickerRows(another), off,
             "Another Locomotive... offers other than the roster less the layout's trains");
 
@@ -4488,6 +4490,56 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         assertTrue(Components.waitFor(() -> both.equals(StationDoors.text(window, "station.trainsFor")), 10000),
             "the line does not count both picks: " + StationDoors.text(window, "station.trainsFor"));
+    }
+
+    /**
+     * Tab from Find into a list scrolled down shows the row it lands on, and Down shows each row it goes to; a row partly
+     * in sight stays where it is as it takes the keyboard, or a click on it would miss.
+     *
+     * MUTATION: in `LocomotivePicker`, drop `row`'s focus listener or its `isEmpty` check, or `show` from `move`, and this
+     * fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheRowWithTheKeyboardIsInSight() throws Exception
+    {
+        JDialog popup = pressFor(StationDoors.open(panel, aStation()), "station.trainsForPick", "autosetup.ui.trainsForTitle");
+        JDialog another = pressFor(popup, "trainsFor.another", "autosetup.ui.trainsForAnotherTitle");
+        List<String> names = StationDoors.pickerRows(another);
+        AbstractButton first = StationDoors.part(another, "trainsForAnother.train." + names.get(0), AbstractButton.class);
+        JViewport view = (JViewport) javax.swing.SwingUtilities.getAncestorOfClass(JViewport.class, first);
+        int tall = first.getHeight();
+
+        assertTrue(names.size() > 20, "precondition: the list is too short to scroll");
+        Components.run(() ->
+        {
+            view.setViewPosition(new java.awt.Point(0, view.getView().getHeight() - view.getHeight()));
+            StationDoors.part(another, "trainsForAnother.find", JTextField.class).transferFocus();
+        });
+        assertTrue(Components.waitFor(() -> Keys.focusOwnerOf(another) == first, 10000), "precondition: Tab went elsewhere");
+        assertTrue(Components.waitFor(() -> seen(first) == tall, 10000), "Tab landed on a row out of sight");
+
+        for (int n = 1; n <= 20; n++)
+        {
+            Component from = Keys.focusOwnerOf(another);
+            Components.run(() -> ((javax.swing.JComponent) from).getActionMap().get("picker.DOWN").actionPerformed(null));
+            assertTrue(Components.waitFor(() -> Keys.focusOwnerOf(another) != from, 10000), "Down stayed on row " + n);
+            assertEquals(seen(Keys.focusOwnerOf(another)), tall, "Down went out of sight after row " + n);
+        }
+
+        Components.run(() ->
+        {
+            view.setViewPosition(new java.awt.Point(0, first.getY() + tall / 2));
+            first.requestFocusInWindow();
+        });
+        assertTrue(Components.waitFor(() -> Keys.focusOwnerOf(another) == first, 10000), "precondition: no keyboard there");
+        assertEquals(seen(first), tall - tall / 2, "a row partly in sight moved as it took the keyboard");
+        pressAndGone(another, "trainsForAnother.cancel");
+    }
+
+    /** How many pixels of the row's height are in sight. */
+    private static int seen(Component row)
+    {
+        return Components.onTheEventThread(() -> ((javax.swing.JComponent) row).getVisibleRect().height);
     }
 
     /**

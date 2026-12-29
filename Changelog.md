@@ -105,6 +105,7 @@ What changed in each version, newest first: the main additions, then every chang
         - Interface
             - Fixed a bug where saved locomotives, window settings or a layout page could be missing at the next start when TrainControl was ended in the middle of a save.
             - Fixed a bug where changes to locomotives, keys and the trains' places were lost when Windows shut down, restarted or logged off with TrainControl open.
+            - Fixed a bug where the space bar could check a locomotive that was scrolled out of sight when you used the Tab key in a list of locomotives.
             - Fixed a bug where a name of exactly 30 characters was refused when adding a locomotive.
             - Fixed a bug where commands given in the first seconds were lost when TrainControl was started while the Central Station 3 was still starting up.
             - Fixed a bug where the log did not say why a locomotive's picture could not be read when cropping it again in `Locomotive Settings`.
