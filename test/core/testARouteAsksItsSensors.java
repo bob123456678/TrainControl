@@ -103,7 +103,8 @@ public class testARouteAsksItsSensors
                 try (StationRig rig = new StationRig(Files.createTempDirectory("tc-route-s88").toFile(), CS3, false, true))
                 {
                     this.model = rig.model;
-                    assertComes(() -> tcp.connections() == 1 && !this.model.isConfirming(), "precondition: not on TCP");
+                    assertComes(() -> tcp.connections() == 1 && !this.model.isConfirming()
+                        && !this.model.isReplacingConnection() && !asking(), "precondition: not on TCP, or the connect still asks");
 
                     for (int contact : new int[] {A, B, C, D, APART})
                     {
@@ -1031,7 +1032,8 @@ public class testARouteAsksItsSensors
             int before = this.station.queries().size();
             assertFalse(this.layout.executePath(path, this.train, 30, null), "precondition: it was not refused");
             assertComes(() -> !asking(), "the pass did not end");
-            assertEquals(this.station.queries().size(), before + 2, "a refused journey asked at its end, or not at its start");
+            assertEquals(this.station.queries().size(), before + 2,
+                "a refused journey asked at its end, or not at its start: " + this.log);
 
             StandInStation.setCS3(this.model, false);
             assertFalse(this.layout.executePath(path, this.train, 30, null), "precondition: it was not refused");

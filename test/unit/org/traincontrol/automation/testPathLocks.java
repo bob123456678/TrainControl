@@ -163,6 +163,32 @@ public class testPathLocks
     }
 
     /**
+     * The same when the look at the track fails, as for a program whose route names track that is not there: the train is
+     * claimed by then (FR-372).
+     *
+     * MUTATION: in `PathLocks.configureAndLockPath`, start the `try` below the look again.
+     */
+    @Test
+    public void testALookThatFailsEndsTheTrip() throws Exception
+    {
+        Layout layout = aLineAcrossOneSwitch(new HashMap<>());
+        Locomotive train = new MarklinLocomotive(null, 3, MarklinLocomotive.decoderType.MM2, "Train");
+        Trip trip = new Trip(java.util.Collections.singletonList(null), null);
+
+        try
+        {
+            layout.locks().configureAndLockPath(trip, train, null, 0);
+            fail("precondition: the look did not fail");
+        }
+        catch (NullPointerException thrown)
+        {
+            assertNotNull(thrown, "the program is told");
+        }
+
+        assertFalse(layout.runs().isAlreadyUnderway(train), "the train is still out on a trip that never began");
+    }
+
+    /**
      * Only a green command to a signal protecting an occupied platform takes protection off it.
      *
      * MUTATION: drop `commandingGreen &&` in PathLocks.clearsProtection and this fails: setting the signal red asks.

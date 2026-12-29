@@ -302,6 +302,8 @@ public final class PathLocks
             }
             this.stopsAtChoice = stops;
 
+            try
+            {
             // Return if this path isn't clear
             if (!owner.isPathClear(path, loc))
             {
@@ -310,8 +312,6 @@ public final class PathLocks
                 return false;
             }
 
-            try
-            {
             // Stood on the path's start by the claim's holder.
             if (stood != null && stood != path.get(0).getStart()) owner.journeys().moveToCopy(stood, path.get(0).getStart(), loc);
 
