@@ -630,7 +630,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
     /**
      * A page's captions can be taken away and put back exactly: the track editor's undo holds them, a caption belonging
      * to the setup, not the tile.  Driven through session.snapshotPage/restorePage as LayoutEditor calls them, since
-     * captionsOnPage would round-trip against itself even if `AutonomyCompanionStore.kept()` stopped carrying captions.
+     * the captions alone would round-trip against itself even if `AutonomyCompanionStore.kept()` stopped carrying captions.
      *
      * MUTATION: remove "captions" from kept(); restorePage then puts the TILE back with no name.
      */
