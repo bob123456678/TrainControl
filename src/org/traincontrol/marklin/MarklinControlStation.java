@@ -3282,6 +3282,13 @@ public class MarklinControlStation implements ViewListener, ModelListener
         }
     }
 
+    @Override
+    public boolean isUnderWay()
+    {
+        final Layout layout = this.getAutoLayoutIfLoaded();
+        return ViewListener.aRouteIsExecuting(this) || (layout != null && layout.runs().isAnyTripOpen());
+    }
+
     /** Logs the station's word; outside debug mode not one that changed nothing on a trip.  No railway lock (OB-780). */
     void logEcho(boolean changed, java.util.function.Predicate<RunControl> onATrip, String key, Object... args)
     {

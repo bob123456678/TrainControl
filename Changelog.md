@@ -73,6 +73,7 @@ What changed in each version, newest first: the main additions, then every chang
             - On a screen too small for it, the main window now has scroll bars.
             - The mouse pointer now changes as soon as you start to drag the tab of a locomotive page.
             - Locomotive pictures appear at once from the second start on, and no longer slow down reading the Central Station's data.
+            - When the first try to connect to a Central Station 3 over TCP fails, such as on a slow network, TrainControl now connects over TCP by itself later, once no train or route is running.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where trains were shown at the stations they had left when TrainControl was not closed properly after a run in autonomy.
@@ -95,12 +96,14 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where `Create New Layout` failed when TrainControl was started from a read-only folder.
             - Fixed a bug where the log filled with the same message when a track diagram was shown whose autonomy setup could not be read.
             - Fixed a bug where one of two pages with similar names was replaced by the other without a message when downloading the Central Station's layout.
+            - Fixed a bug where an error was listed twice in the log when an edit failed in the track diagram editor.
         - Routes
             - Fixed a bug where a route could be edited and later lose the edit when its data on a Central Station 2 could not be read during a sync.
         - Interface
             - Fixed a bug where saved locomotives, window settings or a layout page could be missing at the next start when TrainControl was ended in the middle of a save.
             - Fixed a bug where changes to locomotives, keys and the trains' places were lost when Windows shut down, restarted or logged off with TrainControl open.
             - Fixed a bug where a name of exactly 30 characters was refused when adding a locomotive.
+            - Fixed a bug where commands given in the first seconds were lost when TrainControl was started while the Central Station 3 was still starting up.
             - Fixed a bug where the log did not say why a locomotive's picture could not be read when cropping it again in `Locomotive Settings`.
             - Fixed a bug where a thin light line could stay across the main window, a track diagram window or the track diagram editor when it came back from beyond the edge of the screen, on a scaled display with Java 9 or later.
         - Automation API

@@ -27,6 +27,7 @@ import org.traincontrol.util.I18n;
  *  its port 15731 once connectOverTcp is asked and the station takes it (FR-186).  Both carry the same 13-byte frames,
  *  sent the same and handed to the same model.receiveMessage.  While a lost connection is replaced, commands go over
  *  UDP at once, and nothing is held or sent again, as another copy or the station's handset may have commanded since.
+ *  With no connection, UDP carries everything and a CS3 is tried again now and then (FR-370).
  */
 public class NetworkProxy
 {
@@ -63,7 +64,7 @@ public class NetworkProxy
     /** The receive buffer asked for: about 80,000 frames, minutes of the station's busiest traffic (OB-421). */
     private static final int RECEIVE_BUFFER_BYTES = 1024 * 1024;
     
-    /** Short, because a station that will not take TCP holds the start-up up by this much. */
+    /** To connect and be answered.  Short, because a station that will not take TCP holds the start-up up by this much. */
     private static final int TCP_CONNECT_TIMEOUT_MS = 2000;
 
     private static volatile int tcpConnectTimeoutMs = TCP_CONNECT_TIMEOUT_MS;
@@ -76,6 +77,18 @@ public class NetworkProxy
     private static final long TCP_RECONNECT_BACKOFF_MS = 1000;
 
     private static volatile long tcpReconnectBackoffMs = TCP_RECONNECT_BACKOFF_MS;
+
+    /** The pauses before the later tries for a connection, the last one repeated; LATER_LONGER times as long after a
+     * second fall back to UDP, and none after LAST_FALL (FR-370). */
+    private static final long[] LATER_MS = {5000, 10000, 30000, 60000};
+    private static final int LATER_LONGER = 5;
+    private static final int LAST_FALL = 3;
+    /** By how much a test shortens those pauses. */
+    private static volatile int laterDivisor = 1;
+    /** A later try's limit to connect, TCP_ANSWER_LIMIT_MS more to be answered: nothing waits for it. */
+    private static final int LATER_CONNECT_MS = 10000;
+    /** Nothing but pings sent over UDP for this long: what goes over TCP next cannot overtake it (FR-370). */
+    private static final long QUIET_NS = 1000L * 1000000L;
 
     /** For tests only: shortened connect timeout, tries and backoff; restoreTcpTimeoutsAfterATest undoes it. */
     public static void setTcpTimeoutsForATest(int connectTimeoutMs, int reconnectTries, long reconnectBackoffMs)
@@ -144,7 +157,13 @@ public class NetworkProxy
     private volatile boolean unheard;
     // Whether a UDP frame may be that answer: not one still queued as UDP took over
     private volatile boolean heeding;
-    private final java.util.concurrent.CountDownLatch stationAnswered = new java.util.concurrent.CountDownLatch(1);
+    private volatile java.util.concurrent.CountDownLatch stationAnswered = new java.util.concurrent.CountDownLatch(1);
+    // A later connection is about to take over: no new trip from here, before the model is asked whether one is out
+    private volatile boolean takingOver;
+    // System.nanoTime of the last frame but a ping sent over UDP
+    private volatile long sentOverUdpAt = System.nanoTime();
+    // The listener's own: how many connections were lost for UDP
+    private int falls;
     // Whether a ping went over UDP since awaitAnAnswerAndAsk last looked
     private volatile boolean pinged;
 
@@ -158,7 +177,7 @@ public class NetworkProxy
     private volatile long lastHeardAt;
     private volatile long firstUnansweredAt;
 
-    // Whether the current connection has carried a frame; one that never has is not worth reconnecting
+    // Whether the current connection has carried a frame since it was taken; one that never has is not worth reconnecting
     private volatile boolean carried;
 
     // The listener's own: the first unanswered send it has probed for, so a suspect spell draws one ping
@@ -294,24 +313,18 @@ public class NetworkProxy
     /** Connects and starts the TCP listener, logging a failure; UDP stays live until connected. */
     private void startTcp()
     {
-        Socket connected;
-
-        awaitTheBacklog();
-
         try
         {
-            connected = connectTcp();
+            Socket connected = connectTcp(tcpConnectTimeoutMs);
+            setUdpLive(false);
+            useTcp(connected);
+            model.logf("network.tcpConnected");
         }
         catch (IOException e)
         {
             // A simulation has no station to reach: a notice there, a warning otherwise
             model.logf(this.tcpPort == simulationTcpPort() ? Level.INFO : Level.WARNING, "network.tcpUnavailable", reasonOf(e));
-            return;
         }
-
-        setUdpLive(false);
-        useTcp(connected);
-        model.logf("network.tcpConnected");
 
         Thread reading = new Thread(this::readTcp, "cs2-can-listener-tcp");
         reading.setDaemon(true);
@@ -345,16 +358,22 @@ public class NetworkProxy
         }
     }
 
-    /** A connection to the station's TCP port; keepalive is on, though Java 8 cannot shorten its 2 hours. */
-    private Socket connectTcp() throws IOException
+    /** A connection to the station's TCP port on which it has answered a ping, both within `limitMs` (OB-854).  UDP carries
+     * and hears everything until then: what came here before the answer is left out, what comes after it waits to be read.
+     * Keepalive is on, though Java 8 cannot shorten its 2 hours. */
+    private Socket connectTcp(int limitMs) throws IOException
     {
         Socket opened = new Socket();
+        long until = System.nanoTime() + limitMs * 1000000L;
 
         try
         {
             opened.setTcpNoDelay(true);
             opened.setKeepAlive(true);
-            opened.connect(new InetSocketAddress(this.transmitIP, this.tcpPort), tcpConnectTimeoutMs);
+            opened.connect(new InetSocketAddress(this.transmitIP, this.tcpPort), Math.min(limitMs, LATER_CONNECT_MS));
+            opened.getOutputStream().write(PROBE);
+            awaitTheAnswer(opened, Math.min(until - System.nanoTime(), TCP_ANSWER_LIMIT_MS * 1000000L));
+            awaitTheBacklog();
             opened.setSoTimeout(TCP_READ_WAKE_MS);
             return opened;
         }
@@ -362,6 +381,33 @@ public class NetworkProxy
         {
             opened.close();
             throw e;
+        }
+    }
+
+    /** Reads a new connection's frames up to the answer to a ping; throws after `limitNs`, on a stop and at its end. */
+    private void awaitTheAnswer(Socket fresh, long limitNs) throws IOException
+    {
+        long start = System.nanoTime();
+        byte[] frame = new byte[PROBE.length];
+
+        for (int filled = 0; filled < frame.length || command(frame) != CS2Message.CAN_CMD_PING || (frame[1] & 1) == 0; )
+        {
+            if (filled == frame.length) filled = 0;
+
+            long left = (limitNs - (System.nanoTime() - start)) / 1000000L;
+            if (left <= 0 || this.stopRequested) throw new IOException(I18n.f("network.tcpNoAnswer", 1 + limitNs / 1000000000L));
+
+            try
+            {
+                fresh.setSoTimeout((int) Math.min(left, 100));
+                int read = fresh.getInputStream().read(frame, filled, frame.length - filled);
+                if (read < 0) throw new IOException(I18n.t("network.tcpClosedByStation"));
+                filled += read;
+            }
+            catch (SocketTimeoutException quiet)
+            {
+                // Until the limit
+            }
         }
     }
 
@@ -560,10 +606,10 @@ public class NetworkProxy
         return this.tcp != null && !this.replacing;
     }
 
-    /** Whether a lost connection was replaced, but the station's answer over UDP, or its sensors, are awaited (OB-625). */
+    /** Whether a connection was replaced, or is about to be, and the station's answer or its sensors are awaited (OB-625). */
     public boolean isAwaitingTheStation()
     {
-        return this.unheard;
+        return this.takingOver || this.unheard;
     }
 
     /** Whether the station is not answering: a TCP frame unanswered over TCP_SUSPECT_MS, or a loss it is silent since. */
@@ -647,7 +693,9 @@ public class NetworkProxy
 	// Generate a packet containing the message
     	DatagramPacket packet = new DatagramPacket(message, message.length, 
             transmitIP, transmitPort);
+        // No command, so nothing is lost if the next one overtakes it
         if (command(message) == CS2Message.CAN_CMD_PING) this.pinged = true;
+        else this.sentOverUdpAt = System.nanoTime();
 
     	// Transmit
         try
@@ -685,6 +733,7 @@ public class NetworkProxy
         synchronized (this.udpLock)
         {
             this.udpLive = live;
+            this.heeding = false;
             this.liveEpoch.incrementAndGet();
         }
 
@@ -884,35 +933,38 @@ public class NetworkProxy
 
     /**
      * Asks each sensor the model knows (deviceOf) for its state on the transport just made live, as frames missed
-     * meanwhile are gone.  `passes` above 1 asks again RESYNC_AGAIN_NS after each start, for a late UDP copy.  Runs on
-     * a thread of its own that stops when the live transport changes.  Over TCP its end lets new trips start (OB-627).
+     * meanwhile are gone; over UDP again RESYNC_AGAIN_NS later, for a late copy.  Runs on a thread of its own that stops
+     * when the live transport changes.  Over TCP its end lets new trips start (OB-627).  `holding` after a loss: a change
+     * then only puts the state right (D133), else it sets off its route.
      */
-    private void resync(boolean overTcp, int passes)
+    private void resync(boolean overTcp, boolean holding)
     {
         int epoch = this.liveEpoch.get();
 
         // Counted here, not on the thread, so no frame between this call and the thread's start fires a route (D133)
-        beginAsk(true);
+        beginAsk(holding);
 
         Thread asking = new Thread(() ->
         {
             try
             {
-                ask(overTcp, epoch, passes, "network.sensorsResynced", true);
+                ask(overTcp, epoch, overTcp ? 1 : 2, "network.sensorsResynced", holding);
                 if (overTcp) model.awaitSensorsApplied();
             }
             finally
             {
-                // Not after another loss, which has a hold of its own
-                synchronized (this)
-                {
-                    if (overTcp && this.liveEpoch.get() == epoch) this.unheard = false;
-                }
+                if (overTcp) letGo(epoch);
             }
         }, "cs2-s88-resync");
 
         asking.setDaemon(true);
         asking.start();
+    }
+
+    /** Ends the hold on new trips, unless the live transport has changed since `epoch`: that has a hold of its own. */
+    private synchronized void letGo(int epoch)
+    {
+        if (this.liveEpoch.get() == epoch) this.unheard = false;
     }
 
     /** Counts a confirmation pass that ask will end, and whether it holds routes. */
@@ -1074,18 +1126,22 @@ public class NetworkProxy
         }
     }
 
-    /** The TCP listener: reads the connection, and each that replaces it, until a stop or UDP takes over. */
+    /** The TCP listener: reads the connection, and each that comes after it, until a stop or UDP is kept for good. */
     private void readTcp()
     {
         byte[] frame = model.initMessageBuffer();
-        Socket connection;
-
-        model.logf("network.canListenerRunningTcp");
+        if (this.tcp != null) model.logf("network.canListenerRunningTcp");
 
         try
         {
-            while (!this.stopRequested && (connection = this.tcp) != null)
+            while (!this.stopRequested)
             {
+                Socket connection = this.tcp;
+                if (connection == null)
+                {
+                    if (!connectLater()) return;
+                    continue;
+                }
                 String reason = readUntilLost(connection, frame);
 
                 if (this.stopRequested) return;
@@ -1106,11 +1162,88 @@ public class NetworkProxy
             // As recover does on its own move to UDP: what changed while UDP was set aside is asked again
             setUdpLive(true);
             awaitTheStation();
-            resync(false, 2);
+            resync(false, true);
             model.logf(Level.WARNING, "network.tcpLostUsingUdp", reasonOf(e));
 
             throw e;
         }
+    }
+
+    /** With no connection, tries for one until it has taken over from UDP, saying nothing of a try that fails; false on
+     * a stop and after the last fall back to UDP (FR-370). */
+    private boolean connectLater()
+    {
+        int longer = this.falls > 1 ? LATER_LONGER : 1;
+
+        for (int n = 0; this.falls < LAST_FALL; n++)
+        {
+            if (!pause(LATER_MS[Math.min(n, LATER_MS.length - 1)] * longer / laterDivisor)) return false;
+
+            // Not while something is under way, so that no connection is made for nothing
+            while (!isQuiet() || model.isUnderWay())
+            {
+                if (!pause(TCP_READ_WAKE_MS / 4)) return false;
+            }
+
+            Socket fresh = null;
+            try
+            {
+                fresh = connectTcp(LATER_CONNECT_MS + (int) TCP_ANSWER_LIMIT_MS);
+                if (takesOver(fresh)) return true;
+            }
+            catch (IOException e)
+            {
+                // The first failure was logged, and nothing has changed
+            }
+            closeQuietly(fresh);
+        }
+
+        return false;
+    }
+
+    /** Whether nothing but pings was sent over UDP in the last QUIET_NS. */
+    private boolean isQuiet()
+    {
+        return System.nanoTime() - this.sentOverUdpAt > QUIET_NS;
+    }
+
+    /** Makes a later connection the transport if nothing is under way.  A trip setting off sees the hold, or is seen
+     * here, or finds a replacement counted since its dispatch; a route's first command over UDP ends the quiet. */
+    private boolean takesOver(Socket fresh)
+    {
+        this.takingOver = true;
+
+        try
+        {
+            if (model.isUnderWay()) return false;
+            synchronized (this)
+            {
+                if (this.stopRequested || !isQuiet()) return false;
+                useTcp(fresh);
+                this.replacements.incrementAndGet();
+            }
+
+            nowOverTcp("network.tcpConnected", false);
+            return true;
+        }
+        finally
+        {
+            this.takingOver = false;
+        }
+    }
+
+    /** Sets UDP aside for a new connection, not read yet and so holding every frame, and asks the sensors on it, new trips
+     * held until then (OB-627), and the sensors' routes when `holding`. */
+    private void nowOverTcp(String key, boolean holding)
+    {
+        setUdpLive(false);
+        synchronized (this)
+        {
+            this.unheard = true;
+            this.replacing = false;
+        }
+        model.logf(key);
+        resync(true, holding);
     }
 
     /** Delivers one connection's frames, reassembled at 13 bytes however the reads split them; returns why it ended. */
@@ -1172,7 +1305,7 @@ public class NetworkProxy
     }
 
     /**
-     * Replaces a lost connection: up to tcpReconnectTries new ones, then UDP for the session; one that never carried a
+     * Replaces a lost connection: up to tcpReconnectTries new ones, then UDP; one that never carried a
      * frame goes straight to UDP.  UDP carries every command meanwhile and nothing is sent again, so possibly lost
      * frames are only counted (FR-186).  Sensors are resynced on each transport made live.
      */
@@ -1207,7 +1340,7 @@ public class NetworkProxy
 
         if (cutOff > 0) model.logf(Level.WARNING, "network.framesMayNotHaveArrived", cutOff);
 
-        resync(false, 2);
+        resync(false, true);
 
         IOException failed = null;
 
@@ -1217,10 +1350,7 @@ public class NetworkProxy
 
             try
             {
-                Socket fresh = connectTcp();
-
-                // From here the TCP buffer holds every frame, so UDP is set aside before TCP is read
-                setUdpLive(false);
+                Socket fresh = connectTcp(tcpConnectTimeoutMs);
 
                 synchronized (this)
                 {
@@ -1231,12 +1361,9 @@ public class NetworkProxy
                     }
 
                     useTcp(fresh);
-                    this.unheard = true;
-                    this.replacing = false;
                 }
 
-                model.logf("network.tcpReconnected");
-                resync(true, 1);
+                nowOverTcp("network.tcpReconnected", true);
                 return;
             }
             catch (IOException e)
@@ -1255,6 +1382,7 @@ public class NetworkProxy
             this.tcp = null;
             this.replacing = false;
         }
+        this.falls++;
         if (failed != null) model.logf(Level.SEVERE, "network.tcpReconnectFailed", reasonOf(failed));
         awaitTheStation();
     }
@@ -1262,36 +1390,51 @@ public class NetworkProxy
     /** Ends the hold on new trips, on a thread of its own, once the station is back over UDP (OB-625). */
     private void awaitTheStation()
     {
-        Thread waiting = new Thread(() -> awaitAnAnswerAndAsk(), "cs2-udp-answer");
+        int epoch = this.liveEpoch.get();
+        java.util.concurrent.CountDownLatch answer = new java.util.concurrent.CountDownLatch(1);
+        this.stationAnswered = answer;
+        Thread waiting = new Thread(() -> awaitAnAnswerAndAsk(epoch, answer), "cs2-udp-answer");
         waiting.setDaemon(true);
         waiting.start();
     }
 
-    /** Waits for the station's first answer over UDP, however long, then asks its sensors, answered or not. */
-    private void awaitAnAnswerAndAsk()
+    /** Whether the transport made live at `epoch` still is, and no stop came. */
+    private boolean isLive(int epoch)
+    {
+        return !this.stopRequested && this.liveEpoch.get() == epoch;
+    }
+
+    /** Waits for the station's first answer over UDP, until TCP is back, then asks its sensors, answered or not. */
+    private void awaitAnAnswerAndAsk(int epoch, java.util.concurrent.CountDownLatch answer)
     {
         try
         {
-            while (!this.stopRequested && !awaitTheBacklog()) Thread.sleep(TCP_READ_WAKE_MS);
+            while (isLive(epoch) && !awaitTheBacklog()) Thread.sleep(TCP_READ_WAKE_MS);
             this.pinged = false;
-            this.heeding = true;
-            while (!this.stationAnswered.await(ASK_THE_STATION_MS, java.util.concurrent.TimeUnit.MILLISECONDS))
+            synchronized (this.udpLock)
+            {
+                this.heeding = isLive(epoch);
+            }
+            while (isLive(epoch) && !answer.await(ASK_THE_STATION_MS, java.util.concurrent.TimeUnit.MILLISECONDS))
             {
                 synchronized (this)
                 {
                     // Not after a stop: sendUdp opens a closed socket again
-                    if (!this.pinged && !this.stopRequested) sendUdp(PROBE);
+                    if (!this.pinged && isLive(epoch)) sendUdp(PROBE);
                 }
                 this.pinged = false;
             }
+
+            // TCP was back first: its own pass ends the hold.  An answer's pass is ended below in any case
+            if (answer.getCount() > 0) return;
             try
             {
-                if (!this.stopRequested) ask(false, this.liveEpoch.get(), 2, "network.sensorsResynced", true);
+                if (!this.stopRequested) ask(false, epoch, 2, "network.sensorsResynced", true);
                 model.awaitSensorsApplied();
             }
             finally
             {
-                this.unheard = false;
+                letGo(epoch);
             }
         }
         catch (InterruptedException e)

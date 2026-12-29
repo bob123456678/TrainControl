@@ -100,6 +100,16 @@ public final class TcpStation implements AutoCloseable
         return this;
     }
 
+    /** Whether the station answers the ping TrainControl sends first on a connection, as every station does; off, it takes
+     * connections and does not serve them yet (OB-854).  That ping is no frame of a claim's, and is not kept. */
+    public TcpStation serving(boolean on)
+    {
+        this.serving = on;
+        return this;
+    }
+
+    private volatile boolean serving = true;
+
     /** Whether the station reads what clients write; off, frames wait unread in its buffer, as a stalled one's do. */
     public TcpStation reading(boolean on)
     {
@@ -383,12 +393,13 @@ public final class TcpStation implements AutoCloseable
     {
         byte[] frame = new byte[CS2Message.MESSAGE_LENGTH];
         int filled = 0;
+        boolean first = true;
 
         try
         {
             InputStream in = client.getInputStream();
 
-            for (int n; awaitReading() && (n = in.read(frame, filled, frame.length - filled)) >= 0; )
+            for (int n; ((first && this.serving) || awaitReading()) && (n = in.read(frame, filled, frame.length - filled)) >= 0; )
             {
                 filled += n;
 
@@ -396,13 +407,15 @@ public final class TcpStation implements AutoCloseable
                 {
                     filled = 0;
                     byte[] copy = Arrays.copyOf(frame, frame.length);
-                    this.received.add(new Frame(number, copy));
+                    boolean check = first && this.serving;
+                    first = false;
+                    if (!check) this.received.add(new Frame(number, copy));
 
                     if (isQuery(copy))
                     {
                         answerQuery(client, copy);
                     }
-                    else if (this.answering || this.answers.test(copy))
+                    else if (check || this.answering || this.answers.test(copy))
                     {
                         copy = Arrays.copyOf(copy, copy.length);
                         copy[1] |= 1;

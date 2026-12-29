@@ -144,8 +144,7 @@ final class LayoutEditorReshape
 
             if (hovered > -1)
             {
-                // Worked out BEFORE the shift: shifting down or right grows the page, so afterwards the dimensions
-                // describe a diagram this map is not about.
+                // Worked out BEFORE the shift: shifting down or right grows the page.
                 Map<TileGraph.TileKey,
                     TileGraph.TileKey> moving =
                     setupShift(across, step < 0 ? hovered + 1 : hovered,
@@ -162,7 +161,6 @@ final class LayoutEditorReshape
         }
         catch (Exception e)
         {
-            this.editor.parent.getModel().log(e.getMessage());
             this.editor.parent.getModel().log(e);
         }
     }
@@ -197,6 +195,15 @@ final class LayoutEditorReshape
         return moving;
     }
 
+    /** True, the user told, when growing by this much would take the page past MAX_SIZE (`roomToGrow`). */
+    private boolean refusedAsTooBig(int rows, int cols)
+    {
+        if (roomToGrow(rows, cols)) return false;
+
+        JOptionPane.showMessageDialog(this.editor, I18n.f("layout.ui.errorMaxSizeExceeded", LayoutGrid.MAX_SIZE));
+        return true;
+    }
+
     /**
      * Grows the diagram by one: a column on the right and a row at the bottom.  NOT a row at the top: that would move
      * every tile down while everything autonomy knows about the page is keyed by SQUARE and would not move, leaving
@@ -205,12 +212,7 @@ final class LayoutEditorReshape
      */
     void growEdges()
     {
-        if (!roomToGrow(1, 1))  // ONE PREDICATE
-        {
-            JOptionPane.showMessageDialog(this.editor, I18n.f("layout.ui.errorMaxSizeExceeded", LayoutGrid.MAX_SIZE));
-
-            return;
-        }
+        if (refusedAsTooBig(1, 1)) return;
 
         this.editor.snapshotLayout();
 
@@ -225,7 +227,6 @@ final class LayoutEditorReshape
         }
         catch (Exception e)
         {
-            this.editor.parent.getModel().log(e.getMessage());
             this.editor.parent.getModel().log(e);
         }
     }
@@ -255,9 +256,8 @@ final class LayoutEditorReshape
     }
 
     /**
-     * Shrinks the diagram by one, undoing exactly what growEdges adds.  Refused outright when either edge holds track:
-     * trimming what it could would take a piece of railway off the diagram to save the user a scroll, so this asks, by
-     * refusing and saying why.
+     * Shrinks the diagram by one, undoing exactly what growEdges adds.  Refused outright when either edge holds track,
+     * which trimming would take off the diagram.
      */
     void shrinkEdges()
     {
@@ -291,23 +291,13 @@ final class LayoutEditorReshape
         }
         catch (Exception e)
         {
-            this.editor.parent.getModel().log(e.getMessage());
             this.editor.parent.getModel().log(e);
         }
     }
 
     void addRowsAndColumns(int rows, int cols)
     {
-        // Asked about what is being added: roomToGrow(1, 1) asks only whether there is room for one more of each, which
-        // a call adding twenty rows can pass and then overflow.
-        if (!roomToGrow(rows, cols))  // ONE PREDICATE
-        {
-            JOptionPane.showMessageDialog(
-                this.editor,
-                I18n.f("layout.ui.errorMaxSizeExceeded", LayoutGrid.MAX_SIZE)
-            );
-            return;
-        }
+        if (refusedAsTooBig(rows, cols)) return;
         
         try
         {
@@ -317,7 +307,6 @@ final class LayoutEditorReshape
         }
         catch (Exception e)
         {
-            this.editor.parent.getModel().log(e.getMessage());
             this.editor.parent.getModel().log(e);
         }
     }
