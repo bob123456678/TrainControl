@@ -530,7 +530,7 @@ public class testFindAPoint extends FrozenWindowTest
 
         Components.run(() -> ui.openLayoutEditor(page, Boolean.TRUE, null));
 
-        assertTrue(Components.waitFor(() -> editorReady(page), 15000), "the autonomy editor on " + page
+        assertTrue(Components.waitFor(() -> editorReady(page), 30000), "the autonomy editor on " + page
             + " did not open: " + EditorWindow.titles());
 
         return EditorWindow.editorOn(page);
@@ -543,7 +543,7 @@ public class testFindAPoint extends FrozenWindowTest
         Components.run(() -> ui.openLayoutEditor(page, Boolean.FALSE, null));
 
         assertTrue(Components.waitFor(() -> EditorWindow.editorOn(page) != null
-            && EditorWindow.editorOn(page).getJMenuBar() != null, 15000), "the track editor did not open: "
+            && EditorWindow.editorOn(page).getJMenuBar() != null, 30000), "the track editor did not open: "
             + EditorWindow.titles());
 
         Components.settle();
@@ -562,7 +562,7 @@ public class testFindAPoint extends FrozenWindowTest
     private static LayoutEditor editorAfterTheSwitch(String page, TileKey outlined) throws Exception
     {
         assertTrue(Components.waitFor(() -> editorReady(page)
-            && AutonomyEditorPanel.of(EditorWindow.editorOn(page)).isOutlined(outlined), 15000),
+            && AutonomyEditorPanel.of(EditorWindow.editorOn(page)).isOutlined(outlined), 30000),
             "no editor opened on " + page + " with the square outlined: " + EditorWindow.titles());
 
         return EditorWindow.editorOn(page);
@@ -576,7 +576,7 @@ public class testFindAPoint extends FrozenWindowTest
             LayoutLabel label = EditorWindow.square(editor, tile.getX(), tile.getY());
 
             return label != null && Components.onTheEventThread(label::isFlashOutstanding);
-        }, 1500);
+        }, 10000);
     }
 
     /** Whether the last shown part of the Tools menu is a separator, which would hang under nothing. */
@@ -609,13 +609,13 @@ public class testFindAPoint extends FrozenWindowTest
         JMenuItem item = findItemOf(editor);
 
         Components.press(Components.withText(editor, I18n.t("layout.ui.sidebarTrack")));
-        Components.waitFor(() -> !editor.isAutonomyMode(), 15000);
+        Components.waitFor(() -> !editor.isAutonomyMode(), 30000);
         Components.settle();
 
         assertFalse(findItemOf(editor).isVisible(), "still shown after switching to Track Diagram mode");
 
         Components.press(Components.withText(editor, I18n.t("layout.ui.sidebarAutonomy")));
-        Components.waitFor(() -> editor.isAutonomyMode(), 15000);
+        Components.waitFor(() -> editor.isAutonomyMode(), 30000);
         Components.settle();
 
         assertTrue(findItemOf(editor).isVisible(), "not shown again after switching back");

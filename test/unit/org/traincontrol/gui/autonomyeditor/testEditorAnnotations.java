@@ -19,6 +19,7 @@ import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import support.Components;
+import support.Diagrams;
 
 /**
  * `EditorAnnotations` on a fixture session, its panel never shown: what it draws over a run of track between two
@@ -51,6 +52,17 @@ public class testEditorAnnotations
     public void tearDown() throws IOException
     {
         testEditorClicks.deleteAll(folder);
+    }
+
+    /** A setup of this page alone, open in the editor in place of the run's. */
+    private void openInTheEditor(LayoutDiagram page) throws Exception
+    {
+        page.setPageId("1");
+
+        session = new AutonomySession(Files.createDirectories(new File(folder, page.getName()).toPath()).toFile());
+        session.open(Collections.singletonList(page));
+        session.initialize("Main");
+        panel = Components.onTheEventThread(() -> new AutonomyEditorPanel(session, page.getName(), () -> { }));
     }
 
     /**
@@ -112,12 +124,7 @@ public class testEditorAnnotations
             page.addComponent(sensor ? componentType.FEEDBACK : componentType.STRAIGHT, x, 1, 0, 0, sensor ? 70 + x : 0,
                 sensor ? 70 + x : 0, accessoryDecoderType.MM2, null);
         }
-        page.setPageId("1");
-
-        session = new AutonomySession(Files.createDirectory(new File(folder, "kinds").toPath()).toFile());
-        session.open(Collections.singletonList(page));
-        session.initialize("Kinds");
-        panel = Components.onTheEventThread(() -> new AutonomyEditorPanel(session, "kinds", () -> { }));
+        openInTheEditor(page);
 
         TileKey end = new TileKey("kinds", 1, 1), middle = new TileKey("kinds", 2, 1);
 
@@ -224,5 +231,40 @@ public class testEditorAnnotations
         assertEquals(Components.onTheEventThread(() -> panel.annotations.annotationFor(square)).getBadge(), inTheEditor,
             what + ": the autonomy editor's badge");
         assertEquals(diagram == null ? null : diagram.getBadge(), onTheDiagram, what + ": the track diagram's badge");
+    }
+
+    /**
+     * A link switched off is gray in the editor, without arrows, and on the track diagram; one that is on is not, nor is
+     * plain track that carries the same flag.
+     *
+     * MUTATION: in `EditorAnnotations.annotationFor` or `SetupDirections.staticAnnotationOf`, drop the question
+     * `isDisabledLink`, or `hasPortal` from it, and this fails.
+     */
+    @Test
+    public void testALinkSwitchedOffIsGray() throws Exception
+    {
+        LayoutDiagram page = new LayoutDiagram("links", 5, 3, null, null);
+        Diagrams.straight(page, 3, 1);
+        Diagrams.feedback(page, 2, 1, 71, 71);
+        Diagrams.put(page, componentType.LINK, 1, 1, 0, 0, 0);
+        openInTheEditor(page);
+
+        for (int x : new int[] {1, 3})
+        {
+            TileKey square = new TileKey("links", x, 1);
+
+            for (boolean off : new boolean[] {false, true})
+            {
+                session.directions().setPortalDisabled(square, off);
+
+                TileAnnotation editor = Components.onTheEventThread(() -> panel.annotations.annotationFor(square));
+                TileAnnotation diagram = session.directions().staticAnnotationFor(square);
+                String which = (x == 1 ? "a link" : "plain track") + (off ? " switched off" : " not switched off");
+
+                assertEquals(editor.isIgnored(), off && x == 1, which + ": gray in the editor");
+                assertEquals(diagram != null && diagram.isIgnored(), off && x == 1, which + ": gray on the diagram");
+                if (off && x == 1) assertTrue(editor.getMarks().isEmpty(), which + ": arrows in the editor");
+            }
+        }
     }
 }

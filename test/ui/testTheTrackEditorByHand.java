@@ -1529,6 +1529,42 @@ public class testTheTrackEditorByHand
         }
     }
 
+    /**
+     * Pressed in the right-click menu, Paste puts down the group copied, Shift Down makes a row above the square and Increase
+     * Size a row and a column.
+     *
+     * MUTATION: in `LayoutEditorContextMenu`, have Paste use the tool whatever is on the clipboard, Shift Down shift right,
+     * or Increase Size do nothing, and this fails.
+     */
+    @Test
+    public void testTheMenusItemsDoWhatTheySay() throws Exception
+    {
+        LayoutEditor editor = open();
+
+        try
+        {
+            org.traincontrol.base.LayoutDiagram page = editor.getMarklinLayout();
+            assertTrue(page.getComponent(12, 9) == null && page.getComponent(13, 9) == null, "precondition: 12,9 is taken");
+
+            play(editor, "pick 7,3, pick 8,3, copy".split(", "));
+            choose(editor, 12, 9, I18n.t("ui.paste"));
+            assertTrue(page.getComponent(12, 9) != null && page.getComponent(13, 9) != null, "Paste did not put down the two"
+                + " squares copied");
+
+            play(editor, "shiftDown 0,1");
+            assertTrue(page.getComponent(12, 9) == null && page.getComponent(12, 10) != null, "Shift Down did not move them"
+                + " down");
+
+            int wide = page.getSx(), tall = page.getSy();
+            chooseIn(editor, 0, 0, I18n.t("layout.ui.menuDiagram"), I18n.f("layout.ui.menuIncreaseSize", wide, tall));
+            assertEquals(page.getSx() + "x" + page.getSy(), (wide + 1) + "x" + (tall + 1), "Increase Size");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
     /** What to do with the group cut (BranchPlatform's where 6,2 leads, else MainPlatform's), pasted first and last. */
     @DataProvider(name = "cutGroupsTheTrackMovesOver")
     public static Object[][] cutGroupsTheTrackMovesOver()

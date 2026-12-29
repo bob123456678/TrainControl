@@ -154,4 +154,24 @@ public class testSetupChecks
         assertTrue(refused.checks().hasBlockingProblems(), "scissors do not refuse the build");
         assertEquals(refused.checks().blockingProblemCount(), blocking, "the count is not the blocking problems");
     }
+
+    /**
+     * The findings are listed the worst first, those of one severity in the order they were found.
+     *
+     * MUTATION: reverse the order in `AutonomyChecks.bySeverity`, and this fails.
+     */
+    @Test
+    public void testTheWorstFindingComesFirst()
+    {
+        List<AutonomyChecks.Finding> findings = new java.util.ArrayList<>();
+        AutonomyChecks.Severity[] found = {AutonomyChecks.Severity.NOTICE, AutonomyChecks.Severity.WARNING,
+            AutonomyChecks.Severity.ERROR, AutonomyChecks.Severity.WARNING};
+        for (int i = 0; i < found.length; i++) findings.add(new AutonomyChecks.Finding(found[i], "key" + i, "", null));
+
+        AutonomyChecks.bySeverity(findings);
+
+        StringBuilder order = new StringBuilder();
+        for (AutonomyChecks.Finding each : findings) order.append(each.getMessageKey()).append(' ');
+        assertEquals(order.toString(), "key2 key1 key3 key0 ", "the error, the two warnings as found, the notice");
+    }
 }

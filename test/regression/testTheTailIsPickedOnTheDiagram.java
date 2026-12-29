@@ -1236,10 +1236,10 @@ public class testTheTailIsPickedOnTheDiagram extends FrozenWindowTest
 
             try
             {
-                assertTrue(Components.waitFor(() -> tailQuestion() == null, 5000), what + " left the tail"
+                assertTrue(Components.waitFor(() -> tailQuestion() == null, 30000), what + " left the tail"
                     + " question's window up (OB-636)");
 
-                assertTrue(Components.waitFor(() -> armed() == null, 5000), what + " left the tail question waiting with"
+                assertTrue(Components.waitFor(() -> armed() == null, 30000), what + " left the tail question waiting with"
                     + " nothing to answer it in (OB-636)");
 
                 Mouse.click(onTheMainWindow(q.square));

@@ -650,6 +650,32 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
     }
 
     /**
+     * With two ways in that are both too short, the notice quotes the shorter: two units past the switch in the west, and
+     * from where trains turn in the east first three, then one.
+     *
+     * MUTATION: quote the longer (`room > worst`) in `SetupLengths.runInFigures`, and this fails.
+     */
+    @Test
+    public void testTheNoticeQuotesTheShorterOfTwoWaysIn() throws Exception
+    {
+        initialized("TwoShort", platformWithTwoApproaches());
+
+        thePlatformWithTwoUnitsPastItsSwitch(4);
+        TileKey turns = stationAt(7, 1);
+        session.stations().setPointProperty(turns, "canReverse", Boolean.TRUE);
+
+        for (int east : new int[] {3, 1})
+        {
+            measured(6, east);
+            session.rebuild();
+
+            assertTrue(session.stations().isTurnAround(turns), "precondition: trains do not turn at the east end");
+            assertNotNull(runInNotice(), "two ways in too short for a train of 4, and no notice");
+            assertEquals(runInNotice().getDetail(), Math.min(2, east), "the room quoted, with " + east + " in the east");
+        }
+    }
+
+    /**
      * The half-measured warning says how many squares have no length, in every language (found with MT-552): a finding
      * renders {0} as the square, {1} as its subject, {2} as its count and {3} as its detail.
      *

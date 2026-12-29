@@ -52,7 +52,7 @@ Each line: the package, its `.java` files and lines, what lives there, and its b
   `Point` 1,252, `Edge` 727.
 - `automationui` (37 files, 29,513 lines): the autonomy setup built from the track diagram, headless: the setup
   files, the tile graph and its reduction, the arrows and badges, the checks.  `AutonomySession` 1,369 and
-  `AutonomyCompanionStore` 2,012, each with its parts (section 6); `TileGraph` 2,252, `TileAnnotation` 2,043.
+  `AutonomyCompanionStore` 2,012, each with its parts (section 6); `TileGraph` 2,252, `TileAnnotation` 2,001.
 - `base` (23 files, 10,387 lines): locomotives, accessories, sensors, routes and their conditions, the track diagram's
   model.  `Locomotive` 1,859, `LayoutDiagram` 1,716, `ConditionOutline` 1,650, `LayoutDiagramComponent` 1,165.
 - `base.udp` (1 file, 17 lines): `CANMessage`.
