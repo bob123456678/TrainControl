@@ -1,7 +1,6 @@
 package org.traincontrol.gui.autonomy;
 
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 import java.awt.Component;
 import java.io.IOException;
 import javax.swing.ButtonGroup;
@@ -47,7 +46,7 @@ public class AutonomyMenu extends JMenu
         List<String> locomotivesMoving();
         void openAutonomyEditorOnPage(String page);
         boolean refuseWhileARunHoldsTheSetup(Component source, Runnable putBack);
-        void reloadActiveDiagramConfiguration(CompletableFuture<Void> stop);
+        void reloadActiveDiagramConfiguration();
         void showAutonomySettingsTab();
         void showOpenEditor();
         String whyAutonomyEditorCannotOpen();
@@ -564,8 +563,6 @@ public class AutonomyMenu extends JMenu
                 // Applying this rebuilds the layout, and every configuration load stops everything, including a train
                 // somebody is driving by hand.  isAutonomyBusy above covers a hand dispatch; what is left is a train
                 // driven on the throttle alone, which nothing counts and this still sees.
-                CompletableFuture<Void> stop = null;
-
                 if (ui.getActiveDiagramConfiguration() != null)
                 {
                     List<String> moving = ui.locomotivesMoving();
@@ -578,8 +575,8 @@ public class AutonomyMenu extends JMenu
                         return;
                     }
 
-                    // The Yes stops them whatever comes of the save and the reload (OB-855)
-                    if (!moving.isEmpty()) stop = stopEveryTrain();
+                    // The Yes stops them whatever comes of the save and the reload, which stops them again (OB-855)
+                    if (!moving.isEmpty()) stopEveryTrain();
                 }
 
                 session.setPageExcluded(name, !box.isSelected());
@@ -599,7 +596,7 @@ public class AutonomyMenu extends JMenu
 
                 // And the layout itself, so what is drawn and what is driven are built from the same list of pages.
                 // Does nothing when none is loaded.
-                ui.reloadActiveDiagramConfiguration(stop);
+                ui.reloadActiveDiagramConfiguration();
             });
 
             pages.add(box);
@@ -609,9 +606,9 @@ public class AutonomyMenu extends JMenu
     }
 
     /** Orders Stop All on a thread of its own: a stuck connection must not hold the window. */
-    private CompletableFuture<Void> stopEveryTrain()
+    private void stopEveryTrain()
     {
-        return CompletableFuture.runAsync(() -> ui.getModel().stopAllLocs(), work -> new Thread(work).start());
+        new Thread(() -> ui.getModel().stopAllLocs()).start();
     }
 
     /** An item that acts and then says that the menu acted. */

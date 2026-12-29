@@ -2416,17 +2416,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         // Interactive loads only: the stop is for choosing a different railway, not for an edit to the running setup,
         // which also comes through here.  Closing the track diagram editor does not stop the trains.
-        if (!resumed && this.stopOrdered == null)
+        if (!resumed)
         {
             AltEmergencyStopActionPerformed(null);
-        }
-        // Stopped at the door already: after that stop, only where a train has set off again
-        else if (!resumed)
-        {
-            this.stopOrdered.whenCompleteAsync((done, failed) ->
-            {
-                if (!locomotivesMoving().isEmpty()) this.model.stopAllLocs();
-            }, work -> new Thread(work).start());
         }
 
         this.autonomyLifecycle.setAutonomyDependentTabs(true);
@@ -15798,26 +15790,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return moving;
     }
 
-    /** Through a reload, the stop of every train its door has ordered, or null. */
-    private java.util.concurrent.CompletableFuture<Void> stopOrdered;
-
-    /** Loads the running configuration again; `stop` is the stop of every train the caller has ordered, or null (OB-855). */
-    public void reloadActiveDiagramConfiguration(java.util.concurrent.CompletableFuture<Void> stop)
+    public void reloadActiveDiagramConfiguration()
     {
         if (getActiveDiagramConfiguration() != null && !isAutonomyBusy()
             && getAutonomyViewerPanel() != null)
         {
             // Interactive: somebody who has just ticked a page out of autonomy is waiting, and a refused rebuild would
             // leave the old layout running while the menu and strip say the page is out.
-            this.stopOrdered = stop;
-            try
-            {
-                getAutonomyViewerPanel().load(getActiveDiagramConfiguration(), true);
-            }
-            finally
-            {
-                this.stopOrdered = null;
-            }
+            getAutonomyViewerPanel().load(getActiveDiagramConfiguration(), true);
         }
     }
 
