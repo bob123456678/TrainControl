@@ -579,8 +579,7 @@ public class AutonomyMenu extends JMenu
                     }
 
                     // The Yes stops them whatever comes of the save and the reload (OB-855)
-                    if (!moving.isEmpty()) stop = CompletableFuture.runAsync(() -> ui.getModel().stopAllLocs(),
-                        work -> new Thread(work).start());
+                    if (!moving.isEmpty()) stop = stopEveryTrain();
                 }
 
                 session.setPageExcluded(name, !box.isSelected());
@@ -607,6 +606,12 @@ public class AutonomyMenu extends JMenu
         }
 
         return pages;
+    }
+
+    /** Orders Stop All on a thread of its own: a stuck connection must not hold the window. */
+    private CompletableFuture<Void> stopEveryTrain()
+    {
+        return CompletableFuture.runAsync(() -> ui.getModel().stopAllLocs(), work -> new Thread(work).start());
     }
 
     /** An item that acts and then says that the menu acted. */

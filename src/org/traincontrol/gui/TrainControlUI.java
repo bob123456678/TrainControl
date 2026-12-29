@@ -15686,10 +15686,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             javax.swing.SwingUtilities.invokeLater(this::forceEndTheRun);
         }).start();
     }
-    /**
-     * Force End's question, answered OK: the one for the power on, which promises to stop every train, whether or not
-     * the run is still on (OB-855); the one for the power off only while it is.
-     */
+    /** Force End's question answered OK; with the power on it promises to stop every train, run or no run (OB-855). */
     private boolean forceEndAgreed(boolean powerOn)
     {
         return JOptionPane.showOptionDialog(this, I18n.t(powerOn ? "autosetup.ui.confirmForceEndPowerOn"
