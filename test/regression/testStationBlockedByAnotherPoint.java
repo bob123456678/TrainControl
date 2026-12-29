@@ -251,7 +251,7 @@ public class testStationBlockedByAnotherPoint
     /**
      * Every restriction is listed as an info notice, on a station and on a square that is not one.
      *
-     * MUTATION: leave the notice out of `AutonomyChecks.run`, or list it for stations only, and this fails.
+     * MUTATION: leave the notice out of `SetupChecks.checkAfresh`, or list it for stations only, and this fails.
      */
     @Test
     public void testEveryRestrictionIsListedAsANotice() throws IOException
