@@ -3,7 +3,6 @@ package org.traincontrol.gui.autonomyeditor;
 import java.awt.Container;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.function.Consumer;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.AutonomySession;
