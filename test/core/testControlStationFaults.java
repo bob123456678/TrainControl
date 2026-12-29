@@ -1466,8 +1466,7 @@ public class testControlStationFaults
      * A question a backup cannot put on screen (here the dialog cannot open) is answered no: the Central Station's
      * layout, a network fetch of every page, is never fetched unasked, and the reason is logged.
      *
-     * MUTATION: in `BackupAction.askOnEventThread`, set the answer to yes in the `InvocationTargetException` catch, and
-     * the unasked question counts as yes.
+     * MUTATION: in `BackupAction.askOnEventThread`, make the answer of an unasked question true, and it counts as yes.
      */
     @Test(timeOut = 60000)
     public void testAQuestionThatCannotBeAskedIsNo() throws Exception

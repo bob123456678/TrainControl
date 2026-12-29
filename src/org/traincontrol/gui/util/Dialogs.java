@@ -3,6 +3,10 @@ package org.traincontrol.gui.util;
 import java.awt.Component;
 import java.awt.Frame;
 import java.awt.Window;
+import java.lang.reflect.InvocationTargetException;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.util.I18n;
@@ -42,5 +46,29 @@ public final class Dialogs
     {
         return JOptionPane.showOptionDialog(over, message, title, JOptionPane.YES_NO_OPTION, messageType, null,
             new Object[] {YES, NO}, startsOnYes ? YES : NO) == JOptionPane.YES_OPTION;
+    }
+
+    /**
+     * What `question` answers on the event thread, asked in place there and waited for on any other thread.  Where it
+     * throws, or the wait is interrupted (kept), `couldNotAsk` is told and the answer is `unasked`, the caller's safe one.
+     */
+    public static <T> T askAndWait(Supplier<T> question, Consumer<Exception> couldNotAsk, T unasked)
+    {
+        try
+        {
+            if (SwingUtilities.isEventDispatchThread()) return question.get();
+
+            AtomicReference<T> answer = new AtomicReference<>();
+            SwingUtilities.invokeAndWait(() -> answer.set(question.get()));
+
+            return answer.get();
+        }
+        catch (InterruptedException | InvocationTargetException | RuntimeException e)
+        {
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            couldNotAsk.accept(e);
+
+            return unasked;
+        }
     }
 }
