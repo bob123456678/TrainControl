@@ -55,13 +55,13 @@ public final class SetupCaptions
         return station != null && owner.store.isStation(station) ? station : null;
     }
 
-    /** Every caption square of this station, drawn or kept (`getCaptionTarget` says which); possibly none. */
+    /** Every caption square of this station, drawn or kept (`getCaptionTarget` says which). */
     public Set<TileKey> captionsFor(TileKey stationTile)
     {
         return owner.store.captionsFor(stationTile);
     }
 
-    /** Every caption: the square it is drawn on to the sensor it is about. */
+    /** Every caption: the square it is drawn on to its sensor. */
     public Map<TileKey, TileKey> getCaptions()
     {
         return owner.store.getCaptions();
