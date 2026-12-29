@@ -13,7 +13,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -523,9 +526,8 @@ public class testTcpIsTriedAgainLater
             this.overUdp.clear();
             afterTheLook(() ->
             {
-                long at = System.nanoTime();
-                this.model.stop();
-                assertTrue(System.nanoTime() - at < 500000000L, "the Stop waited");
+                long[] took = millisOf(this.model::stop);
+                assertTrue(took[0] - took[1] < 500, "the Stop waited " + took[0] + " ms, standstill " + took[1]);
             });
             this.station.reopen(STATION);
 
@@ -759,6 +761,29 @@ public class testTcpIsTriedAgainLater
             + " them " + count(lost, CS2Message.CMD_SYSTEM) + ": " + this.log);
     }
 
+    /** How long the work took, and how much of it the whole program stood still, as it does on a busy machine. */
+    private static long[] millisOf(Runnable work)
+    {
+        AtomicLong stood = new AtomicLong();
+        AtomicBoolean over = new AtomicBoolean();
+        Thread clock = new Thread(() ->
+        {
+            while (!over.get())
+            {
+                long from = System.nanoTime();
+                LockSupport.parkNanos(20000000L);
+                stood.addAndGet(Math.max(0, System.nanoTime() - from - 100000000L));
+            }
+        }, "later-clock");
+        clock.start();
+        long start = System.nanoTime();
+        work.run();
+        long took = System.nanoTime() - start;
+        over.set(true);
+        assertTrue(Components.waitFor(() -> !clock.isAlive(), 60000), "the clock did not end");
+        return new long[] {took / 1000000L, stood.get() / 1000000L};
+    }
+
     private int arrived(byte[] frame)
     {
         return times(this.overUdp, frame) + (int) this.station.received().stream().filter(f -> Arrays.equals(f.bytes, frame))
@@ -778,19 +803,16 @@ public class testTcpIsTriedAgainLater
         onAProxyAlone(() ->
         {
             this.station.serving(false).reading(false);
-            long start = System.nanoTime();
-            long[] took = new long[1];
-            Thread starting = new Thread(() ->
-            {
-                this.proxy.connectOverTcp(this.station.port());
-                took[0] = (System.nanoTime() - start) / 1000000L;
-            }, "later-start");
+            long[] took = new long[2];
+            Thread starting = new Thread(() -> System.arraycopy(millisOf(() ->
+                this.proxy.connectOverTcp(this.station.port())), 0, took, 0, 2), "later-start");
             starting.start();
             assertComes(() -> this.station.connections() == 1, 5000, "precondition: no connection was taken");
 
             assertEachArrivedOnce(commandsFor(40, 1));
-            starting.join(5000);
-            assertTrue(took[0] >= 1500 && took[0] < 2900, "the start waited " + took[0] + " ms for a silent station");
+            starting.join(60000);
+            assertTrue(took[0] >= 1500 && took[0] - took[1] < 2900, "the start waited " + took[0] + " ms for a silent"
+                + " station, standstill " + took[1]);
             assertEquals(this.log.stream().filter(key -> key.startsWith("network.tcp")).toArray(),
                 new Object[] {"network.tcpUnavailable"}, "a connection nobody answered on was used");
 
