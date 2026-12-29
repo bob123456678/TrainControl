@@ -4495,7 +4495,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
      * leaves Information For's list as it was; a train that list has already is offered unticked, and is not listed twice.
      *
      * MUTATION: have `LocomotivePicker.ask` answer the ticks on Cancel, open Another Locomotive... with
-     * `matrix.chosen()` or the last picks ticked, or have `add` skip `listed`, and this fails.
+     * `matrix.chosen()` ticked, or have `add` skip `listed`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAnotherLocomotiveLeftWithNothingPickedChangesNothing() throws Exception
@@ -4503,8 +4503,10 @@ public class testStationSettingsWindow extends FrozenWindowTest
         List<String> off = new ArrayList<>(model.getLocList());
         off.removeAll(session.lengths().trainsWhereTheyStand().values());
         StationSettingsWindow window = StationDoors.open(panel, aStation());
+        JDialog first = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
+        leaveAnother(first, off.get(0), another -> pressAndGone(another, "trainsForAnother.ok"));
+        pressAndGone(first, "trainsFor.ok");
         JDialog popup = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
-        leaveAnother(popup, off.get(0), another -> pressAndGone(another, "trainsForAnother.ok"));
         List<String> before = ticksIn(popup);
         assertTrue(before.contains(off.get(0) + " true"), "precondition: the first pick is not ticked: " + before);
 
