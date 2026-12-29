@@ -641,10 +641,10 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         assertEquals(session.directions().staticAnnotationFor(buffer).getBadge().getDeadEnd(), Side.W, "the diagram's badge for the"
             + " station against the buffer stop does not say which way its track runs out");
 
-        TileAnnotation.Badge badge = Reflect.call(Class.forName("org.traincontrol.gui.autonomyeditor.EditorAnnotations"),
-            AutonomyPanel.part(anEditorOn("main"), "annotations"), "badgeFor", open);
+        TileAnnotation drawn = Reflect.call(Class.forName("org.traincontrol.gui.autonomyeditor.EditorAnnotations"),
+            AutonomyPanel.part(anEditorOn("main"), "annotations"), "annotationFor", open);
 
-        assertEquals(badge.getDeadEnd(), Side.E, "the editor's badge"
+        assertEquals(drawn.getBadge().getDeadEnd(), Side.E, "the editor's badge"
             + " for the station whose track stops does not say which way it runs out");
 
         session.directions().setDirection(onMain(6, 1), new RouteId(0, 0), Direction.TOWARD_B);

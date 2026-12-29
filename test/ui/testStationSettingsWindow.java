@@ -3843,7 +3843,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
      * comes with unticking Trains can pass through or pressing Parking, goes with ticking it again or pressing Station,
      * and the editor's Cancel takes it off the track diagram.
      *
-     * MUTATION: build the editor's badge (`badgeFor`) without `isStopOnly`, or leave `stopOnly` out of `Badge.equals`,
+     * MUTATION: build the badge (`SetupDirections.badgeOf`) without `isStopOnly`, or leave `stopOnly` out of `Badge.equals`,
      * and this fails.
      */
     @Test(timeOut = 180000)

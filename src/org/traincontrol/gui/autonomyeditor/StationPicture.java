@@ -269,7 +269,7 @@ final class StationPicture extends JPanel
             if (!kept.isEmpty() && !session.directions().isDisabledLink(beside))
             {
                 nextMarks.put(side, new TileAnnotation(kept, -1, false, null, false, session.directions().isCurveSquare(beside), false, null,
-                    true).withAllowedDirections());
+                    true, null).withAllowedDirections());
             }
         }
 
