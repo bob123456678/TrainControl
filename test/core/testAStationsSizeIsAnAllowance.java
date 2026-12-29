@@ -270,7 +270,7 @@ public class testAStationsSizeIsAnAllowance extends ScenarioTest
     {
         standAtThePark(2);
 
-        java.util.Set<TileKey> drawn = session.covered().routesCoveredByStandingTrains(layout).keySet();
+        java.util.Set<TileKey> drawn = session.tilesCoveredByStandingTrains(layout);
 
         assertTrue(drawn.contains(PARK),
             "a two-unit train stands at TunnelLongPark and its own square is not drawn orange: " + drawn);
@@ -281,7 +281,7 @@ public class testAStationsSizeIsAnAllowance extends ScenarioTest
 
         standAtThePark(3);
 
-        drawn = session.covered().routesCoveredByStandingTrains(layout).keySet();
+        drawn = session.tilesCoveredByStandingTrains(layout);
 
         assertTrue(drawn.contains(BEHIND_PARK),
             "a three-unit train at TunnelLongPark reaches " + BEHIND_PARK + " and it is not drawn: " + drawn);

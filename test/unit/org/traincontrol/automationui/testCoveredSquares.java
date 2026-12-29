@@ -55,6 +55,7 @@ public class testCoveredSquares
         for (Layout railway : new Layout[] { null, empty })
         {
             assertTrue(session.covered().routesCoveredByStandingTrains(railway).isEmpty(), "orange with " + railway);
+            assertTrue(session.tilesCoveredByStandingTrains(railway).isEmpty(), "orange with " + railway);
             assertTrue(session.covered().routesBlockedByStandingTrains(railway).isEmpty(), "gray with " + railway);
         }
     }
