@@ -792,8 +792,12 @@ public final class SetupChecks
     /** The check itself, every time: the findings, most severe first. */
     private List<AutonomyChecks.Finding> checkAfresh()
     {
+        List<AutonomyChecks.Finding> found = new ArrayList<>();
+
         // A panel asks in its constructor, before open(); an empty list reads better than a throw.
-        if (owner.graph == null || owner.reducer == null) return new ArrayList<AutonomyChecks.Finding>();
+        if (owner.graph == null || owner.reducer == null) return found;
+
+        GraphReducer reducer = owner.reducer;
 
         // The terminus flag lives in the configuration, so the checks are told it
         Set<TileKey> termini = new LinkedHashSet<>();
@@ -852,36 +856,67 @@ public final class SetupChecks
 
         Map<TileKey, int[]> runIns = owner.lengths().runInFigures(givenNoRoom, inspected, namesForInspection);
 
-        List<AutonomyChecks.Finding> found = AutonomyChecks.run(owner.graph, owner.reducer, termini, owner.captions().getLabelledStationTiles(), pointless,
-            trapped, arrivalsClosableAt(trapped), covered, owner.placedLocomotives(), owner.directions().shutStations(),
-            owner.stations().mayTurnTiles(), owner.stations().mandatoryTurnTiles(), owner.trains().homeTiles(), owner.guards().signalsThatAreGone(),
-            owner.guards().stationsWithNoSignal(), owner.guards().facingsThatCannotBeHeld(),
-            // Where trains can get to, off the same build, red arrows (OB-120) and shut squares included
-            reachForInspection(inspected, namesForInspection),
-            owner.guards().shutTiles(),
-            // The length rule's two halves (FR-046), and their disagreements
-            owner.lengths().placedTrainsWithoutLength(), owner.lengths().stationsWithoutMaxLength(), runIns, givenNoRoom,
-            owner.lengths().stationsWithAHalfMeasuredApproach(),
-            owner.lengths().terminiWithTwoWaysIn(),
-            repeatedSensorPages(),
-            owner.lengths().reversalsWithoutLength(),
-            // Stations never chosen, so a pocket of only those still leads nowhere
-            owner.stations().stationsAutonomyWillNotChoose(),
-            berthsATrainCanBackInto(inspected, namesForInspection),
-            // Per-copy checks, all off one build: three builds per right-click would be too slow
-            destinationCopiesWithNoWayOut(inspected, namesForInspection),
-            destinationCopiesWithNoWayIn(inspected, namesForInspection),
-            destinationCopiesReachingNoStation(inspected, namesForInspection),
-            owner.guards().guardsOnBothLists(), guards.entryOffTheWayIn, guards.exitOnNoRoute, guards.exitCrossed, guards.exitOnTheWayIn,
-            restrictionsToList());
+        // Where trains can get to, off the same build, red arrows (OB-120) and shut squares included
+        Map<TileKey, Set<TileKey>> reach = reachForInspection(inspected, namesForInspection);
 
+        Set<TileKey> mustTurn = owner.stations().mandatoryTurnTiles();
+
+        // Stations never chosen, so a pocket of only those still leads nowhere
+        Set<TileKey> neverChosen = owner.stations().stationsAutonomyWillNotChoose();
+
+        // In this order: findings of one severity are listed as they are added
+        found.addAll(AutonomyChecks.checkFacings(reducer, owner.guards().facingsThatCannotBeHeld()));
+        found.addAll(AutonomyChecks.checkDuplicateLocomotives(owner.placedLocomotives()));
+        // The length rule's two halves (FR-046), and their disagreements
+        found.addAll(AutonomyChecks.checkLengths(reducer, owner.lengths().placedTrainsWithoutLength(),
+            owner.lengths().stationsWithoutMaxLength(), runIns, givenNoRoom,
+            owner.lengths().stationsWithAHalfMeasuredApproach(), neverChosen));
+        found.addAll(AutonomyChecks.checkRepeatedSensorPages(repeatedSensorPages()));
+        found.addAll(AutonomyChecks.checkTermini(reducer, owner.lengths().terminiWithTwoWaysIn()));
+        found.addAll(AutonomyChecks.checkArrivalsLeft(reducer, owner.directions().shutStations()));
+        found.addAll(AutonomyChecks.checkProblems(owner.graph.getProblems()));
+        found.addAll(AutonomyChecks.checkProblems(reducer.getProblems()));
+        found.addAll(AutonomyChecks.checkNames(reducer));
+        found.addAll(AutonomyChecks.checkTurning(reducer, pointless));
+        found.addAll(AutonomyChecks.checkReversingGoesSomewhere(reducer, owner.stations().mayTurnTiles(), mustTurn,
+            reach, neverChosen));
+        found.addAll(AutonomyChecks.checkTrappedArrivals(trapped, arrivalsClosableAt(trapped)));
+        found.addAll(AutonomyChecks.checkCoveredCaptions(reducer, covered));
+        found.addAll(AutonomyChecks.checkStations(reducer, termini, mustTurn, owner.guards().shutTiles(), reach));
+        found.addAll(AutonomyChecks.checkStationLabels(reducer, owner.captions().getLabelledStationTiles()));
+        found.addAll(AutonomyChecks.checkIsolatedPoints(reducer));
+        found.addAll(AutonomyChecks.checkClosedRuns(owner.graph));
+        found.addAll(AutonomyChecks.checkHomesThatNeedReversing(reducer, owner.trains().homeTiles(), mustTurn,
+            neverChosen, berthsATrainCanBackInto(inspected, namesForInspection)));
+        found.addAll(AutonomyChecks.checkReversalsWithoutLength(reducer, owner.lengths().reversalsWithoutLength()));
+        // Per-copy checks, all off one build: three builds per right-click would be too slow
+        found.addAll(AutonomyChecks.checkBadCopies(destinationCopiesWithNoWayOut(inspected, namesForInspection),
+            AutonomyChecks.COPY_NO_WAY_OUT));
+        found.addAll(AutonomyChecks.checkBadCopies(destinationCopiesWithNoWayIn(inspected, namesForInspection),
+            AutonomyChecks.COPY_NO_WAY_IN));
+        found.addAll(AutonomyChecks.checkBadCopies(destinationCopiesReachingNoStation(inspected, namesForInspection),
+            AutonomyChecks.COPY_REACHES_NOTHING));
+        found.addAll(AutonomyChecks.checkProtectingSignals(reducer, owner.guards().signalsThatAreGone()));
+        found.addAll(AutonomyChecks.checkStationsWithoutSignals(reducer, owner.guards().stationsWithNoSignal()));
+        found.addAll(AutonomyChecks.checkGuards(owner.guards().guardsOnBothLists(), AutonomyChecks.GUARD_IS_BOTH,
+            AutonomyChecks.Severity.WARNING));
+        found.addAll(AutonomyChecks.checkGuards(guards.entryOffTheWayIn, AutonomyChecks.GUARD_OFF_THE_WAY_IN,
+            AutonomyChecks.Severity.NOTICE));
+        found.addAll(AutonomyChecks.checkGuards(guards.exitOnNoRoute, AutonomyChecks.EXIT_GUARD_OFF_THE_WAY,
+            AutonomyChecks.Severity.NOTICE));
+        found.addAll(AutonomyChecks.checkGuards(guards.exitCrossed, AutonomyChecks.EXIT_GUARD_CROSSED,
+            AutonomyChecks.Severity.NOTICE));
+        found.addAll(AutonomyChecks.checkGuards(guards.exitOnTheWayIn, AutonomyChecks.EXIT_GUARD_ON_THE_WAY_IN,
+            AutonomyChecks.Severity.NOTICE));
+        found.addAll(AutonomyChecks.checkRestrictions(restrictionsToList()));
         found.addAll(owner.guards().guardsNotOnTheDiagram());
 
         // Said, not refused
-        found.addAll(AutonomyChecks.checkTrainsFacingTrackTowardsThem(owner.reducer, trainsFacingTrackTowardsThem()));
+        found.addAll(AutonomyChecks.checkTrainsFacingTrackTowardsThem(reducer, trainsFacingTrackTowardsThem()));
+
         Set<TileKey> endsOfLines = stationsAtTheEndOfALine();
 
-        found.addAll(AutonomyChecks.checkStationsAtTheEndOfALine(owner.reducer, endsOfLines));
+        found.addAll(AutonomyChecks.checkStationsAtTheEndOfALine(reducer, endsOfLines));
         found.addAll(AutonomyChecks.checkTrainsThatCannotTurn(trainsThatCannotTurn()));
         found.addAll(AutonomyChecks.checkStationsNamedTwice(stationsShownMoreThanOnce()));
         found.addAll(AutonomyChecks.checkRunsPointingOppositeWays(runsPointingOppositeWays()));

@@ -1254,8 +1254,10 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             "the findings walk the reduction again, re-applying the turn sets, the red arrows and the closures by hand,"
             + " instead of reading the reach the build gives them (BuiltReach)");
 
-        assertTrue(checks.contains("checkReversingGoesSomewhere(reducer, mayTurn, mustTurn, reach,")
-            && checks.contains("checkStations(reducer, termini, mustTurn, closed, reach)"),
+        String asked = SourceOf.fileDeclaring("public final class SetupChecks").replaceAll("\\s+", " ");
+
+        assertTrue(asked.contains("checkReversingGoesSomewhere(reducer, owner.stations().mayTurnTiles(), mustTurn, reach,")
+            && asked.contains("checkStations(reducer, termini, mustTurn, owner.guards().shutTiles(), reach)"),
             "the two reachability checks are no longer both given the build's reach");
     }
 
@@ -1558,7 +1560,8 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
      * And the CHECKS are actually given it (OB-120), which is a separate question: asked of the findings themselves,
      * since a test of the rule alone could not fail.
      *
-     * MUTATION: hand `barredArrivals()` to `AutonomyChecks.run` again and the second assertion fails.
+     * MUTATION: in `BuiltReach.bySquare`, walk past what is out of service (`closures` false), and the second assertion
+     * fails.
      */
     @Test
     public void testClosingASquareCutsOffWhatIsBeyondIt() throws Exception
