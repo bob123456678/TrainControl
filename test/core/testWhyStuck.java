@@ -3,6 +3,7 @@ package core;
 import java.awt.MediaTracker;
 import java.io.File;
 import java.lang.reflect.Constructor;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -27,14 +28,22 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.LayoutExplanations;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.StationIndex;
+import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.Accessory.accessoryDecoderType;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
 import org.traincontrol.gui.autonomy.DestinationTable;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
+import support.AutonomyPanel;
+import support.Components;
 import support.DiskState;
 import support.Reflect;
 import support.TestStation;
@@ -119,6 +128,60 @@ public class testWhyStuck
         String byHand = layout.explainDestinations(train(), true).get("WSH_B");
         assertNull(byHand, "the right-click menu offers WSH_B and Why Not Moving? on Manual says it cannot be sent there:"
             + " '" + byHand + "' - the headshunt is autonomy's rule, not a hand-driven send's");
+    }
+
+    /**
+     * Asked on a railway's only station, the answer names it as it was typed.
+     *
+     * MUTATION: in `EditorWhy.applyWhy`, escape the station's name before the sentence it goes into, and this fails.
+     */
+    @Test
+    public void testTheOnlyStationIsNamedAsTyped() throws Exception
+    {
+        LayoutDiagram page = new LayoutDiagram("only", 4, 3, null, null);
+        TileKey square = new TileKey("only", 2, 1);
+
+        page.addComponent(componentType.STRAIGHT, 1, 1, 0, 0, 0, 0, accessoryDecoderType.MM2, null);
+        page.addComponent(componentType.FEEDBACK, 2, 1, 0, 0, 7, 13, accessoryDecoderType.MM2, null);
+        page.setPageId("2");
+
+        AutonomySession session = new AutonomySession(Files.createTempDirectory("whyonly").toFile());
+
+        session.open(Arrays.asList(page));
+        session.initialize("Only");
+        session.stations().setStation(square, true);
+        session.stations().setPointName(square, "Yard A & B > 1");
+        session.rebuild();
+
+        try
+        {
+            model.parseAuto(session.buildConfiguration());
+
+            Layout layout = model.getAutoLayout();
+
+            standAt(layout, session.getStationIndex().pointNamesAt(square).get(0));
+
+            AutonomyEditorPanel panel = Components.onTheEventThread(() -> new AutonomyEditorPanel(session, null, () -> { }));
+
+            panel.setLayoutSource(() -> layout);
+
+            Object answers = AutonomyPanel.part(panel, "whyAnswers");
+
+            Components.run(() -> Reflect.call(answers.getClass(), answers, "applyWhy", square,
+                session.getGraph().getTiles().get(square)));
+
+            assertTrue(AutonomyPanel.awaitWhy(panel, 60000), "no answer came");
+
+            Components.drain(1);
+
+            String said = AutonomyPanel.hintMarkup(panel);
+
+            assertTrue(said.contains("(Yard A &amp; B &gt; 1)"), "the station's name is not written as typed: " + said);
+        }
+        finally
+        {
+            model.clearAutoLayout();
+        }
     }
 
     /** A -> R -> B, R a reversing square, nothing measured, on sensors of their own numbered from `sensors`. */
