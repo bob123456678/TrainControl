@@ -276,7 +276,7 @@ public class testACompulsoryTurnIsNotAQuestion
             built.edgesCoveredByStandingTrains();
 
         Set<TileKey> squares =
-            session.tilesCoveredByStandingTrains(built);
+            session.covered().routesCoveredByStandingTrains(built).keySet();
 
         // MEASURED: on the snapshot three edges are covered by the standing trains (FR-136 1b, H0004), so the join
         // below runs for real.  The empty branch stays for a layout with no recorded lengths, where nothing can be covered.
