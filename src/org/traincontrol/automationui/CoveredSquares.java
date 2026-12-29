@@ -50,14 +50,7 @@ public final class CoveredSquares
 
             if (rail == null) continue;
 
-            List<GraphReducer.ReducedEdge> rails = reach.get(covered.getValue());
-
-            if (rails == null)
-            {
-                rails = new ArrayList<>();
-
-                reach.put(covered.getValue(), rails);
-            }
+            List<GraphReducer.ReducedEdge> rails = reach.computeIfAbsent(covered.getValue(), k -> new ArrayList<>());
 
             // Once each: several railway copies of a rail are one reduced edge
             if (!rails.contains(rail)) rails.add(rail);
@@ -87,16 +80,7 @@ public final class CoveredSquares
         {
             if (drawn.contains(claim.getValue())) continue;
 
-            Set<String> claims = claimedBy.get(claim.getValue());
-
-            if (claims == null)
-            {
-                claims = new HashSet<>();
-
-                claimedBy.put(claim.getValue(), claims);
-            }
-
-            claims.add(claim.getKey());
+            claimedBy.computeIfAbsent(claim.getValue(), k -> new HashSet<>()).add(claim.getKey());
         }
 
         for (Map.Entry<Locomotive, Set<String>> train : claimedBy.entrySet())
@@ -134,14 +118,7 @@ public final class CoveredSquares
 
                     RouteId road = onTheWay ? path.get(at).getRouteId() : roadOn(edge.getEnd(), edge.getEntrySide());
 
-                    Set<RouteId> roads = seen.get(tile);
-
-                    if (roads == null)
-                    {
-                        roads = new LinkedHashSet<>();
-
-                        seen.put(tile, roads);
-                    }
+                    Set<RouteId> roads = seen.computeIfAbsent(tile, k -> new LinkedHashSet<>());
 
                     if (road != null) roads.add(road);
 
@@ -165,14 +142,7 @@ public final class CoveredSquares
             {
                 if (back.get(square.getKey()) > stop) continue;
 
-                Set<RouteId> roads = out.get(square.getKey());
-
-                if (roads == null)
-                {
-                    roads = new LinkedHashSet<>();
-
-                    out.put(square.getKey(), roads);
-                }
+                Set<RouteId> roads = out.computeIfAbsent(square.getKey(), k -> new LinkedHashSet<>());
 
                 // One road or none: two would put the train on both legs.
                 if (square.getValue().size() == 1) roads.addAll(square.getValue());
@@ -266,14 +236,7 @@ public final class CoveredSquares
 
                 TileKey tile = onTheWay ? path.get(at).getTile() : edge.getEnd();
 
-                Set<RouteId> roads = out.get(tile);
-
-                if (roads == null)
-                {
-                    roads = new LinkedHashSet<>();
-
-                    out.put(tile, roads);
-                }
+                Set<RouteId> roads = out.computeIfAbsent(tile, k -> new LinkedHashSet<>());
 
                 // A place naming a road blocks that road; one naming the square, all of it.
                 if (onTheWay && id.indexOf('/') >= 0 && path.get(at).getRouteId() != null)
@@ -338,14 +301,7 @@ public final class CoveredSquares
 
             for (GraphReducer.TileStep step : between)
             {
-                Set<RouteId> roads = out.get(step.getTile());
-
-                if (roads == null)
-                {
-                    roads = new LinkedHashSet<>();
-
-                    out.put(step.getTile(), roads);
-                }
+                Set<RouteId> roads = out.computeIfAbsent(step.getTile(), k -> new LinkedHashSet<>());
 
                 // Null for a portal hop: covered, road unknown.
                 if (step.getRouteId() != null) roads.add(step.getRouteId());
@@ -441,14 +397,7 @@ public final class CoveredSquares
      */
     private void markTheSensor(Map<TileKey, Set<RouteId>> out, TileKey sensor, GraphReducer.ReducedEdge rail)
     {
-        Set<RouteId> roads = out.get(sensor);
-
-        if (roads == null)
-        {
-            roads = new LinkedHashSet<>();
-
-            out.put(sensor, roads);
-        }
+        Set<RouteId> roads = out.computeIfAbsent(sensor, k -> new LinkedHashSet<>());
 
         RouteId road = roadOn(sensor, sensor.equals(rail.getEnd()) ? rail.getEntrySide() : rail.getExitSide());
 

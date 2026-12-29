@@ -24,26 +24,12 @@ public class KeyboardPageContextMenu extends PopupMenuTrigger
     protected void showPopup(MouseEvent e)
     {
         RightClickMenu menu = new RightClickMenu(ui, e);
+        TooltipText.wrapTheTooltips(menu);
         menu.show(e.getComponent(), e.getX(), e.getY());
     }
     
     final class RightClickMenu extends JPopupMenu
     {
-        /**
-         * Its tooltips wrapped where a line will not hold them, as it is shown (FR-112) - whatever set them.
-         *
-         * @param invoker where it is shown
-         * @param x where it is shown
-         * @param y where it is shown
-         */
-        @Override
-        public void show(java.awt.Component invoker, int x, int y)
-        {
-            TooltipText.wrapTheTooltips(this);
-
-            super.show(invoker, x, y);
-        }
-
         JMenuItem menuItem;
 
         public RightClickMenu(LocomotiveKeyboardPages.Keyboard ui, MouseEvent e)

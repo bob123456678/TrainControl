@@ -63,15 +63,7 @@ public final class StationIndex
         // In emission order, so "the first copy" means the same thing to everything that asks.
         for (Map.Entry<String, TileKey> entry : squareByPoint.entrySet())
         {
-            List<String> here = grouped.get(entry.getValue());
-
-            if (here == null)
-            {
-                here = new ArrayList<>();
-                grouped.put(entry.getValue(), here);
-            }
-
-            here.add(entry.getKey());
+            grouped.computeIfAbsent(entry.getValue(), k -> new ArrayList<>()).add(entry.getKey());
         }
 
         for (Map.Entry<TileKey, List<String>> entry : grouped.entrySet())

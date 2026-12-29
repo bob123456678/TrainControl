@@ -1078,14 +1078,7 @@ public final class SessionEdits
 
         if (pausesTakenFromTheRailway == null) return;
 
-        Map<String, Boolean> pauses = pausesTakenFromTheRailway.get(configurationName);
-
-        if (pauses == null)
-        {
-            pauses = new TreeMap<>();
-
-            pausesTakenFromTheRailway.put(configurationName, pauses);
-        }
+        Map<String, Boolean> pauses = pausesTakenFromTheRailway.computeIfAbsent(configurationName, k -> new TreeMap<>());
 
         for (String name : gained) pauses.put(name, Boolean.TRUE);
 
@@ -1116,16 +1109,7 @@ public final class SessionEdits
 
         value = copyOfSetting(value);
 
-        JSONObject taken = takenFromTheRailway.get(configurationName);
-
-        if (taken == null)
-        {
-            taken = new JSONObject();
-
-            takenFromTheRailway.put(configurationName, taken);
-        }
-
-        taken.put(key, value);
+        takenFromTheRailway.computeIfAbsent(configurationName, k -> new JSONObject()).put(key, value);
     }
 
     /** The names in a list of trains as the setup keeps it, sorted; none for anything else. */

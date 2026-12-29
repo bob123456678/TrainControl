@@ -19,12 +19,18 @@ public final class TooltipText
     {
     }
 
+    /** Text as HTML shows it literally; none for null. */
+    public static String escaped(String text)
+    {
+        return text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
     /** Text wrapped at `width` pixels as `wrapped` wraps a tooltip; 0 or less leaves it on one line. */
     public static String wrappedAt(String text, int width)
     {
         if (text == null || width <= 0) return text;
         return "<html><body style='width: " + width + "px'>"
-            + text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            + escaped(text)
             + "</body></html>";
     }
 
@@ -35,10 +41,9 @@ public final class TooltipText
         // Already markup: left as it is
         if (text.trim().toLowerCase().startsWith("<html")) return text;
 
-        String escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
         // One line where it fits (MT-613), or a short reason sits in a wide box.
-        if (fitsOnOneLine(text)) return "<html>" + escaped + "</html>";
-        return "<html><body style='width: " + TOOLTIP_WIDTH + "px'>" + escaped + "</body></html>";
+        if (fitsOnOneLine(text)) return "<html>" + escaped(text) + "</html>";
+        return "<html><body style='width: " + TOOLTIP_WIDTH + "px'>" + escaped(text) + "</body></html>";
     }
 
     /** A tooltip, or null, wrapped only where too wide for one line; "Control+A" stays plain text (FR-112). */
