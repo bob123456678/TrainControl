@@ -70,6 +70,31 @@ public class testRunControl
     }
 
     /**
+     * A stop ordered as the train is given its speed leaves it standing.
+     *
+     * MUTATION: in `RunControl.drive`, answer true once the speed is set, and this fails.
+     */
+    @Test
+    public void testAStopAsTheSpeedIsSetLeavesTheTrainStanding() throws Exception
+    {
+        Layout railway = new Layout(null);
+        List<Integer> speeds = new CopyOnWriteArrayList<>();
+        Locomotive train = new MarklinLocomotive(null, 1, MarklinLocomotive.decoderType.MM2, "Stopped")
+        {
+            @Override
+            public synchronized Locomotive setSpeed(int speed)
+            {
+                speeds.add(speed);
+                if (speed > 0) railway.stopEveryTrainWhereItIs();
+                return this;
+            }
+        };
+
+        assertFalse(railway.runs().drive(train, 30, railway.runs().stopsOrdered()), "the train counts as driven");
+        assertEquals(speeds.toString(), "[30, 0]", "the speeds it was given");
+    }
+
+    /**
      * A door whose press a Graceful Stop followed claims nothing, to run or to plan; one pressed after it does (OB-615).
      *
      * MUTATION: drop the `gracefulStops() != gracefulAtPress` refusal from RunControl.claimTheRun, and this fails.

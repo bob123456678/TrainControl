@@ -284,7 +284,8 @@ public class testRestoreFromBackup extends ClosingTest
      * written: no backup is taken, the data files stay as they are, and the station's own unreadable-database mark is
      * left as it was.
      *
-     * MUTATION: make `Archive.readsAsALocomotiveDatabase` answer true, and the broken database is offered for restore.
+     * MUTATION: make `Archive.readsAsALocomotiveDatabase` answer true, and the broken database is offered for restore; or
+     * leave out the refusal without a gleisbild.cs2, and so is a layout without its list of pages.
      */
     @Test
     public void testABrokenArchiveIsRefusedAndChangesNothing() throws Exception
@@ -303,6 +304,11 @@ public class testRestoreFromBackup extends ClosingTest
 
         assertRefused(zip("nothing-of-ours.zip", Collections.singletonMap("readme.txt", new byte[] {1})),
             I18n.f("ui.errorRestoreNotABackup", "nothing-of-ours.zip"));
+
+        outside.remove("layout/config/../../escaped.txt");
+        outside.put("layout/config/gleisbilder/Main.cs2", new byte[] {1});
+        assertRefused(zip("no-page-list.zip", outside), I18n.f("ui.errorRestoreUnreadable", "no-page-list.zip",
+            "layout/config/gleisbild.cs2"));
 
         Components.settle();
 

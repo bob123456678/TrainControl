@@ -166,8 +166,8 @@ public final class RunControl
         owner.control.logf("autolayout.infoStoppingSensorPowerOff");
     }
     /** Whether a train under way was last counted at this sensor (its next axle), waits for it now, or will once its
-     * journey has read those before it, which are occupied: it moves on only once each has held.  Takes no lock of the
-     * railway's. */
+     * journey has read those before it, which are occupied: it moves on only once each has held; or one arrived at it
+     * just now, its trip over.  Takes no lock of the railway's. */
     private boolean isNextOfATrain(String s88)
     {
         for (Map.Entry<Locomotive, Trip> each : owner.trips.entrySet())
@@ -184,6 +184,11 @@ public final class RunControl
                 if (s88.equals(next)) return true;
                 if (next != null && !owner.control.getFeedbackState(next)) break;
             }
+        }
+        for (Point at : owner.points.values())
+        {
+            Long arrived = s88.equals(at.getS88()) ? owner.lastArrival.get(owner.routes().recencyKeyOf(at)) : null;
+            if (arrived != null && System.currentTimeMillis() - arrived < ROLLING_MS) return true;
         }
         return false;
     }

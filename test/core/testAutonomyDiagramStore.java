@@ -843,8 +843,10 @@ public class testAutonomyDiagramStore
     }
 
     /**
-     * A deleted tile takes its length and direction with it.  Those belong to the tile, nothing else in
+     * A deleted tile takes its length, direction and closed arrivals with it.  Those belong to the tile, nothing else in
      * the setup referred to them, and a deleted tile starts over.
+     *
+     * MUTATION: in `AutonomyCompanionStore.reconcile`, leave out `barredArrivals`.
      */
     @Test
     public void testADeletedTileTakesItsLengthAndDirection() throws IOException
@@ -855,14 +857,16 @@ public class testAutonomyDiagramStore
         store.setTileLength(kept, 3);
         store.setTileLength(removed, 8);
         store.setTileDirection(removed, new RouteId(0, 0), Direction.NONE);
+        store.setBarredArrivals(removed, Components.setOf(TilePorts.Side.N));
 
         AutonomyCompanionStore.Reconciliation report = store.reconcile(Components.setOf(kept));
 
         assertEquals(store.getTileLength(kept), 3, "a tile still on the diagram keeps everything");
         assertEquals(store.getTileLength(removed), 0);
         assertNull(store.getTileDirection(removed, new RouteId(0, 0)));
+        assertTrue(store.getBarredArrivals(removed).isEmpty(), "its closed arrivals stay");
 
-        assertEquals(report.getDroppedTileProperties().size(), 2, "both are reported, not just removed");
+        assertEquals(report.getDroppedTileProperties().size(), 3, "all are reported, not just removed");
 
         // AND THE OPERATOR IS TOLD.
         //
