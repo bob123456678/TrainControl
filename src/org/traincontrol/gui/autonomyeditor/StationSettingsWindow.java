@@ -1179,8 +1179,9 @@ public final class StationSettingsWindow extends StationWindowBase
             .group(I18n.t("autosetup.ui.trainsForPlaced"), placed)
             .group(I18n.t("autosetup.ui.trainsForOthers"), Collections.emptyList())
             .chosen(matrix.chosen())
-            .extra("trainsFor.another", another, owner -> LocomotivePicker.several(owner, "trainsFor",
-                I18n.t("autosetup.ui.trainsForAnotherTitle"), I18n.t("autosetup.ui.trainsForAnotherExplain"), others))
+            .extra("trainsFor.another", another, owner -> new LocomotivePicker("trainsForAnother", false)
+                .prompt(I18n.t("autosetup.ui.trainsForAnotherExplain")).group(null, others).caretInFind()
+                .askOver(owner, I18n.t("autosetup.ui.trainsForAnotherTitle")))
             .ask(this, I18n.t("autosetup.ui.trainsForTitle"), this::besideTheTable, java.awt.Dialog.ModalityType.DOCUMENT_MODAL);
         if (picked != null) trainsFor(picked);
     }

@@ -2747,10 +2747,10 @@ public class testStationSettingsWindow extends FrozenWindowTest
     }
 
     /**
-     * Information For's Another... list (FR-325) holds the same least size: asked smaller, its words, Find, both
+     * Information For's Another... picker (FR-325) holds the same least size: asked smaller, its words, Find, both
      * buttons and about three rows stay whole (OB-600).
      *
-     * MUTATION: drop the `holdAtLeast` from `LocomotivePicker.several`, and this fails.
+     * MUTATION: drop the `setMinimumSize` from `LocomotivePicker.ask`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testInformationForsAnotherListHoldsItsLeastSize() throws Exception
@@ -2762,16 +2762,14 @@ public class testStationSettingsWindow extends FrozenWindowTest
         try
         {
             List<String> cut = cutWhenSmall(another, Components.onTheEventThread(() ->
-                Components.named(another, "trainsFor.anotherList", JList.class).getCellBounds(0, 0).height));
+                Components.find(another, AbstractButton.class, b -> b.getName() != null
+                    && b.getName().startsWith("trainsForAnother.train.")).getHeight()));
             assertTrue(cut.isEmpty(), "the Another... list made small cuts its parts: " + cut);
         }
         finally
         {
-            for (JDialog each : new JDialog[] {another, popup})
-            {
-                Components.run(() -> Components.named(each, "trainsFor.cancel", AbstractButton.class).doClick());
-                assertTrue(Components.waitFor(() -> !each.isShowing(), 10000), "Cancel left " + each.getTitle() + " open");
-            }
+            pressAndGone(another, "trainsForAnother.cancel");
+            pressAndGone(popup, "trainsFor.cancel");
             StationDoors.close(window);
         }
     }
@@ -4130,6 +4128,14 @@ public class testStationSettingsWindow extends FrozenWindowTest
         return Questions.awaitTitled(I18n.t(titleKey), null, button + " opened no " + titleKey);
     }
 
+    /** Presses a button of a window that closes it, and waits until it is gone. */
+    private static void pressAndGone(JDialog dialog, String button)
+    {
+        Components.press(StationDoors.part(dialog, button, AbstractButton.class));
+
+        assertTrue(Components.waitFor(() -> !dialog.isShowing(), 10000), button + " left " + dialog.getTitle() + " open");
+    }
+
     /** Presses the pencil, sets the ticks to these trains alone, presses OK and waits for the table; where it opened. */
     private static Rectangle pick(StationSettingsWindow window, String... trains)
     {
@@ -4426,11 +4432,13 @@ public class testStationSettingsWindow extends FrozenWindowTest
     }
 
     /**
-     * Another Locomotive... (FR-325) lists the roster less the layout's trains, Find narrowing it; a pick comes back
-     * ticked under Other locomotives, and OK makes the table answer for it.
+     * Another Locomotive... (FR-325) is the locomotive picker over Information For, with check boxes and the keyboard in
+     * Find: the roster less the layout's trains, in its order, Find narrowing it; the picks come back ticked under Other
+     * locomotives, and OK makes the table answer for them.
      *
-     * MUTATION: have `LocomotivePicker.several` return nothing on OK, list the layout's trains too (`pickTrains`), or lose
-     * the selection when Find changes, or drop either window's `applyWindowIcon`, and this fails.
+     * MUTATION: have `pickTrains` answer nothing for Another Locomotive..., list the layout's trains too, take one train
+     * only, or ask over Station Settings; have `LocomotivePicker.fill` lose the ticks when Find changes; or drop
+     * `applyWindowIcon` from `ask`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAnotherLocomotiveAddsATrainOffTheLayout() throws Exception
@@ -4449,23 +4457,25 @@ public class testStationSettingsWindow extends FrozenWindowTest
         assertFalse(Components.onTheEventThread(() -> popup.getIconImages().isEmpty()
             || another.getIconImages().isEmpty()), "a locomotive picker opens with Java's icon, not the application's");
 
-        List<String> offered = Components.onTheEventThread(() ->
-        {
-            @SuppressWarnings("unchecked")
-            JList<String> list = Components.named(another, "trainsFor.anotherList", JList.class);
-            List<String> all = new ArrayList<>();
-            for (int i = 0; i < list.getModel().getSize(); i++) all.add(list.getModel().getElementAt(i));
-            list.setSelectedValue(first, false);
-            Components.named(another, "trainsFor.anotherFind", JTextField.class).setText(pick);
-            for (int i = 0; i < list.getModel().getSize(); i++)
-            {
-                if (list.getModel().getElementAt(i).equals(pick)) list.addSelectionInterval(i, i);
-            }
-            Components.named(another, "trainsFor.ok", AbstractButton.class).doClick();
-            return all;
-        });
+        assertSame(another.getOwner(), popup, "Another Locomotive... hangs off another window than Information For");
+        assertEquals(another.getLocation(), StationDoors.pickerOver(popup, another.getSize()),
+            "Another Locomotive... is not centered over Information For");
+        JTextField find = StationDoors.part(another, "trainsForAnother.find", JTextField.class);
+        assertSame(Keys.focusOwnerOf(another), find, "the keyboard does not start in Find");
+        assertEquals(StationDoors.part(another, "trainsForAnother.prompt", javax.swing.JLabel.class).getText(),
+            I18n.t("autosetup.ui.trainsForAnotherExplain"), "nothing says which locomotives are listed");
+        assertEquals(StationDoors.pickerRows(another), off,
+            "Another Locomotive... offers other than the roster less the layout's trains");
 
-        assertEquals(offered, off, "Another Locomotive... offers other than the roster less the layout's trains");
+        Components.run(() ->
+        {
+            Components.named(another, "trainsForAnother.train." + first, JCheckBox.class).doClick();
+            find.setText(pick);
+            Components.named(another, "trainsForAnother.train." + pick, JCheckBox.class).doClick();
+        });
+        assertFalse(StationDoors.pickerRows(another).contains(first), "Find left " + first + " in the list");
+        pressAndGone(another, "trainsForAnother.ok");
+
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
         {
             AbstractButton box = Components.named(popup, "trainsFor.train." + pick, AbstractButton.class);
@@ -4480,6 +4490,120 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         assertTrue(Components.waitFor(() -> both.equals(StationDoors.text(window, "station.trainsFor")), 10000),
             "the line does not count both picks: " + StationDoors.text(window, "station.trainsFor"));
+    }
+
+    /**
+     * A row out of sight that takes the keyboard, as by Tab from Find, is shown, and so is each that Down goes to; a row partly
+     * in sight stays where it is as it takes the keyboard, or a click on it would miss.
+     *
+     * MUTATION: in `LocomotivePicker`, drop `row`'s focus listener or its `isEmpty` check, or `show` from `move`, and this
+     * fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheRowWithTheKeyboardIsInSight() throws Exception
+    {
+        JDialog popup = pressFor(StationDoors.open(panel, aStation()), "station.trainsForPick", "autosetup.ui.trainsForTitle");
+        JDialog another = pressFor(popup, "trainsFor.another", "autosetup.ui.trainsForAnotherTitle");
+        List<String> names = StationDoors.pickerRows(another);
+        AbstractButton first = StationDoors.part(another, "trainsForAnother.train." + names.get(0), AbstractButton.class);
+        JViewport view = (JViewport) javax.swing.SwingUtilities.getAncestorOfClass(JViewport.class, first);
+        int tall = first.getHeight();
+
+        assertTrue(names.size() > 20, "precondition: the list is too short to scroll");
+        takesTheKeyboard(first, view, view.getView().getHeight() - view.getHeight());
+        assertEquals(seen(first), tall, "Tab landed on a row out of sight");
+
+        for (int n = 0; n < 20; n++)
+        {
+            AbstractButton from = StationDoors.part(another, "trainsForAnother.train." + names.get(n), AbstractButton.class);
+            Components.run(() -> from.getActionMap().get("picker.DOWN").actionPerformed(null));
+            assertEquals(seen(StationDoors.part(another, "trainsForAnother.train." + names.get(n + 1), AbstractButton.class)),
+                tall, "Down went out of sight after row " + n);
+        }
+
+        takesTheKeyboard(first, view, first.getY() + tall / 2);
+        assertEquals(seen(first), tall - tall / 2, "a row partly in sight moved as it took the keyboard");
+        pressAndGone(another, "trainsForAnother.cancel");
+    }
+
+    /** The list scrolled to `y`, and the row told it has the keyboard: told only, as the desktop's other tests share that. */
+    private static void takesTheKeyboard(AbstractButton row, JViewport view, int y)
+    {
+        Components.run(() ->
+        {
+            view.setViewPosition(new java.awt.Point(0, y));
+            for (java.awt.event.FocusListener each : row.getFocusListeners())
+                each.focusGained(new java.awt.event.FocusEvent(row, java.awt.event.FocusEvent.FOCUS_GAINED));
+        });
+    }
+
+    /** How many pixels of the row's height are in sight. */
+    private static int seen(Component row)
+    {
+        return Components.onTheEventThread(() -> ((javax.swing.JComponent) row).getVisibleRect().height);
+    }
+
+    /**
+     * Another Locomotive... left by Cancel, Escape or its close box after a train is ticked, or by OK with none ticked,
+     * leaves Information For's list as it was; a train that list has already is offered unticked, and is not listed twice.
+     *
+     * MUTATION: have `LocomotivePicker.ask` answer the ticks on Cancel, open Another Locomotive... with
+     * `matrix.chosen()` ticked, or have `add` skip `listed`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAnotherLocomotiveLeftWithNothingPickedChangesNothing() throws Exception
+    {
+        List<String> off = new ArrayList<>(model.getLocList());
+        off.removeAll(session.lengths().trainsWhereTheyStand().values());
+        StationSettingsWindow window = StationDoors.open(panel, aStation());
+        JDialog first = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
+        leaveAnother(first, off.get(0), another -> pressAndGone(another, "trainsForAnother.ok"));
+        pressAndGone(first, "trainsFor.ok");
+        JDialog popup = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
+        List<String> before = ticksIn(popup);
+        assertTrue(before.contains(off.get(0) + " true"), "precondition: the first pick is not ticked: " + before);
+
+        leaveAnother(popup, off.get(1), another -> pressAndGone(another, "trainsForAnother.cancel"));
+        assertEquals(ticksIn(popup), before, "Cancel changed the list");
+        leaveAnother(popup, off.get(1), another -> Components.run(() -> another.getRootPane().getActionForKeyStroke(
+            javax.swing.KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0)).actionPerformed(null)));
+        assertEquals(ticksIn(popup), before, "Escape changed the list");
+        leaveAnother(popup, off.get(1), another -> Components.run(() -> another.dispatchEvent(
+            new java.awt.event.WindowEvent(another, java.awt.event.WindowEvent.WINDOW_CLOSING))));
+        assertEquals(ticksIn(popup), before, "the close box changed the list");
+        leaveAnother(popup, null, another -> pressAndGone(another, "trainsForAnother.ok"));
+        assertEquals(ticksIn(popup), before, "OK with nothing ticked changed the list");
+        leaveAnother(popup, off.get(0), another -> pressAndGone(another, "trainsForAnother.ok"));
+        assertEquals(ticksIn(popup), before, "a train in the list already, picked again, changed it");
+
+        pressAndGone(popup, "trainsFor.cancel");
+        StationDoors.close(window);
+    }
+
+    /** Opens Another Locomotive..., with no box ticked, ticks `train` unless it is null, and leaves it by `way`. */
+    private static void leaveAnother(JDialog popup, String train, java.util.function.Consumer<JDialog> way)
+    {
+        JDialog another = pressFor(popup, "trainsFor.another", "autosetup.ui.trainsForAnotherTitle");
+        for (String each : ticksIn(another)) assertTrue(each.endsWith(" false"), "it opens with a box ticked: " + each);
+        if (train != null) Components.press(StationDoors.part(another, "trainsForAnother.train." + train, JCheckBox.class));
+        Components.settle();
+        way.accept(another);
+        assertTrue(Components.waitFor(() -> !another.isShowing(), 10000), "Another Locomotive... stayed open");
+        Components.settle();
+    }
+
+    /** The picker's boxes in this dialog, top to bottom, each with whether it is ticked. */
+    private static List<String> ticksIn(JDialog dialog)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<String> out = new ArrayList<>();
+            for (JCheckBox each : Components.all(StationDoors.picker(dialog.getContentPane()), JCheckBox.class, b -> true))
+            {
+                out.add(each.getText() + " " + each.isSelected());
+            }
+            return out;
+        });
     }
 
     /** What the lines under the picture show. */
