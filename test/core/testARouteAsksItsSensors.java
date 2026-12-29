@@ -743,7 +743,7 @@ public class testARouteAsksItsSensors
      * A sensor not asked yet when a train sets off over it is not asked any more: its answer would come with the train
      * on its way.  Nor does a start wait for it.
      *
-     * MUTATION: in `NetworkProxy.askOnce`, take out `awaiting.apply(contact) != null`.  And: its last `notifyAll`.
+     * MUTATION: in `NetworkProxy.askOnce`, take out `awaiting.apply(contact) != null`.  And: its `wakeResync`.
      */
     @Test(timeOut = 120000)
     public void testWhatIsNotAskedYetIsNotAskedOnceATrainSetsOff() throws Exception
@@ -829,7 +829,9 @@ public class testARouteAsksItsSensors
     {
         onTheRailway(() ->
         {
-            int before = queriesFor(D);
+            // A, where the train stands: a train on its way awaits B, which is not asked for that alone
+            int askedA = queriesFor(A);
+            int askedD = queriesFor(D);
             CompletableFuture<Boolean> journey = Components.withTheMonitorHeld(
                 Reflect.get(NetworkProxy.class, this.proxy, "passLock"), () ->
             {
@@ -840,8 +842,8 @@ public class testARouteAsksItsSensors
             });
             assertComes(() -> !asking(), "the passes did not end");
 
-            assertEquals(queriesFor(B), 0, "the start asked though it had gone on");
-            assertEquals(queriesFor(D), before + 1, "the end of a journey did not ask when its turn came");
+            assertEquals(queriesFor(A), askedA, "the start asked though it had gone on");
+            assertEquals(queriesFor(D), askedD + 1, "the end of a journey did not ask when its turn came");
             this.station.sensor(B, true);
             assertTrue(ended(journey), "the train did not arrive");
         });

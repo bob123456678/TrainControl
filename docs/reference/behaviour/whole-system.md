@@ -382,8 +382,10 @@ a state, however late it comes and whoever asked: it fires no route, and is no a
 press by its frame, whose old state equals its new. That holds for a sensor that has changed since TrainControl started,
 as its presses are changes; from another one such a frame is still read as a press. A sensor another train's journey waits
 for is not asked, and a state is not applied while a journey waits for the sensor, unless a sync or a reconnect asked for
-it during that same journey: theirs brings a train in. A journey asks only sensors that have both changed and answered. A real event after the query beats the answer, though another journey asked again meanwhile (OB-418). It is the ask of a
-sync and a reconnect, whose passes take turns, 5 ms a query, and share their answers. Not on a CS2, in a simulated run, or
+it during that same journey: theirs brings a train in. A journey asks only sensors that have both changed and answered. A real event after the query beats the answer (OB-418). It is the ask of a
+sync and a reconnect, one pass at a time, 5 ms a query: a start whose turn does not come in its 300 ms asks nothing, and an
+end asks when its turn comes. The route is claimed first and its sensors are looked at after that, so an answer or a press
+that comes as it is claimed refuses the start. Not on a CS2, in a simulated run, or
 while a connection is replaced, whose own pass asks every sensor. A state set by a click on the diagram gives way to the station's. `core.testARouteAsksItsSensors`,
 `core.testTheSyncAsksTheSensorsTheirState.testASensorAJourneyPutsRightFiresNoRoute`.
 
