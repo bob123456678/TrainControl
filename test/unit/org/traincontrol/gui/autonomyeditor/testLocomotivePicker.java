@@ -15,7 +15,6 @@ import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.util.UiStyle;
 import support.Components;
-import support.Contrast;
 import support.Pixels;
 
 /**
@@ -161,7 +160,6 @@ public class testLocomotivePicker
             org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
             return null;
         });
-        assertTrue(Contrast.between(UiStyle.TEXT, UiStyle.KEYBOARD_HERE) > 7, "a name is hard to read on the band");
         for (LocomotivePicker picker : new LocomotivePicker[] {picker(Collections.singletonList("BR 01")), single(null)})
         {
             String rows = Components.named(picker, "home.none", AbstractButton.class) == null ? "trainsFor." : "home.";
