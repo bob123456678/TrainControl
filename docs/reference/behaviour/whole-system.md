@@ -372,8 +372,11 @@ until the sensors have been asked, as after a reconnect, and a trip dispatched j
 first failure is logged,
 later ones are not, and the change is. At the start and at each quick try after a loss, too, a connection is used only
 once the station has answered on it, within 2 s of the try; until then UDP carries every command, and what the station
-sent on the connection before its answer counts as heard over UDP (OB-854). Known limit: a railway a program built for itself, not the one TrainControl has
-loaded, is not asked about its trips. `core.testTcpIsTriedAgainLater`.
+sent on the connection before its answer counts as heard over UDP (OB-854). Known limits: a UDP frame that comes later
+than that answer is not heard at all, so the route of a sensor pressed in that moment does not run and a speed,
+function or switch set at the station then is wrong until it next changes (a sensor is not, as it is asked); and a
+railway a program built for itself, not the one TrainControl has loaded, is not asked about its trips.
+`core.testTcpIsTriedAgainLater`.
 
 **Nothing is held or sent again after a lost connection** (FR-186; Adam: *"I don't think we can do careful resend since
 we have to assume we don't know what is going on."*). The handset or another copy of TrainControl may have commanded the
