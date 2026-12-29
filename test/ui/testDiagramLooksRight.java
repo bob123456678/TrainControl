@@ -3192,7 +3192,7 @@ public class testDiagramLooksRight extends ClosingTest
             BufferedImage square = paintedOnWhite(new TileAnnotation(null, 0, false,
                 new TileAnnotation.Badge(true, false, false, false, true,
                     TilePorts.Side.N, TilePorts.Side.S),
-                false, false, false, null), tile);
+                false, false, false, null, false, null), tile);
 
             // the badge's own ink across the middle of its square
             Rectangle badge = Pixels.bounds(square.getSubimage(0, tile / 2, tile, 1),

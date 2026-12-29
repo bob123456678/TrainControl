@@ -1445,7 +1445,8 @@ public class testAutonomyDiagramMonitor
     {
         // A PASSING POINT'S, the cross alone: a station's sits on its closed icon, whose ink grows with the
         // square of the tile whatever the cross does
-        TileAnnotation.Badge shut = new TileAnnotation.Badge(false, false, true, false, true, Side.W, Side.E, false, true);
+        TileAnnotation.Badge shut = new TileAnnotation.Badge(false, false, true, false, true, Side.W, Side.E, false, true,
+            null);
 
         int small = inkOf(painted(shut, 40));
         int large = inkOf(painted(shut, 80));
@@ -2429,7 +2430,7 @@ public class testAutonomyDiagramMonitor
     /** An ordinary station badge, where only the two flags that decide its color vary. */
     private static TileAnnotation.Badge plainBadge(boolean parking, boolean shut)
     {
-        return new TileAnnotation.Badge(true, false, false, parking, true, Side.W, Side.E, false, shut);
+        return new TileAnnotation.Badge(true, false, false, parking, true, Side.W, Side.E, false, shut, null);
     }
 
     /** The color the mark is drawn in: the commonest solid pixel that is not the white the badge is lined with. */
