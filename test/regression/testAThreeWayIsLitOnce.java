@@ -28,6 +28,7 @@ import support.Pixels;
 import support.Questions;
 import support.Reflect;
 import support.Rendered;
+import support.RouteEditing;
 import support.Scenario;
 import support.Teardown;
 import support.TestStation;
@@ -111,8 +112,8 @@ public class testAThreeWayIsLitOnce
             final RouteEditorWindow open = editor = Components.onTheEventThread(() ->
                 new RouteEditorWindow(ui, ROUTE, route));
 
-            Components.run(() -> open.setConditionRowsForTest(Arrays.asList(ConditionOutline.Row.condition(0,
-                RouteCommand.RouteCommandAccessory(first + 1, protocol, true)))));
+            RouteEditing.setConditionRows(open, Arrays.asList(ConditionOutline.Row.condition(0,
+                RouteCommand.RouteCommandAccessory(first + 1, protocol, true))));
 
             SwingUtilities.invokeLater(() -> Reflect.call(RouteEditorWindow.class, open, "highlightOnDiagram"));
 

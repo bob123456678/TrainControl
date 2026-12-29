@@ -716,13 +716,6 @@ final class ConditionTable extends HandledTable
         if (isCaptionLine(line)) setRowSelectionInterval(line, endsAt.get(lines.get(line).group));
     }
 
-    /** The caption that shows an outline row's word, as painted. */
-    JLabel captionOf(int row)
-    {
-        ConditionOutline.Group group = shownGroupOf(row);
-        return group == null ? null : captionFor(captionAt.get(group));
-    }
-
     /** @return the caption line whose caption is under a point, or -1 */
     private int captionUnder(Point point)
     {

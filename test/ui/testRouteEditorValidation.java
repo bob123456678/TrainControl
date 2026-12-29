@@ -46,7 +46,6 @@ import javax.swing.DefaultListSelectionModel;
 import javax.swing.Icon;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
-import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -166,13 +165,10 @@ public class testRouteEditorValidation
     /** What Save would refuse with Fire Automatically set so and this in the sensor field. */
     private static List<String> problemsWith(RouteEditorWindow frame, boolean automatic, String sensor)
     {
-        return Components.onTheEventThread(() ->
-        {
-            frame.setAutoFireForTest(automatic);
-            frame.setS88TextForTest(sensor);
+        automatic(frame, automatic);
+        typeInto(sensorField(frame), sensor);
 
-            return new ArrayList<>(frame.problemsForTest());
-        });
+        return whatStopsASave(frame);
     }
 
     /** Changing the kind does not leave the old target behind, tested through the table model whose row got saved. */
@@ -182,13 +178,15 @@ public class testRouteEditorValidation
         editing(frame ->
         {
             append(frame, AccessoryCommands.turn(3));
-            Components.run(() -> frame.setCommandKindForTest(0, CommandRow.Kind.LOCOMOTIVE_SPEED));
 
-            CommandRow row = frame.commandRowForTest(0);
+            final JTable table = commandTable(frame);
+            final String speed = CommandRow.labelFor(CommandRow.Kind.LOCOMOTIVE_SPEED);
 
-            assertEquals(row.getKind(), CommandRow.Kind.LOCOMOTIVE_SPEED, "the kind did not change");
+            pick(table, 0, COMMAND_KIND, speed);
 
-            assertEquals(row.getTarget(), "",
+            assertEquals(table.getValueAt(0, COMMAND_KIND), speed, "the kind did not change");
+
+            assertEquals(table.getValueAt(0, COMMAND_TARGET), "",
                 "the accessory's address stayed behind as the locomotive's NAME, which is how a route "
                 + "ends up commanding a locomotive called 3");
         });
@@ -224,9 +222,9 @@ public class testRouteEditorValidation
         editing(frame ->
         {
             append(frame, AccessoryCommands.turn(3));
-            Components.run(() -> frame.setCommandKindForTest(0, CommandRow.Kind.THREE_WAY));
+            pick(commandTable(frame), 0, COMMAND_KIND, CommandRow.labelFor(CommandRow.Kind.THREE_WAY));
 
-            assertEquals(frame.commandRowForTest(0).getDelay(), ThreeWaySwitch.SETTLE,
+            assertEquals(commandTable(frame).getValueAt(0, COMMAND_DELAY), String.valueOf(ThreeWaySwitch.SETTLE),
                 "a three-way with no pause sends its second motor while the first is still moving");
         });
     }
@@ -239,12 +237,11 @@ public class testRouteEditorValidation
         {
             append(frame, RouteCommand.RouteCommandAccessory(1, Accessory.accessoryDecoderType.MM2, false));
 
-            Components.run(() ->
-            {
-                frame.setCommandKindForTest(0, CommandRow.Kind.THREE_WAY);
-                frame.setCommandTargetForTest(0, "1");
-                frame.setCommandSettingForTest(0, ThreeWaySwitch.wordFor(ThreeWaySwitch.Position.LEFT));
-            });
+            final JTable table = commandTable(frame);
+
+            pick(table, 0, COMMAND_KIND, CommandRow.labelFor(CommandRow.Kind.THREE_WAY));
+            target(table, 0, "1");
+            pick(table, 0, COMMAND_SETTING, ThreeWaySwitch.wordFor(ThreeWaySwitch.Position.LEFT));
 
             List<RouteCommand> saved = frame.commandsAsSaved();
 
@@ -305,10 +302,10 @@ public class testRouteEditorValidation
         {
             assertFalse(warns(frame, false), "a route with no conditions warns about its conditions");
 
-            setRows(frame, flat(RouteCommand.RouteCommandAutoLocomotive("BR 218", 21, true)));
+            setConditionRows(frame, flat(RouteCommand.RouteCommandAutoLocomotive("BR 218", 21, true)));
 
             assertTrue(warns(frame, false), "with Fire Automatically off, the conditions do not say they are only checked"
-                + " when it is on: " + frame.readsAsForTest());
+                + " when it is on: " + readsAs(frame));
 
             assertFalse(warns(frame, true), "with Fire Automatically ticked, the conditions still say they are not"
                 + " checked");
@@ -320,18 +317,18 @@ public class testRouteEditorValidation
     /** Whether the conditions say nothing asks them, once Fire Automatically is set so. */
     private static boolean warns(RouteEditorWindow frame, boolean automatic)
     {
-        return Components.onTheEventThread(() ->
-        {
-            frame.setAutoFireForTest(automatic);
+        automatic(frame, automatic);
 
-            return frame.warnsTheConditionsAreUnaskedForTest();
-        });
+        final JLabel notice = noticeLabel(frame);
+
+        return Components.onTheEventThread(() -> notice.isVisible()
+            && I18n.t("route.ui.frameConditionsNeedAutomaticFire").equals(notice.getText()));
     }
 
     /** Shows the window with these conditions; their table. */
     private static JTable showRows(RouteEditorWindow frame, List<ConditionOutline.Row> rows)
     {
-        setRows(frame, rows);
+        setConditionRows(frame, rows);
         show(frame);
 
         return conditionTable(frame);
@@ -343,20 +340,15 @@ public class testRouteEditorValidation
         return showRows(frame, fromLevels(levels));
     }
 
-    private static void setRows(RouteEditorWindow frame, List<ConditionOutline.Row> rows)
-    {
-        Components.run(() -> frame.setConditionRowsForTest(rows));
-    }
-
     private static void setRows(RouteEditorWindow frame, String levels)
     {
-        setRows(frame, fromLevels(levels));
+        setConditionRows(frame, fromLevels(levels));
     }
 
     /** What the outline flags in red, by line. */
     private static Collection<Integer> problems(RouteEditorWindow frame)
     {
-        return ConditionOutline.problems(frame.conditionRowsForTest());
+        return ConditionOutline.problems(conditionRows(frame));
     }
 
     private static Properties englishBundle() throws Exception
@@ -401,7 +393,7 @@ public class testRouteEditorValidation
                 + "pass against an outline that never had one: " + reads(frame));
 
             // The LAST condition, which has nothing to do with the group.
-            Components.run(() -> frame.deleteConditionForTest(4));
+            clickCondition(conditionTable(frame), 4, DELETE_MARK, 0);
 
             assertTrue(reads(frame).contains("Or("),
                 "deleting an unrelated condition turned the group's OR into an AND.  tidy() forced "
@@ -434,7 +426,7 @@ public class testRouteEditorValidation
                 + reads(frame));
 
             // THE FIRST CONDITION OF THE GROUP, which is row 2.
-            Components.run(() -> frame.deleteConditionForTest(2));
+            clickCondition(conditionTable(frame), 2, DELETE_MARK, 0);
 
             // AND THE EXACT SHAPE AFTER IT: a startsWith check passes for an outline swept down to one condition, or
             // emptied.
@@ -444,16 +436,16 @@ public class testRouteEditorValidation
                 + " into an AND, and taking the whole following term deletes a condition nobody asked"
                 + " to lose.  Now: " + reads(frame));
 
-            assertEquals(frame.conditionRowsForTest().size(), 3,
+            assertEquals(conditionRows(frame).size(), 3,
                 "the outline should hold three lines - the two conditions and the word between them -"
-                + " and holds " + frame.conditionRowsForTest().size() + ": "
-                + frame.conditionRowsForTest());
+                + " and holds " + conditionRows(frame).size() + ": "
+                + conditionRows(frame));
 
             // AND STILL SAVEABLE: the word the old branch left joined nothing and Save refused.  The CONDITION
             // complaint only, since this fixture has no name or command.
-            assertFalse(frame.problemsForTest().contains(I18n.t("route.ui.frameLogicDisagrees")),
+            assertFalse(whatStopsASave(frame).contains(I18n.t("route.ui.frameLogicDisagrees")),
                 "the outline left by deleting one condition disagrees with itself, so Save refuses the"
-                + " route and the only way out is Discard: " + frame.problemsForTest());
+                + " route and the only way out is Discard: " + whatStopsASave(frame));
         });
     }
 
@@ -539,7 +531,7 @@ public class testRouteEditorValidation
 
             typed.set(1, typed.get(1).atDepth(1));
 
-            setRows(frame, typed);
+            setConditionRows(frame, typed);
 
             assertEquals(depths(frame), " 0? 1OR 0?",
                 "precondition: indenting the OR on its own did not put it one level in, so there is no stranded word"
@@ -561,7 +553,7 @@ public class testRouteEditorValidation
     {
         editing(frame ->
         {
-            setRows(frame, flat(RouteCommand.RouteCommandFeedback(2, false), "OR",
+            setConditionRows(frame, flat(RouteCommand.RouteCommandFeedback(2, false), "OR",
                 RouteCommand.RouteCommandFeedback(3, true)));
 
             final String text = readsAs(frame);
@@ -589,15 +581,12 @@ public class testRouteEditorValidation
     {
         editing(frame ->
         {
-            setRows(frame, flat(AccessoryCommands.turn(40), "AND", 5));
+            setConditionRows(frame, flat(AccessoryCommands.turn(40), "AND", 5));
 
             final String[] before = { shown(frame, 0), shown(frame, 2) };
 
-            Components.run(() ->
-            {
-                frame.setConditionKindForTest(0, CommandRow.Kind.ACCESSORY);
-                frame.setConditionKindForTest(2, CommandRow.Kind.FEEDBACK);
-            });
+            pickCondition(frame, 0, CommandRow.Kind.ACCESSORY);
+            pickCondition(frame, 2, CommandRow.Kind.FEEDBACK);
 
             assertEquals(shown(frame, 0), before[0],
                 "choosing Switch on a Switch 40 line changed it - the Kind drop-down reset the line to its kind's"
@@ -615,11 +604,11 @@ public class testRouteEditorValidation
     {
         editing(frame ->
         {
-            setRows(frame, flat(AccessoryCommands.turn(40)));
+            setConditionRows(frame, flat(AccessoryCommands.turn(40)));
 
             final String before = shown(frame, 0);
 
-            Components.run(() -> frame.setConditionKindForTest(0, CommandRow.Kind.SIGNAL));
+            pickCondition(frame, 0, CommandRow.Kind.SIGNAL);
 
             assertEquals(shown(frame, 0), before,
                 "choosing Signal on a Switch 40 turn line lost its address or its setting - Switch and Signal are"
@@ -645,12 +634,12 @@ public class testRouteEditorValidation
 
             // Each caption is read the moment it is painted: one label paints them all.  The flagged one goes first so
             // the second read is where a stale warning shows.
-            final Painted mixedOne = painted(frame, 3);
-            final Painted fine = painted(frame, 7);
+            final Painted mixedOne = paintedCaption(frame, 1);
+            final Painted fine = paintedCaption(frame, 2);
 
             assertTrue(mixedOne.icon != null, "the group mixing 'or' and 'and' has no warning triangle on its caption -"
                 + " painted '" + mixedOne.text + "'; the outline says "
-                + ConditionOutline.whatIsWrong(frame.conditionRowsForTest()) + ". Depths:" + depths(frame));
+                + ConditionOutline.whatIsWrong(conditionRows(frame)) + ". Depths:" + depths(frame));
 
             assertTrue(String.valueOf(mixedOne.tooltip).contains(I18n.t("route.ui.conditionWordDisagrees")),
                 "the mixed group's caption tooltip does not say that its words disagree: " + mixedOne.tooltip);
@@ -664,9 +653,9 @@ public class testRouteEditorValidation
 
             stranded.set(1, stranded.get(1).atDepth(1));
 
-            setRows(frame, stranded);
+            setConditionRows(frame, stranded);
 
-            final Painted alone = painted(frame, 1);
+            final Painted alone = paintedCaption(frame, 0);
 
             assertTrue(alone.icon != null, "the group holding the stranded OR has no warning triangle. Depths:" + depths(frame));
 
@@ -676,19 +665,19 @@ public class testRouteEditorValidation
         });
     }
 
-    private static Painted painted(RouteEditorWindow frame, int row)
+    private static Painted paintedCaption(RouteEditorWindow frame, int caption)
     {
-        return Components.onTheEventThread(() -> new Painted(frame.conditionCellForTest(row)));
+        return Components.onTheEventThread(() -> new Painted(caption(conditionTable(frame), caption)));
     }
 
     private static Painted paintedSetting(RouteEditorWindow frame, int row)
     {
-        return Components.onTheEventThread(() -> new Painted(frame.conditionCellForTest(row, CONDITION_SETTING)));
+        return painted(conditionTable(frame), screen(conditionTable(frame), row), CONDITION_SETTING);
     }
 
-    private static Painted paintedCommand(RouteEditorWindow frame, int row, int column)
+    private static Painted painted(JTable table, int line, int column)
     {
-        return Components.onTheEventThread(() -> new Painted((JLabel) frame.commandCellForTest(row, column)));
+        return Components.onTheEventThread(() -> new Painted(cell(table, line, column)));
     }
 
     /** What one painted cell showed, copied out before the renderer's shared label paints the next one. */
@@ -908,7 +897,7 @@ public class testRouteEditorValidation
         editing(frame ->
         {
             setRows(frame, " 0:21 0OR 0:22");
-            Components.run(() -> frame.setCapturingIntoConditions(true));
+            captureInto(frame, "route.ui.frameCaptureIntoConditions");
             append(frame, AccessoryCommands.turn(23));
 
             assertTrue(levels(frame).startsWith(" 0:21 0OR 0:22 0OR 0:"), "a capture after \"21 or 22\" does not join"
@@ -938,23 +927,23 @@ public class testRouteEditorValidation
 
             assertEquals(levels(frame), " 0:21 0AND 0:23 0AND 0:22", "precondition: 23 moved up");
             assertEquals(selectedLine(table), 2, "23 is selected after its move");
-            assertEquals(bold(frame), "[s88 #23]", "after the move, Reads as: " + frame.readsAsForTest());
+            assertEquals(bold(frame), "[s88 #23]", "after the move, Reads as: " + readsAs(frame));
 
             selectLines(table, 2, 4);
             press(frame, "route.ui.menuGroupSelected");
 
             assertEquals(levels(frame), " 0:21 0AND 1:23 1AND 1:22", "precondition: 23 and 22 grouped");
-            assertEquals(bold(frame), "[s88 #23, s88 #22]", "after Group Selected, Reads as: " + frame.readsAsForTest());
+            assertEquals(bold(frame), "[s88 #23, s88 #22]", "after Group Selected, Reads as: " + readsAs(frame));
 
             press(frame, "route.ui.menuUngroup");
 
             assertEquals(levels(frame), " 0:21 0AND 0:23 0AND 0:22", "precondition: the group taken apart");
-            assertEquals(bold(frame), "[s88 #23, s88 #22]", "after Ungroup, Reads as: " + frame.readsAsForTest());
+            assertEquals(bold(frame), "[s88 #23, s88 #22]", "after Ungroup, Reads as: " + readsAs(frame));
 
             press(frame, "route.ui.menuAddCondition");
 
             assertEquals(selectedLine(table), 6, "the condition Add Condition made is selected");
-            assertEquals(bold(frame), "[s88 #1]", "after Add Condition, Reads as: " + frame.readsAsForTest());
+            assertEquals(bold(frame), "[s88 #1]", "after Add Condition, Reads as: " + readsAs(frame));
         });
     }
 
@@ -1144,7 +1133,7 @@ public class testRouteEditorValidation
 
                 assertEquals(levels(frame), c[3], did);
                 assertEquals(selectedLine(table), c[4], did + ": the new condition is not the selected line");
-                assertEquals(bold(frame), "[s88 #1]", did + ": Reads as " + frame.readsAsForTest());
+                assertEquals(bold(frame), "[s88 #1]", did + ": Reads as " + readsAs(frame));
                 assertEquals(readsLike(frame), c[5], did + ": Reads as " + plainReading(frame));
                 assertTrue(problems(frame).isEmpty(), did + " left a red word: " + levels(frame));
             }
@@ -1281,7 +1270,7 @@ public class testRouteEditorValidation
 
             assertEquals(levels(frame), " 0:21 0AND 0:22 0AND 0:7 0AND 0:23",
                 "7 typed on the new condition did not make it sensor 7");
-            assertEquals(bold(frame), "[s88 #7]", "Reads as " + frame.readsAsForTest());
+            assertEquals(bold(frame), "[s88 #7]", "Reads as " + readsAs(frame));
 
             clickCondition(table, 0, ADDRESS, 0, 2);
 
@@ -1613,7 +1602,7 @@ public class testRouteEditorValidation
 
             for (int line = 0; line < table.getRowCount(); line++)
             {
-                Component cell = table.prepareRenderer(table.getCellRenderer(line, HANDLE), line, HANDLE);
+                Component cell = cell(table, line, HANDLE);
                 Rectangle box = table.getCellRect(line, HANDLE, true);
                 BufferedImage image = new BufferedImage(box.width, box.height,
                     BufferedImage.TYPE_INT_RGB);
@@ -1699,7 +1688,7 @@ public class testRouteEditorValidation
 
             assertEquals(levels(frame), " 1:21 1AND 1:7 1AND 1:22 0OR 0:23",
                 "a double-click on the new condition's address and typing 7 did not make it sensor 7");
-            assertEquals(bold(frame), "[s88 #7]", "Reads as " + frame.readsAsForTest());
+            assertEquals(bold(frame), "[s88 #7]", "Reads as " + readsAs(frame));
 
             final AbstractButton cancel = Components.withText(frame, I18n.t("route.ui.frameCancel"));
 
@@ -1751,7 +1740,7 @@ public class testRouteEditorValidation
 
     private static String readsAs(RouteEditorWindow frame)
     {
-        return Components.onTheEventThread(frame::readsAsForTest);
+        return Components.onTheEventThread(readingLabel(frame)::getText);
     }
 
     private static String plainReading(RouteEditorWindow frame)
@@ -1843,34 +1832,19 @@ public class testRouteEditorValidation
     {
         editingInGerman(frame ->
         {
-            aSwitchTurned(frame);
-
-            Components.run(() -> frame.setAutoFireForTest(true));
-            setRows(frame, flat(RouteCommand.RouteCommandFeedback(5, false), "OR", 6));
+            append(frame, AccessoryCommands.turn(12));
+            setConditionRows(frame, flat(RouteCommand.RouteCommandFeedback(5, false), "OR", 6));
 
             String readsAs = readsAs(frame);
 
-            assertEquals(Components.onTheEventThread(() -> frame.conditionCellForTest(0, 3).getText()), "aus",
+            assertEquals(paintedSetting(frame, 0).text, "aus",
                 "the condition's setting cell in German");
-            assertEquals(Components.onTheEventThread(() -> ((JLabel) frame.commandCellForTest(0, COMMAND_SETTING)).getText()),
+            assertEquals(painted(commandTable(frame), 0, COMMAND_SETTING).text,
                 "abzweigend", "the command's setting cell in German");
             assertTrue(readsAs.contains(">aus<") && readsAs.contains(">ein<"), "Reads as, in German: " + readsAs);
 
             assertEquals(shown(frame, 0), "FEEDBACK 5 off", "stored as before");
-            assertEquals(frame.commandRowForTest(0).getSetting(), "turn", "stored as before");
-        });
-    }
-
-    /** Makes the first command switch 12, turned. */
-    private static void aSwitchTurned(RouteEditorWindow frame)
-    {
-        Components.run(() ->
-        {
-            if (frame.commandRowCountForTest() == 0) frame.addCommandRowForTest();
-
-            frame.setCommandKindForTest(0, CommandRow.Kind.ACCESSORY);
-            frame.setCommandTargetForTest(0, "12");
-            frame.setCommandSettingForTest(0, "turn");
+            assertEquals(commandTable(frame).getValueAt(0, COMMAND_SETTING), "turn", "stored as before");
         });
     }
 
@@ -1885,11 +1859,9 @@ public class testRouteEditorValidation
     {
         editing(frame ->
         {
-            Components.run(frame::addCommandRowForTest);
+            pressOnTheCommands(frame, "route.ui.menuAddCommand");
 
-            int added = frame.commandRowCountForTest() - 1;
-
-            assertEquals(frame.commandRowForTest(added).getTarget(), "0", "a new command's address");
+            assertEquals(targets(frame), " 0", "a new command's address");
         });
     }
 
@@ -1904,12 +1876,11 @@ public class testRouteEditorValidation
     {
         editing(frame ->
         {
-            Components.run(frame::addCommandRowForTest);
+            pressOnTheCommands(frame, "route.ui.menuAddCommand");
             Components.run(commandTable(frame)::clearSelection);
 
-            final int row = frame.commandRowCountForTest() - 1;
-            final Painted address = paintedCommand(frame, row, COMMAND_TARGET);
-            final Painted number = paintedCommand(frame, row, COMMAND_TARGET + 1);
+            final Painted address = painted(commandTable(frame), 0, COMMAND_TARGET);
+            final Painted number = painted(commandTable(frame), 0, COMMAND_NUMBER);
 
             assertEquals(number.text, "---", "the unused Number cell");
 
@@ -1935,11 +1906,11 @@ public class testRouteEditorValidation
     {
         editing(frame ->
         {
-            Components.run(frame::addCommandRowForTest);
+            pressOnTheCommands(frame, "route.ui.menuAddCommand");
             show(frame);
 
             final JTable table = commandTable(frame);
-            final int row = frame.commandRowCountForTest() - 1;
+            final int row = table.getRowCount() - 1;
             final Color[][] pairs = {{new Color(0x2675BF), Color.WHITE}, {new Color(0xD3D3D3), Color.BLACK}};
 
             for (Color[] pair : pairs)
@@ -1953,7 +1924,7 @@ public class testRouteEditorValidation
 
                 final BufferedImage image = Components.onTheEventThread(() -> pictureOf(table));
                 final Rectangle address = Components.onTheEventThread(() -> table.getCellRect(row, COMMAND_TARGET, false));
-                final Rectangle number = Components.onTheEventThread(() -> table.getCellRect(row, COMMAND_TARGET + 1, false));
+                final Rectangle number = Components.onTheEventThread(() -> table.getCellRect(row, COMMAND_NUMBER, false));
 
                 assertEquals(fillOf(image, address), pair[0], "the Address cell is not painted in the selection fill");
                 assertEquals(fillOf(image, number), pair[0], "the unused cell is not painted in the row's selection fill");
@@ -2018,10 +1989,10 @@ public class testRouteEditorValidation
     {
         editing(frame ->
         {
-            Components.run(frame::addCommandRowForTest);
+            pressOnTheCommands(frame, "route.ui.menuAddCommand");
 
             final JTable table = commandTable(frame);
-            final int row = frame.commandRowCountForTest() - 1;
+            final int row = table.getRowCount() - 1;
 
             Components.run(() ->
             {
@@ -2030,7 +2001,7 @@ public class testRouteEditorValidation
                 table.getCellEditor().stopCellEditing();
             });
 
-            assertEquals(frame.commandRowForTest(row).getTarget(), "12", message);
+            assertEquals(table.getValueAt(row, COMMAND_TARGET), "12", message);
         });
     }
 
@@ -2056,7 +2027,7 @@ public class testRouteEditorValidation
     {
         editingInGerman(frame ->
         {
-            aSwitchTurned(frame);
+            append(frame, AccessoryCommands.turn(12));
             show(frame);
 
             final JTable table = commandTable(frame);
@@ -2099,7 +2070,7 @@ public class testRouteEditorValidation
     {
         editingInGerman(frame ->
         {
-            setRows(frame, flat(5, "AND", RouteCommand.RouteCommandLocomotiveDirection("Example train",
+            setConditionRows(frame, flat(5, "AND", RouteCommand.RouteCommandLocomotiveDirection("Example train",
                 Locomotive.locDirection.DIR_BACKWARD)));
 
             assertTrue(readsAs(frame).contains("Example train r\u00fcckw\u00e4rts"), "Reads as, in German: "
@@ -2119,6 +2090,14 @@ public class testRouteEditorValidation
         clickCondition(table, last, NOTHING_TO_EDIT, InputEvent.SHIFT_DOWN_MASK);
     }
 
+    /** Picks a kind in a condition's Kind cell. */
+    private static void pickCondition(RouteEditorWindow frame, int row, CommandRow.Kind kind)
+    {
+        JTable table = conditionTable(frame);
+
+        pick(table, screen(table, row), CONDITION_KIND, CommandRow.labelFor(kind));
+    }
+
     private static void clickCondition(JTable table, int row, int column, int modifiers) throws Exception
     {
         clickCell(table, screen(table, row), column, modifiers, 1);
@@ -2133,7 +2112,7 @@ public class testRouteEditorValidation
     /** Each line as depth and sensor, or depth and word: " 1:1 1OR 0:4". */
     private static String levels(RouteEditorWindow frame)
     {
-        return levelsOf(frame.conditionRowsForTest());
+        return levelsOf(conditionRows(frame));
     }
 
     private static String levelsOf(List<ConditionOutline.Row> rows)
@@ -2152,7 +2131,7 @@ public class testRouteEditorValidation
     /** A condition line's address and setting as stored, read the way the table reads them. */
     private static String shown(RouteEditorWindow frame, int line)
     {
-        CommandRow row = CommandRow.of(frame.conditionRowsForTest().get(line).getCommand());
+        CommandRow row = CommandRow.of(conditionRows(frame).get(line).getCommand());
 
         return row.getKind() + " " + row.getTarget() + " " + row.getSetting();
     }
@@ -2177,7 +2156,7 @@ public class testRouteEditorValidation
     {
         StringBuilder out = new StringBuilder();
 
-        for (ConditionOutline.Row row : frame.conditionRowsForTest())
+        for (ConditionOutline.Row row : conditionRows(frame))
         {
             out.append(" ").append(row.getDepth())
                .append(row.isJoiner() ? String.valueOf(row.getJoiner()) : "?");
@@ -2250,7 +2229,7 @@ public class testRouteEditorValidation
 
         editing(frame ->
         {
-            setRows(frame, flat(RouteCommand.RouteCommandAutoLocomotive("BR 218", 21, true), "AND",
+            setConditionRows(frame, flat(RouteCommand.RouteCommandAutoLocomotive("BR 218", 21, true), "AND",
                 RouteCommand.RouteCommandAutoLocomotive("BR 212", 22, false)));
 
             final String text = readsAs(frame);
@@ -2264,7 +2243,8 @@ public class testRouteEditorValidation
             assertFalse(text.contains(I18n.f("route.reads.trainAt", "BR 212", "22")),
                 "\"Reads as\" says the not-at train is at its sensor: " + text);
 
-            final String kind = painted(frame, 2).text;
+            final JTable table = conditionTable(frame);
+            final String kind = painted(table, screen(table, 2), CONDITION_KIND).text;
 
             assertEquals(kind, CommandRow.labelFor(CommandRow.Kind.AUTO_LOCOMOTIVE_NOT_AT),
                 "the not-at line's Kind cell does not show the not-at kind");
@@ -2282,19 +2262,17 @@ public class testRouteEditorValidation
     {
         editing(frame ->
         {
-            setRows(frame, flat(RouteCommand.RouteCommandAutoLocomotive("BR 218", 21, true)));
+            setConditionRows(frame, flat(RouteCommand.RouteCommandAutoLocomotive("BR 218", 21, true)));
 
-            Components.run(() ->
-                frame.setConditionKindForTest(0, CommandRow.Kind.AUTO_LOCOMOTIVE_NOT_AT));
+            pickCondition(frame, 0, CommandRow.Kind.AUTO_LOCOMOTIVE_NOT_AT);
 
-            assertEquals(frame.conditionRowsForTest().get(0).getCommand(),
+            assertEquals(conditionRows(frame).get(0).getCommand(),
                 RouteCommand.RouteCommandAutoLocomotive("BR 218", 21, false),
                 "choosing Not At did not make the same train and sensor a not-at condition");
 
-            Components.run(() ->
-                frame.setConditionKindForTest(0, CommandRow.Kind.AUTO_LOCOMOTIVE));
+            pickCondition(frame, 0, CommandRow.Kind.AUTO_LOCOMOTIVE);
 
-            assertEquals(frame.conditionRowsForTest().get(0).getCommand(),
+            assertEquals(conditionRows(frame).get(0).getCommand(),
                 RouteCommand.RouteCommandAutoLocomotive("BR 218", 21, true),
                 "choosing At again did not turn it back");
         });
@@ -2316,7 +2294,7 @@ public class testRouteEditorValidation
 
         editing(frame ->
         {
-            setRows(frame, flat(RouteCommand.RouteCommandAutoLocomotive("BR 218", 21, true), "AND",
+            setConditionRows(frame, flat(RouteCommand.RouteCommandAutoLocomotive("BR 218", 21, true), "AND",
                 RouteCommand.RouteCommandAutoLocomotive("BR 212", 1022, false), "AND", 5));
 
             final Painted at = paintedSetting(frame, 0);
@@ -2339,7 +2317,7 @@ public class testRouteEditorValidation
 
             assertNull(sensor.tooltip, "a sensor line's setting wears the train line's tooltip");
 
-            assertEquals(frame.conditionRowsForTest().get(0).getCommand().getAddress(), 21,
+            assertEquals(conditionRows(frame).get(0).getCommand().getAddress(), 21,
                 "painting the address changed the condition");
         });
     }
@@ -2365,11 +2343,9 @@ public class testRouteEditorValidation
                 {
                     int line = screen(table, at * 2);
 
-                    out[at][0] = ((JComponent) table.prepareRenderer(table.getCellRenderer(line, 1), line, 1))
-                        .getInsets().left;
+                    out[at][0] = cell(table, line, CONDITION_KIND).getInsets().left;
                     out[at][1] = table.getCellRect(line, ADDRESS, true).x;
-                    out[at][2] = ((JComponent) table.prepareRenderer(table.getCellRenderer(line, ADDRESS),
-                        line, ADDRESS)).getInsets().left;
+                    out[at][2] = cell(table, line, ADDRESS).getInsets().left;
                 }
 
                 return out;
@@ -2489,10 +2465,8 @@ public class testRouteEditorValidation
 
                 for (int column = 0; column < table.getColumnCount(); column++)
                 {
-                    Color ground = table.prepareRenderer(table.getCellRenderer(line, column), line, column)
-                        .getBackground();
-                    Color above = table.prepareRenderer(table.getCellRenderer(caption, column), caption, column)
-                        .getBackground();
+                    Color ground = cell(table, line, column).getBackground();
+                    Color above = cell(table, caption, column).getBackground();
 
                     out.append(ground.equals(table.getSelectionBackground()) ? "S" : "-")
                        .append(above.equals(table.getSelectionBackground()) ? "S" : "-").append(' ');
@@ -2511,7 +2485,7 @@ public class testRouteEditorValidation
             {
                 table.setRowSelectionInterval(sensor, sensor);
 
-                return table.prepareRenderer(table.getCellRenderer(sensor, 4), sensor, 4).getBackground()
+                return cell(table, sensor, 4).getBackground()
                     .equals(table.getSelectionBackground()) ? "S" : "-";
             });
 
@@ -2553,8 +2527,8 @@ public class testRouteEditorValidation
             assertFalse(shown.contains("[" + I18n.t("route.ui.joinOr") + "]")
                 || shown.contains("[" + I18n.t("route.ui.joinAnd") + "]"), "a word has a line of its own: " + shown);
 
-            assertEquals(painted(frame, 1).text, I18n.t("route.ui.conditionCaptionAny"), "the outer group's caption");
-            assertEquals(painted(frame, 3).text, I18n.t("route.ui.conditionCaptionAll"), "the nested group's caption");
+            assertEquals(captionText(table, 0), I18n.t("route.ui.conditionCaptionAny"), "the outer group's caption");
+            assertEquals(captionText(table, 1), I18n.t("route.ui.conditionCaptionAll"), "the nested group's caption");
         });
     }
 
@@ -2640,7 +2614,7 @@ public class testRouteEditorValidation
             press(frame, "route.ui.menuAddCondition");
             seen.add(levels(frame));
 
-            Components.run(() -> frame.deleteConditionForTest(0));
+            clickCondition(table, 0, DELETE_MARK, 0);
             seen.add(levels(frame));
 
             clickCondition(table, 0, NOTHING_TO_EDIT, 0);
@@ -2827,7 +2801,7 @@ public class testRouteEditorValidation
 
             assertEquals(five[0], two[0], "Add Condition moved when three conditions were added");
 
-            Components.run(() -> frame.deleteConditionForTest(0));
+            clickCondition(table, 0, DELETE_MARK, 0);
 
             assertEquals(Components.onTheEventThread(where)[0], two[0],
                 "Add Condition moved when a condition was deleted");
@@ -3173,26 +3147,21 @@ public class testRouteEditorValidation
         {
             final JTable table = showCommands(frame, 11, 12, 13, 14);
 
-            final JLabel handle = Components.onTheEventThread(() ->
-                (JLabel) frame.commandCellForTest(0, HANDLE));
+            final JLabel handle = cell(table, 0, HANDLE);
 
             assertNotNull(handle.getIcon(), "a command row has no grip in its handle");
             assertEquals(handle.getToolTipText(), I18n.t("route.ui.tooltipCommandHandle"), "the command handle's tooltip");
 
             selectLines(table, 1, 2);
 
-            // Per column of a selected row: + where it holds a mark of the selection, an arrow's name where it holds one.
+            // Per column of a selected row: + where it is painted as selected.
             String painted = Components.onTheEventThread(() ->
             {
                 StringBuilder out = new StringBuilder();
 
                 for (int column = 0; column < table.getColumnCount(); column++)
                 {
-                    Object value = table.getValueAt(1, column);
-                    boolean arrow = RouteEditorWindow.markMoveUp().equals(value)
-                        || RouteEditorWindow.markMoveDown().equals(value);
-
-                    out.append(arrow ? value : table.isCellSelected(1, column) ? "+" : "-");
+                    out.append(table.isCellSelected(1, column) ? "+" : "-");
                 }
 
                 return out.toString();
@@ -3555,7 +3524,7 @@ public class testRouteEditorValidation
 
             for (int undo = 0; undo < 100; undo++) pressOnTheCommands(frame, "route.ui.menuUndo");
 
-            assertEquals(frame.commandRowForTest(0).getTarget() + " " + undoAndRedo(frame), "101 -Undo +Redo",
+            assertEquals(table.getValueAt(0, COMMAND_TARGET) + " " + undoAndRedo(frame), "101 -Undo +Redo",
                 "a hundred Undos after 101 edits: back to the first, the edit before it no longer kept");
         });
     }
@@ -3585,12 +3554,12 @@ public class testRouteEditorValidation
             assertEquals(heights[0], heights[1], "with no conditions, the heading's line is " + heights[0]
                 + " pixels tall and the heading " + heights[1] + ": the table does not sit right under the heading");
 
-            setRows(frame, flat(RouteCommand.RouteCommandFeedback(5, true)));
+            setConditionRows(frame, flat(RouteCommand.RouteCommandFeedback(5, true)));
 
             assertTrue(Components.onTheEventThread(reads::isVisible), "one condition hides the reading");
 
-            assertTrue(frame.readsAsForTest().contains("s88 #5"), "one condition does not read as itself: "
-                + frame.readsAsForTest());
+            assertTrue(readsAs(frame).contains("s88 #5"), "one condition does not read as itself: "
+                + readsAs(frame));
 
             show(frame);
 
@@ -3695,7 +3664,8 @@ public class testRouteEditorValidation
             assertEquals(targets(frame), " 11 12 0 0 0", "Add Command adds a command at the end");
             assertEquals(Components.onTheEventThread(footOf(frame, table, add))[0], two[0],
                 "Add Command moved when three commands were added");
-            assertTrue(frame.offersToAddCommands(), "the commands no longer offer Add Command");
+            assertTrue(Components.onTheEventThread(() -> add.isShowing() && add.isEnabled()),
+                "the commands no longer offer Add Command");
             assertEquals(undoAndRedo(frame), "+Undo -Redo", "after a command was added");
         });
     }
@@ -3748,20 +3718,15 @@ public class testRouteEditorValidation
 
                     for (int column = columns - 2; column < columns; column++)
                     {
-                        JLabel cell = (JLabel) each.prepareRenderer(
-                            each.getCellRenderer(row, column), row, column);
-
-                        out.append(" ").append(each.getValueAt(row, column)).append(cell.getIcon() != null ? "+" : "-");
+                        out.append(" ").append(each.getValueAt(row, column))
+                           .append(cell(each, row, column).getIcon() != null ? "+" : "-");
                     }
                 }
 
                 return out.toString();
             });
 
-            String trash = RouteEditorWindow.markDelete();
-            String copy = RouteEditorWindow.markCopy();
-
-            assertEquals(marks, " " + trash + "+ " + copy + "+ " + trash + "+ " + copy + "+", "the last two columns of"
+            assertEquals(marks, " delete+ copy+ delete+ copy+", "the last two columns of"
                 + " a command, then of a condition: the mark, + where it draws an icon");
 
             selectLines(table, 0, 0);
@@ -3974,11 +3939,11 @@ public class testRouteEditorValidation
         {
             StringBuilder out = new StringBuilder();
 
-            for (int row = 0; row < frame.commandRowCountForTest(); row++)
+            for (int row = 0; row < commandTable(frame).getRowCount(); row++)
             {
-                String target = frame.commandRowForTest(row).getTarget();
+                Object target = commandTable(frame).getValueAt(row, COMMAND_TARGET);
 
-                out.append(" ").append(target == null || target.isEmpty() ? "_" : target);
+                out.append(" ").append("".equals(target) ? "_" : target);
             }
 
             return out.toString();
@@ -4015,7 +3980,7 @@ public class testRouteEditorValidation
 
         editingInEveryLanguage((language, frame) ->
         {
-            Components.run(() -> frame.setAutoFireForTest(false));
+            automatic(frame, false);
             showRows(frame, " 0:21 0OR 0:22");
             Components.settle();
 
@@ -4066,7 +4031,7 @@ public class testRouteEditorValidation
     {
         final JTable table = conditionTable(frame);
         final JLabel reading = Components.find(frame, JLabel.class,
-            l -> l.getText() != null && l.getText().equals(frame.readsAsForTest()) && l.isShowing());
+            l -> l == readingLabel(frame) && l.isShowing());
         final JLabel notice = noticeLabel(frame);
         final JLabel heading = Components.find(frame, JLabel.class,
             l -> I18n.t("route.ui.frameConditions").equals(l.getText()) && l.isShowing());
@@ -4271,7 +4236,7 @@ public class testRouteEditorValidation
 
     private static NodeExpression heldBy(RouteEditorWindow frame)
     {
-        return ConditionOutline.toExpression(frame.conditionRowsForTest());
+        return ConditionOutline.toExpression(conditionRows(frame));
     }
 
     private static NodeExpression on(int sensor)
@@ -4576,9 +4541,9 @@ public class testRouteEditorValidation
             String key = key(terms.get(term));
             int found = -1;
 
-            for (int at = 0; at < frame.conditionRowsForTest().size(); at++)
+            for (int at = 0; at < conditionRows(frame).size(); at++)
             {
-                ConditionOutline.Row line = frame.conditionRowsForTest().get(at);
+                ConditionOutline.Row line = conditionRows(frame).get(at);
 
                 if (!line.isJoiner() && key(line.getCommand()).equals(key))
                 {
@@ -4671,10 +4636,10 @@ public class testRouteEditorValidation
 
             assertTrue(row >= 0, "Add Condition selected no condition");
 
+            pickCondition(frame, row, kind);
+
             Components.run(() ->
             {
-                frame.setConditionKindForTest(row, kind);
-
                 int line = screen(table, row);
 
                 table.getModel().setValueAt(target, line, ADDRESS);
@@ -4684,7 +4649,7 @@ public class testRouteEditorValidation
 
         void save()
         {
-            assertEquals(Components.onTheEventThread(() -> frame.problemsForTest()).toString(), "[]",
+            assertEquals(whatStopsASave(frame).toString(), "[]",
                 "Save would refuse the route");
 
             RouteEditing.press(frame, "route.ui.frameSave");
@@ -4699,7 +4664,7 @@ public class testRouteEditorValidation
          */
         void check(Spec expected, String did)
         {
-            List<ConditionOutline.Row> rows = frame.conditionRowsForTest();
+            List<ConditionOutline.Row> rows = conditionRows(frame);
 
             List<Boolean> words = new ArrayList<>();
 
@@ -4755,7 +4720,7 @@ public class testRouteEditorValidation
     {
         List<String> out = new ArrayList<>();
 
-        for (ConditionOutline.Row line : editor.frame.conditionRowsForTest())
+        for (ConditionOutline.Row line : conditionRows(editor.frame))
         {
             if (line.isJoiner()) continue;
 
