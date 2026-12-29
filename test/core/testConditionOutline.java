@@ -565,6 +565,7 @@ public class testConditionOutline
                     if (after == null) continue;
 
                     moves++;
+                    assertFalse(levels(after).equals(levels(rows)), "a move offered changed nothing: " + where);
 
                     int edge = line + by;
 
