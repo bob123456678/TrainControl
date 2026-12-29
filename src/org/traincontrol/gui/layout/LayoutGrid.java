@@ -141,10 +141,12 @@ public class LayoutGrid
             @Override
             public void mousePressed(MouseEvent e)
             {
+                DiagramEditing.Tools tools = editor.autonomyMode();
+
                 // Left button only: a right-press asks about the square (menu from `mouseClicked`).  A pick, or its
                 // window on its way back, keeps the name where it is.
-                if (!javax.swing.SwingUtilities.isLeftMouseButton(e) || MenuClosingClick.drops(e) || editor.hasAutonomyPanel()
-                    && (editor.pickOrReturnInProgress() || editor.tailPickFor() != null))
+                if (!javax.swing.SwingUtilities.isLeftMouseButton(e) || MenuClosingClick.drops(e)
+                    || tools != null && (tools.pickOrReturnInProgress() || tools.tailPickFor() != null))
                 {
                 // Clear both: clearing only `began` would leave `dragging` true and freeze the ghost.
                     began[0] = null;
@@ -196,11 +198,11 @@ public class LayoutGrid
                     handle, e.getPoint(), editor.getLayeredPane()));
 
                 LayoutLabel over = tileUnder(container, handle, e);
+                DiagramEditing.Tools tools = editor.autonomyMode();
 
                 // The mark asks the drop's own question, so green is exactly what will be accepted (OB-057, OB-090).
-                editor.showCaptionDropTarget(over, over != null && editor.hasAutonomyPanel()
-                    && editor.canDropCaption(on, tileOf(editor, over, on),
-                        over.getComponent()));
+                editor.showCaptionDropTarget(over, over != null && tools != null
+                    && tools.canDropCaption(on, tileOf(editor, over, on), over.getComponent()));
             }
 
             @Override
@@ -235,12 +237,13 @@ public class LayoutGrid
                 editor.hideCaptionGhost();
                 editor.clearCaptionDropTarget();
 
-                if (!moved || !editor.hasAutonomyPanel()) return;
+                DiagramEditing.Tools tools = editor.autonomyMode();
+
+                if (!moved || tools == null) return;
 
                 LayoutLabel over = tileUnder(container, handle, e);
 
-                editor.moveCaption(on, tileOf(editor, over, on),
-                    over == null ? null : over.getComponent());
+                tools.moveCaption(on, tileOf(editor, over, on), over == null ? null : over.getComponent());
             }
         };
 
@@ -650,6 +653,7 @@ public class LayoutGrid
 
         boolean autonomyEditor = master instanceof DiagramEditing
             && ((DiagramEditing) master).isAutonomyMode();
+        DiagramEditing.Tools tools = autonomyEditor ? ((DiagramEditing) master).autonomyMode() : null;
 
         // Calculate boundaries
         int offsetX = layout.getMinx();
@@ -798,10 +802,7 @@ public class LayoutGrid
                 coordinates.put(grid[x][y], new int[]{x, y});
 
                 // The autonomy editor's trains follow its own switch (FR-119), and no other diagram's do.
-                if (autonomyEditor && ((DiagramEditing) master).hasAutonomyPanel())
-                {
-                    grid[x][y].setTrainsShown(((DiagramEditing) master).trainsSwitch());
-                }
+                if (tools != null) grid[x][y].setTrainsShown(tools::isShowingTrains);
 
                 // The square it is drawing, so it can ask whether a train is lying across it.  The
                 // key is already built a few lines above for the caption lookup.
@@ -855,11 +856,8 @@ public class LayoutGrid
                     // Whether this label is drawn at all (OB-272): in the autonomy editor a caption follows the caption
                     // dropdown and the user's own writing the text switch (FR-133); in the track editor one switch
                     // decides both.
-                    final DiagramEditing captionPanel = autonomyEditor && master instanceof DiagramEditing
-                        && ((DiagramEditing) master).hasAutonomyPanel() ? (DiagramEditing) master : null;
-
-                    final boolean drawn = captioned != null && autonomyEditor && captionPanel != null
-                        ? captionPanel.drawsCaptions() : !inEditor || !layout.getEditHideText();
+                    final boolean drawn = captioned != null && tools != null
+                        ? tools.isDrawingCaptions() : !inEditor || !layout.getEditHideText();
 
                     // Autonomy station caption, live.  The user's OWN writing stays.
                     if (captioned != null && !inEditor)
@@ -935,15 +933,11 @@ public class LayoutGrid
                         {
                             // The station by default, the parked train on request (FR-030): this window is about
                             // arrangement.
-                            boolean naming = !(master instanceof DiagramEditing)
-                                || !((DiagramEditing) master).hasAutonomyPanel()
-                                || !((DiagramEditing) master).showsParkedTrains();
+                            boolean naming = tools == null || !tools.isShowingParkedTrains();
 
                             // Where the train lives, if asked (MT-261); asked first, as a caption has room for one
                             // name.
-                            boolean homes = master instanceof DiagramEditing
-                                && ((DiagramEditing) master).hasAutonomyPanel()
-                                && ((DiagramEditing) master).showsHomeLocomotives();
+                            boolean homes = tools != null && tools.isShowingHomeLocomotives();
 
                             String home = homes ? ui.autonomyHomeAt(captioned) : null;
 

@@ -170,7 +170,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      * The autonomy tools as the editor mounts and asks them, each documented where `AutonomyEditorPanel` implements it;
      * `Main.autonomyModeFor` builds them, with the notice strip they write to.
      */
-    public interface AutonomyMode
+    public interface AutonomyMode extends DiagramEditing.Tools
     {
         JComponent view();
         boolean isVisible();
@@ -202,14 +202,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         TileAnnotation annotationFor(TileGraph.TileKey tile);
         void showWhatAClickDoes(LayoutLabel label);
         void receiveClick(MouseEvent e, LayoutLabel label);
-        boolean isShowingTrains();
-        boolean isShowingParkedTrains();
-        boolean isShowingHomeLocomotives();
-        boolean isDrawingCaptions();
-        boolean pickOrReturnInProgress();
-        TileGraph.TileKey tailPickFor();
-        boolean canDropCaption(TileGraph.TileKey from, TileGraph.TileKey to, LayoutDiagramComponent onTarget);
-        boolean moveCaption(TileGraph.TileKey from, TileGraph.TileKey to, LayoutDiagramComponent onTarget);
         boolean takesATrainForItsStation();
         String locomotiveAt(TileGraph.TileKey tile);
         boolean isAToolArmed();
@@ -1839,6 +1831,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
 
     /** @return the autonomy tools, or null when the editor is editing the diagram */
+    @Override
     public AutonomyMode autonomyMode()
     {
         return autonomyPanel;
@@ -1913,63 +1906,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     public java.awt.Frame frame()
     {
         return this;
-    }
-
-    @Override
-    public boolean hasAutonomyPanel()
-    {
-        return autonomyPanel != null;
-    }
-
-    /** The panel's Trains switch, bound to the panel open now. */
-    @Override
-    public java.util.function.BooleanSupplier trainsSwitch()
-    {
-        return autonomyPanel::isShowingTrains;
-    }
-
-    @Override
-    public boolean showsParkedTrains()
-    {
-        return autonomyPanel.isShowingParkedTrains();
-    }
-
-    @Override
-    public boolean showsHomeLocomotives()
-    {
-        return autonomyPanel.isShowingHomeLocomotives();
-    }
-
-    @Override
-    public boolean drawsCaptions()
-    {
-        return autonomyPanel.isDrawingCaptions();
-    }
-
-    @Override
-    public boolean pickOrReturnInProgress()
-    {
-        return autonomyPanel.pickOrReturnInProgress();
-    }
-
-    @Override
-    public org.traincontrol.automationui.TileGraph.TileKey tailPickFor()
-    {
-        return autonomyPanel.tailPickFor();
-    }
-
-    @Override
-    public boolean canDropCaption(org.traincontrol.automationui.TileGraph.TileKey from,
-        org.traincontrol.automationui.TileGraph.TileKey to, LayoutDiagramComponent onTarget)
-    {
-        return autonomyPanel.canDropCaption(from, to, onTarget);
-    }
-
-    @Override
-    public boolean moveCaption(org.traincontrol.automationui.TileGraph.TileKey from,
-        org.traincontrol.automationui.TileGraph.TileKey to, LayoutDiagramComponent onTarget)
-    {
-        return autonomyPanel.moveCaption(from, to, onTarget);
     }
 
     /**
