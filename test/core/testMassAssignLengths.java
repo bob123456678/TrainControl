@@ -313,8 +313,6 @@ public class testMassAssignLengths
 
         SetupLengths.Stretch beforeTheSwitch = piece(key(1, 1));
 
-        assertEquals(session.lengths().leastWholeLengthOf(beforeTheSwitch), 0, "the least a piece can be given is 0 since OB-274");
-
         assertTrue(pieceNeedsALength(key(1, 1)), "precondition: the piece is not asked about before anything is typed");
 
         assertTrue(session.lengths().assignStretchLength(beforeTheSwitch, 0), "0 was refused, though it is now an answer");
@@ -2628,7 +2626,8 @@ public class testMassAssignLengths
     /** What the berths' run-in notice says, read from the session by reflection: tile to the figures quoted. */
     private Map<TileKey, int[]> runInsSaid()
     {
-        return Reflect.call(SetupLengths.class, session.lengths(), "runInsShorterThanTheBerth");
+        return Reflect.call(SetupLengths.class, session.lengths(), "runInFigures", null,
+            Reflect.call(SetupChecks.class, session.checks(), "builtForInspection"), null);
     }
 
     private static String figures(Map<TileKey, int[]> said, TileKey berth)

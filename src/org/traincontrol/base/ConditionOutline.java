@@ -287,33 +287,12 @@ public final class ConditionOutline
     }
 
     /**
-     * The outline with one condition moved one place up or down.  Within a level two conditions trade places and every
-     * word and level stays where it was ("A and (B or C)" with C moved up is "A and (C or B)"), because the joining
-     * words are lines of their own and a word with nothing on one side is thrown away when the outline is straightened.
-     * Past a whole group at its own level the condition moves past the group (FR-144); at its group's edge it crosses
-     * into the neighboring group (OB-379); with no group across the edge it does not move.
-     *
-     * @param by -1 for up, 1 for down
-     * @return a new list in the new order, or a copy unchanged where there is nowhere to go
-     */
-    public static List<Row> moved(List<Row> rows, int line, int by)
-    {
-        Move move = plan(rows, line, by);
-
-        if (move != null) return move.rows;
-
-        return rows == null ? new ArrayList<Row>() : new ArrayList<>(rows);
-    }
-
-    /** Whether a move that way changes anything. */
-    public static boolean canMove(List<Row> rows, int line, int by)
-    {
-        return plan(rows, line, by) != null;
-    }
-
-    /**
-     * Moves several conditions one place together (MT-868): each by the rule of `moved`, the one leading the way first,
-     * so a run keeps its order.  A selection holding a whole nested group moves by pieces instead, as a drag does.
+     * Moves conditions one place up or down together (MT-868), the one leading the way first, so a run keeps its order.
+     * Within a level two conditions trade places and every word and level stays where it was ("A and (B or C)" with C
+     * moved up is "A and (C or B)"), because the joining words are lines of their own and a word with nothing on one
+     * side is thrown away when the outline is straightened.  Past a whole group at its own level a condition moves past
+     * the group (FR-144); at its group's edge it crosses into the neighboring group (OB-379); with no group across the
+     * edge it does not move.  A selection holding a whole nested group moves by pieces instead, as a drag does.
      *
      * @param chosen line indices of the conditions; words among them are ignored
      * @param by -1 for up, 1 for down
@@ -346,11 +325,11 @@ public final class ConditionOutline
 
         for (RouteCommand command : moving)
         {
-            Move move = plan(out, lineHolding(out, command), by);
+            List<Row> after = plan(out, lineHolding(out, command), by);
 
-            if (move == null && out == rows) return null;
+            if (after == null && out == rows) return null;
 
-            if (move != null) out = move.rows;
+            if (after != null) out = after;
         }
 
         return out == rows ? null : out;
@@ -459,29 +438,8 @@ public final class ConditionOutline
         return -1;
     }
 
-    /** Where the condition a move takes ends up, so the editor can keep it selected. */
-    public static int landing(List<Row> rows, int line, int by)
-    {
-        Move move = plan(rows, line, by);
-
-        return move == null ? line : move.landing;
-    }
-
-    /** A move worked out once, so `moved`, `canMove` and `landing` cannot disagree. */
-    private static final class Move
-    {
-        final List<Row> rows;
-        final int landing;
-
-        Move(List<Row> rows, int landing)
-        {
-            this.rows = rows;
-            this.landing = landing;
-        }
-    }
-
-    /** The outline after moving one condition, and its new line; null where it has nowhere to go. */
-    private static Move plan(List<Row> rows, int line, int by)
+    /** The outline after moving one condition; null where it has nowhere to go. */
+    private static List<Row> plan(List<Row> rows, int line, int by)
     {
         if (rows == null || line < 0 || line >= rows.size() || by == 0 || rows.get(line).isJoiner()) return null;
 
@@ -525,7 +483,7 @@ public final class ConditionOutline
 
             out.addAll(after);
 
-            return new Move(out, by < 0 ? group[0] : group[1]);
+            return out;
         }
 
         int to = destination(out, line, by);
@@ -537,14 +495,14 @@ public final class ConditionOutline
         out.set(line, out.get(line).about(out.get(to).getCommand()));
         out.set(to, out.get(to).about(moving));
 
-        return new Move(out, to);
+        return out;
     }
 
     /**
      * A condition at its group's edge joins the group past the shallower word beside it, at that group's near end,
      * leaving with its own level's word; a condition alone at its level leaves with the deeper of the two words.
      */
-    private static Move intoTheNextGroup(List<Row> rows, int line, int by)
+    private static List<Row> intoTheNextGroup(List<Row> rows, int line, int by)
     {
         int depth = rows.get(line).getDepth();
         int edge = line + by;
@@ -607,13 +565,13 @@ public final class ConditionOutline
             out.add(at, Row.joining(depth, word));
             out.add(at + 1, moving);
 
-            return new Move(out, at + 1);
+            return out;
         }
 
         out.add(at, moving);
         out.add(at + 1, Row.joining(depth, word));
 
-        return new Move(out, at);
+        return out;
     }
 
     /**

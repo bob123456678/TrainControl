@@ -297,12 +297,12 @@ public class testLayoutEditorBulkEdits
             session.captions().setCaption(at(page, 3, 16), at(page, 5, 3));
 
             // THE CAPTION IS THERE BEFORE THE SHRINK, or the absence below means nothing
-            assertEquals(session.captions().captionsOnPage(page).get(at(page, 3, 16)), at(page, 5, 3),
+            assertEquals(session.getStore().getCaptions().get(at(page, 3, 16)), at(page, 5, 3),
                 "precondition: the caption was not set on the last row, so its absence after the undo shows nothing");
 
             editor.shrinkEdges();
 
-            assertFalse(session.captions().captionsOnPage(page).containsKey(at(page, 3, 16)),
+            assertFalse(session.getStore().getCaptions().containsKey(at(page, 3, 16)),
                 "the shrink left the station name on a square the page no longer has (LE-B1)");
 
             editor.undo();
@@ -311,7 +311,7 @@ public class testLayoutEditorBulkEdits
                 + " put back would stand off the page (RC-B1)");
         }, (session, page) ->
         {
-            assertEquals(session.captions().captionsOnPage(page).get(at(page, 3, 16)), at(page, 5, 3),
+            assertEquals(session.getStore().getCaptions().get(at(page, 3, 16)), at(page, 5, 3),
                 "undo did not put the station name back with its row");
         });
     }
@@ -332,7 +332,7 @@ public class testLayoutEditorBulkEdits
 
             editor.shrinkEdges();
 
-            assertEquals(session.captions().captionsOnPage(page).size(), 2, "names left at the smallest size");
+            assertEquals(session.getStore().getCaptions().size(), 2, "names left at the smallest size");
             assertFalse(editor.canUndo(), "an undo step for a page that got no smaller");
 
             editor.addRowsAndColumns(0, 1);
@@ -340,7 +340,7 @@ public class testLayoutEditorBulkEdits
             editor.shrinkEdges();
 
             assertEquals(editor.getMarklinLayout().getSx(), 21, "precondition: the page got no narrower");
-        }, (session, page) -> assertEquals(session.captions().captionsOnPage(page).keySet(),
+        }, (session, page) -> assertEquals(session.getStore().getCaptions().keySet(),
             new java.util.HashSet<>(Arrays.asList(at(page, 3, 15), at(page, 20, 3))), "names left after the last column went"));
     }
 

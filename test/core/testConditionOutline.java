@@ -312,7 +312,7 @@ public class testConditionOutline
     {
         List<ConditionOutline.Row> rows = fromLevels(" 0:1 0AND 0:2");
 
-        List<ConditionOutline.Row> moved = ConditionOutline.moved(rows, 2, -1);
+        List<ConditionOutline.Row> moved = moved(rows, 2, -1);
 
         assertEquals(moved.size(), 3, "the word is still there: " + describe(
             ConditionOutline.toExpression(moved)));
@@ -332,7 +332,7 @@ public class testConditionOutline
     {
         List<ConditionOutline.Row> rows = fromLevels(" 0:1 0AND 1:2 1OR 1:3");
 
-        List<ConditionOutline.Row> moved = ConditionOutline.moved(rows, 4, -1);
+        List<ConditionOutline.Row> moved = moved(rows, 4, -1);
 
         assertEquals(describe(ConditionOutline.toExpression(moved)), "and(1,(or(3,2)))",
             "the shape is untouched; only which condition sits where in it changed");
@@ -342,7 +342,7 @@ public class testConditionOutline
      * FR-144: a condition whose neighbor at its own level is a group moves past the whole group.  "(1 or 2 or 3)
      * and 4" with 4 moved up is "4 and (1 or 2 or 3)", every line at its level, and moving it down undoes that.
      *
-     * MUTATION: drop the group branch of `moved`, and 4 trades places with 3 inside the group.
+     * MUTATION: drop the group branch of `plan`, and 4 trades places with 3 inside the group.
      */
     @Test
     public void testAConditionMovesPastAWholeGroup()
@@ -351,9 +351,7 @@ public class testConditionOutline
 
         List<ConditionOutline.Row> expected = fromLevels(" 0:4 0AND 1:1 1OR 1:2 1OR 1:3");
 
-        assertEquals(ConditionOutline.landing(rows, 6, -1), 0, "4 lands on the first line");
-
-        List<ConditionOutline.Row> moved = ConditionOutline.moved(rows, 6, -1);
+        List<ConditionOutline.Row> moved = moved(rows, 6, -1);
 
         assertEquals(describe(ConditionOutline.toExpression(moved)),
             describe(ConditionOutline.toExpression(expected)), "4 is now in front of the whole group");
@@ -365,9 +363,7 @@ public class testConditionOutline
 
         assertTrue(ConditionOutline.problems(moved).isEmpty(), "nothing is flagged after the move");
 
-        assertEquals(ConditionOutline.landing(moved, 0, 1), 6, "and moving it down lands on the last line");
-
-        assertEquals(describe(ConditionOutline.toExpression(ConditionOutline.moved(moved, 0, 1))),
+        assertEquals(describe(ConditionOutline.toExpression(moved(moved, 0, 1))),
             describe(ConditionOutline.toExpression(rows)), "moving it back down undoes the move");
     }
 
@@ -377,12 +373,12 @@ public class testConditionOutline
     {
         List<ConditionOutline.Row> rows = fromLevels(" 0:1 0AND 0:2");
 
-        assertFalse(ConditionOutline.canMove(rows, 0, -1), "nothing above the first condition");
-        assertFalse(ConditionOutline.canMove(rows, 2, 1), "nor below the last");
-        assertFalse(ConditionOutline.canMove(rows, 1, -1),
+        assertNull(moved(rows, 0, -1), "nothing above the first condition");
+        assertNull(moved(rows, 2, 1), "nor below the last");
+        assertNull(moved(rows, 1, -1),
             "and a word's place is settled by the conditions around it, not by an arrow");
 
-        assertTrue(ConditionOutline.canMove(rows, 2, -1), "the last condition can come up");
+        assertNotNull(moved(rows, 2, -1), "the last condition can come up");
     }
 
     /**
@@ -473,6 +469,12 @@ public class testConditionOutline
         return out;
     }
 
+    /** One condition moved as the editor moves it, alone in the selection; null where it does not move. */
+    private static List<ConditionOutline.Row> moved(List<ConditionOutline.Row> rows, int line, int by)
+    {
+        return ConditionOutline.movedTogether(rows, java.util.Collections.singleton(line), by);
+    }
+
     /**
      * OB-379: "(1 and 2 and 3) or (7 and 4 and 5 and 6)" with 7 moved up is "(1 and 2 and 3 and 7) or (4 and 5 and 6)":
      * at its group's edge a condition joins the group past the shallower word, at that group's near end and by its
@@ -483,28 +485,24 @@ public class testConditionOutline
     @Test
     public void testAConditionMovedPastItsGroupsEdgeJoinsTheNextGroup()
     {
-        List<ConditionOutline.Row> rows = fromLevels(" 1:1 1AND 1:2 1AND 1:3 0OR 1:7 1AND 1:4 1AND 1:5 1AND 1:6");
+        String[][] cases = {
+            {"6", " 1:1 1AND 1:2 1AND 1:3 0OR 1:7 1AND 1:4 1AND 1:5 1AND 1:6", " 1:1 1AND 1:2 1AND 1:3 1AND 1:7 0OR 1:4 1AND 1:5 1AND 1:6",
+                "7 crosses into the first group at its own level, joined by that group's 'and'", "moving it down goes back"},
+            // Nested deeper, and a group left with one condition: "1 or (2 and (3 or 4) and (5 or 6))", 5 moved up.
+            {"8", " 0:1 0OR 1:2 1AND 2:3 2OR 2:4 1AND 2:5 2OR 2:6", " 0:1 0OR 1:2 1AND 2:3 2OR 2:4 2OR 2:5 1AND 2:6",
+                "5 joins (3 or 4) by its 'or', and 6 is left on its own at its level",
+                "moving 5 down rejoins 6, by the 'or' it brings, since 6 alone has no word"},
+        };
 
-        List<ConditionOutline.Row> up = ConditionOutline.moved(rows, 6, -1);
+        for (String[] each : cases)
+        {
+            int line = Integer.parseInt(each[0]);
+            List<ConditionOutline.Row> up = moved(fromLevels(each[1]), line, -1);
 
-        assertEquals(levels(up), " 1:1 1AND 1:2 1AND 1:3 1AND 1:7 0OR 1:4 1AND 1:5 1AND 1:6",
-            "7 crosses into the first group at its own level, joined by that group's 'and'");
-        assertEquals(ConditionOutline.landing(rows, 6, -1), 6, "and the editor keeps it selected on its new line");
-        assertTrue(ConditionOutline.problems(up).isEmpty(), "nothing is flagged: " + levels(up));
-        assertEquals(levels(ConditionOutline.moved(up, 6, 1)), levels(rows), "moving it down goes back");
-        assertEquals(ConditionOutline.landing(up, 6, 1), 6, "landing on its old line");
-
-        // Nested deeper, and a group left with one condition: "1 or (2 and (3 or 4) and (5 or 6))", 5 moved up.
-        List<ConditionOutline.Row> deep = fromLevels(" 0:1 0OR 1:2 1AND 2:3 2OR 2:4 1AND 2:5 2OR 2:6");
-
-        List<ConditionOutline.Row> joined = ConditionOutline.moved(deep, 8, -1);
-
-        assertEquals(levels(joined), " 0:1 0OR 1:2 1AND 2:3 2OR 2:4 2OR 2:5 1AND 2:6",
-            "5 joins (3 or 4) by its 'or', and 6 is left on its own at its level");
-        assertTrue(ConditionOutline.problems(joined).isEmpty(), "nothing is flagged: " + levels(joined));
-        assertEquals(ConditionOutline.landing(deep, 8, -1), 8, "5 lands on its new line");
-        assertEquals(levels(ConditionOutline.moved(joined, 8, 1)), levels(deep),
-            "moving 5 down rejoins 6, by the 'or' it brings, since 6 alone has no word");
+            assertEquals(levels(up), each[2], each[3]);
+            assertTrue(ConditionOutline.problems(up).isEmpty(), "nothing is flagged: " + levels(up));
+            assertEquals(levels(moved(up, line, 1)), each[1], each[4]);
+        }
     }
 
     /**
@@ -518,18 +516,16 @@ public class testConditionOutline
     {
         List<ConditionOutline.Row> rows = fromLevels(" 0:1 0AND 1:2 1OR 1:3 0AND 0:4");
 
-        assertFalse(ConditionOutline.canMove(rows, 2, -1), "2 offered a way up out of its group: " + levels(rows));
-        assertFalse(ConditionOutline.canMove(rows, 4, 1), "3 offered a way down out of its group: " + levels(rows));
-        assertEquals(levels(ConditionOutline.moved(rows, 2, -1)), levels(rows), "and a move asked for changes nothing");
-        assertEquals(ConditionOutline.landing(rows, 2, -1), 2, "and lands where it was");
+        assertNull(moved(rows, 2, -1), "2 offered a way up out of its group: " + levels(rows));
+        assertNull(moved(rows, 4, 1), "3 offered a way down out of its group: " + levels(rows));
 
-        assertTrue(ConditionOutline.canMove(rows, 0, 1), "the control: 1 still moves past the whole group (FR-144)");
-        assertTrue(ConditionOutline.canMove(rows, 4, -1), "and 3 still trades with 2 inside it");
+        assertNotNull(moved(rows, 0, 1), "the control: 1 still moves past the whole group (FR-144)");
+        assertNotNull(moved(rows, 4, -1), "and 3 still trades with 2 inside it");
     }
 
     /**
      * OB-379, over generated outlines: from any outline that reads, every move offered leaves one that reads, keeps
-     * every condition, lands on the one moved, and leaves every OTHER condition among the same companions at its level.
+     * every condition, and leaves every OTHER condition among the same companions at its level.
      *
      * MUTATION: drop the edge branch of `ConditionOutline.plan`, and condition 4 of the first outline trades with 3.
      */
@@ -564,15 +560,12 @@ public class testConditionOutline
                 for (int by = -1; by <= 1; by += 2)
                 {
                     String where = levels(rows) + ", line " + line + (by < 0 ? " up" : " down");
-                    List<ConditionOutline.Row> after = ConditionOutline.moved(rows, line, by);
+                    List<ConditionOutline.Row> after = moved(rows, line, by);
 
-                    if (!ConditionOutline.canMove(rows, line, by))
-                    {
-                        assertEquals(levels(after), levels(rows), "a move not offered changed " + where);
-                        continue;
-                    }
+                    if (after == null) continue;
 
                     moves++;
+                    assertFalse(levels(after).equals(levels(rows)), "a move offered changed nothing: " + where);
 
                     int edge = line + by;
 
@@ -585,9 +578,6 @@ public class testConditionOutline
                     assertEquals(sorted(addresses(after)), sorted(addresses(rows)), "a condition came or went: " + where);
 
                     int moved = rows.get(line).getCommand().getAddress();
-
-                    assertEquals(after.get(ConditionOutline.landing(rows, line, by)).getCommand().getAddress(), moved,
-                        "the line it lands on is not the condition moved: " + where);
 
                     for (int other : addresses(rows))
                     {

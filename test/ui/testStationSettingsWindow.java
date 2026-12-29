@@ -8041,7 +8041,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         Components.run(() ->
         {
             // A list on file, so All except sets it without asking for one
-            session.stations().setTrainList(square, Collections.singletonList(train));
+            session.stations().setWhichTrains(square, WhichTrains.ALL, Collections.singletonList(train));
         });
 
         StationSettingsWindow window = StationDoors.open(panel, square);
