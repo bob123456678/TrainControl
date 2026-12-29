@@ -26,6 +26,9 @@ public final class UiStyle
     /** Black: item text, such as a field's or a row's label. */
     public static final Color TEXT = Color.BLACK;
 
+    /** Behind the row or link that has the keyboard. */
+    public static final Color KEYBOARD_HERE = new Color(220, 232, 247);
+
     /** Segoe UI Semibold 13. */
     public static final Font LABEL_FONT = new Font("Segoe UI Semibold", Font.PLAIN, 13);
 
