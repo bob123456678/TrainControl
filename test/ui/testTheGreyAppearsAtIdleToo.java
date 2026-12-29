@@ -729,7 +729,7 @@ public class testTheGreyAppearsAtIdleToo
         // ASKED, NOT RE-DERIVED (OB-207): a test that re-implements the thing it measures can only catch the window
         // drifting from the test.  The independent statement is `support.CoveredMarks.tilesOfTheCoveredEdges`, and
         // `testTheGreyIsTheWholeOfEveryCoveredEdge` compares them.
-        return session.covered().tilesBlockedByStandingTrains(layout);
+        return session.covered().routesBlockedByStandingTrains(layout).keySet();
     }
 
     /**
