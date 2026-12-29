@@ -1531,39 +1531,17 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
                 ((GroupLayout) formPane.getLayout()).replace(this.showAddressCheckbox, visibility);
 
-                this.showAddressCheckbox.setAlignmentX(Component.LEFT_ALIGNMENT);
-                autonomyPanel.getShowLengths().setAlignmentX(Component.LEFT_ALIGNMENT);
+                // Addresses, lengths, trains (FR-119), the diagram's text (FR-133, OB-312) and ignored squares (FR-197)
+                for (JCheckBox box : Arrays.asList(this.showAddressCheckbox, autonomyPanel.getShowLengths(),
+                    autonomyPanel.getShowUnmeasured(), autonomyPanel.getShowTrains(),
+                    autonomyPanel.getShowTextLabels(), autonomyPanel.getShowIgnored()))
+                {
+                    // The form's gap between two boxes, or they would read as one control
+                    if (visibility.getComponentCount() > 0) visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
 
-                visibility.add(this.showAddressCheckbox);
-
-                // The form's gap, or the two would read as one control.
-                visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
-
-                visibility.add(autonomyPanel.getShowLengths());
-
-                // Under Track Lengths, at the same gap as every other pair: one subject, not one control.
-                visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
-
-                autonomyPanel.getShowUnmeasured().setAlignmentX(Component.LEFT_ALIGNMENT);
-                visibility.add(autonomyPanel.getShowUnmeasured());
-
-                // And the trains (FR-119), a subject of their own
-                visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
-
-                autonomyPanel.getShowTrains().setAlignmentX(Component.LEFT_ALIGNMENT);
-                visibility.add(autonomyPanel.getShowTrains());
-
-                // And the diagram's text (FR-133, OB-312)
-                visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
-
-                autonomyPanel.getShowTextLabels().setAlignmentX(Component.LEFT_ALIGNMENT);
-                visibility.add(autonomyPanel.getShowTextLabels());
-
-                // And the squares autonomy ignores (FR-197)
-                visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
-
-                autonomyPanel.getShowIgnored().setAlignmentX(Component.LEFT_ALIGNMENT);
-                visibility.add(autonomyPanel.getShowIgnored());
+                    box.setAlignmentX(Component.LEFT_ALIGNMENT);
+                    visibility.add(box);
+                }
 
                 // What the captions say, as one choice (FR-061)
                 visibility.add(sideHeading("autosetup.ui.captionsHeading"));
