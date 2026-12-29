@@ -1246,23 +1246,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Shows a plain message from any thread: a modal dialog put up from a worker may never paint. */
     private void showOnTheEventThread(String message, Component over)
     {
-        Runnable say = () -> JOptionPane.showMessageDialog(over.isShowing() ? over : this, message);
-
-        if (SwingUtilities.isEventDispatchThread())
+        Dialogs.<Void>askAndWait(() ->
         {
-            say.run();
+            JOptionPane.showMessageDialog(over.isShowing() ? over : this, message);
 
-            return;
-        }
-
-        try
-        {
-            SwingUtilities.invokeAndWait(say);
-        }
-        catch (InterruptedException | java.lang.reflect.InvocationTargetException couldNotSay)
-        {
-            this.model.log(couldNotSay);
-        }
+            return null;
+        }, e -> this.model.log(e), null);
     }
 
     /**
@@ -15711,35 +15700,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     private boolean confirmOnEventThread(String message, java.awt.Window asked)
     {
-        final boolean[] answer = new boolean[1];
-
-        try
-        {
-            Runnable ask = () -> answer[0] = Dialogs.yesNo(stillShowing(asked), message, I18n.t("ui.dialogConfirm"),
-                JOptionPane.PLAIN_MESSAGE, true);
-
-            if (javax.swing.SwingUtilities.isEventDispatchThread())
-            {
-                ask.run();
-            }
-            else
-            {
-                javax.swing.SwingUtilities.invokeAndWait(ask);
-            }
-        }
-        catch (InterruptedException e)
-        {
-            // Passed on rather than swallowed: this thread's caller may want to know
-            Thread.currentThread().interrupt();
-
-            if (this.model != null) this.model.log(e);
-        }
-        catch (java.lang.reflect.InvocationTargetException e)
-        {
-            if (this.model != null) this.model.log(e);
-        }
-
-        return answer[0];
+        return Dialogs.askAndWait(() -> Dialogs.yesNo(stillShowing(asked), message, I18n.t("ui.dialogConfirm"),
+            JOptionPane.PLAIN_MESSAGE, true), e -> this.model.log(e), false);
     }
 
     /**
@@ -17783,37 +17745,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public boolean offerResync(String error)
     {
         // Asked from the start-up thread, which waits here (OB-338); there is no model yet, only the connecting notice.
-        final boolean[] resync = {false};
-
-        Runnable ask = () ->
-        {
-            Object[] options = { I18n.t("ui.startupSyncResync"), I18n.t("ui.main.toolbar.exit") };
-
-            // On top, since the application may not hold the foreground yet while it starts
-            resync[0] = choseFirst(this, I18n.f("ui.startupSyncFailed", error == null ? "" : error),
-                I18n.t("ui.startupSyncFailedTitle"), options, true);
-        };
-
-        try
-        {
-            if (javax.swing.SwingUtilities.isEventDispatchThread()) ask.run();
-            else javax.swing.SwingUtilities.invokeAndWait(ask);
-        }
-        catch (InterruptedException interrupted)
-        {
-            Thread.currentThread().interrupt();
-
-            return false;
-        }
-        catch (java.lang.reflect.InvocationTargetException couldNotAsk)
-        {
-            // A question nobody could be asked is not a Resync: asking again would spin, so the start-up leaves
-            couldNotAsk.printStackTrace();
-
-            return false;
-        }
-
-        return resync[0];
+        // On top, since the application may not hold the foreground yet while it starts.  A question nobody could be
+        // asked is not a Resync: asking again would spin, so the start-up leaves.
+        return Dialogs.askAndWait(() -> choseFirst(this, I18n.f("ui.startupSyncFailed", error == null ? "" : error),
+            I18n.t("ui.startupSyncFailedTitle"),
+            new Object[] { I18n.t("ui.startupSyncResync"), I18n.t("ui.main.toolbar.exit") }, true),
+            Exception::printStackTrace, false);
     }
 
     @Override
