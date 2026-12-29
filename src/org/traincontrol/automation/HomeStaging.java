@@ -1686,13 +1686,7 @@ public final class HomeStaging
 
     private static void reason(Map<Locomotive, List<String>> into, Locomotive loc, String sentence)
     {
-        List<String> list = into.get(loc);
-
-        if (list == null)
-        {
-            list = new ArrayList<>();
-            into.put(loc, list);
-        }
+        List<String> list = into.computeIfAbsent(loc, k -> new ArrayList<>());
 
         if (!list.contains(sentence)) list.add(sentence);
     }

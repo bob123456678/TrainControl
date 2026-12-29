@@ -440,7 +440,7 @@ final class StationMatrixPanel extends JPanel
     private static String conditions(String title, Map<String, Cell> cells, String sideKey, boolean bySide)
     {
         StringBuilder html = new StringBuilder("<html><body style='width: 300px'><b>")
-            .append(EditorWhy.escape(title)).append("</b>");
+            .append(TooltipText.escaped(title)).append("</b>");
 
         for (Map.Entry<String, Cell> each : cells.entrySet())
         {
@@ -450,24 +450,24 @@ final class StationMatrixPanel extends JPanel
 
             if (cell.getLimits().isEmpty() || cell.getAnswer() != Answer.SOME)
             {
-                said.append(EditorWhy.escape(cell.getWhy()));
+                said.append(TooltipText.escaped(cell.getWhy()));
             }
             else
             {
-                if (cell.getReason() != null) said.append(EditorWhy.escape(cell.getReason())).append(' ');
+                if (cell.getReason() != null) said.append(TooltipText.escaped(cell.getReason())).append(' ');
 
-                said.append(EditorWhy.escape(I18n.t("autosetup.ui.stationSomeTrains")));
+                said.append(TooltipText.escaped(I18n.t("autosetup.ui.stationSomeTrains")));
 
                 for (Map.Entry<Limit, String> limit : cell.getLimits().entrySet())
                 {
                     said.append("<br>&bull; ").append(I18n.f("autosetup.ui.stationCellSide",
-                        "<b>" + EditorWhy.escape(I18n.t(LIMIT_LABELS.get(limit.getKey()))) + "</b>",
-                        EditorWhy.escape(limit.getValue())));
+                        "<b>" + TooltipText.escaped(I18n.t(LIMIT_LABELS.get(limit.getKey()))) + "</b>",
+                        TooltipText.escaped(limit.getValue())));
                 }
             }
 
             html.append("<br>").append(!bySide || each.getKey().isEmpty() ? said : I18n.f("autosetup.ui.stationCellSide",
-                "<b>" + EditorWhy.escape(I18n.f(sideKey, sideName(each.getKey()))) + "</b>", said.toString()));
+                "<b>" + TooltipText.escaped(I18n.f(sideKey, sideName(each.getKey()))) + "</b>", said.toString()));
 
             // Every side says the same: once
             if (!bySide) break;

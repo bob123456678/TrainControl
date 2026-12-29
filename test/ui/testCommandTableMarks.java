@@ -1,21 +1,19 @@
 package ui;
 
 import java.util.List;
+import javax.swing.JTable;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
-import org.traincontrol.base.CommandRow;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.util.I18n;
 import support.AccessoryCommands;
-import support.Components;
 import support.Display;
 import support.RouteEditing;
 
 /**
  * The marks at the end of a command row, and Move Up and Move Down (FR-162), do exactly what they say (MT-029).  The
- * marks are values the table PAINTS rather than buttons in a cell, so a click on one is `RouteEditing.clickMark`, which
- * calls what the click calls.
+ * marks are values the table PAINTS rather than buttons in a cell, so a click on one is a press on its cell.
  *
  * @author Adam
  */
@@ -34,7 +32,11 @@ public class testCommandTableMarks
             // Three rows, each identifiable by its accessory address
             RouteEditing.append(frame, AccessoryCommands.turn(11), AccessoryCommands.turn(12), AccessoryCommands.turn(13));
 
-            assertEquals(frame.commandRowCountForTest(), 3, "the three rows were not added");
+            final JTable table = RouteEditing.commandTable(frame);
+
+            RouteEditing.show(frame);
+
+            assertEquals(table.getRowCount(), 3, "the three rows were not added");
 
             String first = target(frame, 0);
             String second = target(frame, 1);
@@ -44,25 +46,25 @@ public class testCommandTableMarks
                 + "which one moved");
 
             // the moves
-            RouteEditing.clickMark(frame, 0, RouteEditorWindow.markMoveDown());
+            RouteEditing.rightClickAndChoose(table, 0, "route.ui.menuMoveDown");
 
-            assertEquals(frame.commandRowCountForTest(), 3, "moving a row changed how many there are");
+            assertEquals(table.getRowCount(), 3, "moving a row changed how many there are");
 
             assertEquals(target(frame, 0), second, "moving row 0 down did not bring row 1 up");
             assertEquals(target(frame, 1), first, "the moved row is not where it was moved to");
             assertEquals(target(frame, 2), third, "a row nobody touched moved");
 
-            RouteEditing.clickMark(frame, 1, RouteEditorWindow.markMoveUp());
+            RouteEditing.rightClickAndChoose(table, 1, "route.ui.menuMoveUp");
 
             assertEquals(target(frame, 0), first, "moving it back up did not restore the order - the "
                 + "arrows must leave a row where they put it, not spring back");
             assertEquals(target(frame, 1), second);
 
             // duplicate
-            RouteEditing.clickMark(frame, 0, RouteEditorWindow.markCopy());
+            RouteEditing.clickCell(table, 0, RouteEditing.COMMAND_COPY, 0, 1);
 
-            assertEquals(frame.commandRowCountForTest(), 4,
-                "duplicate made " + (frame.commandRowCountForTest() - 3) + " copies rather than one. "
+            assertEquals(table.getRowCount(), 4,
+                "duplicate made " + (table.getRowCount() - 3) + " copies rather than one. "
                 + "A route is a sequence of commands sent to real hardware, so a doubled row is a "
                 + "second throw of the same accessory");
 
@@ -71,10 +73,10 @@ public class testCommandTableMarks
                 + "the reason to copy a row is that the next command is nearly the same one");
 
             // delete
-            RouteEditing.clickMark(frame, 1, RouteEditorWindow.markDelete());
+            RouteEditing.clickCell(table, 1, RouteEditing.COMMAND_TRASH, 0, 1);
 
-            assertEquals(frame.commandRowCountForTest(), 3,
-                "delete removed " + (4 - frame.commandRowCountForTest()) + " rows rather than one");
+            assertEquals(table.getRowCount(), 3,
+                "delete removed " + (4 - table.getRowCount()) + " rows rather than one");
 
             assertEquals(target(frame, 0), first, "delete took the wrong row");
             assertEquals(target(frame, 1), second, "delete took the wrong row");
@@ -105,16 +107,16 @@ public class testCommandTableMarks
 
             RouteEditing.append(frame, RouteCommand.RouteCommandStop());
 
-            assertEquals(frame.commandRowCountForTest(), 1, "precondition: the stop was not added");
+            assertEquals(RouteEditing.commandTable(frame).getRowCount(), 1, "precondition: the stop was not added");
 
-            assertFalse(Components.onTheEventThread(frame::problemsForTest).contains(alone),
+            assertFalse(RouteEditing.whatStopsASave(frame).contains(alone),
                 "CONTROL: an emergency stop on its own is refused");
 
             RouteEditing.append(frame, AccessoryCommands.turn(11));
 
-            List<String> problems = Components.onTheEventThread(frame::problemsForTest);
+            List<String> problems = RouteEditing.whatStopsASave(frame);
 
-            assertEquals(frame.commandRowCountForTest(), 2, "precondition: the switch was not added");
+            assertEquals(RouteEditing.commandTable(frame).getRowCount(), 2, "precondition: the switch was not added");
 
             assertTrue(problems.contains(alone), "the editor would save an emergency stop among other commands: "
                 + problems);
@@ -124,10 +126,6 @@ public class testCommandTableMarks
     /** What a command row names. */
     private static String target(RouteEditorWindow frame, int row)
     {
-        CommandRow held = frame.commandRowForTest(row);
-
-        assertNotNull(held, "row " + row + " holds nothing");
-
-        return held.getTarget();
+        return (String) RouteEditing.commandTable(frame).getValueAt(row, RouteEditing.COMMAND_TARGET);
     }
 }

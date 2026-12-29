@@ -4,7 +4,8 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JTable;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
@@ -109,20 +110,18 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas extends Closin
     }
 
     /**
-     * F32 typed against a five-function locomotive is refused, and F3 is not.
+     * F32 on a five-function locomotive, as a route saved before the cell offered a list holds it, is refused, and F3
+     * picked in its place is not.
      */
     @Test
     public void testAFunctionPastTheEndIsRefusedAndOneInRangeIsNot() throws Exception
     {
         withAnEditor(frame ->
         {
-            RouteEditing.append(frame, RouteCommand.RouteCommandFunction(LOC, 1, true));
+            RouteEditing.append(frame, RouteCommand.RouteCommandFunction(LOC, 32, true));
 
-            assertTrue(frame.commandRowCountForTest() > 0,
+            assertTrue(RouteEditing.commandTable(frame).getRowCount() > 0,
                 "the function command was not added, so there is no row to check");
-
-            // TYPED, into the column the number is edited in.
-            Components.run(() -> frame.setCommandFunctionNumberForTest(0, "32"));
 
             String outOfRange = I18n.f("route.ui.frameNoSuchFunction", "32 / " + LOC);
 
@@ -130,15 +129,15 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas extends Closin
                 "F32 against a locomotive with " + model.getLocByName(LOC).getNumF() + " functions is"
                 + " not refused, so the route saves and the command does nothing on the rails - Adam's"
                 + " \"there is no validation of the function count on mm2 locomotives\".  What the"
-                + " editor did say: " + frame.problemsForTest());
+                + " editor did say: " + RouteEditing.whatStopsASave(frame));
 
             // THE CONTROL.  A rule that complains about everything is not a rule, and the address check
             // beside this one was written without one and passed while asking nothing.
-            Components.run(() -> frame.setCommandFunctionNumberForTest(0, "3"));
+            RouteEditing.pick(RouteEditing.commandTable(frame), 0, RouteEditing.COMMAND_NUMBER, "3");
 
-            assertFalse(complains(frame, I18n.f("route.ui.frameNoSuchFunction", "3 / " + LOC)),
+            assertFalse(complains(frame, " / " + LOC),
                 "F3 on a five-function locomotive is refused as well, so this door now blocks a command"
-                + " that works.  What the editor said: " + frame.problemsForTest());
+                + " that works.  What the editor said: " + RouteEditing.whatStopsASave(frame));
         });
     }
 
@@ -151,8 +150,8 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas extends Closin
     /** Makes "this locomotive is at this sensor" the editor's only condition. */
     private static void onlyConditionIsAt(RouteEditorWindow frame, String locomotive, int sensor)
     {
-        Components.run(() -> frame.setConditionRowsForTest(Arrays.asList(ConditionOutline.Row.condition(1,
-            RouteCommand.RouteCommandAutoLocomotive(locomotive, sensor)))));
+        RouteEditing.setConditionRows(frame, Arrays.asList(ConditionOutline.Row.condition(1,
+            RouteCommand.RouteCommandAutoLocomotive(locomotive, sensor))));
     }
 
     /**
@@ -171,29 +170,28 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas extends Closin
             RouteEditing.append(frame, RouteCommand.RouteCommandFunction(LOC, 1, true));
 
             // NOTHING SELECTED: a selected row is painted in the look-and-feel's selection ink, which hides the rule.
-            Components.run(frame::clearCommandSelectionForTest);
+            final JTable table = RouteEditing.commandTable(frame);
 
-            assertTrue(frame.commandRowCountForTest() > 0,
+            Components.run(table::clearSelection);
+
+            assertTrue(table.getRowCount() > 0,
                 "the function command was not added, so there is no row to mark");
 
             // THE CONTROL FIRST: a row naming a locomotive a route can store is not marked.
             assertNull(tooltipOf(frame, 0),
                 "a row Save accepts carries a reason it would be refused: " + tooltipOf(frame, 0));
 
-            assertNotEquals(inkOf(frame, 0), RouteEditorWindow.refusedInkForTest(),
+            assertNotEquals(inkOf(frame, 0), RouteEditing.refusedInk(),
                 "a row Save accepts is already drawn in the refusal ink, so the mark says nothing");
 
             // AND NOW THE NAME A ROUTE CANNOT STORE, chosen exactly as the dropdown offers it.
-            Components.run(() ->
-            {
-                frame.setCommandTargetForTest(0, LOC_COMMA);
-                frame.clearCommandSelectionForTest();
-            });
+            RouteEditing.pick(table, 0, RouteEditing.COMMAND_TARGET, LOC_COMMA);
+            Components.run(table::clearSelection);
 
-            assertEquals(inkOf(frame, 0), RouteEditorWindow.refusedInkForTest(),
+            assertEquals(inkOf(frame, 0), RouteEditing.refusedInk(),
                 "picking " + LOC_COMMA + " from the dropdown leaves the row drawn in ordinary ink,"
                 + " so the operator learns at Save that the only way out is to rename the locomotive"
-                + " (OB-246).  What Save would say: " + frame.problemsForTest());
+                + " (OB-246).  What Save would say: " + RouteEditing.whatStopsASave(frame));
 
             String unusable = I18n.f("route.ui.frameNameNotUsable", LOC_COMMA);
 
@@ -203,31 +201,28 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas extends Closin
 
             assertTrue(complains(frame, unusable),
                 "the row is marked for something Save does not refuse, so the mark and the gate"
-                + " disagree.  What Save said: " + frame.problemsForTest());
+                + " disagree.  What Save said: " + RouteEditing.whatStopsASave(frame));
 
             // A ROW NOBODY HAS FILLED IN YET IS NOT MARKED: Save refuses it, but marking on that answer alone would
             // paint every new row red before a character was typed.
-            Components.run(() ->
-            {
-                frame.addCommandRowForTest();
-                frame.clearCommandSelectionForTest();
-            });
+            RouteEditing.pressOnTheCommands(frame, "route.ui.menuAddCommand");
+            Components.run(table::clearSelection);
 
-            final int added = frame.commandRowCountForTest() - 1;
+            final int added = table.getRowCount() - 1;
 
             // AND IT SAYS NOTHING: this renderer is one recycled component, so it wore the refusal of the row drawn
             // before it.
             String onAdded = Components.onTheEventThread(() ->
             {
-                frame.commandCellForTest(0, 3);
+                targetCell(frame, 0);
 
-                return tooltipDrawn(frame, added);
+                return tooltipOf(frame, added);
             });
 
             assertNull(onAdded, "the row under it, just added, wears the refusal of the row drawn"
                 + " before it: " + onAdded + " (GUI-C2)");
 
-            assertNotEquals(inkOf(frame, added), RouteEditorWindow.refusedInkForTest(),
+            assertNotEquals(inkOf(frame, added), RouteEditing.refusedInk(),
                 "a command row is red the moment it is added, before anybody has typed into it - a"
                 + " mark that is always there is a mark nobody reads");
         });
@@ -236,19 +231,18 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas extends Closin
     /** The ink the table draws a command row's target cell in. */
     private static Color inkOf(RouteEditorWindow frame, int row)
     {
-        return Components.onTheEventThread(() -> frame.commandCellForTest(row, 3).getForeground());
+        return Components.onTheEventThread(() -> targetCell(frame, row).getForeground());
+    }
+
+    private static JLabel targetCell(RouteEditorWindow frame, int row)
+    {
+        return RouteEditing.cell(RouteEditing.commandTable(frame), row, RouteEditing.COMMAND_TARGET);
     }
 
     /** The reason the table hangs on a command row's target cell, if any. */
     private static String tooltipOf(RouteEditorWindow frame, int row)
     {
-        return Components.onTheEventThread(() -> tooltipDrawn(frame, row));
-    }
-
-    /** The same, already on the event thread. */
-    private static String tooltipDrawn(RouteEditorWindow frame, int row)
-    {
-        return ((JComponent) frame.commandCellForTest(row, 3)).getToolTipText();
+        return Components.onTheEventThread(() -> targetCell(frame, row).getToolTipText());
     }
 
     /**
@@ -264,11 +258,15 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas extends Closin
     {
         withAnEditor(frame ->
         {
-            RouteEditing.append(frame, RouteCommand.RouteCommandFunction(LOC, 1, true));
+            // The second holds a number already, which is how a route saved before this rule opens; the third names a
+            // locomotive this railway has not.
+            RouteEditing.append(frame, RouteCommand.RouteCommandFunction(LOC, 1, true),
+                RouteCommand.RouteCommandFunction(LOC, 32, true),
+                RouteCommand.RouteCommandFunction("NoSuchLocomotive", 1, true));
 
             int has = model.getLocByName(LOC).getNumF();
 
-            List<String> offered = frame.functionChoicesForTest(0);
+            List<String> offered = functionChoices(frame, 0);
 
             assertNotNull(offered,
                 "the function cell offers nothing at all for a locomotive this database has, so the"
@@ -285,22 +283,26 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas extends Closin
                 "the cell offers F" + has + " on a locomotive whose functions stop at F" + (has - 1)
                 + ": " + offered);
 
-            // A NUMBER ALREADY IN THE ROW, which is how a route saved before this rule opens.
-            Components.run(() -> frame.setCommandFunctionNumberForTest(0, "32"));
-
-            assertTrue(frame.functionChoicesForTest(0).contains("32"),
+            assertTrue(functionChoices(frame, 1).contains("32"),
                 "a row already holding F32 is offered a list without it, so the combo box keeps its own"
                 + " selection and one click rewrites the command to F0 - the lights - without anybody"
-                + " choosing anything: " + frame.functionChoicesForTest(0));
+                + " choosing anything: " + functionChoices(frame, 1));
 
-            // AND A TARGET THIS RAILWAY HAS NOT: nothing to ask, so nothing is refused.
-            Components.run(() -> frame.setCommandTargetForTest(0, "NoSuchLocomotive"));
-
-            assertNull(frame.functionChoicesForTest(0),
+            assertNull(functionChoices(frame, 2),
                 "the cell offers a fixed list for a locomotive this database does not have, which"
                 + " leaves no way to write a function command for a locomotive that is not on this"
                 + " railway - a check that refuses something legal is worse than no check");
         });
+    }
+
+    private static List<String> functionChoices(RouteEditorWindow frame, int row)
+    {
+        return RouteEditing.choices(RouteEditing.commandTable(frame), row, RouteEditing.COMMAND_NUMBER);
+    }
+
+    private static List<String> targetChoices(RouteEditorWindow frame, int row)
+    {
+        return RouteEditing.choices(RouteEditing.commandTable(frame), row, RouteEditing.COMMAND_TARGET);
     }
 
     /**
@@ -327,15 +329,19 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas extends Closin
 
             onlyConditionIsAt(frame, gone, 8851);
 
-            assertTrue(frame.targetChoicesForTest(0).contains(gone), "a command naming a locomotive the database no"
+            assertTrue(targetChoices(frame, 0).contains(gone), "a command naming a locomotive the database no"
                 + " longer has is offered a list without it, so one click into the cell and one away rewrites it to"
-                + " another locomotive: " + frame.targetChoicesForTest(0));
+                + " another locomotive: " + targetChoices(frame, 0));
 
-            assertTrue(frame.targetChoicesForTest(1).contains(goneRoute), "a command naming a route the database no"
-                + " longer has is offered a list without it: " + frame.targetChoicesForTest(1));
+            assertTrue(targetChoices(frame, 1).contains(goneRoute), "a command naming a route the database no"
+                + " longer has is offered a list without it: " + targetChoices(frame, 1));
 
-            assertTrue(frame.conditionTargetChoicesForTest(0).contains(gone), "a condition naming a locomotive the"
-                + " database no longer has is offered a list without it: " + frame.conditionTargetChoicesForTest(0));
+            JTable conditions = RouteEditing.conditionTable(frame);
+            List<String> offered = RouteEditing.choices(conditions, RouteEditing.screen(conditions, 0),
+                RouteEditing.CONDITION_TARGET);
+
+            assertTrue(offered.contains(gone), "a condition naming a locomotive the"
+                + " database no longer has is offered a list without it: " + offered);
         });
     }
 
@@ -352,11 +358,11 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas extends Closin
         {
             onlyConditionIsAt(frame, LOC, 8851);
 
-            List<String> good = Components.onTheEventThread(frame::problemsForTest);
+            List<String> good = RouteEditing.whatStopsASave(frame);
 
             onlyConditionIsAt(frame, LOC, 0);
 
-            List<String> bad = Components.onTheEventThread(frame::problemsForTest);
+            List<String> bad = RouteEditing.whatStopsASave(frame);
 
             assertFalse(good.stream().anyMatch(p -> p.contains("8851")), "control: a condition on sensor 8851 is"
                 + " refused: " + good);
@@ -387,7 +393,7 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas extends Closin
         {
             RouteEditing.with(() -> new RouteEditorWindow(ui, name), frame ->
             {
-                List<String> offered = frame.targetChoicesForTest(0);
+                List<String> offered = targetChoices(frame, 0);
 
                 assertTrue(model.getRouteList().contains(name), "precondition: the database has no route " + name);
 
@@ -421,12 +427,12 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas extends Closin
 
         RouteEditing.with(() -> new RouteEditorWindow(ui, "RSA56-C3 route", route), frame ->
         {
-            assertEquals(frame.commandRowForTest(0).getTarget(), padded, "precondition: the editor did not keep the"
+            assertEquals(RouteEditing.commandTable(frame).getValueAt(0, RouteEditing.COMMAND_TARGET), padded, "precondition: the editor did not keep the"
                 + " name as the route holds it");
 
-            assertTrue(frame.targetChoicesForTest(0).contains(padded), "a command naming \"" + padded + "\" is"
+            assertTrue(targetChoices(frame, 0).contains(padded), "a command naming \"" + padded + "\" is"
                 + " offered a list without that name as it stands, so one click into the cell and one away writes another"
-                + " locomotive: " + frame.targetChoicesForTest(0));
+                + " locomotive: " + targetChoices(frame, 0));
         });
     }
 
@@ -435,7 +441,7 @@ public class testTheRouteEditorAsksHowManyFunctionsALocomotiveHas extends Closin
      */
     private static boolean complains(RouteEditorWindow editor, String problem)
     {
-        for (String line : editor.problemsForTest())
+        for (String line : RouteEditing.whatStopsASave(editor))
         {
             if (line != null && line.contains(problem)) return true;
         }

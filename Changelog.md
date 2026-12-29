@@ -87,6 +87,7 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where a platform's exit signal stayed green in front of a standing train when an autonomy configuration was loaded or unloaded just before that train set off.
             - Fixed a bug where `Why Not Moving?` gave another reason, such as that every train must turn around at a station, when the train was only paused.
             - Fixed a bug where a station that is out of service was also called switched off, inactive or closed in messages, such as in `Why Not Moving?`.
+            - Fixed a bug where a station's name was shown with wrong characters when it contained `&` or `<` and `Why Not Moving?` was asked for a train at the only station.
         - Track Diagram
             - Fixed a bug where the open track diagram was closed when switching to the layout of a Central Station that has none.
             - Fixed a bug where a route square pasted in the track diagram editor kept the route's old ID when the ID was changed between the cut and the paste.

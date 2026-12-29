@@ -28,21 +28,13 @@ public class TimetableContextMenu extends PopupMenuTrigger
         if (ui.getTimetableEntryAtCursor(e) != null)
         {
             RightClickMenu menu = new RightClickMenu(ui, e);
+            TooltipText.wrapTheTooltips(menu);
             menu.show(e.getComponent(), e.getX(), e.getY());
         }
     }
     
     final class RightClickMenu extends JPopupMenu
     {
-        /** Its tooltips wrapped where a line will not hold them, as it is shown (FR-112) - whatever set them. */
-        @Override
-        public void show(java.awt.Component invoker, int x, int y)
-        {
-            TooltipText.wrapTheTooltips(this);
-
-            super.show(invoker, x, y);
-        }
-
         JMenuItem menuItem;
 
         public RightClickMenu(TimetableTab.Main ui, MouseEvent e)
