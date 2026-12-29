@@ -213,7 +213,7 @@ def landed(base, head, files=True):
         for kind, n in ITEM.findall("" if notes else subject):
             own.setdefault(f"{kind}-{n}", set()).update(changed)
 
-    return {ref: own.get(ref, merged.get(ref)) for ref in lead | set(merged)}
+    return {ref: own.get(ref, merged.get(ref, set())) for ref in lead | set(merged)}
 
 
 def earliest_base(path, dev):
