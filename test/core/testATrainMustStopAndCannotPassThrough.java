@@ -1075,7 +1075,7 @@ public class testATrainMustStopAndCannotPassThrough
     {
         session.stations().setStopsAndRunsThrough(approach, true, false);
 
-        session.stations().setTrainList(main, Collections.singletonList("Saved list train"));
+        session.stations().setWhichTrains(main, AutonomySession.WhichTrains.ALL, Collections.singletonList("Saved list train"));
 
         session.save();
 

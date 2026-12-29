@@ -84,7 +84,7 @@ public class testWhichTrainsKeepsOneList extends ScenarioTest
     @Test
     public void testAllKeepsTheListAndTheBuildLeavesItOut() throws Exception
     {
-        session.stations().setTrainList(square, theList());
+        session.stations().setWhichTrains(square, WhichTrains.ALL, theList());
         session.stations().setWhichTrains(square, WhichTrains.BLACKLIST);
 
         assertEquals(session.stations().getWhichTrains(square), WhichTrains.BLACKLIST, "a list in force does not read All except");
@@ -116,8 +116,7 @@ public class testWhichTrainsKeepsOneList extends ScenarioTest
     @Test
     public void testTheThreeShareOneList() throws Exception
     {
-        session.stations().setWhichTrains(square, WhichTrains.WHITELIST);
-        session.stations().setTrainList(square, theList());
+        session.stations().setWhichTrains(square, WhichTrains.WHITELIST, theList());
 
         Point whitelist = built();
 
@@ -199,7 +198,7 @@ public class testWhichTrainsKeepsOneList extends ScenarioTest
     @Test
     public void testARememberedListSurvivesASaveAndACapture() throws Exception
     {
-        session.stations().setTrainList(square, theList());
+        session.stations().setWhichTrains(square, WhichTrains.ALL, theList());
 
         assertEquals(session.stations().getWhichTrains(square), WhichTrains.ALL, "setting a list changed the choice");
 
@@ -227,7 +226,7 @@ public class testWhichTrainsKeepsOneList extends ScenarioTest
     @Test
     public void testARenameFollowsARememberedList() throws Exception
     {
-        session.stations().setTrainList(square, theList());
+        session.stations().setWhichTrains(square, WhichTrains.ALL, theList());
 
         session.getStore().repairs().locomotiveRenamed(listed.getName(), "Which trains renamed");
 
