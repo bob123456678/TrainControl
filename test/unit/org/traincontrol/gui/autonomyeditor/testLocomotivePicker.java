@@ -539,18 +539,33 @@ public class testLocomotivePicker
      * Another Locomotive...'s picks (the extra button's answer) come back ticked under the last group, as does a train
      * chosen before that is in no group.
      *
-     * MUTATION: have `add` leave the picks unticked, or put them in no group, and this fails.
+     * The button's answer of null, its window canceled, changes nothing.
+     *
+     * MUTATION: have `add` leave the picks unticked, or put them in no group, or drop `extra`'s null test, and this fails.
      */
     @Test
-    public void testTheExtraButtonsPicksComeBackTicked()
+    public void testTheExtraButtonsPicksComeBackTicked() throws Exception
     {
         LocomotivePicker picker = picker(Arrays.asList("ICE 3", "BN Lights"));
+        List<List<String>> answers = new ArrayList<>(Arrays.asList(null, Arrays.asList(OTHERS.get(1))));
+        on(() -> picker.extra("trainsFor.another", "Another", owner -> answers.remove(0)));
+        java.lang.reflect.Field field = LocomotivePicker.class.getDeclaredField("extra");
+        field.setAccessible(true);
+        JButton extra = (JButton) field.get(picker);
 
         assertTrue(ticked(picker, "trainsFor.train.BN Lights"), "a train chosen off the layout is not shown ticked");
 
         on(() ->
         {
-            picker.add(Arrays.asList(OTHERS.get(1)));
+            extra.doClick();
+            return null;
+        });
+
+        assertEquals(picker.chosen(), Arrays.asList("ICE 3", "BN Lights"), "a canceled window changed the trains chosen");
+
+        on(() ->
+        {
+            extra.doClick();
             return null;
         });
 
