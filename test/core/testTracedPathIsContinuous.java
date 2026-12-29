@@ -152,7 +152,7 @@ public class testTracedPathIsContinuous
         java.util.List<org.traincontrol.automationui.TileAnnotation.Trace> traces)
     {
         return new org.traincontrol.automationui.TileAnnotation(null, -1, false, null, ignored,
-            false, false, traces);
+            false, false, traces, false, null);
     }
 
     /**

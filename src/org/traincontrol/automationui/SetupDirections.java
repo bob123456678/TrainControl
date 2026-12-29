@@ -757,36 +757,39 @@ public final class SetupDirections
                 : new TileAnnotation(marks, -1, false, null, false, isCurveSquare(tile), false, null, arrows, null);
         }
 
-        String name = owner.store.getPointName(tile);
-
         // A plain point draws no badge: its art says it.  A shut square still draws its cross, as in the editor.
-        boolean shut = Boolean.FALSE.equals(owner.stations().getPointProperty(tile, "active"));
+        TileAnnotation.Badge badge = badgeOf(tile);
 
-        boolean worthABadge = owner.store.isStation(tile) || owner.stations().isTurnAround(tile) || shut;
+        boolean worthABadge = badge.isStation() || badge.isReversing() || badge.isImpassable();
 
         // The marks go over whole with `blockedOnly` saying which to draw, so the two drawings cannot disagree.
-        Route road = stationRoad(tile);
-
-        return new TileAnnotation(marks, -1, false,
-            !worthABadge ? null : new TileAnnotation.Badge(
-                owner.store.isStation(tile),
-                owner.store.isStation(tile) && owner.stations().isTurnAround(tile),
-                !owner.store.isStation(tile) && owner.stations().isTurnAround(tile),
-                shut || !owner.stations().isAutoDestination(tile),
-                name != null && !name.trim().isEmpty(),
-                road == null ? null : road.getA(),
-                road == null ? null : road.getB(),
-                owner.stations().isTurnAround(tile) && !owner.stations().isMustTurnAround(tile),
-                shut,
-                // which way a station's track runs out, for a terminus's flat end (FR-118)
-                owner.store.isStation(tile) ? deadEndSide(tile) : null,
-                owner.stations().isStopOnly(tile)),
-            false, isCurveSquare(tile), false, null,
+        return new TileAnnotation(marks, -1, false, worthABadge ? badge : null, false, isCurveSquare(tile), false, null,
             // Restricted only: open both ways is the default and nearly every square
             arrows,
             // Ingress arrows follow the same switch, and show only where something is barred (D488 A).
             arrivals ? arrivalMarks(tile)
                 : new ArrayList<TileAnnotation.Arrival>());
+    }
+
+    /**
+     * What a sensor's badge says, the same on the track diagram and in the autonomy editor, which draws it on a plain
+     * point too; null for a square that is no Point.
+     */
+    public TileAnnotation.Badge badgeOf(TileKey tile)
+    {
+        if (owner.reducer == null || !owner.reducer.getPoints().containsKey(tile)) return null;
+
+        String name = owner.store.getPointName(tile);
+        Route road = stationRoad(tile);
+        boolean station = owner.store.isStation(tile);
+        boolean turns = owner.stations().isTurnAround(tile);
+        boolean shut = Boolean.FALSE.equals(owner.stations().getPointProperty(tile, "active"));
+
+        return new TileAnnotation.Badge(station, station && turns, !station && turns,
+            shut || !owner.stations().isAutoDestination(tile), name != null && !name.trim().isEmpty(),
+            road == null ? null : road.getA(), road == null ? null : road.getB(),
+            turns && !owner.stations().isMustTurnAround(tile), shut, station ? deadEndSide(tile) : null,
+            owner.stations().isStopOnly(tile));
     }
 
     /**
