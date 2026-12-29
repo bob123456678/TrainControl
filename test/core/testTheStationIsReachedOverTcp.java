@@ -1339,7 +1339,7 @@ public class testTheStationIsReachedOverTcp
      * asked by 0.8 s, not left wrong until a reconnect try fails; also when some of the first pass's queries go
      * unanswered, here four on a device the station does not have.
      *
-     * MUTATION: in `NetworkProxy.recover`, `resync(false, 2);` to `resync(false, 1);`.  And: in `NetworkProxy.ask`,
+     * MUTATION: in `NetworkProxy.resync`, `overTcp ? 1 : 2` to `1`.  And: in `NetworkProxy.ask`,
      * `n + 1 < passes ? start + RESYNC_AGAIN_NS : 0` to `0` (the first pass waits out its unanswered queries).
      */
     @Test(timeOut = 30000)

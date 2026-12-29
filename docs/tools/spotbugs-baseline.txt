@@ -90,7 +90,6 @@ AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEdito
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEditor	beginDrag	pressMoved	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEditor	beginGroupDrag	groupDragging	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEditor	carryTheClick	squareClicked	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEditor	drawGridOnce	pauseRepaint	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEditor	endDrag	boxAnchorX	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEditor	endDrag	boxAnchorY	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEditor	endDrag	groupDragging	1
@@ -107,6 +106,7 @@ AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEdito
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEditor	settleUnsavedWork	settledByDiscarding	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEditor	syncSidebar	switching	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEditor	updateDrag	pressMoved	1
+AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layouteditor.LayoutEditor	withDrawingHeld	pauseRepaint	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.marklin.MarklinControlStation	debug	debug	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.marklin.MarklinControlStation	init	simulation	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.marklin.MarklinControlStation	lambda$receiveMessage	UID	1
