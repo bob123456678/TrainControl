@@ -96,6 +96,7 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where `Create New Layout` failed when TrainControl was started from a read-only folder.
             - Fixed a bug where the log filled with the same message when a track diagram was shown whose autonomy setup could not be read.
             - Fixed a bug where one of two pages with similar names was replaced by the other without a message when downloading the Central Station's layout.
+            - Fixed a bug where an error was listed twice in the log when an edit failed in the track diagram editor.
         - Routes
             - Fixed a bug where a route could be edited and later lose the edit when its data on a Central Station 2 could not be read during a sync.
         - Interface
