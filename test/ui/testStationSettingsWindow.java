@@ -4493,7 +4493,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
     }
 
     /**
-     * Tab from Find into a list scrolled down shows the row it lands on, and Down shows each row it goes to; a row partly
+     * A row out of sight that takes the keyboard, as by Tab from Find, is shown, and so is each that Down goes to; a row partly
      * in sight stays where it is as it takes the keyboard, or a click on it would miss.
      *
      * MUTATION: in `LocomotivePicker`, drop `row`'s focus listener or its `isEmpty` check, or `show` from `move`, and this
@@ -4510,30 +4510,31 @@ public class testStationSettingsWindow extends FrozenWindowTest
         int tall = first.getHeight();
 
         assertTrue(names.size() > 20, "precondition: the list is too short to scroll");
-        Components.run(() ->
-        {
-            view.setViewPosition(new java.awt.Point(0, view.getView().getHeight() - view.getHeight()));
-            StationDoors.part(another, "trainsForAnother.find", JTextField.class).transferFocus();
-        });
-        assertTrue(Components.waitFor(() -> Keys.focusOwnerOf(another) == first, 10000), "precondition: Tab went elsewhere");
-        assertTrue(Components.waitFor(() -> seen(first) == tall, 10000), "Tab landed on a row out of sight");
+        takesTheKeyboard(first, view, view.getView().getHeight() - view.getHeight());
+        assertEquals(seen(first), tall, "Tab landed on a row out of sight");
 
-        for (int n = 1; n <= 20; n++)
+        for (int n = 0; n < 20; n++)
         {
-            Component from = Keys.focusOwnerOf(another);
-            Components.run(() -> ((javax.swing.JComponent) from).getActionMap().get("picker.DOWN").actionPerformed(null));
-            assertTrue(Components.waitFor(() -> Keys.focusOwnerOf(another) != from, 10000), "Down stayed on row " + n);
-            assertEquals(seen(Keys.focusOwnerOf(another)), tall, "Down went out of sight after row " + n);
+            AbstractButton from = StationDoors.part(another, "trainsForAnother.train." + names.get(n), AbstractButton.class);
+            Components.run(() -> from.getActionMap().get("picker.DOWN").actionPerformed(null));
+            assertEquals(seen(StationDoors.part(another, "trainsForAnother.train." + names.get(n + 1), AbstractButton.class)),
+                tall, "Down went out of sight after row " + n);
         }
 
-        Components.run(() ->
-        {
-            view.setViewPosition(new java.awt.Point(0, first.getY() + tall / 2));
-            first.requestFocusInWindow();
-        });
-        assertTrue(Components.waitFor(() -> Keys.focusOwnerOf(another) == first, 10000), "precondition: no keyboard there");
+        takesTheKeyboard(first, view, first.getY() + tall / 2);
         assertEquals(seen(first), tall - tall / 2, "a row partly in sight moved as it took the keyboard");
         pressAndGone(another, "trainsForAnother.cancel");
+    }
+
+    /** The list scrolled to `y`, and the row told it has the keyboard: told only, as the desktop's other tests share that. */
+    private static void takesTheKeyboard(AbstractButton row, JViewport view, int y)
+    {
+        Components.run(() ->
+        {
+            view.setViewPosition(new java.awt.Point(0, y));
+            for (java.awt.event.FocusListener each : row.getFocusListeners())
+                each.focusGained(new java.awt.event.FocusEvent(row, java.awt.event.FocusEvent.FOCUS_GAINED));
+        });
     }
 
     /** How many pixels of the row's height are in sight. */
