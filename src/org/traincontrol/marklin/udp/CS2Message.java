@@ -1,5 +1,6 @@
 package org.traincontrol.marklin.udp;
 
+import java.util.function.BooleanSupplier;
 import org.traincontrol.base.udp.CANMessage;
 import org.traincontrol.util.Conversion;
 
@@ -27,6 +28,7 @@ public class CS2Message extends CANMessage
     private byte[] data;
     // For a CS3's sensor frame: heard during a pass of queries, and during a confirmation that holds routes (OB-490)
     private boolean heardAsking, heardConfirming;
+    private BooleanSupplier awaited = () -> false;
 
     // CAN message length
     public static final int MESSAGE_LENGTH = 13;
@@ -265,7 +267,18 @@ public class CS2Message extends CANMessage
         this.heardConfirming = confirming;
     }
 
-    /** Whether this frame was heard while a pass of sensor queries to a CS3, a sync's included, was under way. */
+    /** Notes how to tell whether a train awaits the sensor that no sync asked for. */
+    void awaitedIf(BooleanSupplier awaited)
+    {
+        this.awaited = awaited;
+    }
+    /** Whether a train awaits this sensor's state now: applied, it would be its arrival (FR-372). */
+    public boolean isAwaited()
+    {
+        return this.awaited.getAsBoolean();
+    }
+
+    /** Whether this was heard while a sync asked a CS3's sensors, or is a sensor's state. */
     public boolean heardAsking()
     {
         return this.heardAsking;

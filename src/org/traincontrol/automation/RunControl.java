@@ -4,6 +4,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.traincontrol.automation.Layout.TriFunction;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
@@ -235,6 +237,16 @@ public final class RunControl
         }
 
         return false;
+    }
+
+    /** Asks the station for a route's sensors as it starts and ends, up to `waitMs` (FR-372).  None that a train on its way
+     * waits for: an answer is a state, and would read as its arrival. */
+    void askTheSensors(List<Edge> path, long waitMs)
+    {
+        if (!owner.isSimulate() && owner.isCurrentLayout()) owner.control.askSensors(path.stream().flatMap(e -> Stream
+            .of(e.getStart(), e.getEnd())).filter(Point::hasS88).map(p -> Integer.valueOf(p.getS88().trim()))
+            .collect(Collectors.toSet()), s88 -> java.util.Optional.ofNullable(whoseJourneyAwaits(Integer.toString(s88),
+            null)).map(owner.trips::get).orElse(null), waitMs);
     }
 
     /** The route each train is still locking, a copy.  Ask it BEFORE activeLocomotives: the hand-over drops a claim

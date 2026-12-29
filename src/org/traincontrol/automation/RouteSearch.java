@@ -438,7 +438,7 @@ public final class RouteSearch
     {
         if (!byHand && !owner.sentByHand.contains(loc)
             && owner.maxActiveTrains > 0 && owner.isAutoRunning()
-            && owner.runs().trainsUnderway() >= owner.maxActiveTrains)
+            && owner.runs().trainsUnderway() + (owner.runs().isAlreadyUnderway(loc) ? 0 : 1) > owner.maxActiveTrains)
         {
             return refuse(loc, path, logFailures, I18n.f("autolayout.errorMaxActiveTrainsExceeded",
                 owner.maxActiveTrains));

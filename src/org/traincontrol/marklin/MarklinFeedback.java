@@ -2,6 +2,7 @@ package org.traincontrol.marklin;
 
 import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.Feedback;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RemoteDevice;
 import java.util.Set;
 import org.traincontrol.marklin.udp.CS2Message;
@@ -82,7 +83,8 @@ public class MarklinFeedback extends Feedback
 
                     // Until a connect's or reconnect's confirmation is in, a change only puts the state right (D133);
                     // during a later sync's pass only an answer, its old state equal to its new, does (D139).  A pass
-                    // under way when the frame was heard counts, as its last answer ends it before this runs (OB-490)
+                    // under way when the frame was heard counts, as its last answer ends it before this runs (OB-490).
+                    // An answer from a sensor that has changed before is one at any time (FR-372)
                     boolean asking = m.heardAsking() || this.network.isAskingSensors();
                     boolean answer = m.getData()[4] == m.getData()[5];
                     boolean confirming = m.heardConfirming() || this.network.isConfirming();
@@ -90,7 +92,12 @@ public class MarklinFeedback extends Feedback
                     // First, so a train arriving by it finds the run stopped; an answer is a state, no trip (FR-373)
                     if (state == 1 && !was && !answer && !confirming) this.network.sensorTripped(this.getName());
 
-                    this.changeTo(state == 1, confirming || (asking && answer));
+                    // No train claims its route in between
+                    synchronized (Locomotive.monitor)
+                    {
+                        if (m.isAwaited()) return;
+                        this.changeTo(state == 1, confirming || (asking && answer));
+                    }
                                         
                     this.updateTiles();
 

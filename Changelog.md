@@ -60,6 +60,7 @@ What changed in each version, newest first: the main additions, then every chang
             - Autonomy, a timetable and `Return Home` now stop gracefully if a sensor is tripped while the track power is off, for example when you put a wagon back on the track.  Trains under way finish their routes once the power is back.  A train still rolling just after the power goes off does not stop the run.
             - `Location` on the same tab is a list: choose a free station and save to move the train there, or take it off the track diagram.
             - `Return Home` works out its plan faster on crowded layouts.
+            - On a Central Station 3, TrainControl now asks for the state of a route's sensors before a train leaves and after it arrives, so a lost sensor message no longer blocks a route or sends a train to an occupied station.
         - Track Diagram
             - `Save Changes` in the track diagram editor now stops, and names the file, when another program is using the page's file or the autonomy setup's.
             - The track diagram editor and the autonomy editor close faster when nothing was changed.
