@@ -89,7 +89,7 @@ public class testTheDestinationDoorsAgree
         // AND THERE IS ONLY ONE PLACE THAT DRAWS IT: a second site outside the rule would show it for a train with
         // nowhere to go.  Counted as text rather than with a regex, whose double escaping of punctuation and a quote is
         // how a guard comes to search for something it does not mean; over the whole program's code, comments blanked.
-        int sites = SourceOf.occurrences("new JMenuItem(\"...\")");
+        int sites = SourceOf.occurrences("new JMenuItem(\"...\")") + SourceOf.occurrences("UiStyle.item(\"...\"");
 
         assertEquals(sites, 1,
             "the menu draws the \"...\" in " + sites + " places. It must be decided in one, through"

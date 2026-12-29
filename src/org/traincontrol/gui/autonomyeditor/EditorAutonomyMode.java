@@ -94,14 +94,8 @@ final class EditorAutonomyMode
         // A link's other end: the same close-and-reopen, but it asks first, as the user chose to leave.
         panel.setOnJumpToLink(tile -> editor.jumpToSquare(tile));
 
-        panel.setLocomotiveNames(new java.util.function.Supplier<List<String>>()
-        {
-            @Override
-            public List<String> get()
-            {
-                return parent.getModel() == null ? new ArrayList<String>() : parent.getModel().getLocList();
-            }
-        });
+        panel.setLocomotiveNames(() ->
+            parent.getModel() == null ? new ArrayList<String>() : parent.getModel().getLocList());
     }
 
     /** The station on the square under the pointer, from the session, for its tooltip; null for none. */

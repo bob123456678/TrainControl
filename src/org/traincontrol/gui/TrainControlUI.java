@@ -311,9 +311,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private static final String LAYOUT_SHOW_ADDRESSES = Preference.DIAGRAM_ADDRESSES.key;
     private static final String TABS_SETTING_PREF = Preference.PAGE_TABS.key;
 
-    /** FR-128: whether the page number precedes the page name over the locomotive's name.  Off by default. */
-    private static final String SHOW_PAGE_NUMBERS = Preference.PAGE_NUMBERS.key;
-
     // Keyboard layout constants
     private static final String KEYBOARD_QWERTY = "QWERTY", KEYBOARD_QWERTZ = "QWERTZ", KEYBOARD_AZERTY = "AZERTY";
     private static final String[] KEYBOARD_TYPES = {KEYBOARD_QWERTY, KEYBOARD_QWERTZ, KEYBOARD_AZERTY};

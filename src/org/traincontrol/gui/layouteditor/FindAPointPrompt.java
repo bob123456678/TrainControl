@@ -17,9 +17,9 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
-import javax.swing.event.DocumentEvent;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.util.OnMouse;
+import org.traincontrol.gui.util.OnTextEdit;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.util.I18n;
@@ -101,26 +101,7 @@ final class FindAPointPrompt extends JDialog
 
         setContentPane(content);
 
-        box.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
-        {
-            @Override
-            public void insertUpdate(DocumentEvent e)
-            {
-                narrow();
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent e)
-            {
-                narrow();
-            }
-
-            @Override
-            public void changedUpdate(DocumentEvent e)
-            {
-                narrow();
-            }
-        });
+        box.getDocument().addDocumentListener(OnTextEdit.tell(this::narrow));
 
         box.addKeyListener(new KeyAdapter()
         {
