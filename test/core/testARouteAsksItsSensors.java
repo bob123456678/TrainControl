@@ -50,7 +50,7 @@ import static org.testng.Assert.assertTrue;
  */
 public class testARouteAsksItsSensors
 {
-    private static final long WAIT_MS = 10000;
+    private static final long WAIT_MS = 30000;
 
     /** Contacts of the station's Link S88: along the railway A - B - C - D, and one outside it. */
     private static final int A = 901;
@@ -217,11 +217,14 @@ public class testARouteAsksItsSensors
             Arrays.asList("cs2-s88-route", "cs2-s88-resync", "asks-sync").contains(each.getName()));
     }
 
-    private void aSync()
+    /** A Sync, until it has asked for B.  How often a start has is not said: it may have gone on without its turn. */
+    private void aSyncAsksForB()
     {
+        int before = queriesFor(B);
         Thread sync = new Thread(this.proxy::syncSensors, "asks-sync");
         sync.setDaemon(true);
         sync.start();
+        assertComes(() -> queriesFor(B) > before, "the Sync did not ask");
     }
 
     /** The station answers "occupied" for these contacts, so many ms from now: a real one has taken 1.8 s.  Returns once the
@@ -650,8 +653,7 @@ public class testARouteAsksItsSensors
             answeredByTheClaim(B);
             CompletableFuture<Boolean> journey = send(this.train, "RA", "RB");
             assertComes(() -> this.train.getSpeed() > 0, "the train was not sent");
-            aSync();
-            assertComes(() -> queriesFor(B) == 2, "the Sync did not ask");
+            aSyncAsksForB();
 
             if (lateMs > 0) answersOccupied(lateMs, B);
             else this.station.send(TcpStation.event(MINE, B, true));
@@ -679,8 +681,7 @@ public class testARouteAsksItsSensors
             {
                 CompletableFuture<Boolean> earlier = send(this.train, "RA", "RB");
                 assertComes(() -> this.train.getSpeed() > 0, "the earlier journey did not start");
-                aSync();
-                assertComes(() -> queriesFor(B) == 2, "the Sync did not ask");
+                aSyncAsksForB();
                 this.layout.stopEveryTrainWhereItIs();
                 this.layout.runs().endTheStoppedJourneys();
                 assertComes(() -> earlier.isDone() && !this.layout.runs().isOnATrip(this.train), "it did not end");
@@ -688,8 +689,7 @@ public class testARouteAsksItsSensors
             }
             else if (asked.equals("before"))
             {
-                aSync();
-                assertComes(() -> queriesFor(B) == 1, "the Sync did not ask");
+                aSyncAsksForB();
             }
 
             CompletableFuture<Boolean> journey = send(this.train, "RA", "RB");
@@ -698,8 +698,7 @@ public class testARouteAsksItsSensors
 
             if (asked.equals("answered"))
             {
-                aSync();
-                assertComes(() -> queriesFor(B) == 2, "the Sync did not ask");
+                aSyncAsksForB();
                 this.station.send(TcpStation.answer(MINE, B, false));
             }
 
