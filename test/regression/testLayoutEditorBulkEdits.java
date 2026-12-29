@@ -1,6 +1,10 @@
 package regression;
 
+import java.io.IOException;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
@@ -15,6 +19,7 @@ import org.traincontrol.gui.layouteditor.LayoutEditor;
 import support.Components;
 import support.Diagrams;
 import support.Display;
+import support.LogTap;
 import support.Reflect;
 
 /**
@@ -485,7 +490,7 @@ public class testLayoutEditorBulkEdits
     /** What the editor does between the cut and the paste. */
     private interface Gesture
     {
-        void run(LayoutEditor editor, AutonomySession session, String page);
+        void run(LayoutEditor editor, AutonomySession session, String page) throws Exception;
     }
 
     /** What has to be true of the setup afterwards. */
@@ -623,6 +628,65 @@ public class testLayoutEditorBulkEdits
     private static TileKey at(String page, int x, int y)
     {
         return new TileKey(page, x, y);
+    }
+
+    /**
+     * An edit that fails is one entry in the log, not two.
+     *
+     * MUTATION: log the exception's message before the exception again, in `LayoutEditorReshape.growEdges` or
+     * `shiftAndCarry`, or in `LayoutEditor.toggleText` or `toggleAddresses`, and this names the edit.
+     */
+    @Test
+    public void testAFailedEditIsLoggedOnce() throws Exception
+    {
+        withEditor("tc-failed-edit", (editor, session, page) ->
+        {
+            final String said = "the edit failed";
+
+            LayoutDiagram failing = new LayoutDiagram(page, 21, 16, null, null)
+            {
+                @Override
+                public synchronized void addRowsAndColumns(int rows, int columns) throws IOException
+                {
+                    throw new IOException(said);
+                }
+
+                @Override
+                public void shiftDown(int startRow) throws IOException
+                {
+                    throw new IOException(said);
+                }
+
+                @Override
+                public void setEditHideText(boolean hidden)
+                {
+                    throw new IllegalStateException(said);
+                }
+
+                @Override
+                public void setShowAddress(boolean shown)
+                {
+                    throw new IllegalStateException(said);
+                }
+            };
+
+            Reflect.set(LayoutEditor.class, editor, "layout", failing);
+            Reflect.set(LayoutEditor.class, editor, "lastHoveredY", 3);
+
+            Map<String, Components.Action> edits = new LinkedHashMap<>();
+            edits.put("growEdges", editor::growEdges);
+            edits.put("shiftDown", editor::shiftDown);
+            edits.put("toggleText", editor::toggleText);
+            edits.put("toggleAddresses", editor::toggleAddresses);
+
+            for (Map.Entry<String, Components.Action> edit : edits.entrySet())
+            {
+                List<String> logged = LogTap.during(edit.getValue());
+
+                assertEquals(logged.stream().filter(line -> line.contains(said)).count(), 1L,
+                    "a failed " + edit.getKey() + " is not logged once: " + logged);
+            }
+        }, (session, page) -> { });
     }
 
     /**

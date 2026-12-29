@@ -1531,39 +1531,17 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
                 ((GroupLayout) formPane.getLayout()).replace(this.showAddressCheckbox, visibility);
 
-                this.showAddressCheckbox.setAlignmentX(Component.LEFT_ALIGNMENT);
-                autonomyPanel.getShowLengths().setAlignmentX(Component.LEFT_ALIGNMENT);
+                // Addresses, lengths, trains (FR-119), the diagram's text (FR-133, OB-312) and ignored squares (FR-197)
+                for (JCheckBox box : Arrays.asList(this.showAddressCheckbox, autonomyPanel.getShowLengths(),
+                    autonomyPanel.getShowUnmeasured(), autonomyPanel.getShowTrains(),
+                    autonomyPanel.getShowTextLabels(), autonomyPanel.getShowIgnored()))
+                {
+                    // The form's gap between two boxes, or they would read as one control
+                    if (visibility.getComponentCount() > 0) visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
 
-                visibility.add(this.showAddressCheckbox);
-
-                // The form's gap, or the two would read as one control.
-                visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
-
-                visibility.add(autonomyPanel.getShowLengths());
-
-                // Under Track Lengths, at the same gap as every other pair: one subject, not one control.
-                visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
-
-                autonomyPanel.getShowUnmeasured().setAlignmentX(Component.LEFT_ALIGNMENT);
-                visibility.add(autonomyPanel.getShowUnmeasured());
-
-                // And the trains (FR-119), a subject of their own
-                visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
-
-                autonomyPanel.getShowTrains().setAlignmentX(Component.LEFT_ALIGNMENT);
-                visibility.add(autonomyPanel.getShowTrains());
-
-                // And the diagram's text (FR-133, OB-312)
-                visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
-
-                autonomyPanel.getShowTextLabels().setAlignmentX(Component.LEFT_ALIGNMENT);
-                visibility.add(autonomyPanel.getShowTextLabels());
-
-                // And the squares autonomy ignores (FR-197)
-                visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
-
-                autonomyPanel.getShowIgnored().setAlignmentX(Component.LEFT_ALIGNMENT);
-                visibility.add(autonomyPanel.getShowIgnored());
+                    box.setAlignmentX(Component.LEFT_ALIGNMENT);
+                    visibility.add(box);
+                }
 
                 // What the captions say, as one choice (FR-061)
                 visibility.add(sideHeading("autosetup.ui.captionsHeading"));
@@ -2320,6 +2298,15 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         this.refreshSelectionBorders();
     }
 
+    /** Outlines every square of `squares` that the grid shows. */
+    private void highlightAll(TileSelection squares, Color color)
+    {
+        for (TileSelection.At at : squares.all())
+        {
+            this.highlightLabel(this.grid.getValueAt(at.getX(), at.getY()), color);
+        }
+    }
+
     /**
      * Draws the outline round every picked square, and takes it off the rest.
      */
@@ -2330,28 +2317,13 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // Before the picked squares, so a picked one still shows picked.
         this.highlightLabel(hoveredLabel(), COMPONENT_BORDER_HOVERED_COLOR);
 
-        for (TileSelection.At at : this.selection.all())
-        {
-            LayoutLabel label = this.grid.getValueAt(at.getX(), at.getY());
-
-            if (label != null) this.highlightLabel(label, COMPONENT_BORDER_SELECTED_COLOR);
-        }
+        highlightAll(this.selection, COMPONENT_BORDER_SELECTED_COLOR);
 
         // The box being dragged, after, so a square already picked and inside it looks picked.
-        for (TileSelection.At at : this.previewSelection.all())
-        {
-            LayoutLabel label = this.grid.getValueAt(at.getX(), at.getY());
-
-            if (label != null) this.highlightLabel(label, COMPONENT_BORDER_SELECTED_COLOR);
-        }
+        highlightAll(this.previewSelection, COMPONENT_BORDER_SELECTED_COLOR);
 
         // And where a dragged group would land, in blue, last: the live answer.
-        for (TileSelection.At at : this.landingSelection.all())
-        {
-            LayoutLabel label = this.grid.getValueAt(at.getX(), at.getY());
-
-            if (label != null) this.highlightLabel(label, COMPONENT_BORDER_LANDING_COLOR);
-        }
+        highlightAll(this.landingSelection, COMPONENT_BORDER_LANDING_COLOR);
 
         // The grip last of all, visible even on a picked square.
         int[] handle = this.selection.handle();
@@ -3198,15 +3170,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             }
 
             // And the picked squares, or a hover would hide a selection Delete still acts on.
-            if (panel == this.grid.getContainer())
-            {
-                for (TileSelection.At at : this.selection.all())
-                {
-                    LayoutLabel picked = this.grid.getValueAt(at.getX(), at.getY());
-
-                    if (picked != null) this.highlightLabel(picked, COMPONENT_BORDER_SELECTED_COLOR);
-                }
-            }
+            if (panel == this.grid.getContainer()) highlightAll(this.selection, COMPONENT_BORDER_SELECTED_COLOR);
         }
     }
     /** Whether the page can grow by this much within MAX_SIZE (`LayoutEditorReshape.roomToGrow`). */
@@ -3335,7 +3299,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
         catch (Exception e)
         {
-            this.parent.getModel().log(e.getMessage());
             this.parent.getModel().log(e);
         }
     }
@@ -3435,7 +3398,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
         catch (Exception e)
         {
-            this.parent.getModel().log(e.getMessage());
             this.parent.getModel().log(e);
         }
     }
@@ -3464,7 +3426,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
         catch (Exception e)
         {
-            this.parent.getModel().log(e.getMessage());
             this.parent.getModel().log(e);
         }   
     }
@@ -3489,13 +3450,29 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     /** `drawGrid` for a window's arrival: a page it grows to the floor is drawn by that call, not again by the growing. */
     private void drawGridOnce()
     {
+        withDrawingHeld(this::drawGrid);
+    }
+
+    /** An edit of the page's squares. */
+    interface Drawing
+    {
+        void run() throws IOException;
+    }
+
+    /** Does `work` with no redraw and no undo step of its own until it is done; a failure is logged. */
+    void withDrawingHeld(Drawing work)
+    {
         boolean was = pauseRepaint;
 
         pauseRepaint = true;
 
         try
         {
-            drawGrid();
+            work.run();
+        }
+        catch (IOException ex)
+        {
+            parent.getModel().log(ex);
         }
         finally
         {
@@ -3542,7 +3519,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
         catch (Exception e)
         {
-            this.parent.getModel().log(e.getMessage());
             this.parent.getModel().log(e);
         }
     }
@@ -5129,247 +5105,123 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             // Pressed before the question now up, which blocks this window's keys
             if (aQuestionIsUp()) return;
 
-            // The keys that show or hide something, and so work in autonomy mode too, come before the guard below.
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_G)
-            {
-                toggleTrackLengths();
+            LayoutLabel over = hoveredLabel();
+            boolean group = !this.selection.isEmpty();
 
-                return;
-            }
+            // The keys that show or hide something, and so work in autonomy mode too, come before the guard below.
+            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_G) toggleTrackLengths();
 
             // Control+L and Control+D, for the same reason (MT-109).
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_L)
+            else if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_L)
             {
                 // In the autonomy editor, the next caption option (OB-272, FR-133); in the track editor, the text
                 // switch.
                 if (autonomyPanel != null && autonomyPanel.isVisible()) autonomyPanel.cycleCaptionMode();
                 else toggleText();
-
-                return;
             }
-
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_D)
-            {
-                toggleAddresses();
-
-                return;
-            }
+            else if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_D) toggleAddresses();
 
             // Control+F finds a point by name, in the autonomy editor only (FR-055)
-            if (is(evt, FIND_A_POINT_KEY))
-            {
-                findAPoint();
-
-                return;
-            }
+            else if (is(evt, FIND_A_POINT_KEY)) findAPoint();
 
             // Control+K toggles the grid and its coordinates (OB-179), in both modes: warnings are written in
             // coordinates.
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_K)
-            {
-                setShowGrid(!LayoutGrid.showGrid());
+            else if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_K) setShowGrid(!LayoutGrid.showGrid());
 
-                return;
-            }
+            // Control+H, the home of the square under the pointer; this and the keys after it ask `hoveredSquare`, as the
+            // placement variables are unset in this mode (MT-258) and a page change may leave an old label (OB-198).
+            else if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_H)
+                onTheHoveredSquare(square -> autonomyPanel.promptHomeFor(square));
 
-            // Control+H sets the home of the square under the pointer, by `hoveredSquare`, as the placement variables
-            // are unset in this mode (MT-258).
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_H)
-            {
-                onTheHoveredSquare(over -> autonomyPanel.promptHomeFor(over));
+            // Control+S names it (MT-257), as the menu's Rename.
+            else if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_S)
+                onTheHoveredSquare(square -> autonomyPanel.promptNameFor(square));
 
-                return;
-            }
-
-            // Control+S names the square under the pointer (MT-257), as the menu's Rename.
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_S)
-            {
-                // `hoveredSquare` (MT-258), which refuses a label a page change left (OB-198).
-                onTheHoveredSquare(over -> autonomyPanel.promptNameFor(over));
-
-                return;
-            }
-
-            // Control+E measures the square under the pointer (FR-066); the main window's key chain filters Control
+            // Control+E measures it (FR-066); the main window's key chain filters Control
             // (OB-197, `regression.testNoTwoShortcutsShareAKey`).
-            if (is(evt, LENGTH_KEY))
+            else if (is(evt, LENGTH_KEY)) onTheHoveredSquare(square -> autonomyPanel.promptLengthFor(square));
+
+            // Control+N shows a station's name on it (FR-086, MT-397).
+            else if (is(evt, STATION_KEY)) onTheHoveredSquare(square -> autonomyPanel.showStationNameFor(square));
+
+            // Control+O opens Station Settings on it (FR-111), or, with the pointer off the diagram, on the finding
+            // chosen in the list (FR-072).
+            else if (is(evt, SETTINGS_KEY))
             {
-                onTheHoveredSquare(over -> autonomyPanel.promptLengthFor(over));
-
-                return;
-            }
-
-            // Control+N shows a station's name on the square under the pointer (FR-086, MT-397).
-            if (is(evt, STATION_KEY))
-            {
-                onTheHoveredSquare(over -> autonomyPanel.showStationNameFor(over));
-
-                return;
-            }
-
-            // Control+O opens Station Settings on the square under the pointer (FR-111), or, with the pointer off the
-            // diagram, on the finding chosen in the list (FR-072).
-            if (is(evt, SETTINGS_KEY))
-            {
-                org.traincontrol.automationui.TileGraph.TileKey over = hoveredSquare();
-
-                if (autonomyPanel != null && !switching && !changingPage)
-                {
-                    if (over != null) autonomyPanel.openStationSettings(over);
-                    else autonomyPanel.openStationSettingsForTheFinding();
-                }
-
-                return;
+                if (hoveredSquare() != null) onTheHoveredSquare(square -> autonomyPanel.openStationSettings(square));
+                else if (autonomyPanel != null && !switching && !changingPage)
+                    autonomyPanel.openStationSettingsForTheFinding();
             }
 
             // Control+B, B for berth: the station's maximum train length (`regression.testNoTwoShortcutsShareAKey`
             // lists what is free).
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_B)
-            {
-                onTheHoveredSquare(over -> autonomyPanel.promptMaxTrainLengthFor(over));
-
-                return;
-            }
+            else if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_B)
+                onTheHoveredSquare(square -> autonomyPanel.promptMaxTrainLengthFor(square));
 
             // Plus and minus walk the pages in both editors (FR-036, MT-109).  Four keycodes: VK_EQUALS without shift,
             // VK_ADD on the numpad, and other layouts may report either.
-            if (!evt.isControlDown())
-            {
-                int code = evt.getKeyCode();
-
-                if (code == KeyEvent.VK_PLUS || code == KeyEvent.VK_ADD
-                    || code == KeyEvent.VK_EQUALS)
-                {
-                    stepPage(1);
-
-                    return;
-                }
-
-                if (code == KeyEvent.VK_MINUS || code == KeyEvent.VK_SUBTRACT)
-                {
-                    stepPage(-1);
-
-                    return;
-                }
-            }
+            else if (!evt.isControlDown() && (evt.getKeyCode() == KeyEvent.VK_PLUS
+                || evt.getKeyCode() == KeyEvent.VK_ADD || evt.getKeyCode() == KeyEvent.VK_EQUALS)) stepPage(1);
+            else if (!evt.isControlDown() && (evt.getKeyCode() == KeyEvent.VK_MINUS
+                || evt.getKeyCode() == KeyEvent.VK_SUBTRACT)) stepPage(-1);
 
             // Escape, above the guard (FR-065).
-            if (evt.getKeyCode() == KeyEvent.VK_ESCAPE)
-            {
-                escapePressed();
-
-                return;
-            }
+            else if (evt.getKeyCode() == KeyEvent.VK_ESCAPE) escapePressed();
 
             // Control+Enter is Save in both modes (FR-200).
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_ENTER)
-            {
-                saveButton.doClick(0);
-
-                return;
-            }
+            else if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_ENTER) saveButton.doClick(0);
 
             // Control+V places the main window's selected locomotive on the square under the pointer and Delete takes
             // its train off (FR-200), but never Control+Delete, the main window's database delete.  Above the guard,
             // whose Control+V is the track editor's paste.  Only with the pointer on the squares.
-            if (isAutonomyMode() && (is(evt, PASTE_KEY) || is(evt, DELETE_KEY) && !evt.isControlDown()))
+            else if (isAutonomyMode() && (is(evt, PASTE_KEY) || is(evt, DELETE_KEY) && !evt.isControlDown()))
             {
                 boolean place = is(evt, PASTE_KEY);
 
-                if (this.pointerOnGrid) onTheHoveredSquare(over -> autonomyPanel.placeOrRemoveByKey(over, place));
-
-                return;
+                if (this.pointerOnGrid)
+                    onTheHoveredSquare(square -> autonomyPanel.placeOrRemoveByKey(square, place));
             }
 
             // Every shortcut below places, cuts, rotates or retextures a tile, which autonomy mode must not, nor a
             // window between a switch's Discard and its arrival, which would write the page being left.
-            if (isAutonomyMode() || switching || changingPage) return;
+            else if (isAutonomyMode() || switching || changingPage) return;
 
-            LayoutLabel over = hoveredLabel();
             // Selection shortcuts live here: key bindings are dead in this window, as the unfocusable controls leave
-            // the frame the focus owner.  Selection first, then the single tile.
-            if (is(evt, PASTE_KEY))
+            // the frame the focus owner.  The picked group first, then the single tile.
+            else if (is(evt, PASTE_KEY))
             {
-                if (this.hasGroupClipboard() && over != null)
-                {
-                    this.pasteSelection(getX(over), getY(over));
-                }
-                else if (this.hasToolFlag() && over != null)
-                {
-                    this.executeTool(over);
-                }
+                if (this.hasGroupClipboard() && over != null) this.pasteSelection(getX(over), getY(over));
+                else if (this.hasToolFlag() && over != null) this.executeTool(over);
             }
             else if (is(evt, CUT_KEY))
             {
                 // Cut, so a group can move to another page.
-                if (!this.selection.isEmpty())
-                {
-                    this.cutSelection();
-                }
-                else
-                {
-                    this.initCopy(over, null, true);
-                }
+                if (group) this.cutSelection();
+                else this.initCopy(over, null, true);
             }
             else if (is(evt, COPY_KEY))
             {
-                if (!this.selection.isEmpty())
-                {
-                    this.copySelection();
-                }
-                else
-                {
-                    this.initCopy(over, null, false);
-                }
+                if (group) this.copySelection();
+                else this.initCopy(over, null, false);
             }
             else if (is(evt, ROTATE_KEY))
             {
-                if (!this.selection.isEmpty())
-                {
-                    this.rotateSelection();
-                }
-                else
-                {
-                    this.rotate(over);
-                }
+                if (group) this.rotateSelection();
+                else this.rotate(over);
             }
             // No Shift+C or Shift+R: a mis-aimed one would overwrite a whole row.
-            else if (is(evt, TEXT_KEY))
-            {
-                this.editText(over);
-            }
-            else if (is(evt, ADDRESS_KEY))
-            {
-                this.editAddress(over);
-            }
-            else if (is(evt, GROW_KEY))
-            {
-                // growEdges, as the menu does.
-                this.growEdges();
-            }
-            else if (is(evt, UNDO_KEY))
-            {
-                this.undo();
-            }
-            else if (is(evt, REDO_KEY))
-            {
-                this.redo();
-            }
+            else if (is(evt, TEXT_KEY)) this.editText(over);
+            else if (is(evt, ADDRESS_KEY)) this.editAddress(over);
+            // growEdges, as the menu does.
+            else if (is(evt, GROW_KEY)) this.growEdges();
+            else if (is(evt, UNDO_KEY)) this.undo();
+            else if (is(evt, REDO_KEY)) this.redo();
             // Select by Dragging a Box (FR-107)
-            else if (is(evt, SELECT_BY_DRAGGING_KEY))
-            {
-                this.selectOnce();
-            }
+            else if (is(evt, SELECT_BY_DRAGGING_KEY)) this.selectOnce();
             else if (is(evt, DELETE_KEY))
             {
-                if (!this.selection.isEmpty())
-                {
-                    this.deleteSelection();
-                }
-                else
-                {
-                    this.delete(over);
-                }
+                if (group) this.deleteSelection();
+                else this.delete(over);
             }
         });
     }//GEN-LAST:event_formKeyPressed
