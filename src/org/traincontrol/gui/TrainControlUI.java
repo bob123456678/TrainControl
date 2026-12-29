@@ -16181,33 +16181,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Duplicate Current Page from the layout editor, on the main window's selected page (FR-146). */
     public void duplicatePageFromTheEditor(LayoutEditor editor)
     {
-        pressFromTheEditor(editor, this::duplicateLayoutMenuItemActionPerformed);
+        duplicateLayoutMenuItemActionPerformed(pressedIn(editor));
     }
 
     /** Combine Linked Pages from the layout editor, from the main window's selected page. */
     public void combinePagesFromTheEditor(LayoutEditor editor)
     {
-        pressFromTheEditor(editor, this::combineMenuPressed);
+        combineMenuPressed(pressedIn(editor));
     }
-
-    /** Presses a handler for the editor, which is `pageActionFrom` while it runs, for the calls that take no event. */
-    private void pressFromTheEditor(LayoutEditor editor,
-        java.util.function.Consumer<java.awt.event.ActionEvent> handler)
-    {
-        pageActionFrom = editor;
-
-        try
-        {
-            handler.accept(pressedIn(editor));
-        }
-        finally
-        {
-            pageActionFrom = null;
-        }
-    }
-
-    /** The layout editor a page action is pressed from while its handler runs (`pressFromTheEditor`), or null. */
-    private LayoutEditor pageActionFrom;
 
     /** The window whose door is being pressed (`pressFromWindow`), or null: read by a worker a door may start. */
     private volatile java.awt.Window askedFrom;
@@ -16311,9 +16292,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             newName += " " + I18n.t("layout.ui.copy");
         }
 
-        if (editorBehind(evt) == null) showLayoutTab();
+        final LayoutEditor from = editorBehind(evt);
 
-        this.layoutFileActions.duplicateOrRenameCurrentLayout(newName, false, true, false, pageActionFrom);
+        if (from == null) showLayoutTab();
+
+        this.layoutFileActions.duplicateOrRenameCurrentLayout(newName, false, true, false, from);
     }//GEN-LAST:event_duplicateLayoutMenuItemActionPerformed
 
     private void deleteLayoutMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_deleteLayoutMenuItemActionPerformed
@@ -16989,7 +16972,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_mediumButtonActionPerformed
 
     private void combineMenuPressed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_combineMenuPressed
-        this.layoutFileActions.combineLinkedPages(pageActionFrom);
+        this.layoutFileActions.combineLinkedPages(editorBehind(evt));
     }//GEN-LAST:event_combineMenuPressed
 
     private final void displayKeyboardHints(boolean visibility)

@@ -914,8 +914,8 @@ public class testTheLayoutEditorManagesPages extends EditedPages
      * Duplicate Current Page, with a square turned and unsaved, asks only about the unsaved work; answered Save, it
      * writes a copy of the saved page under the Layouts menu's name for it, and the same window shows the copy.
      *
-     * MUTATION: the duplicate hands the layout actions no editor (`pageActionFrom` as null in
-     * `duplicateOrRenameCurrentLayout`), so the editor is refused as an open one, and this fails.
+     * MUTATION: the duplicate hands the layout actions no editor (null for `from` in
+     * `duplicateLayoutMenuItemActionPerformed`), so the editor is refused as an open one, and this fails.
      */
     @Test
     public void testDuplicateShowsTheCopyInTheSameWindow() throws Exception
