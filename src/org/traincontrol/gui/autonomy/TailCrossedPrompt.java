@@ -31,6 +31,7 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layout.DiagramHighlights;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
@@ -463,7 +464,7 @@ public class TailCrossedPrompt
                 JPanel panel = new JPanel(new BorderLayout(0, 8));
 
                 panel.add(new JLabel("<html><div style='width:320px'>"
-                    + escape(I18n.f("autolayout.ui.askTailCrossed", train, station)).replace("\n", "<br>")
+                    + TooltipText.escaped(I18n.f("autolayout.ui.askTailCrossed", train, station)).replace("\n", "<br>")
                     + "</div></html>"), BorderLayout.NORTH);
                 panel.add(new javax.swing.JScrollPane(list), BorderLayout.CENTER);
 
@@ -832,7 +833,7 @@ public class TailCrossedPrompt
             panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 14, 12, 14));
 
             panel.add(new JLabel("<html><div style='width:320px'>"
-                + escape(I18n.f("autosetup.ui.promptTailCrossedOnTheDiagram", train, station)).replace("\n", "<br>")
+                + TooltipText.escaped(I18n.f("autosetup.ui.promptTailCrossedOnTheDiagram", train, station)).replace("\n", "<br>")
                 + "</div></html>"), BorderLayout.CENTER);
 
             // Cancel, and no "Not Known": for a train just put down the two did the same, and Cancel keeps whatever
@@ -1309,10 +1310,5 @@ public class TailCrossedPrompt
         for (int i = 0; i < choices.size(); i++) labels[i] = choices.get(i).getLabel();
 
         return labels;
-    }
-
-    private static String escape(String text)
-    {
-        return text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 }

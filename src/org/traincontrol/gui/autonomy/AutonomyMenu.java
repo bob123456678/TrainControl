@@ -272,12 +272,7 @@ public class AutonomyMenu extends JMenu
         {
             add(addConfigurationItem(actions));
 
-            add(item(I18n.t("autosetup.ui.btnImportConfiguration"), () ->
-            {
-                actions.importConfiguration();
-
-                ui.autonomyMenuActed();
-            }));
+            add(acted(ui, I18n.t("autosetup.ui.btnImportConfiguration"), () -> actions.importConfiguration()));
         }
         else
         {
@@ -396,12 +391,7 @@ public class AutonomyMenu extends JMenu
      */
     private JMenuItem addConfigurationItem(final AutonomyConfigurationsPanel actions)
     {
-        JMenuItem add = item(I18n.t("autosetup.ui.menuInitialize"), () ->
-        {
-            actions.initialize();
-
-            ui.autonomyMenuActed();
-        });
+        JMenuItem add = acted(ui, I18n.t("autosetup.ui.menuInitialize"), () -> actions.initialize());
 
         add.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipAddConfiguration")));
 
@@ -455,45 +445,21 @@ public class AutonomyMenu extends JMenu
 
         // New starts blank (no locomotives, no timetable); Save As duplicates the one in use.  Add a Configuration is
         // offered only before there is one.
-        JMenuItem copy = item(I18n.t("autosetup.ui.menuNewConfiguration"), () ->
-        {
-            actions.newConfiguration();
-
-            ui.autonomyMenuActed();
-        });
+        JMenuItem copy = acted(ui, I18n.t("autosetup.ui.menuNewConfiguration"), () -> actions.newConfiguration());
 
         copy.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipNewConfiguration")));
 
-        JMenuItem saveAs = item(I18n.t("autosetup.ui.menuSaveAsConfiguration"), () ->
-        {
-            actions.saveAs();
-            ui.autonomyMenuActed();
-        });
+        JMenuItem saveAs = acted(ui, I18n.t("autosetup.ui.menuSaveAsConfiguration"), () -> actions.saveAs());
 
         saveAs.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipSaveAsConfiguration")));
 
-        JMenuItem rename = item(I18n.t("autosetup.ui.menuRenameConfiguration"), () ->
-        {
-            actions.rename();
+        JMenuItem rename = acted(ui, I18n.t("autosetup.ui.menuRenameConfiguration"), () -> actions.rename());
 
-            ui.autonomyMenuActed();
-        });
-
-        JMenuItem deleteOne = item(I18n.t("autosetup.ui.menuDeleteConfiguration"), () ->
-        {
-            actions.delete();
-
-            ui.autonomyMenuActed();
-        });
+        JMenuItem deleteOne = acted(ui, I18n.t("autosetup.ui.menuDeleteConfiguration"), () -> actions.delete());
 
         // Into the running configuration Import refuses a file that would replace it and takes an old file's gaps
         // without its trains.  It is most needed when the current setup will not load.
-        JMenuItem importItem = item(I18n.t("autosetup.ui.btnImportConfiguration"), () ->
-        {
-            actions.importConfiguration();
-
-            ui.autonomyMenuActed();
-        });
+        JMenuItem importItem = acted(ui, I18n.t("autosetup.ui.btnImportConfiguration"), () -> actions.importConfiguration());
 
         JMenuItem exportItem = item(I18n.t("autosetup.ui.btnExportConfiguration"), () -> actions.exportConfiguration());
 
@@ -634,6 +600,16 @@ public class AutonomyMenu extends JMenu
         }
 
         return pages;
+    }
+
+    /** An item that acts and then says that the menu acted. */
+    private static JMenuItem acted(Manage ui, String text, Runnable action)
+    {
+        return item(text, () ->
+        {
+            action.run();
+            ui.autonomyMenuActed();
+        });
     }
 
     private static JMenuItem item(String text, final Runnable action)

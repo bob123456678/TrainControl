@@ -1,6 +1,7 @@
 package core;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.base.Locomotive;
 import support.ClosingTest;
 
@@ -167,6 +169,19 @@ public class testACoveredSwitchClosesTheOtherRoad extends ClosingTest
                 + " about shared metal, which is the gap this class exists to close.  Covered: "
                 + coveredNames(covered));
         }
+    }
+
+    /**
+     * The track diagram draws the switch under the tail along the road it lies on, and that one only.
+     *
+     * MUTATION: in `CoveredSquares.routesCoveredByStandingTrains`, do not keep a train's covered rails, and the switch
+     * has no road.
+     */
+    @Test
+    public void testTheSwitchUnderTheTailIsDrawnAlongItsRoad() throws Exception
+    {
+        assertEquals(scenario.getSession().covered().routesCoveredByStandingTrains(staged()).get(scenario.tile(5, 3)),
+            Collections.singleton(new RouteId(0, 0)), "the road over the switch");
     }
 
     /**
