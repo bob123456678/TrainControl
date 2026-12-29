@@ -709,7 +709,7 @@ public class testAtomicWrite
      * contents there are; a file that is there is never touched; and what is not needed goes once a minute old.  Old
      * contents alone are a finished save's that a scanner held: a file deleted on purpose since then stays deleted.
      *
-     * MUTATION: in `Util.sweepStaleStaging`, drop the sort, `putBack`, or its test that the target is gone, or either of
+     * MUTATION: in `Util.sweepStaleStaging`, go by each file's own time, or put every `.old` last; drop `putBack`, or its test that the target is gone, or either of
      * its tests for the pair.
      */
     @Test
@@ -720,12 +720,30 @@ public class testAtomicWrite
         leave(0, "state.dat.tmp1.part", "new", 40);
         assertSwept("new", "state.dat");
 
+        // The replaced file from a computer whose clock is ahead
+        leave(0, "state.dat.tmp1.part.old", "old", -50);
+        leave(0, "state.dat.tmp1.part", "new", 40);
+        Util.sweepStaleStaging(dir.toFile());
+        assertEquals(contents(), "new", "the file a killed save took away, stamped in the future");
+        assertTrue(new File(dir.toFile(), "state.dat.tmp1.part.old").delete(), "a file from the future is not a minute old");
+
         // Replaced, then deleted on purpose
         leave(0, "state.dat.tmp2.part.old", "old", 50);
         // And a save killed before its moves, perhaps half written
         leave(0, "state.dat.tmp4.part", "ha", 50);
         Util.sweepStaleStaging(dir.toFile());
         assertEquals(Arrays.asList(dir.toFile().list()), Arrays.asList("state.dat.tmp2.part.old"), "a file deleted on purpose");
+
+        // Two killed saves, the newest contents held open by another program: the ones they replaced are the newest left
+        leave(0, "state.dat.tmp7.part.old", "oldest", 60);
+        leave(0, "state.dat.tmp7.part", "older", 50);
+        leave(0, "state.dat.tmp8.part.old", "between", 50);
+        leave(0, "state.dat.tmp8.part", "newer", 40);
+        try (java.io.FileInputStream held = new java.io.FileInputStream(new File(dir.toFile(), "state.dat.tmp8.part")))
+        {
+            Util.sweepStaleStaging(dir.toFile());
+        }
+        assertSwept("between", "state.dat");
 
         // Two killed saves
         leave(0, "state.dat.tmp3.part.old", "oldest", 60);

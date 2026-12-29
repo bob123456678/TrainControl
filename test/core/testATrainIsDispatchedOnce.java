@@ -4202,13 +4202,22 @@ public class testATrainIsDispatchedOnce extends ClosingTest
             && t.getSpeed() == 0, 10000), "the train did not arrive at its last sensor");
     }
 
+    /** Whether the train's trip is over by the cut, and what ends the run: another sensor, or its own once it is late. */
+    @DataProvider(name = "atItsStation")
+    public static Object[][] atItsStation()
+    {
+        return new Object[][] {{false, "REA"}, {true, "REA"}, {true, "REB"}};
+    }
+
     /**
-     * Nor does the next axle of a train that has just reached its station; any other sensor ends the run (FR-373).
+     * Nor does the next axle of a train that has just reached its station, its trip over or not; any other sensor ends
+     * the run, as does its own later on (FR-373).
      *
-     * MUTATION: in `RunControl.isNextOfATrain`, ask what the train waits for before the last sensor it was counted at.
+     * MUTATION: in `RunControl.isNextOfATrain`, leave out the arrivals; take one however long ago; or count its two
+     * seconds to the press, not to the cut.
      */
-    @Test
-    public void testTheNextAxleAtItsStationEndsNoRun() throws Exception
+    @Test(dataProvider = "atItsStation")
+    public void testTheNextAxleAtItsStationEndsNoRun(boolean tripOver, String ending) throws Exception
     {
         final Locomotive t = train(3);
         final Layout rail = aLoadedLine(3041, t, "REA", "REB");
@@ -4225,25 +4234,42 @@ public class testATrainIsDispatchedOnce extends ClosingTest
         try
         {
             aTrainRollsFor(600000);
-            startsARun("a timetable", rail, t, "REA", "REB");
+            startsARun("autonomy", rail, t, "REA", "REB");
             assertTrue(until(() -> isUnderWay(rail, t), 10000), "precondition: the train was not sent");
+            if (tripOver) goesOn.countDown();
             sensor(rail, "REB", true);
             assertTrue(arrived.await(10, TimeUnit.SECONDS), "precondition: the train did not arrive");
+            assertTrue(until(() -> rail.runs().isAlreadyUnderway(t) != tripOver, 10000), "precondition: its trip");
             sensor(rail, "REB", false);
             thePowerIsHeardGoing(false);
 
             sensor(rail, "REB", true);
             assertTrue(rail.isAutoRunning(), "the next axle at its station ended the run: " + said);
 
-            sensor(rail, "REA", false);
-            sensor(rail, "REA", true);
-            assertFalse(rail.isAutoRunning(), "another sensor, tripped as the train arrived, did not end the run");
+            if (ending.equals("REB"))
+            {
+                aTrainRollsFor(2000);
+                arrivedBefore(rail, 3000);
+                rail.runs().stopForATrip(rail.getPoint("REB").getS88(), 1999);
+                assertTrue(rail.isAutoRunning(), "arrived a second before the cut, its next axle ended the run: " + said);
+                arrivedBefore(rail, 4100);
+            }
+            rail.runs().stopForATrip(rail.getPoint(ending).getS88(), 1999);
+            assertFalse(rail.isAutoRunning(), ending + ", tripped as the train stood there, did not end the run");
         }
         finally
         {
             goesOn.countDown();
             t.setCallback(Layout.CB_ROUTE_END, atItsEnd);
         }
+    }
+
+    /** Has every arrival on this railway lie so long back. */
+    @SuppressWarnings("unchecked")
+    private static void arrivedBefore(Layout rail, long ms) throws Exception
+    {
+        ((Map<String, Long>) Reflect.get(Layout.class, rail, "lastArrival")).replaceAll((at, when) ->
+            System.currentTimeMillis() - ms);
     }
 
     @DataProvider(name = "itsLastAndItsNext")

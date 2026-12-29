@@ -552,6 +552,17 @@ public class testAdvancedRoutes
             .put("right", occupiedJson(sensors[2]));
 
         assertReadsAsAnAndInsideAnOr(NodeExpression.fromJSON(tree), sensors);
+
+        // And a group of two conditions holds only while both do
+        NodeExpression both = NodeExpression.fromJSON(new JSONObject().put("type", "NodeGroup")
+            .put("expressions", Arrays.asList(occupiedJson(sensors[0]), occupiedJson(sensors[1]))));
+
+        for (boolean second : new boolean[] {true, false})
+        {
+            setSensor(sensors[0], true);
+            setSensor(sensors[1], second);
+            assertEquals(both.evaluate(model), second, "a group whose second condition is " + second);
+        }
     }
 
     /** The condition "this sensor is occupied", as hand-written structural JSON holds it. */
@@ -615,7 +626,8 @@ public class testAdvancedRoutes
      * Normalizing brackets a bare OR on an AND's left as it does a bare AND on an OR's left, and leaves a left side with
      * the same operator bare.
      *
-     * MUTATION: bracket only under an OR in `NodeExpression.normalize`, and the OR under the AND stays bare.
+     * MUTATION: bracket only under an OR in `NodeExpression.normalize`, and the OR under the AND stays bare; return a
+     * group as it is, and so does the one inside it.
      */
     @Test
     public void testABareOrUnderAnAndIsBracketed()
@@ -627,6 +639,9 @@ public class testAdvancedRoutes
         assertEquals(NodeExpression.normalize(new NodeAnd(new NodeOr(a, b), c)),
             new NodeAnd(new NodeGroup(Arrays.asList(new NodeOr(a, b))), c),
             "the OR on the AND's left was not bracketed");
+        assertEquals(NodeExpression.normalize(new NodeGroup(Arrays.asList(new NodeAnd(new NodeOr(a, b), c)))),
+            new NodeGroup(Arrays.asList(new NodeAnd(new NodeGroup(Arrays.asList(new NodeOr(a, b))), c))),
+            "the OR inside a group was not bracketed");
         assertEquals(NodeExpression.normalize(new NodeAnd(new NodeAnd(a, b), c)), new NodeAnd(new NodeAnd(a, b), c),
             "an AND on an AND's left was bracketed");
     }

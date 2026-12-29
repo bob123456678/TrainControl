@@ -157,7 +157,7 @@ public final class RunControl
     {
         Object announcing = owner.simFeedbackEpochs.get(s88);
         if (owner.control.getPowerState() || announcing != null && Thread.holdsLock(announcing)
-            || msSinceTheCut < ROLLING_MS && isNextOfATrain(s88)) return;
+            || msSinceTheCut < ROLLING_MS && isNextOfATrain(s88, msSinceTheCut)) return;
         synchronized (owner.stopLock)
         {
             if (!owner.running) return;
@@ -166,9 +166,9 @@ public final class RunControl
         owner.control.logf("autolayout.infoStoppingSensorPowerOff");
     }
     /** Whether a train under way was last counted at this sensor (its next axle), waits for it now, or will once its
-     * journey has read those before it, which are occupied: it moves on only once each has held.  Takes no lock of the
-     * railway's. */
-    private boolean isNextOfATrain(String s88)
+     * journey has read those before it, which are occupied: it moves on only once each has held; or one arrived at it
+     * just before the cut, its trip over.  Takes no lock of the railway's. */
+    private boolean isNextOfATrain(String s88, long msSinceTheCut)
     {
         for (Map.Entry<Locomotive, Trip> each : owner.trips.entrySet())
         {
@@ -184,6 +184,11 @@ public final class RunControl
                 if (s88.equals(next)) return true;
                 if (next != null && !owner.control.getFeedbackState(next)) break;
             }
+        }
+        for (Point at : owner.points.values())
+        {
+            Long arrived = s88.equals(at.getS88()) ? owner.lastArrival.get(owner.routes().recencyKeyOf(at)) : null;
+            if (arrived != null && System.currentTimeMillis() - arrived - msSinceTheCut < ROLLING_MS) return true;
         }
         return false;
     }

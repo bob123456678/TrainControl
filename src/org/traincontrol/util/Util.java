@@ -627,8 +627,9 @@ public class Util
 
         if (left == null) return;
 
-        java.util.Arrays.sort(left, java.util.Comparator.comparingLong(File::lastModified).reversed()
-            .thenComparing(File::getName));
+        // By the new contents' time, and those first: the replaced file's own may be from another clock
+        java.util.Arrays.sort(left, java.util.Comparator.comparingLong((File one) ->
+            new File(one.getPath().replaceFirst("\\.old$", "")).lastModified()).reversed().thenComparing(File::getName));
 
         for (File one : left)
         {
