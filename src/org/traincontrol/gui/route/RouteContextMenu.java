@@ -7,6 +7,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import org.traincontrol.base.Route;
 import org.traincontrol.gui.util.PopupMenuTrigger;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**
@@ -78,24 +79,15 @@ public class RouteContextMenu extends PopupMenuTrigger
                 add(menuItem);
                 addSeparator();
 
-                menuItem = new JMenuItem(I18n.t("route.ui.menuExecute"));
-                menuItem.addActionListener(event -> routes.executeRoute(routeName));
-                add(menuItem);
+                add(UiStyle.item(I18n.t("route.ui.menuExecute"),
+                    () -> routes.executeRoute(routeName)));
                 addSeparator();
 
-                menuItem = new JMenuItem(
-                    route.isLocked()
-                        ? I18n.t("route.ui.menuViewRouteDetails")
-                        : I18n.t("route.ui.menuEditRoute")
-                );
-                menuItem.addActionListener(event -> routes.editRoute(routeName));
-                add(menuItem);
+                add(UiStyle.item(I18n.t(route.isLocked() ? "route.ui.menuViewRouteDetails" : "route.ui.menuEditRoute"),
+                    () -> routes.editRoute(routeName)));
 
-                menuItem = new JMenuItem(
-                    I18n.t("route.ui.menuDuplicateRoute")
-                );
-                menuItem.addActionListener(event -> routes.duplicateRoute(routeName));
-                add(menuItem);
+                add(UiStyle.item(I18n.t("route.ui.menuDuplicateRoute"),
+                    () -> routes.duplicateRoute(routeName)));
 
                 // The predicate `BulkEnableOrDisable` uses: offering DISABLE on an enabled route always works, ENABLE
                 // needs a sensor.
@@ -105,19 +97,13 @@ public class RouteContextMenu extends PopupMenuTrigger
 
                     if (!route.isEnabled())
                     {
-                        menuItem = new JMenuItem(
-                            I18n.t("route.ui.menuEnableAutoExecution")
-                        );
-                        menuItem.addActionListener(event -> routes.enableOrDisableRoute(routeName, true));
-                        add(menuItem);
+                        add(UiStyle.item(I18n.t("route.ui.menuEnableAutoExecution"),
+                            () -> routes.enableOrDisableRoute(routeName, true)));
                     }
                     else
                     {
-                        menuItem = new JMenuItem(
-                            I18n.t("route.ui.menuDisableAutoExecution")
-                        );
-                        menuItem.addActionListener(event -> routes.enableOrDisableRoute(routeName, false));
-                        add(menuItem);
+                        add(UiStyle.item(I18n.t("route.ui.menuDisableAutoExecution"),
+                            () -> routes.enableOrDisableRoute(routeName, false)));
                     }
                 }
 
@@ -125,18 +111,11 @@ public class RouteContextMenu extends PopupMenuTrigger
                 {
                     addSeparator();
 
-                    menuItem = new JMenuItem(
-                        I18n.t("route.ui.menuChangeRouteId")
-                    );
-                    menuItem.addActionListener(event -> routes.changeRouteId(routeName));
-                    add(menuItem);
+                    add(UiStyle.item(I18n.t("route.ui.menuChangeRouteId"),
+                        () -> routes.changeRouteId(routeName)));
 
-                    menuItem = new JMenuItem(
-                        I18n.t("route.ui.menuDeleteRoute")
-                    );
+                    menuItem = add(UiStyle.item(I18n.t("route.ui.menuDeleteRoute"), () -> routes.deleteRoute(routeName)));
                     menuItem.setForeground(Color.RED);
-                    menuItem.addActionListener(event -> routes.deleteRoute(routeName));
-                    add(menuItem);
                 }
             }
         }

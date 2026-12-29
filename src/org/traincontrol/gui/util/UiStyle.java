@@ -12,6 +12,7 @@ import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import javax.swing.AbstractSpinnerModel;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.plaf.basic.BasicHTML;
@@ -82,6 +83,14 @@ public final class UiStyle
     {
         b.setFont(BUTTON_FONT);
         return b;
+    }
+
+    /** A menu item that does this when it is chosen; the caller adds it to its menu. */
+    public static JMenuItem item(String text, Runnable does)
+    {
+        JMenuItem item = new JMenuItem(text);
+        item.addActionListener(e -> does.run());
+        return item;
     }
 
     /** Puts a label in the item style. */
