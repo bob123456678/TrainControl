@@ -3,7 +3,6 @@ package org.traincontrol.gui.autonomyeditor;
 import java.awt.Container;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.function.Consumer;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.AutonomySession;
@@ -39,7 +38,7 @@ final class EditorAutonomyMode
         {
             host.refreshAutonomyAnnotations();
 
-            // The main window draws the same setup and must be told of each edit.
+            // The main window draws the same setup.
             parent.refreshStaticAutonomyLayer();
         });
 
@@ -139,7 +138,7 @@ final class EditorAutonomyMode
 
         if (tile == null) return;
 
-        // Right-click opens the menu and must not run the tool too.
+        // A right-click opens the menu alone.
         if (SwingUtilities.isRightMouseButton(e))
         {
             panel.tileRightClicked(tile, host.componentAt(tile),

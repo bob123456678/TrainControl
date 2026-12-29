@@ -25,6 +25,12 @@ public interface ModelListener
     {
     }
 
+    // Whether a trip or a route is under way, for the network to change its connection only between them (FR-370)
+    public default boolean isUnderWay()
+    {
+        return false;
+    }
+
     // Logging methods
     public void logf(String key, Object... args);
     public default void logf(java.util.logging.Level level, String key, Object... args)

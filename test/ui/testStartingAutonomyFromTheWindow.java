@@ -1452,6 +1452,88 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
+     * The run over while the power-on question was open: its OK still stops a train driven by hand and turns the power off,
+     * as the question says (OB-855).
+     *
+     * MUTATION: in `TrainControlUI.forceEndAgreed`, leave out `powerOn ||`, and OK does nothing.
+     */
+    @Test
+    public void testForceEndWithThePowerOnStopsTheTrainsWhereTheRunHasEnded() throws Exception
+    {
+        startTheRun();
+
+        assertForceEndStopsATrainDrivenByHand(() ->
+        {
+            ui.requestStopAutonomy();
+
+            assertTrue(Settle.idle(model.getAutoLayout(), Settle.PATIENCE_MS), "the run did not come to rest");
+        });
+    }
+
+    /**
+     * The power gone while the power-on question was open: its OK still sends Stop All, or a train driven by hand would
+     * drive on once the power is back (OB-855).
+     *
+     * MUTATION: in `TrainControlUI.forceEndAutonomy`, read the power again in place of `stopping`, and no Stop All is sent.
+     */
+    @Test
+    public void testForceEndSendsStopAllWhereThePowerWentOffAtItsQuestion() throws Exception
+    {
+        aRunHeld();
+
+        assertForceEndStopsATrainDrivenByHand(() -> power(false));
+    }
+
+    /**
+     * Drives a train of no run by hand and presses Force End with the power on, runs `meanwhile` while the question is open
+     * and presses its OK: Stop All before the power off, that train at 0, the power off and nothing left running.
+     */
+    private static void assertForceEndStopsATrainDrivenByHand(Components.Action meanwhile) throws Exception
+    {
+        final Locomotive driven = model.getLocList().stream().map(model::getLocByName).filter(train ->
+            model.getAutoLayout().getLocomotiveLocation(train) == null).findFirst().get();
+
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+        driven.setSpeed(30);
+        List<Integer> sent = sentSystemCommands();
+
+        try
+        {
+            List<String> asked = forceEndAnswering(message ->
+            {
+                try
+                {
+                    meanwhile.run();
+                }
+                catch (Exception e)
+                {
+                    throw new AssertionError("what happens at the question failed", e);
+                }
+
+                return Answering.press(I18n.t("ui.ok"));
+            }, 1);
+
+            assertEquals(asked, Collections.singletonList(I18n.t("autosetup.ui.confirmForceEndPowerOn")),
+                "Force End Autonomy with the power on did not ask once");
+
+            Settle.until(() -> driven.getSpeed() == 0 && !model.getPowerState() && !ui.isAutonomyBusy(), 10000);
+
+            int halt = sent.indexOf(CS2Message.CMD_SYSSUB_HALT);
+
+            assertTrue(halt >= 0 && sent.indexOf(CS2Message.CMD_SYSSUB_STOP) > halt,
+                "Stop All was not sent before the power off: " + sent);
+            assertEquals(driven.getSpeed(), 0, "the train driven by hand drives on");
+            assertFalse(model.getPowerState() || ui.isAutonomyBusy(), "the power is on or the run goes on");
+        }
+        finally
+        {
+            model.setSentMessageObserver(null);
+            driven.setSpeed(0);
+            letTheHeldRunGo();
+        }
+    }
+
+    /**
      * The power not reading off once Stop All and the power off are sent (the station's echo lost): OK says the power
      * did not switch off and the run goes on, rather than to turn off the power the user just asked to turn off.
      *

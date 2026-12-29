@@ -73,6 +73,7 @@ What changed in each version, newest first: the main additions, then every chang
             - On a screen too small for it, the main window now has scroll bars.
             - The mouse pointer now changes as soon as you start to drag the tab of a locomotive page.
             - Locomotive pictures appear at once from the second start on, and no longer slow down reading the Central Station's data.
+            - When the first try to connect to a Central Station 3 over TCP fails, such as on a slow network, TrainControl now connects over TCP by itself later, once no train or route is running.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where trains were shown at the stations they had left when TrainControl was not closed properly after a run in autonomy.
@@ -87,6 +88,8 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where `Why Not Moving?` gave another reason, such as that every train must turn around at a station, when the train was only paused.
             - Fixed a bug where a station that is out of service was also called switched off, inactive or closed in messages, such as in `Why Not Moving?`.
             - Fixed a bug where a station's name was shown with wrong characters when it contained `&` or `<` and `Why Not Moving?` was asked for a train at the only station.
+            - Fixed a bug where a train kept driving when you unticked a page in the `Autonomy` menu and answered Yes to stopping every train.
+            - Fixed a bug where trains driven by hand were not stopped when you pressed OK in `Force End Autonomy` just as the run ended or the power went off.
         - Track Diagram
             - Fixed a bug where the open track diagram was closed when switching to the layout of a Central Station that has none.
             - Fixed a bug where a route square pasted in the track diagram editor kept the route's old ID when the ID was changed between the cut and the paste.
@@ -102,6 +105,7 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where saved locomotives, window settings or a layout page could be missing at the next start when TrainControl was ended in the middle of a save.
             - Fixed a bug where changes to locomotives, keys and the trains' places were lost when Windows shut down, restarted or logged off with TrainControl open.
             - Fixed a bug where a name of exactly 30 characters was refused when adding a locomotive.
+            - Fixed a bug where commands given in the first seconds were lost when TrainControl was started while the Central Station 3 was still starting up.
             - Fixed a bug where the log did not say why a locomotive's picture could not be read when cropping it again in `Locomotive Settings`.
             - Fixed a bug where a thin light line could stay across the main window, a track diagram window or the track diagram editor when it came back from beyond the edge of the screen, on a scaled display with Java 9 or later.
         - Automation API
