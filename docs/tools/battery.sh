@@ -274,11 +274,11 @@ on_the_way_out()
 
     if [ -n "${REAPER:-}" ]
     then
-        powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$REAPER"             -RunId "${RUN_ID:-}" >/dev/null 2>&1
+        powershell.exe -NoProfile -File "$REAPER"             -RunId "${RUN_ID:-}" >/dev/null 2>&1
 
         for id in ${LANE_IDS:-}
         do
-            powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$REAPER" -RunId "$id" >/dev/null 2>&1
+            powershell.exe -NoProfile -File "$REAPER" -RunId "$id" >/dev/null 2>&1
         done
     fi
 
@@ -572,7 +572,7 @@ start_the_reaper()
 {
     if [ -z "$REAPER" ]; then return; fi
 
-    coproc REAPD { powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$REAPER" -Serve 2>/dev/null; }
+    coproc REAPD { powershell.exe -NoProfile -File "$REAPER" -Serve 2>/dev/null; }
 
     # Kept apart from REAPD, which bash unsets with REAPD_PID.
     REAP_IN=${REAPD[1]}
@@ -604,7 +604,7 @@ reap_once()
 {
     if [ -n "$REAPER" ]
     then
-        powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$REAPER" \
+        powershell.exe -NoProfile -File "$REAPER" \
             -RunId "$1" >/dev/null 2>&1
     fi
 }
