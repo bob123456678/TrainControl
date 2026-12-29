@@ -144,6 +144,7 @@ import org.traincontrol.util.Util;
 import support.Answering;
 import support.AutonomyPanel;
 import support.Components;
+import support.Contrast;
 import support.Display;
 import support.EditorWindow;
 import support.FrozenEditor;
@@ -4512,6 +4513,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         assertTrue(names.size() > 20, "precondition: the list is too short to scroll");
         takesTheKeyboard(first, view, view.getView().getHeight() - view.getHeight());
         assertEquals(seen(first), tall, "Tab landed on a row out of sight");
+        assertTrue(Contrast.between(first.getForeground(), first.getBackground()) > 7, "a name is hard to read on the band");
 
         for (int n = 0; n < 20; n++)
         {
