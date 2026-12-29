@@ -240,16 +240,19 @@ final class LocomotivePicker extends JPanel
         out.setFont(UiStyle.TEXT_FONT);
         out.setOpaque(false);
         out.setFocusPainted(false);
-        // Tab may land on a row out of sight; one partly in sight stays, as a click on it may be under way
-        out.addFocusListener(new java.awt.event.FocusAdapter()
-        {
-            @Override
-            public void focusGained(java.awt.event.FocusEvent e)
-            {
-                if (out.getVisibleRect().isEmpty()) show(out);
-            }
-        });
+        out.addFocusListener(new KeyboardOnRow());
         return out;
+    }
+
+    /** Tab may land on a row out of sight; one partly in sight stays, as a click on it may be under way. */
+    private static final class KeyboardOnRow extends java.awt.event.FocusAdapter
+    {
+        @Override
+        public void focusGained(java.awt.event.FocusEvent e)
+        {
+            AbstractButton row = (AbstractButton) e.getComponent();
+            if (row.getVisibleRect().isEmpty()) show(row);
+        }
     }
 
     private static JLabel heading(String text)
