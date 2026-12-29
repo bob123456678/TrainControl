@@ -2298,6 +2298,15 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         this.refreshSelectionBorders();
     }
 
+    /** Outlines every square of `squares` that the grid shows. */
+    private void highlightAll(TileSelection squares, Color color)
+    {
+        for (TileSelection.At at : squares.all())
+        {
+            this.highlightLabel(this.grid.getValueAt(at.getX(), at.getY()), color);
+        }
+    }
+
     /**
      * Draws the outline round every picked square, and takes it off the rest.
      */
@@ -2308,28 +2317,13 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // Before the picked squares, so a picked one still shows picked.
         this.highlightLabel(hoveredLabel(), COMPONENT_BORDER_HOVERED_COLOR);
 
-        for (TileSelection.At at : this.selection.all())
-        {
-            LayoutLabel label = this.grid.getValueAt(at.getX(), at.getY());
-
-            if (label != null) this.highlightLabel(label, COMPONENT_BORDER_SELECTED_COLOR);
-        }
+        highlightAll(this.selection, COMPONENT_BORDER_SELECTED_COLOR);
 
         // The box being dragged, after, so a square already picked and inside it looks picked.
-        for (TileSelection.At at : this.previewSelection.all())
-        {
-            LayoutLabel label = this.grid.getValueAt(at.getX(), at.getY());
-
-            if (label != null) this.highlightLabel(label, COMPONENT_BORDER_SELECTED_COLOR);
-        }
+        highlightAll(this.previewSelection, COMPONENT_BORDER_SELECTED_COLOR);
 
         // And where a dragged group would land, in blue, last: the live answer.
-        for (TileSelection.At at : this.landingSelection.all())
-        {
-            LayoutLabel label = this.grid.getValueAt(at.getX(), at.getY());
-
-            if (label != null) this.highlightLabel(label, COMPONENT_BORDER_LANDING_COLOR);
-        }
+        highlightAll(this.landingSelection, COMPONENT_BORDER_LANDING_COLOR);
 
         // The grip last of all, visible even on a picked square.
         int[] handle = this.selection.handle();
@@ -3176,15 +3170,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             }
 
             // And the picked squares, or a hover would hide a selection Delete still acts on.
-            if (panel == this.grid.getContainer())
-            {
-                for (TileSelection.At at : this.selection.all())
-                {
-                    LayoutLabel picked = this.grid.getValueAt(at.getX(), at.getY());
-
-                    if (picked != null) this.highlightLabel(picked, COMPONENT_BORDER_SELECTED_COLOR);
-                }
-            }
+            if (panel == this.grid.getContainer()) highlightAll(this.selection, COMPONENT_BORDER_SELECTED_COLOR);
         }
     }
     /** Whether the page can grow by this much within MAX_SIZE (`LayoutEditorReshape.roomToGrow`). */
