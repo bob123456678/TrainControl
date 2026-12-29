@@ -7,6 +7,7 @@ import javax.swing.JPopupMenu;
 import org.traincontrol.gui.util.PopupMenuTrigger;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**
@@ -35,51 +36,34 @@ public class TimetableContextMenu extends PopupMenuTrigger
     
     final class RightClickMenu extends JPopupMenu
     {
-        JMenuItem menuItem;
+        /** Why the items are gray, or null: every handler refuses during a run, so none is offered then. */
+        private final String busy;
 
         public RightClickMenu(TimetableTab.Main ui, MouseEvent e)
         {
-            // All four handlers open with the same `ui.isAutonomyBusy()` refusal, so during a run they would offer four
-            // items and refuse all four.  Grayed here on the same question, with the same sentence as the tooltip.
-            boolean busy = ui.aRunHoldsTheSetup();
-            String busyTooltip = busy ? I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING) : null;
+            busy = ui.aRunHoldsTheSetup() ? I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING) : null;
 
-            menuItem = new JMenuItem(
-                I18n.t("timetable.ui.menuChangeDelay")
-            );
-            menuItem.addActionListener(event -> ui.timetableTab().updateTimetableDelay(e));
-            menuItem.setToolTipText(busy ? busyTooltip : I18n.t("timetable.ui.tooltip.changeDelay"));
-            menuItem.setEnabled(!busy);
-            add(menuItem);
-
-            menuItem = new JMenuItem(
-                I18n.t("timetable.ui.menuDeleteEntry")
-            );
-            menuItem.addActionListener(event -> ui.timetableTab().deleteTimetableEntry(e));
-            menuItem.setToolTipText(busyTooltip);
-            menuItem.setEnabled(!busy);
-            add(menuItem);
+            addItem(I18n.t("timetable.ui.menuChangeDelay"), I18n.t("timetable.ui.tooltip.changeDelay"),
+                () -> ui.timetableTab().updateTimetableDelay(e));
+            addItem(I18n.t("timetable.ui.menuDeleteEntry"), null, () -> ui.timetableTab().deleteTimetableEntry(e));
 
             addSeparator();
 
-            menuItem = new JMenuItem(
-                I18n.t("timetable.ui.menuRestartTimetable")
-            );
-            menuItem.addActionListener(event -> ui.timetableTab().restartTimetable());
-            menuItem.setToolTipText(busy ? busyTooltip : I18n.t("timetable.ui.tooltip.restartTimetable"));
-            menuItem.setEnabled(!busy);
-            add(menuItem);
+            addItem(I18n.t("timetable.ui.menuRestartTimetable"), I18n.t("timetable.ui.tooltip.restartTimetable"),
+                () -> ui.timetableTab().restartTimetable());
 
             addSeparator();
 
-            menuItem = new JMenuItem(
-                I18n.t("timetable.ui.menuClearTimetable")
-            );
-            menuItem.setForeground(Color.RED);
-            menuItem.addActionListener(event -> ui.timetableTab().clearTimetable());
-            menuItem.setToolTipText(busy ? busyTooltip : I18n.t("timetable.ui.tooltip.clearTimetable"));
-            menuItem.setEnabled(!busy);
-            add(menuItem);
+            addItem(I18n.t("timetable.ui.menuClearTimetable"), I18n.t("timetable.ui.tooltip.clearTimetable"),
+                () -> ui.timetableTab().clearTimetable()).setForeground(Color.RED);
+        }
+
+        private JMenuItem addItem(String text, String tooltip, Runnable does)
+        {
+            JMenuItem item = add(UiStyle.item(text, does));
+            item.setToolTipText(busy == null ? tooltip : busy);
+            item.setEnabled(busy == null);
+            return item;
         }
     }
 }
