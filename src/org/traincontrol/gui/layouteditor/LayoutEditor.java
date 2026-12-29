@@ -4245,10 +4245,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         JMenu menu = new JMenu(I18n.t("layout.ui.menuTools"));
 
         // Acts on no page, so a Sort that changes nothing leaves the main window where it was
-        JMenuItem sort = new JMenuItem(I18n.t("ui.main.toolbar.sortPages"));
-
+        JMenuItem sort = UiStyle.item(I18n.t("ui.main.toolbar.sortPages"),
+            () -> runPageAction(() -> parent.sortPagesByName(this), false));
         sort.setFocusable(false);
-        sort.addActionListener(e -> runPageAction(() -> parent.sortPagesByName(this), false));
 
         menu.add(sort);
         menu.addSeparator();
@@ -4265,10 +4264,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         findPointSeparator = menu.getMenuComponent(menu.getMenuComponentCount() - 1);
 
         // Beside the page actions, not in the sidebar (FR-055)
-        findPointItem = new JMenuItem(I18n.t("layout.ui.menuFindAPoint"));
-
+        findPointItem = UiStyle.item(I18n.t("layout.ui.menuFindAPoint"), this::findAPoint);
         findPointItem.setFocusable(false);
-        findPointItem.addActionListener(e -> findAPoint());
 
         // The key the editor's key handler acts on, shown and not bound again; the tooltip keeps its sentence.
         ControlHints.showShortcut(findPointItem, FIND_A_POINT_KEY);
@@ -4361,11 +4358,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
     private JMenuItem pageMenuItem(String key, Runnable action)
     {
-        JMenuItem item = new JMenuItem(I18n.t(key));
+        JMenuItem item = UiStyle.item(I18n.t(key), () -> runPageAction(action));
 
         item.setFocusable(false);
-
-        item.addActionListener(e -> runPageAction(action));
 
         return item;
     }

@@ -215,7 +215,8 @@ public class AutonomyMenu extends JMenu
             {
                 JMenu offer = new JMenu(I18n.t("autosetup.ui.menuNoSetupPossible"));
 
-                JMenuItem download = new JMenuItem(I18n.t("ui.main.toolbar.downloadCSLayout"));
+                JMenuItem download = UiStyle.item(I18n.t("ui.main.toolbar.downloadCSLayout"),
+                    () -> ui.downloadCentralStationLayout());
 
                 boolean canDownload = ui.hasPagesToDownload() && ui.isCentralStationConnected();
 
@@ -226,12 +227,8 @@ public class AutonomyMenu extends JMenu
                     download.setToolTipText(TooltipText.wrappedIfLong(I18n.t("autosetup.ui.tooltipNoLayoutToDownload")));
                 }
 
-                download.addActionListener(event -> ui.downloadCentralStationLayout());
-
-                JMenuItem create = new JMenuItem(I18n.t("ui.main.toolbar.createLayout"));
-
+                JMenuItem create = UiStyle.item(I18n.t("ui.main.toolbar.createLayout"), () -> ui.createNewLayout());
                 create.setEnabled(ui.canCreateNewLayout());
-                create.addActionListener(event -> ui.createNewLayout());
 
                 offer.add(download);
                 offer.add(create);

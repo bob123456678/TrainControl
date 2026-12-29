@@ -726,15 +726,10 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
     {
         String refusal = ui.whyAutonomyEditorCannotOpen();
 
-        JMenuItem openEditor = new JMenuItem(I18n.t("autosetup.ui.menuOpenFullEditor"));
+        // On the square that was clicked, so the editor comes up on the right page with that tile found and flashing.
+        JMenuItem openEditor = UiStyle.item(I18n.t("autosetup.ui.menuOpenFullEditor"), () -> ui.openAutonomyEditor(here));
 
-        if (refusal == null)
-        {
-            // On the square that was clicked, so the editor comes up on the right page with that tile found and
-            // flashing.
-            openEditor.addActionListener(event -> ui.openAutonomyEditor(here));
-        }
-        else
+        if (refusal != null)
         {
             openEditor.setEnabled(false);
             openEditor.setToolTipText(I18n.t(refusal));

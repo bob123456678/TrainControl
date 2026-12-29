@@ -1939,10 +1939,8 @@ public class RouteEditorWindow extends JFrame
 
     static JMenuItem menuItem(String key, boolean enabled, Runnable action)
     {
-        JMenuItem item = new JMenuItem(I18n.t(key));
-
+        JMenuItem item = UiStyle.item(I18n.t(key), action);
         item.setEnabled(enabled);
-        item.addActionListener(e -> action.run());
 
         return item;
     }
