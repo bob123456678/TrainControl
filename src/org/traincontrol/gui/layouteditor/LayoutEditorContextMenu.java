@@ -11,6 +11,7 @@ import org.traincontrol.base.Route;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**
@@ -31,12 +32,10 @@ final class LayoutEditorContextMenu extends JPopupMenu
         void run() throws Exception;
     }
 
-    /** An item doing `action`, showing the key the editor's key handler acts on for it, display only. */
-    private JMenuItem keyed(String text, javax.swing.KeyStroke key, Action action)
+    /** `action`, its failure said over the editor. */
+    private Runnable guarded(Action action)
     {
-        JMenuItem item = new JMenuItem(text);
-
-        item.addActionListener(event ->
+        return () ->
         {
             try
             {
@@ -46,7 +45,13 @@ final class LayoutEditorContextMenu extends JPopupMenu
             {
                 JOptionPane.showMessageDialog(this.owner, e.getMessage());
             }
-        });
+        };
+    }
+
+    /** An item doing `action`, showing the key the editor's key handler acts on for it, display only. */
+    private JMenuItem keyed(String text, javax.swing.KeyStroke key, Action action)
+    {
+        JMenuItem item = UiStyle.item(text, guarded(action));
 
         ControlHints.showShortcut(item, key);
 
@@ -70,64 +75,42 @@ final class LayoutEditorContextMenu extends JPopupMenu
         }
         
         // Paste, singular, by design: a row or column variant would fill to the edge of the diagram, and a mis-aimed
-        // one would write over a whole row of track.  Selecting the squares and dragging says the same thing and can
-        // be corrected before it happens.
-        JMenuItem pasteMenuItem = new JMenuItem(I18n.t("ui.paste"));
-
-        pasteMenuItem.addActionListener(event ->
+        // one would write over a whole row of track.
+        menuItem = keyed(I18n.t("ui.paste"), LayoutEditor.PASTE_KEY, () ->
         {
-            try
+            // A group on the clipboard wins: it is the more recent and the more deliberate thing the user did
+            if (edit.hasGroupClipboard())
             {
-                // A group on the clipboard wins: it is the more recent and the more deliberate thing
-                // the user did
-                if (edit.hasGroupClipboard())
-                {
-                    edit.pasteSelection(edit.getGridX(label), edit.getGridY(label));
-                }
-                else
-                {
-                    edit.executeTool(label);
-                }
+                edit.pasteSelection(edit.getGridX(label), edit.getGridY(label));
             }
-            catch (Exception e)
+            else
             {
-                JOptionPane.showMessageDialog(edit, e.getMessage());
+                edit.executeTool(label);
             }
         });
+        menuItem.setEnabled(edit.hasToolFlag() || edit.hasGroupClipboard());
+        add(menuItem);
 
-        ControlHints.showShortcut(pasteMenuItem, LayoutEditor.PASTE_KEY);
-        pasteMenuItem.setEnabled(edit.hasToolFlag() || edit.hasGroupClipboard());
-
-        add(pasteMenuItem);
-
-        // What can be done to a group of squares, gathered in one place so that the selection is a
-        // thing the interface talks about rather than a hidden mode.
-        //
-        // Shown whether or not anything is picked, because this is also where a user finds out that
-        // picking is possible - a menu that appears only once you have already worked out the gesture
-        // is no use to the person who has not.
+        // What can be done to a group of squares, shown whether or not anything is picked: this is also where a user
+        // finds out that picking is possible.
         {
             JMenu selectionMenu = new JMenu(
                 I18n.f("layout.ui.menuSelection", edit.getSelection().size()));
 
-            // Naming a row is exact and takes one click.  Dragging a box across sixty squares works
-            // and is a small ordeal; on a wide diagram this is the one people will use.
-            JMenuItem wholeRow = new JMenuItem(I18n.t("layout.ui.menuSelectRow"));
-            wholeRow.addActionListener(event -> edit.selectRow(edit.getGridY(label)));
+            // Naming a row is exact and takes one click, where a box across sixty squares is a small ordeal.
+            JMenuItem wholeRow = UiStyle.item(I18n.t("layout.ui.menuSelectRow"),
+                () -> edit.selectRow(edit.getGridY(label)));
             selectionMenu.add(wholeRow);
 
-            JMenuItem wholeColumn = new JMenuItem(I18n.t("layout.ui.menuSelectColumn"));
-            wholeColumn.addActionListener(event -> edit.selectColumn(edit.getGridX(label)));
+            JMenuItem wholeColumn = UiStyle.item(I18n.t("layout.ui.menuSelectColumn"),
+                () -> edit.selectColumn(edit.getGridX(label)));
             selectionMenu.add(wholeColumn);
 
-            JMenuItem everything = new JMenuItem(I18n.t("layout.ui.menuSelectAll"));
-            everything.addActionListener(event -> edit.selectionOps.selectAll());
-            selectionMenu.add(everything);
+            selectionMenu.add(UiStyle.item(I18n.t("layout.ui.menuSelectAll"), edit.selectionOps::selectAll));
 
             // And the way out, beside the three ways in: Escape does it too, but this menu is where a user who has
             // picked twenty squares by mistake comes looking.
-            JMenuItem deselect = new JMenuItem(I18n.t("layout.ui.menuDeselectAll"));
-            deselect.addActionListener(event -> edit.clearSelection());
+            JMenuItem deselect = UiStyle.item(I18n.t("layout.ui.menuDeselectAll"), edit::clearSelection);
             deselect.setToolTipText(I18n.t("layout.ui.tooltipDeselect"));
             deselect.setEnabled(!edit.getSelection().isEmpty());
             selectionMenu.add(deselect);
@@ -152,8 +135,7 @@ final class LayoutEditorContextMenu extends JPopupMenu
             cutSelected.setEnabled(anyPicked);
             selectionMenu.add(cutSelected);
 
-            JMenuItem fillSelected = new JMenuItem(I18n.t("layout.ui.menuFillSelection"));
-            fillSelected.addActionListener(event -> edit.fillSelection());
+            JMenuItem fillSelected = UiStyle.item(I18n.t("layout.ui.menuFillSelection"), edit::fillSelection);
             fillSelected.setEnabled(anyPicked && edit.hasToolFlag());
             selectionMenu.add(fillSelected);
 
@@ -168,11 +150,9 @@ final class LayoutEditorContextMenu extends JPopupMenu
             add(selectionMenu);
 
             // At the top level, not inside the submenu above: it is the way INTO picking, so it has to be where
-            // somebody trying to make a selection will look.  Dragging cannot pick by default over track (a drag that
-            // begins on a tile keeps moving that tile), so this asks for one box and then gets out of the way rather
-            // than leaving a mode running.
-            JMenuItem oneBox = new JMenuItem(I18n.t("layout.ui.menuSelectByDragging"));
-            oneBox.addActionListener(event -> edit.selectOnce());
+            // somebody trying to make a selection will look.  A drag that begins on a tile moves that tile, so this
+            // asks for one box and leaves no mode running.
+            JMenuItem oneBox = UiStyle.item(I18n.t("layout.ui.menuSelectByDragging"), edit::selectOnce);
             ControlHints.showShortcut(oneBox, LayoutEditor.SELECT_BY_DRAGGING_KEY);
             oneBox.setToolTipText(I18n.t("layout.ui.tooltipSelectByDragging"));
             add(oneBox);
@@ -240,22 +220,9 @@ final class LayoutEditorContextMenu extends JPopupMenu
                     
                     if (route != null)
                     {         
-                        menuItem = new JMenuItem(I18n.t("layout.ui.openInRouteEditor"));
-                        menuItem.addActionListener(event -> 
-                        {
-                            try
-                            {
-                                javax.swing.SwingUtilities.invokeLater(() -> 
-                                {
-                                    ui.pressFromWindow(edit, () -> ui.editRoute(route.getName()));
-                                });
-                            }
-                            catch (Exception e)
-                            {
-                                JOptionPane.showMessageDialog(edit, e.getMessage());
-                            }
-                        });
-                        
+                        menuItem = UiStyle.item(I18n.t("layout.ui.openInRouteEditor"),
+                            () -> javax.swing.SwingUtilities.invokeLater(
+                                () -> ui.pressFromWindow(edit, () -> ui.editRoute(route.getName()))));
                         menuItem.setToolTipText(
                             I18n.f("layout.ui.tooltip.shortcutEditRoute", route.getName())
                         );                        
@@ -281,61 +248,24 @@ final class LayoutEditorContextMenu extends JPopupMenu
             I18n.t("layout.ui.menuDiagram")
         ); // Create the submenu
 
-        // Bigger and smaller, as a matched pair.
-        //
-        // "+" adds a column on the right and a row at the bottom; "-" takes the same two away.  Being
-        // exact mirrors is the point: a diagram grown by one press and shrunk by the next is the
-        // diagram it started as, with every square still where it was.
-        //
-        // NOT a row at the top, which is what was asked for.  Inserting one moves every tile down, and
-        // everything autonomy knows about a page is keyed by SQUARE - see LayoutEditor.growEdges.
+        // "+" adds a column on the right and a row at the bottom; "-" takes the same two away, with every square still
+        // where it was.  NOT a row at the top: that moves every tile down, and everything autonomy knows about a page
+        // is keyed by SQUARE - see LayoutEditor.growEdges.
         //
         // The four "shift the whole diagram" items below each insert a row or a column at the hovered square and push
-        // everything past it along.  Dragging moves the squares you picked; these move everything below or to the right
-        // of one square, which is not a selection anybody wants to make by hand.  Each takes a snapshot first, so a
-        // mis-aimed one is a Control+Z away.
-        menuItem = new JMenuItem(
-            I18n.f(
-                "layout.ui.menuIncreaseSize",
-                edit.getMarklinLayout().getSx(),
-                edit.getMarklinLayout().getSy()
-            )
-        );
-
-        menuItem.addActionListener(event ->
-        {
-            try
-            {
-                edit.growEdges();
-            }
-            catch (Exception e)
-            {
-                JOptionPane.showMessageDialog(edit, e.getMessage());
-            }
-        });
+        // everything past it along.
+        menuItem = keyed(I18n.f("layout.ui.menuIncreaseSize", edit.getMarklinLayout().getSx(),
+            edit.getMarklinLayout().getSy()), LayoutEditor.GROW_KEY, edit::growEdges);
 
         // growEdges() itself refuses at MAX_SIZE with layout.ui.errorMaxSizeExceeded, so the item must not stay live at
         // the ceiling printing "(60 x 30)": this mirrors the editor's own predicate, as Shift Down and Shift Right do,
         // and swaps the tooltip to the reason.
         boolean canGrow = edit.roomToGrow(1, 1);
         menuItem.setEnabled(canGrow);
-        ControlHints.showShortcut(menuItem, LayoutEditor.GROW_KEY);
         if (!canGrow) menuItem.setToolTipText(I18n.f("layout.ui.errorMaxSizeExceeded", LayoutGrid.MAX_SIZE));
         diagramSubmenu.add(menuItem);
 
-        menuItem = new JMenuItem(I18n.t("layout.ui.menuDecreaseSize"));
-
-        menuItem.addActionListener(event ->
-        {
-            try
-            {
-                edit.shrinkEdges();
-            }
-            catch (Exception e)
-            {
-                JOptionPane.showMessageDialog(edit, e.getMessage());
-            }
-        });
+        menuItem = UiStyle.item(I18n.t("layout.ui.menuDecreaseSize"), guarded(edit::shrinkEdges));
 
         // Matches shrinkEdges()'s own check, with the sentence it shows when refused as the tooltip, so a grayed item
         // gives its reason as the rest of this menu does.
@@ -363,21 +293,8 @@ final class LayoutEditorContextMenu extends JPopupMenu
 
         diagramSubmenu.addSeparator();
         
-        menuItem = new JMenuItem(I18n.t("layout.ui.clearDiagram"));
-        menuItem.addActionListener(event -> 
-        {
-            try
-            {
-                edit.clear();
-            }
-            catch (Exception e)
-            {
-                JOptionPane.showMessageDialog(edit, e.getMessage());
-            }
-        });
-        
-        diagramSubmenu.add(menuItem);
-        
+        diagramSubmenu.add(UiStyle.item(I18n.t("layout.ui.clearDiagram"), guarded(edit::clear)));
+
         add(diagramSubmenu);
 
         // Show Coordinates is not here: it follows the grid (OB-179), see `LayoutGrid.coordinatesVisible`.
@@ -392,21 +309,9 @@ final class LayoutEditorContextMenu extends JPopupMenu
     }
 
     /** One of the four shift items, written once: they differ only in their words and the method they call. */
-    private void addShift(JMenu into, String label, String tooltip, Runnable action, boolean enabled)
+    private void addShift(JMenu into, String label, String tooltip, Action action, boolean enabled)
     {
-        JMenuItem item = new JMenuItem(I18n.t(label));
-
-        item.addActionListener(event ->
-        {
-            try
-            {
-                action.run();
-            }
-            catch (Exception e)
-            {
-                JOptionPane.showMessageDialog(owner, e.getMessage());
-            }
-        });
+        JMenuItem item = UiStyle.item(I18n.t(label), guarded(action));
 
         // Disabled, say why - the pattern this menu follows.  Enabled, the item's own
         // tooltip describes what it does.

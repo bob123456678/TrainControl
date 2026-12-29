@@ -996,9 +996,8 @@ public final class LocomotiveFunctionsTab extends JPanel
         icon.add(gridScroll);
         menu.add(icon);
 
-        JMenuItem own = new JMenuItem(I18n.t("loc.ui.settingsMenuCustomIcon"));
+        JMenuItem own = UiStyle.item(I18n.t("loc.ui.settingsMenuCustomIcon"), () -> chooseOwnImage(r));
         own.setName("functions.menuCustom");
-        own.addActionListener(e -> chooseOwnImage(r));
         menu.add(own);
 
         menu.addSeparator();

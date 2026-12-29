@@ -1307,10 +1307,9 @@ public class testStartingAutonomyFromTheWindow
 
     /**
      * A run the API stops while the question is open, and which comes to rest, is left as it ended when OK is pressed:
-     * nothing is asked or logged and Start is offered.
+     * nothing is asked or logged and Start is offered, though the power came back on meanwhile.
      *
-     * MUTATION: in `TrainControlUI.forceEndAutonomy` and `forceEndTheRun`, drop `|| !isAutonomyBusy()`, and a forced
-     * end is logged.
+     * MUTATION: in `TrainControlUI.forceEndAgreed`, drop `(powerOn || isAutonomyBusy())`, and OK asks once more.
      */
     @Test
     public void testForceEndAfterTheRunEndedLeavesItAlone() throws Exception
@@ -1327,13 +1326,15 @@ public class testStartingAutonomyFromTheWindow
                 try
                 {
                     ui.requestStopAutonomy();
+
+                    assertTrue(Settle.idle(layout, Settle.PATIENCE_MS), "the run the API stopped did not come to rest");
+
+                    power(true);
                 }
                 catch (Exception e)
                 {
                     throw new AssertionError("the API could not stop the run", e);
                 }
-
-                assertTrue(Settle.idle(layout, Settle.PATIENCE_MS), "the run the API stopped did not come to rest");
 
                 return Answering.press(I18n.t("ui.ok"));
             }, 1)));

@@ -215,7 +215,8 @@ public class AutonomyMenu extends JMenu
             {
                 JMenu offer = new JMenu(I18n.t("autosetup.ui.menuNoSetupPossible"));
 
-                JMenuItem download = new JMenuItem(I18n.t("ui.main.toolbar.downloadCSLayout"));
+                JMenuItem download = UiStyle.item(I18n.t("ui.main.toolbar.downloadCSLayout"),
+                    () -> ui.downloadCentralStationLayout());
 
                 boolean canDownload = ui.hasPagesToDownload() && ui.isCentralStationConnected();
 
@@ -226,12 +227,8 @@ public class AutonomyMenu extends JMenu
                     download.setToolTipText(TooltipText.wrappedIfLong(I18n.t("autosetup.ui.tooltipNoLayoutToDownload")));
                 }
 
-                download.addActionListener(event -> ui.downloadCentralStationLayout());
-
-                JMenuItem create = new JMenuItem(I18n.t("ui.main.toolbar.createLayout"));
-
+                JMenuItem create = UiStyle.item(I18n.t("ui.main.toolbar.createLayout"), () -> ui.createNewLayout());
                 create.setEnabled(ui.canCreateNewLayout());
-                create.addActionListener(event -> ui.createNewLayout());
 
                 offer.add(download);
                 offer.add(create);
@@ -574,6 +571,9 @@ public class AutonomyMenu extends JMenu
 
                     // The Yes stops them whatever comes of the save and the reload, which stops them again (OB-855)
                     if (!moving.isEmpty()) stopEveryTrain();
+
+                    // Asked again: a route or a run may have begun while the question was open (OB-856)
+                    if (ui.refuseWhileARunHoldsTheSetup(ui.frame(), () -> box.setSelected(!box.isSelected()))) return;
                 }
 
                 session.setPageExcluded(name, !box.isSelected());

@@ -83,6 +83,7 @@ import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layout.LayoutMenus;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
@@ -98,6 +99,7 @@ import support.Menus;
 import support.NoExit;
 import support.Questions;
 import support.Reflect;
+import support.RunningRoute;
 import support.SandboxedWindow;
 import support.SettingsWindow;
 import support.Settle;
@@ -2912,6 +2914,30 @@ public class testNoSetupEditDuringARun
         });
     }
 
+    /**
+     * A route that begins while the question is open, and is under way at the Yes, keeps the page in: the trains are
+     * stopped, the door says what it says of a route before the question, and nothing is saved or loaded (OB-856).
+     *
+     * MUTATION: in `AutonomyMenu.pagesMenu`, take the refusal after the stop out, and this fails.
+     */
+    @Test
+    public void testARouteBegunAtTheQuestionKeepsThePageIn() throws Exception
+    {
+        SandboxedWindow.with("live-snapshot", ui ->
+        {
+            final Layout railway = loaded(ui);
+
+            switchOffTheLinkAndFindALegOn(ui.getAutonomySession(), "2 - Bottom");
+
+            assertEquals(tickOutWhileATrainIsDriven(ui, "2 - Bottom", "ui.yes", I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING),
+                () -> RunningRoute.aRouteRuns(ui, true)), STOP_ALL, "sent after the Yes");
+
+            assertFalse(ui.getAutonomySession().getStore().getExcludedPages().contains("2 - Bottom"),
+                "the page was left out under a running route");
+            assertSame(ui.getModel().getAutoLayoutIfLoaded(), railway, "the railway was loaded again under a running route");
+        }, ui -> RunningRoute.aRouteRuns(ui, false));
+    }
+
     /** The railway of the setup loaded, as at a start with autonomy in use. */
     private static Layout loaded(TrainControlUI ui) throws Exception
     {
@@ -2935,6 +2961,13 @@ public class testNoSetupEditDuringARun
     private static String tickOutWhileATrainIsDriven(TrainControlUI ui, String page, String answer, String then)
         throws Exception
     {
+        return tickOutWhileATrainIsDriven(ui, page, answer, then, () -> { });
+    }
+
+    /** The same, with something that happens while the question is open. */
+    private static String tickOutWhileATrainIsDriven(TrainControlUI ui, String page, String answer, String then,
+        Runnable meanwhile) throws Exception
+    {
         final MarklinControlStation model = (MarklinControlStation) ui.getModel();
         final Locomotive train = aDrivenTrain(ui);
         final String question = I18n.f("autosetup.ui.confirmExcludeStopsTrains", "1");
@@ -2947,14 +2980,19 @@ public class testNoSetupEditDuringARun
 
         try (Answering answering = Answering.start(message ->
         {
-            if (message.equals(question)) return Answering.press(I18n.t(answer));
+            if (message.equals(question))
+            {
+                meanwhile.run();
+                return Answering.press(I18n.t(answer));
+            }
 
             if (!Settle.until(() -> train.getSpeed() == 0, 3000)) saidUnderWay.add(message);
 
             return Answering.pressAt(0);
         }))
         {
-            Components.run(() -> tickFromTheAutonomyMenu(ui, page));
+            Components.run(() -> assertEquals(tickFromTheAutonomyMenu(ui, page), !ui.getAutonomySession().getStore()
+                .getExcludedPages().contains(page), "the page's tick is not what the setup says"));
             Components.drain(6);
 
             assertEquals(answering.asked().stream().filter(question::equals).count(), 1L, "the question that stops every"
@@ -3068,10 +3106,18 @@ public class testNoSetupEditDuringARun
      * The Autonomy menu's "Pages with Autonomy Enabled" item for this page, clicked: the menu opened as a click opens it -
      * which builds its items - and the page's tick fired.
      */
-    private static void tickFromTheAutonomyMenu(TrainControlUI ui, String page)
+    private static boolean tickFromTheAutonomyMenu(TrainControlUI ui, String page)
     {
+        final boolean[] ticked = new boolean[1];
+
         inTheAutonomyMenu(ui, menu ->
-            Menus.item((JMenu) Menus.item(menu, I18n.t("autosetup.ui.btnExcludePage")), page).doClick(0));
+        {
+            JMenuItem box = Menus.item((JMenu) Menus.item(menu, I18n.t("autosetup.ui.btnExcludePage")), page);
+            box.doClick(0);
+            ticked[0] = box.isSelected();
+        });
+
+        return ticked[0];
     }
 
     /**

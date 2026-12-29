@@ -3825,9 +3825,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** "Export Log..." in the File menu (FR-051), built here because the menu belongs to the generated block. */
     private void installExportLogMenuItem()
     {
-        JMenuItem item = new JMenuItem(I18n.t("ui.main.toolbar.exportLog"));
-
-        item.addActionListener(event -> LogExport.save(this));
+        JMenuItem item = UiStyle.item(I18n.t("ui.main.toolbar.exportLog"), () -> LogExport.save(this));
 
         this.exportLogMenuItem = item;
 
@@ -4005,17 +4003,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Help: the two guides; the update check, Download Update when found, and the releases; About. */
     private void arrangeHelpMenu()
     {
-        JMenuItem userGuide = new JMenuItem(I18n.t("ui.main.userGuide"));
-
-        userGuide.addActionListener(e -> openInBrowser(AboutPanel.USER_GUIDE_URL, "open the user guide"));
-
-        JMenuItem autonomyGuide = new JMenuItem(I18n.t("ui.menu.autonomyGuide"));
-
-        autonomyGuide.addActionListener(e -> openInBrowser(README_URL, "open the automation guide"));
-
-        JMenuItem checkNow = new JMenuItem(I18n.t("ui.main.checkForUpdatesNow"));
-
-        checkNow.addActionListener(e -> checkForUpdate(true));
+        JMenuItem userGuide = UiStyle.item(I18n.t("ui.main.userGuide"),
+            () -> openInBrowser(AboutPanel.USER_GUIDE_URL, "open the user guide"));
+        JMenuItem autonomyGuide = UiStyle.item(I18n.t("ui.menu.autonomyGuide"),
+            () -> openInBrowser(README_URL, "open the automation guide"));
+        JMenuItem checkNow = UiStyle.item(I18n.t("ui.main.checkForUpdatesNow"), () -> checkForUpdate(true));
 
         arrange(this.helpMenu, 2, new Component[] {userGuide, autonomyGuide},
             new Component[] {checkNow, this.downloadUpdateMenuItem, this.viewReleasesMenuItem},
@@ -4205,9 +4197,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** "Import from CSV..." beside Export to CSV (FR-049), built here because the menu belongs to the generated block. */
     private void installImportLocsFromCSVMenuItem()
     {
-        this.importLocsFromCSVMenuItem = new JMenuItem(I18n.t("ui.main.toolbar.importFromCSV"));
-
-        this.importLocsFromCSVMenuItem.addActionListener(event -> LocomotiveCsvImport.open(this, this));
+        this.importLocsFromCSVMenuItem = UiStyle.item(I18n.t("ui.main.toolbar.importFromCSV"),
+            () -> LocomotiveCsvImport.open(this, this));
 
         this.locomotiveMenu.insert(this.importLocsFromCSVMenuItem,
             this.locomotiveMenu.getPopupMenu().getComponentIndex(this.exportLocsToCSVMenuItem) + 1);
