@@ -465,14 +465,7 @@ public class AutonomyChecks
     /** The findings in order of severity, the worst first; sorted in place. */
     static void bySeverity(List<Finding> findings)
     {
-        Collections.sort(findings, new java.util.Comparator<Finding>()
-        {
-            @Override
-            public int compare(Finding a, Finding b)
-            {
-                return a.getSeverity().ordinal() - b.getSeverity().ordinal();
-            }
-        });
+        findings.sort(java.util.Comparator.comparing(Finding::getSeverity));
     }
 
     /** What a finding calls a square: its point's name, or the square itself where it has no point. */

@@ -838,16 +838,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                 {
                     // Its own square and the squares around it, not the whole window, which would redraw everything on
                     // every switch, signal and sensor event.  Overlapping children are drawn together (OB-172).
-                    java.awt.Container around = getParent();
-
-                    if (around != null)
-                    {
-                        around.repaint(getX() - getWidth(), getY() - getHeight(), 3 * getWidth(), 3 * getHeight());
-                    }
-                    else
-                    {
-                        this.repaint();
-                    }
+                    repaintWithNeighbors(true);
                     
                     if (this.component.isFeedback())
                     {
@@ -1010,9 +1001,15 @@ public final class LayoutLabel extends JLabel implements DeviceTile
         // repaint() is safe from any thread; the monitor publishes from its own worker.  And the tiles around it when a
         // train comes or goes (MT-642): its icon is not clipped to this tile, and on a curve it reaches onto the next
         // ones.
+        repaintWithNeighbors((was != null && was.hasTrain()) || (effective != null && effective.hasTrain()));
+    }
+
+    /** Repaints this tile, and with `neighbors` the tiles around it, where there is a diagram around it. */
+    private void repaintWithNeighbors(boolean neighbors)
+    {
         java.awt.Container around = getParent();
 
-        if (around != null && ((was != null && was.hasTrain()) || (effective != null && effective.hasTrain())))
+        if (neighbors && around != null)
         {
             around.repaint(getX() - getWidth(), getY() - getHeight(), 3 * getWidth(), 3 * getHeight());
         }
@@ -1037,18 +1034,8 @@ public final class LayoutLabel extends JLabel implements DeviceTile
         autonomyAnnotation = effective;
 
         // And the tiles around it where a train stands: the icon reaches past this tile.
-        java.awt.Container around = getParent();
-
         TileOverlay train = autonomyOverlay;
-
-        if (around != null && (train != null && train.hasTrain()))
-        {
-            around.repaint(getX() - getWidth(), getY() - getHeight(), 3 * getWidth(), 3 * getHeight());
-        }
-        else
-        {
-            this.repaint();
-        }
+        repaintWithNeighbors(train != null && train.hasTrain());
     }
 
     /**

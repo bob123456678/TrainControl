@@ -3,7 +3,6 @@ package org.traincontrol.gui.autonomyeditor;
 import java.awt.Container;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.function.Consumer;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.AutonomySession;
@@ -39,7 +38,7 @@ final class EditorAutonomyMode
         {
             host.refreshAutonomyAnnotations();
 
-            // The main window draws the same setup and must be told of each edit.
+            // The main window draws the same setup.
             parent.refreshStaticAutonomyLayer();
         });
 
@@ -94,14 +93,8 @@ final class EditorAutonomyMode
         // A link's other end: the same close-and-reopen, but it asks first, as the user chose to leave.
         panel.setOnJumpToLink(tile -> editor.jumpToSquare(tile));
 
-        panel.setLocomotiveNames(new java.util.function.Supplier<List<String>>()
-        {
-            @Override
-            public List<String> get()
-            {
-                return parent.getModel() == null ? new ArrayList<String>() : parent.getModel().getLocList();
-            }
-        });
+        panel.setLocomotiveNames(() ->
+            parent.getModel() == null ? new ArrayList<String>() : parent.getModel().getLocList());
     }
 
     /** The station on the square under the pointer, from the session, for its tooltip; null for none. */
@@ -145,7 +138,7 @@ final class EditorAutonomyMode
 
         if (tile == null) return;
 
-        // Right-click opens the menu and must not run the tool too.
+        // A right-click opens the menu alone.
         if (SwingUtilities.isRightMouseButton(e))
         {
             panel.tileRightClicked(tile, host.componentAt(tile),
