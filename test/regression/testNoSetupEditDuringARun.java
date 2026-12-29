@@ -6,6 +6,7 @@ import java.awt.Window;
 import java.awt.event.MouseEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
@@ -47,6 +48,7 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 import static support.Answering.answeringYes;
@@ -60,6 +62,7 @@ import static support.StandingTrain.dispatchATrain;
 import static support.StandingTrain.pointsHeldBy;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
@@ -83,6 +86,7 @@ import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
+import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
 import support.Answering;
@@ -2837,6 +2841,153 @@ public class testNoSetupEditDuringARun
             assertEquals(ui.getModel().getAutoLayout().getTimetable().size(), entries, "the railway rebuilt with "
                 + page + " back does not run its entry (RSA8-B1)");
         });
+    }
+
+    /** What Stop All sends with one train moving: every train, that train, and its speed 0 twice. */
+    private static final String STOP_ALL = "stop every train, stop the train, speed 0, speed 0";
+
+    /**
+     * Yes to "This stops every train" stops a train driven by hand where leaving the page out makes the setup unusable, so
+     * that nothing is loaded, and has stopped it before that is said (OB-855).
+     *
+     * MUTATION: in `AutonomyMenu.pagesMenu`, take the stop after the Yes out, and this fails.
+     */
+    @Test
+    public void testLeavingOutAPageStopsATrainWhereTheSetupCannotBeUsedWithoutIt() throws Exception
+    {
+        SandboxedWindow.with("live-snapshot", ui ->
+        {
+            final Layout railway = loaded(ui);
+
+            assertEquals(tickOutWhileATrainIsDriven(ui, "1 - Main", "ui.yes",
+                I18n.t("autosetup.ui.errorCannotBuildDetailOne")), STOP_ALL, "sent after the Yes");
+
+            assertSame(ui.getModel().getAutoLayoutIfLoaded(), railway, "precondition: the setup was loaded without the page");
+        });
+    }
+
+    /**
+     * The same where the setup cannot be saved: the train has stopped before the failure is said.
+     *
+     * MUTATION: in `AutonomyMenu.pagesMenu`, stop the trains after the save, and this fails.
+     */
+    @Test
+    public void testLeavingOutAPageStopsATrainBeforeAFailedSaveIsSaid() throws Exception
+    {
+        if (!System.getProperty("os.name", "").startsWith("Windows")) throw new SkipException(
+            "an open file refuses a write only on Windows");
+
+        SandboxedWindow.with("live-snapshot", ui ->
+        {
+            loaded(ui);
+
+            switchOffTheLinkAndFindALegOn(ui.getAutonomySession(), "2 - Bottom");
+
+            try (RandomAccessFile held = new RandomAccessFile(new File(ui.localLayoutPath(),
+                "config/autonomy/setup.json"), "r"))
+            {
+                String sent = tickOutWhileATrainIsDriven(ui, "2 - Bottom", "ui.yes", "setup.json");
+
+                assertTrue(sent.startsWith(STOP_ALL), "sent after the Yes: " + sent);
+            }
+        });
+    }
+
+    /**
+     * No leaves the train, the page and its tick as they were, and sends nothing.
+     *
+     * MUTATION: in `AutonomyMenu.pagesMenu`, stop the trains before the question, and this fails.
+     */
+    @Test
+    public void testNoToLeavingOutAPageLeavesTheTrainAlone() throws Exception
+    {
+        SandboxedWindow.with("live-snapshot", ui ->
+        {
+            loaded(ui);
+
+            assertEquals(tickOutWhileATrainIsDriven(ui, "1 - Main", "ui.no", null), "",
+                "sent after the No");
+
+            assertFalse(ui.getAutonomySession().getStore().getExcludedPages().contains("1 - Main"), "No left the page out");
+        });
+    }
+
+    /** The railway of the setup loaded, as at a start with autonomy in use. */
+    private static Layout loaded(TrainControlUI ui) throws Exception
+    {
+        answeringYes(ui::rebuildRunningLayoutFromSetup);
+
+        assertTrue(ui.isAutonomyLoaded(), "precondition: autonomy is not loaded");
+
+        return ui.getModel().getAutoLayoutIfLoaded();
+    }
+
+    private static Locomotive aDrivenTrain(TrainControlUI ui)
+    {
+        return ui.getModel().getLocByName(ui.getModel().getLocList().get(0));
+    }
+
+    /**
+     * Drives a train by hand, clicks the page's tick in the Autonomy menu, answers the question that stops every train with
+     * `answer`, and returns what went to the station from the click on.  Whatever is said after a Yes must find the train
+     * stopped, and `then` (or null) must be part of it.
+     */
+    private static String tickOutWhileATrainIsDriven(TrainControlUI ui, String page, String answer, String then)
+        throws Exception
+    {
+        final MarklinControlStation model = (MarklinControlStation) ui.getModel();
+        final Locomotive train = aDrivenTrain(ui);
+        final String question = I18n.f("autosetup.ui.confirmExcludeStopsTrains", "1");
+        final List<String> sent = Collections.synchronizedList(new ArrayList<>());
+        final List<String> saidUnderWay = Collections.synchronizedList(new ArrayList<>());
+        final boolean yes = answer.equals("ui.yes");
+
+        train.setSpeed(30);
+        model.setSentMessageObserver(message -> sent.add(asSent(message)));
+
+        try (Answering answering = Answering.start(message ->
+        {
+            if (message.equals(question)) return Answering.press(I18n.t(answer));
+
+            if (!Settle.until(() -> train.getSpeed() == 0, 3000)) saidUnderWay.add(message);
+
+            return Answering.pressAt(0);
+        }))
+        {
+            Components.run(() -> tickFromTheAutonomyMenu(ui, page));
+            Components.drain(6);
+
+            assertEquals(answering.asked().stream().filter(question::equals).count(), 1L, "the question that stops every"
+                + " train was not asked once: " + answering.asked());
+            assertTrue(then == null || answering.asked().stream().anyMatch(message -> message.contains(then)),
+                "precondition: not said: " + then + ": " + answering.asked());
+            assertEquals(saidUnderWay, Collections.emptyList(), "said with the train still driving after the Yes");
+        }
+
+        // The stop has a thread of its own: its last speed is waited for
+        if (yes) assertTrue(Settle.until(() -> train.getSpeed() == 0 && sent.stream().filter("speed 0"::equals).count() > 1,
+            5000), "the train drives on after the Yes at " + train.getSpeed() + ": " + sent);
+        else assertEquals(train.getSpeed(), 30, "No changed the train's speed");
+
+        Components.settle();
+        model.setSentMessageObserver(null);
+
+        return String.join(", ", sent);
+    }
+
+    /** A message to the station in the words of `STOP_ALL`; any other as it is. */
+    private static String asSent(CS2Message message)
+    {
+        if (message.getCommand() == CS2Message.CMD_SYSTEM)
+        {
+            if (message.getSubCommand() == CS2Message.CMD_SYSSUB_HALT) return "stop every train";
+            if (message.getSubCommand() == CS2Message.CMD_SYSSUB_TRAINSTOP) return "stop the train";
+        }
+
+        final byte[] data = message.getData();
+
+        return message.getCommand() == CS2Message.CMD_LOCO_VELOCITY && data.length == 6
+            ? "speed " + ((data[4] & 0xFF) << 8 | data[5] & 0xFF) / 10 : message.toString();
     }
 
     /** Switches off the link to the page, then returns the start and end of a leg of the railway built on that page. */

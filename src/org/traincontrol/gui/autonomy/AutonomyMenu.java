@@ -574,6 +574,9 @@ public class AutonomyMenu extends JMenu
                         box.setSelected(!box.isSelected());
                         return;
                     }
+
+                    // The Yes stops them whatever comes of the save and the reload, which stops them again (OB-855)
+                    if (!moving.isEmpty()) stopEveryTrain();
                 }
 
                 session.setPageExcluded(name, !box.isSelected());
@@ -600,6 +603,12 @@ public class AutonomyMenu extends JMenu
         }
 
         return pages;
+    }
+
+    /** Orders Stop All on a thread of its own: a stuck connection must not hold the window. */
+    private void stopEveryTrain()
+    {
+        new Thread(() -> ui.getModel().stopAllLocs()).start();
     }
 
     /** An item that acts and then says that the menu acted. */
