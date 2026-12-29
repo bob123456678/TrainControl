@@ -84,7 +84,7 @@ public final class LayoutFileActions
      */
     private void keepLinksAimedWithout(LayoutDiagram gone, List<String> layoutList)
     {
-        for (LayoutDiagram changed : LayoutDiagram.repointLinksForNewOrder(this.everyLoadedPage(), layoutList, null))
+        for (LayoutDiagram changed : LayoutDiagram.repointLinksForNewOrder(LayoutPageEdit.loadedPages(this.ui.getModel()), layoutList, null))
         {
             // A save would bring its file back
             if (changed == gone) continue;
@@ -299,7 +299,7 @@ public final class LayoutFileActions
     public java.util.function.BooleanSupplier switchTo(String folder)
     {
         final Runnable putBack = switchPrefsPutBack();
-        final List<LayoutDiagram> pages = everyLoadedPage();
+        final List<LayoutDiagram> pages = LayoutPageEdit.loadedPages(this.ui.getModel());
 
         layoutFolderIs(folder);
 
@@ -307,7 +307,7 @@ public final class LayoutFileActions
         {
             // A read puts new page objects in; a failed one (the folder changed after its check) keeps the old, or falls
             // back to the station's, and the layout in use and its own pages go back as they were (FR-245)
-            List<LayoutDiagram> now = everyLoadedPage();
+            List<LayoutDiagram> now = LayoutPageEdit.loadedPages(this.ui.getModel());
             boolean same = now.size() == pages.size();
 
             for (int i = 0; same && i < now.size(); i++) same = now.get(i) == pages.get(i);
@@ -612,7 +612,7 @@ public final class LayoutFileActions
     {
         Map<String, Integer> written = LayoutDiagram.readLayoutIndexIds(this.ui.localLayoutPath());
         Map<String, String> ids = new java.util.LinkedHashMap<>();
-        for (LayoutDiagram page : this.everyLoadedPage())
+        for (LayoutDiagram page : LayoutPageEdit.loadedPages(this.ui.getModel()))
         {
             Integer id = page.isUnreadable() ? null : written.get(page.getName());
             if (id != null) ids.put(page.getName(), id.toString());
@@ -1055,21 +1055,6 @@ public final class LayoutFileActions
                 }
             }
         });
-    }
-
-    /** Every page of the local layout, as objects, in the order the window lists them. */
-    private List<LayoutDiagram> everyLoadedPage()
-    {
-        List<LayoutDiagram> pages = new ArrayList<>();
-
-        for (String name : this.ui.getModel().getLayoutList())
-        {
-            LayoutDiagram page = this.ui.getModel().getLayout(name);
-
-            if (page != null) pages.add(page);
-        }
-
-        return pages;
     }
 
     /**
