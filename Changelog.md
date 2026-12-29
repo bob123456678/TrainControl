@@ -71,6 +71,7 @@ What changed in each version, newest first: the main additions, then every chang
         - Interface
             - The question for the Central Station's address has a link to try TrainControl in a simulation, without a Central Station.
             - On a screen too small for it, the main window now has scroll bars.
+            - `Another Locomotive...` beside `Information for` in `Station Settings` now opens the same locomotive list as elsewhere, with boxes to check.
             - The mouse pointer now changes as soon as you start to drag the tab of a locomotive page.
             - Locomotive pictures appear at once from the second start on, and no longer slow down reading the Central Station's data.
             - When the first try to connect to a Central Station 3 over TCP fails, such as on a slow network, TrainControl now connects over TCP by itself later, once no train or route is running.
