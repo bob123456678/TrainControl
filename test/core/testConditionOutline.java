@@ -453,12 +453,6 @@ public class testConditionOutline
         }
     }
 
-    /** One condition moved as the editor moves it, alone in the selection; null where it does not move. */
-    private static List<ConditionOutline.Row> moved(List<ConditionOutline.Row> rows, int line, int by)
-    {
-        return ConditionOutline.movedTogether(rows, java.util.Collections.singleton(line), by);
-    }
-
     /** The outline written as `levels` writes it: " depth:address" for a condition, " depthWORD" for a word. */
     private static List<ConditionOutline.Row> fromLevels(String levels)
     {
@@ -475,6 +469,12 @@ public class testConditionOutline
         return out;
     }
 
+    /** One condition moved as the editor moves it, alone in the selection; null where it does not move. */
+    private static List<ConditionOutline.Row> moved(List<ConditionOutline.Row> rows, int line, int by)
+    {
+        return ConditionOutline.movedTogether(rows, java.util.Collections.singleton(line), by);
+    }
+
     /**
      * OB-379: "(1 and 2 and 3) or (7 and 4 and 5 and 6)" with 7 moved up is "(1 and 2 and 3 and 7) or (4 and 5 and 6)":
      * at its group's edge a condition joins the group past the shallower word, at that group's near end and by its
@@ -485,25 +485,24 @@ public class testConditionOutline
     @Test
     public void testAConditionMovedPastItsGroupsEdgeJoinsTheNextGroup()
     {
-        List<ConditionOutline.Row> rows = fromLevels(" 1:1 1AND 1:2 1AND 1:3 0OR 1:7 1AND 1:4 1AND 1:5 1AND 1:6");
+        String[][] cases = {
+            {"6", " 1:1 1AND 1:2 1AND 1:3 0OR 1:7 1AND 1:4 1AND 1:5 1AND 1:6", " 1:1 1AND 1:2 1AND 1:3 1AND 1:7 0OR 1:4 1AND 1:5 1AND 1:6",
+                "7 crosses into the first group at its own level, joined by that group's 'and'", "moving it down goes back"},
+            // Nested deeper, and a group left with one condition: "1 or (2 and (3 or 4) and (5 or 6))", 5 moved up.
+            {"8", " 0:1 0OR 1:2 1AND 2:3 2OR 2:4 1AND 2:5 2OR 2:6", " 0:1 0OR 1:2 1AND 2:3 2OR 2:4 2OR 2:5 1AND 2:6",
+                "5 joins (3 or 4) by its 'or', and 6 is left on its own at its level",
+                "moving 5 down rejoins 6, by the 'or' it brings, since 6 alone has no word"},
+        };
 
-        List<ConditionOutline.Row> up = moved(rows, 6, -1);
+        for (String[] each : cases)
+        {
+            int line = Integer.parseInt(each[0]);
+            List<ConditionOutline.Row> up = moved(fromLevels(each[1]), line, -1);
 
-        assertEquals(levels(up), " 1:1 1AND 1:2 1AND 1:3 1AND 1:7 0OR 1:4 1AND 1:5 1AND 1:6",
-            "7 crosses into the first group at its own level, joined by that group's 'and'");
-        assertTrue(ConditionOutline.problems(up).isEmpty(), "nothing is flagged: " + levels(up));
-        assertEquals(levels(moved(up, 6, 1)), levels(rows), "moving it down goes back");
-
-        // Nested deeper, and a group left with one condition: "1 or (2 and (3 or 4) and (5 or 6))", 5 moved up.
-        List<ConditionOutline.Row> deep = fromLevels(" 0:1 0OR 1:2 1AND 2:3 2OR 2:4 1AND 2:5 2OR 2:6");
-
-        List<ConditionOutline.Row> joined = moved(deep, 8, -1);
-
-        assertEquals(levels(joined), " 0:1 0OR 1:2 1AND 2:3 2OR 2:4 2OR 2:5 1AND 2:6",
-            "5 joins (3 or 4) by its 'or', and 6 is left on its own at its level");
-        assertTrue(ConditionOutline.problems(joined).isEmpty(), "nothing is flagged: " + levels(joined));
-        assertEquals(levels(moved(joined, 8, 1)), levels(deep),
-            "moving 5 down rejoins 6, by the 'or' it brings, since 6 alone has no word");
+            assertEquals(levels(up), each[2], each[3]);
+            assertTrue(ConditionOutline.problems(up).isEmpty(), "nothing is flagged: " + levels(up));
+            assertEquals(levels(moved(up, line, 1)), each[1], each[4]);
+        }
     }
 
     /**
