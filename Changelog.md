@@ -116,6 +116,8 @@ What changed in each version, newest first: the main additions, then every chang
         - Automation API
             - Fixed a bug where a train stopped short of its destination when a program had taken one of its callbacks off with `null`.
             - Fixed a bug where one of two routes that join again was found only some of the time when the tracks named no switch settings on a railway built in code.
+    - Notes
+        - For developers: some public methods outside the documented Java API are gone, and code that used them must be updated.  They are `TrainControlUI.getImageLoader`, `NodeExpression.fromTextRepresentation`, `PageIndex.forgetHeldPages` and a few that only our tests used.  `ViewListener` and `ModelListener` have new methods.
 * v3.1.8 [12/26/2026]
     - New Features
         - Autonomy
