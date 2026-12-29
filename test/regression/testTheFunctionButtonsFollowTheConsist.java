@@ -677,6 +677,27 @@ public class testTheFunctionButtonsFollowTheConsist
     }
 
     /**
+     * A function button left pressed by one locomotive is released for the next, which has no such function.
+     *
+     * MUTATION: in `repaintLoc`, press or release only the buttons below `getNumF()`, and this fails.
+     */
+    @Test
+    public void testAButtonPastTheNextOnesFunctionsIsReleased() throws Exception
+    {
+        MarklinLocomotive many = made(model.newMFXLocomotive("F10 on", 93));
+        MarklinLocomotive few = newMM2("F10 none", 94);
+
+        assertTrue(many.getNumF() > 10 && few.getNumF() <= 10, "precondition: F10 is not the first one's alone");
+        many.setF(10, true);
+        MainWindow.show(ui, many);
+        assertTrue(Components.onTheEventThread(MainWindow.functionButton(ui, 10)::isSelected), "precondition: F10 is not on");
+
+        MainWindow.show(ui, few);
+        assertFalse(Components.onTheEventThread(MainWindow.functionButton(ui, 10)::isSelected),
+            "F10 is still pressed for a locomotive without it");
+    }
+
+    /**
      * A button the consist can drive past its head's own range carries no text (OB-213).  Asserted on the same consist
      * the first claim lights, because the button is offered AND looks like every other iconless one; a claim about
      * enablement alone passed while the label said "F6".

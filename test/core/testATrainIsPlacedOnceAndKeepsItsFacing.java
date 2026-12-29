@@ -19,6 +19,7 @@ import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.SessionImport;
+import org.traincontrol.automationui.SetupTrains;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
@@ -1550,7 +1551,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         List<TileKey> bulk = session.trains().tilesWithAHome();
 
-        assertEquals(new LinkedHashSet<>(bulk), session.trains().homesForFindings(),
+        assertEquals(new LinkedHashSet<>(bulk), Reflect.<Set<TileKey>>call(SetupTrains.class, session.trains(), "homeTiles"),
             "the squares the bulk clear would touch and the squares the findings call homes are not "
             + "the same set.  They are the same question asked twice, and when they drift the button "
             + "acts on track the diagram never warned about (WK3-C3).  Bulk: " + bulk);

@@ -54,7 +54,7 @@ import support.Settle;
  * railway's, nor on the event thread at all (this class; `testNothingOnTheEventThreadTakesTheRailwaysMonitor` is the
  * census of the rest).  Bounded: every wait is a `Future.get(timeout)`, so a failure is a message, not a hang.
  *
- * MUTATION: have `refreshCoveredTrack` ask `getAutonomySession().covered().tilesBlockedByStandingTrains(...)` on the event
+ * MUTATION: have `refreshCoveredTrack` ask `getAutonomySession().covered().routesBlockedByStandingTrains(...)` on the event
  * thread again and `testTheDiagramRefreshDoesNotWaitOnTheRailway` times out with the event thread parked on
  * `Layout.edgesCoveredByStandingTrains`.
  *

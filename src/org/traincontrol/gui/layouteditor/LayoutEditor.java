@@ -170,7 +170,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      * The autonomy tools as the editor mounts and asks them, each documented where `AutonomyEditorPanel` implements it;
      * `Main.autonomyModeFor` builds them, with the notice strip they write to.
      */
-    public interface AutonomyMode
+    public interface AutonomyMode extends DiagramEditing.Tools
     {
         JComponent view();
         boolean isVisible();
@@ -202,14 +202,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         TileAnnotation annotationFor(TileGraph.TileKey tile);
         void showWhatAClickDoes(LayoutLabel label);
         void receiveClick(MouseEvent e, LayoutLabel label);
-        boolean isShowingTrains();
-        boolean isShowingParkedTrains();
-        boolean isShowingHomeLocomotives();
-        boolean isDrawingCaptions();
-        boolean pickOrReturnInProgress();
-        TileGraph.TileKey tailPickFor();
-        boolean canDropCaption(TileGraph.TileKey from, TileGraph.TileKey to, LayoutDiagramComponent onTarget);
-        boolean moveCaption(TileGraph.TileKey from, TileGraph.TileKey to, LayoutDiagramComponent onTarget);
         boolean takesATrainForItsStation();
         String locomotiveAt(TileGraph.TileKey tile);
         boolean isAToolArmed();
@@ -1839,6 +1831,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
 
     /** @return the autonomy tools, or null when the editor is editing the diagram */
+    @Override
     public AutonomyMode autonomyMode()
     {
         return autonomyPanel;
@@ -1913,63 +1906,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     public java.awt.Frame frame()
     {
         return this;
-    }
-
-    @Override
-    public boolean hasAutonomyPanel()
-    {
-        return autonomyPanel != null;
-    }
-
-    /** The panel's Trains switch, bound to the panel open now. */
-    @Override
-    public java.util.function.BooleanSupplier trainsSwitch()
-    {
-        return autonomyPanel::isShowingTrains;
-    }
-
-    @Override
-    public boolean showsParkedTrains()
-    {
-        return autonomyPanel.isShowingParkedTrains();
-    }
-
-    @Override
-    public boolean showsHomeLocomotives()
-    {
-        return autonomyPanel.isShowingHomeLocomotives();
-    }
-
-    @Override
-    public boolean drawsCaptions()
-    {
-        return autonomyPanel.isDrawingCaptions();
-    }
-
-    @Override
-    public boolean pickOrReturnInProgress()
-    {
-        return autonomyPanel.pickOrReturnInProgress();
-    }
-
-    @Override
-    public org.traincontrol.automationui.TileGraph.TileKey tailPickFor()
-    {
-        return autonomyPanel.tailPickFor();
-    }
-
-    @Override
-    public boolean canDropCaption(org.traincontrol.automationui.TileGraph.TileKey from,
-        org.traincontrol.automationui.TileGraph.TileKey to, LayoutDiagramComponent onTarget)
-    {
-        return autonomyPanel.canDropCaption(from, to, onTarget);
-    }
-
-    @Override
-    public boolean moveCaption(org.traincontrol.automationui.TileGraph.TileKey from,
-        org.traincontrol.automationui.TileGraph.TileKey to, LayoutDiagramComponent onTarget)
-    {
-        return autonomyPanel.moveCaption(from, to, onTarget);
     }
 
     /**
@@ -4309,10 +4245,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         JMenu menu = new JMenu(I18n.t("layout.ui.menuTools"));
 
         // Acts on no page, so a Sort that changes nothing leaves the main window where it was
-        JMenuItem sort = new JMenuItem(I18n.t("ui.main.toolbar.sortPages"));
-
+        JMenuItem sort = UiStyle.item(I18n.t("ui.main.toolbar.sortPages"),
+            () -> runPageAction(() -> parent.sortPagesByName(this), false));
         sort.setFocusable(false);
-        sort.addActionListener(e -> runPageAction(() -> parent.sortPagesByName(this), false));
 
         menu.add(sort);
         menu.addSeparator();
@@ -4329,10 +4264,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         findPointSeparator = menu.getMenuComponent(menu.getMenuComponentCount() - 1);
 
         // Beside the page actions, not in the sidebar (FR-055)
-        findPointItem = new JMenuItem(I18n.t("layout.ui.menuFindAPoint"));
-
+        findPointItem = UiStyle.item(I18n.t("layout.ui.menuFindAPoint"), this::findAPoint);
         findPointItem.setFocusable(false);
-        findPointItem.addActionListener(e -> findAPoint());
 
         // The key the editor's key handler acts on, shown and not bound again; the tooltip keeps its sentence.
         ControlHints.showShortcut(findPointItem, FIND_A_POINT_KEY);
@@ -4425,11 +4358,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
     private JMenuItem pageMenuItem(String key, Runnable action)
     {
-        JMenuItem item = new JMenuItem(I18n.t(key));
+        JMenuItem item = UiStyle.item(I18n.t(key), () -> runPageAction(action));
 
         item.setFocusable(false);
-
-        item.addActionListener(e -> runPageAction(action));
 
         return item;
     }

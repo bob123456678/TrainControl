@@ -4,7 +4,6 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -22,21 +21,6 @@ public final class SetupCaptions
     SetupCaptions(AutonomySession owner)
     {
         this.owner = owner;
-    }
-
-    /** A snapshot of one page's captions, caption square to station square. */
-    public Map<TileKey, TileKey> captionsOnPage(String page)
-    {
-        Map<TileKey, TileKey> out = new LinkedHashMap<>();
-
-        if (page == null) return out;
-
-        for (Map.Entry<TileKey, TileKey> caption : owner.store.getCaptions().entrySet())
-        {
-            if (page.equals(caption.getKey().getPage())) out.put(caption.getKey(), caption.getValue());
-        }
-
-        return out;
     }
 
     /**
@@ -71,13 +55,13 @@ public final class SetupCaptions
         return station != null && owner.store.isStation(station) ? station : null;
     }
 
-    /** Every caption square of this station, drawn or kept (`getCaptionTarget` says which); possibly none. */
+    /** Every caption square of this station, drawn or kept (`getCaptionTarget` says which). */
     public Set<TileKey> captionsFor(TileKey stationTile)
     {
         return owner.store.captionsFor(stationTile);
     }
 
-    /** Every caption on the layout, as the square it is drawn on to the sensor it is about. */
+    /** Every caption: the square it is drawn on to its sensor. */
     public Map<TileKey, TileKey> getCaptions()
     {
         return owner.store.getCaptions();
@@ -219,7 +203,6 @@ public final class SetupCaptions
 
         if (here == null) return "autosetup.ui.labelNoDiagram";
 
-        // Below for a station lying north-south, left for one lying east-west, then the other three
         List<Side> sides = labelSides(tile);
 
         for (Side side : sides)

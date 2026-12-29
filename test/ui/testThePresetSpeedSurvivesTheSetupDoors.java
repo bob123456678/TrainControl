@@ -500,8 +500,11 @@ public class testThePresetSpeedSurvivesTheSetupDoors
             // Stores this speed already
             store(record().put("speed", 40));
 
-            assertTrue(Components.onTheEventThread(() -> session().stations().updateStoredSpeed(TRAIN, 41)), "a different speed was not stored");
-            assertFalse(Components.onTheEventThread(() -> session().stations().updateStoredSpeed(TRAIN, 41)), "the same speed counted as a change");
+            saveInTheWindow(41);
+
+            assertEquals(((JSONObject) Components.onTheEventThread(() -> session().stations().getPointProperty(platform(), "loc"))).optInt("speed"),
+                41, "a different speed was not stored");
+            assertFalse(Components.onTheEventThread(() -> session().stations().updateStoredRecord(TRAIN, "speed", 41)), "the same speed counted as a change");
         }
         finally
         {

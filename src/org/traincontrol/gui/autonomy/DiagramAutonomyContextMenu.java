@@ -535,23 +535,17 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
 
         if (placesTheActive)
         {
-            JMenuItem place = new JMenuItem(I18n.f("layout.ui.menuPlaceLocomotive", ui.getActiveLoc().getName()));
-
             // The active one at the click, keeping its heading, through the diagram's one placement (FR-331)
-            place.addActionListener(event -> ui.diagramLocGestures().place(ui.getActiveLoc(), square, current, true));
-
-            add(place);
+            add(UiStyle.item(I18n.f("layout.ui.menuPlaceLocomotive", ui.getActiveLoc().getName()),
+                () -> ui.diagramLocGestures().place(ui.getActiveLoc(), square, current, true)));
         }
 
         // Left out while a route runs.  Turning it is Change Direction (MT-086).
         if (stationHere && current.getCurrentLocomotive() != null && !held)
         {
-            JMenuItem remove = new JMenuItem(I18n.f("layout.ui.menuRemoveLocomotive", current.getCurrentLocomotive().getName()));
-
             // As Delete takes it off (FR-331); a method, so this constructor asks the railway nothing.
-            remove.addActionListener(event -> ui.diagramLocGestures().takeOff(current, square, false, true));
-
-            add(remove);
+            add(UiStyle.item(I18n.f("layout.ui.menuRemoveLocomotive", current.getCurrentLocomotive().getName()),
+                () -> ui.diagramLocGestures().takeOff(current, square, false, true)));
         }
 
         if (placesOne)
@@ -651,9 +645,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
             if (++shown >= Math.min(MAX_PATHS, options.shown.size())
                 && theListWasCutShort(options.shown.size() + options.other.size(), shown, options.other.size()))
             {
-                JMenuItem rest = new JMenuItem("...");
-                rest.addActionListener(event -> ui.jumpToAutonomyLocTab());
-                into.add(rest);
+                into.add(UiStyle.item("...", () -> ui.jumpToAutonomyLocTab()));
                 break;
             }
         }
@@ -688,11 +680,8 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
      */
     private JMenuItem editLocomotiveItem(final Locomotive standing)
     {
-        JMenuItem edit = new JMenuItem(I18n.f("autolayout.ui.menuEditLocomotive", standing.getName()));
-
-        edit.addActionListener(event -> ui.openLocomotiveAutonomySettings(standing));
-
-        return edit;
+        return UiStyle.item(I18n.f("autolayout.ui.menuEditLocomotive", standing.getName()),
+            () -> ui.openLocomotiveAutonomySettings(standing));
     }
 
     /**
@@ -737,15 +726,10 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
     {
         String refusal = ui.whyAutonomyEditorCannotOpen();
 
-        JMenuItem openEditor = new JMenuItem(I18n.t("autosetup.ui.menuOpenFullEditor"));
+        // On the square that was clicked, so the editor comes up on the right page with that tile found and flashing.
+        JMenuItem openEditor = UiStyle.item(I18n.t("autosetup.ui.menuOpenFullEditor"), () -> ui.openAutonomyEditor(here));
 
-        if (refusal == null)
-        {
-            // On the square that was clicked, so the editor comes up on the right page with that tile found and
-            // flashing.
-            openEditor.addActionListener(event -> ui.openAutonomyEditor(here));
-        }
-        else
+        if (refusal != null)
         {
             openEditor.setEnabled(false);
             openEditor.setToolTipText(I18n.t(refusal));
@@ -788,12 +772,9 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
     private JMenuItem destinationItem(Main ui, org.traincontrol.automation.Layout railway, List<Edge> path,
         Locomotive locomotive)
     {
-        JMenuItem item = new JMenuItem("-> " + stationName(path.get(path.size() - 1).getEnd()));
-
         // Through the one door both hand doors send through (whether a train may be sent at all, and the dispatch); its
         // messages belong to the main window.
-        item.addActionListener(event -> ui.sendATrainByHand(railway, path, locomotive));
-
-        return item;
+        return UiStyle.item("-> " + stationName(path.get(path.size() - 1).getEnd()),
+            () -> ui.sendATrainByHand(railway, path, locomotive));
     }
 }

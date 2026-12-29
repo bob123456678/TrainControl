@@ -311,9 +311,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private static final String LAYOUT_SHOW_ADDRESSES = Preference.DIAGRAM_ADDRESSES.key;
     private static final String TABS_SETTING_PREF = Preference.PAGE_TABS.key;
 
-    /** FR-128: whether the page number precedes the page name over the locomotive's name.  Off by default. */
-    private static final String SHOW_PAGE_NUMBERS = Preference.PAGE_NUMBERS.key;
-
     // Keyboard layout constants
     private static final String KEYBOARD_QWERTY = "QWERTY", KEYBOARD_QWERTZ = "QWERTZ", KEYBOARD_AZERTY = "AZERTY";
     private static final String[] KEYBOARD_TYPES = {KEYBOARD_QWERTY, KEYBOARD_QWERTZ, KEYBOARD_AZERTY};
@@ -1249,23 +1246,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Shows a plain message from any thread: a modal dialog put up from a worker may never paint. */
     private void showOnTheEventThread(String message, Component over)
     {
-        Runnable say = () -> JOptionPane.showMessageDialog(over.isShowing() ? over : this, message);
-
-        if (SwingUtilities.isEventDispatchThread())
+        Dialogs.<Void>askAndWait(() ->
         {
-            say.run();
+            JOptionPane.showMessageDialog(over.isShowing() ? over : this, message);
 
-            return;
-        }
-
-        try
-        {
-            SwingUtilities.invokeAndWait(say);
-        }
-        catch (InterruptedException | java.lang.reflect.InvocationTargetException couldNotSay)
-        {
-            this.model.log(couldNotSay);
-        }
+            return null;
+        }, e -> this.model.log(e), null);
     }
 
     /**
@@ -3828,9 +3814,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** "Export Log..." in the File menu (FR-051), built here because the menu belongs to the generated block. */
     private void installExportLogMenuItem()
     {
-        JMenuItem item = new JMenuItem(I18n.t("ui.main.toolbar.exportLog"));
-
-        item.addActionListener(event -> LogExport.save(this));
+        JMenuItem item = UiStyle.item(I18n.t("ui.main.toolbar.exportLog"), () -> LogExport.save(this));
 
         this.exportLogMenuItem = item;
 
@@ -4008,17 +3992,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Help: the two guides; the update check, Download Update when found, and the releases; About. */
     private void arrangeHelpMenu()
     {
-        JMenuItem userGuide = new JMenuItem(I18n.t("ui.main.userGuide"));
-
-        userGuide.addActionListener(e -> openInBrowser(AboutPanel.USER_GUIDE_URL, "open the user guide"));
-
-        JMenuItem autonomyGuide = new JMenuItem(I18n.t("ui.menu.autonomyGuide"));
-
-        autonomyGuide.addActionListener(e -> openInBrowser(README_URL, "open the automation guide"));
-
-        JMenuItem checkNow = new JMenuItem(I18n.t("ui.main.checkForUpdatesNow"));
-
-        checkNow.addActionListener(e -> checkForUpdate(true));
+        JMenuItem userGuide = UiStyle.item(I18n.t("ui.main.userGuide"),
+            () -> openInBrowser(AboutPanel.USER_GUIDE_URL, "open the user guide"));
+        JMenuItem autonomyGuide = UiStyle.item(I18n.t("ui.menu.autonomyGuide"),
+            () -> openInBrowser(README_URL, "open the automation guide"));
+        JMenuItem checkNow = UiStyle.item(I18n.t("ui.main.checkForUpdatesNow"), () -> checkForUpdate(true));
 
         arrange(this.helpMenu, 2, new Component[] {userGuide, autonomyGuide},
             new Component[] {checkNow, this.downloadUpdateMenuItem, this.viewReleasesMenuItem},
@@ -4208,9 +4186,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** "Import from CSV..." beside Export to CSV (FR-049), built here because the menu belongs to the generated block. */
     private void installImportLocsFromCSVMenuItem()
     {
-        this.importLocsFromCSVMenuItem = new JMenuItem(I18n.t("ui.main.toolbar.importFromCSV"));
-
-        this.importLocsFromCSVMenuItem.addActionListener(event -> LocomotiveCsvImport.open(this, this));
+        this.importLocsFromCSVMenuItem = UiStyle.item(I18n.t("ui.main.toolbar.importFromCSV"),
+            () -> LocomotiveCsvImport.open(this, this));
 
         this.locomotiveMenu.insert(this.importLocsFromCSVMenuItem,
             this.locomotiveMenu.getPopupMenu().getComponentIndex(this.exportLocsToCSVMenuItem) + 1);
@@ -15646,15 +15623,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         throw new Exception(I18n.t(planStopped || this.stopUnderWay
             ? "autolayout.errorStopRequestAlreadyIssuedWaitForTrains" : "autolayout.ui.errorNoAutonomyToStop"));
     }
-    /** Force End Autonomy (FR-330): asks; with the power on at OK, sends Stop All, then the power off (OB-583). */
+    /** Force End Autonomy (FR-330): OK to the question for the power on sends Stop All, then the power off (OB-583). */
     public void forceEndAutonomy()
     {
-        final boolean poweredAtTheQuestion = this.model.getPowerState();
-        if (!forceEndAgreed(poweredAtTheQuestion)) return;
+        boolean stopping = this.model.getPowerState();
+        if (!forceEndAgreed(stopping)) return;
 
         // The power came on while the plain question was open: only the question that says what OK then does lets it
-        if (!poweredAtTheQuestion && this.model.getPowerState() && !forceEndAgreed(true)) return;
-        if (!this.model.getPowerState())
+        if (!stopping && this.model.getPowerState())
+        {
+            stopping = true;
+            if (!forceEndAgreed(true)) return;
+        }
+        if (!stopping)
         {
             forceEndTheRun();
             return;
@@ -15674,13 +15655,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             javax.swing.SwingUtilities.invokeLater(this::forceEndTheRun);
         }).start();
     }
-    /** Force End's question, the one for the power on or off, answered OK while a run is still on. */
+    /** Force End's question answered OK; with the power on it promises to stop every train, run or no run (OB-855). */
     private boolean forceEndAgreed(boolean powerOn)
     {
         return JOptionPane.showOptionDialog(this, I18n.t(powerOn ? "autosetup.ui.confirmForceEndPowerOn"
             : "autosetup.ui.confirmForceEnd"), I18n.t("ui.dialogConfirm"), JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.WARNING_MESSAGE, null, WrappingOptionPaneUI.OK_CANCEL_OPTS, WrappingOptionPaneUI.OK_CANCEL_OPTS[1]) == 0
-            && isAutonomyBusy();
+            && (powerOn || isAutonomyBusy());
     }
     /** Stops the run as Graceful Stop does and ends every journey at once; with the power still on, only says so. */
     private void forceEndTheRun()
@@ -15710,35 +15691,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     private boolean confirmOnEventThread(String message, java.awt.Window asked)
     {
-        final boolean[] answer = new boolean[1];
-
-        try
-        {
-            Runnable ask = () -> answer[0] = Dialogs.yesNo(stillShowing(asked), message, I18n.t("ui.dialogConfirm"),
-                JOptionPane.PLAIN_MESSAGE, true);
-
-            if (javax.swing.SwingUtilities.isEventDispatchThread())
-            {
-                ask.run();
-            }
-            else
-            {
-                javax.swing.SwingUtilities.invokeAndWait(ask);
-            }
-        }
-        catch (InterruptedException e)
-        {
-            // Passed on rather than swallowed: this thread's caller may want to know
-            Thread.currentThread().interrupt();
-
-            if (this.model != null) this.model.log(e);
-        }
-        catch (java.lang.reflect.InvocationTargetException e)
-        {
-            if (this.model != null) this.model.log(e);
-        }
-
-        return answer[0];
+        return Dialogs.askAndWait(() -> Dialogs.yesNo(stillShowing(asked), message, I18n.t("ui.dialogConfirm"),
+            JOptionPane.PLAIN_MESSAGE, true), e -> this.model.log(e), false);
     }
 
     /**
@@ -17782,37 +17736,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public boolean offerResync(String error)
     {
         // Asked from the start-up thread, which waits here (OB-338); there is no model yet, only the connecting notice.
-        final boolean[] resync = {false};
-
-        Runnable ask = () ->
-        {
-            Object[] options = { I18n.t("ui.startupSyncResync"), I18n.t("ui.main.toolbar.exit") };
-
-            // On top, since the application may not hold the foreground yet while it starts
-            resync[0] = choseFirst(this, I18n.f("ui.startupSyncFailed", error == null ? "" : error),
-                I18n.t("ui.startupSyncFailedTitle"), options, true);
-        };
-
-        try
-        {
-            if (javax.swing.SwingUtilities.isEventDispatchThread()) ask.run();
-            else javax.swing.SwingUtilities.invokeAndWait(ask);
-        }
-        catch (InterruptedException interrupted)
-        {
-            Thread.currentThread().interrupt();
-
-            return false;
-        }
-        catch (java.lang.reflect.InvocationTargetException couldNotAsk)
-        {
-            // A question nobody could be asked is not a Resync: asking again would spin, so the start-up leaves
-            couldNotAsk.printStackTrace();
-
-            return false;
-        }
-
-        return resync[0];
+        // On top, since the application may not hold the foreground yet while it starts.  A question nobody could be
+        // asked is not a Resync: asking again would spin, so the start-up leaves.
+        return Dialogs.askAndWait(() -> choseFirst(this, I18n.f("ui.startupSyncFailed", error == null ? "" : error),
+            I18n.t("ui.startupSyncFailedTitle"),
+            new Object[] { I18n.t("ui.startupSyncResync"), I18n.t("ui.main.toolbar.exit") }, true),
+            Exception::printStackTrace, false);
     }
 
     @Override

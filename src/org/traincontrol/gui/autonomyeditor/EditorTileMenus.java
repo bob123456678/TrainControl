@@ -13,6 +13,7 @@ import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
@@ -385,11 +386,7 @@ final class EditorTileMenus
     /** Station Settings..., for a square's menu on either surface. */
     JMenuItem settingsItem(final TileKey target)
     {
-        JMenuItem item = new JMenuItem(I18n.t("autosetup.ui.menuStationSettings"));
-
-        item.addActionListener(e -> editor.openStationSettings(target));
-
-        return item;
+        return UiStyle.item(I18n.t("autosetup.ui.menuStationSettings"), () -> editor.openStationSettings(target));
     }
 
     /**
@@ -466,12 +463,8 @@ final class EditorTileMenus
 
         if (standing == null && !editor.session.getStore().isStation(target)) return null;
 
-        JMenuItem item = new JMenuItem(standing == null ? I18n.t("autosetup.ui.menuPlaceHere")
-            : I18n.f("autosetup.ui.menuChangeTrainAt", editor.describeTile(target)));
-
-        item.addActionListener(e -> editor.openTrainTab(target));
-
-        return item;
+        return UiStyle.item(standing == null ? I18n.t("autosetup.ui.menuPlaceHere")
+            : I18n.f("autosetup.ui.menuChangeTrainAt", editor.describeTile(target)), () -> editor.openTrainTab(target));
     }
 
     /** The text-square menu, built and handed back.  See buildTileMenu. */

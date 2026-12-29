@@ -1689,7 +1689,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
                 StyleConstants.setForeground(link, blue != null ? blue : new Color(0, 102, 204));
                 StyleConstants.setUnderline(link, true);
 
-                if (focused) StyleConstants.setBackground(link, new Color(220, 232, 247));
+                if (focused) StyleConstants.setBackground(link, UiStyle.KEYBOARD_HERE);
 
                 note.getStyledDocument().setCharacterAttributes(from, name.length(), link, true);
             };

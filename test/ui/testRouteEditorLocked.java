@@ -18,6 +18,8 @@ import javax.swing.table.TableModel;
 import javax.swing.text.JTextComponent;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import org.traincontrol.base.NodeExpression;
+import org.traincontrol.base.NodeRouteCommand;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.route.RouteEditorWindow;
@@ -63,7 +65,9 @@ public class testRouteEditorLocked
     @Test
     public void testALockedRouteWithNoConditionsSaysWhoseItIs() throws Exception
     {
-        onARoute(true, frame ->
+        needsADisplay();
+
+        RouteEditing.with(() -> editorOf(aRoute(true, 80)), frame ->
         {
             RouteEditing.show(frame);
 
@@ -213,7 +217,8 @@ public class testRouteEditorLocked
      * values in the tables.
      *
      * MUTATION: drop the lock from the drawing branch (`if (column == DELETE) return DELETE_ROW; if (column ==
-     * DUPLICATE) return COPY_ROW;`); the editability gate is a different branch and does not move these.
+     * DUPLICATE) return COPY_ROW;`), or from `ConditionTable`'s TRASH or COPY; the editability gate is a different
+     * branch and does not move these.
      */
     @Test
     public void testALockedRouteDrawsNoRowMarks() throws Exception
@@ -221,8 +226,9 @@ public class testRouteEditorLocked
         final List<String> marks = Arrays.asList("delete", "copy");
 
         // The control first: unless an ordinary route draws them, finding none on a locked one says nothing
-        onARoute(false, ordinary -> assertTrue(marksFound(ordinary, marks) > 0,
-            "an ordinary route draws none of " + marks + ", so their absence on a locked one means "
+        onARoute(false, ordinary -> assertEquals(marksFound(ordinary, marks), 4,
+            "an ordinary route does not draw " + marks + " on its command and its condition, so their absence on a locked"
+            + " one means "
             + "nothing.  Either the marks were renamed or the table stopped drawing them"));
 
         onARoute(true, owned -> assertEquals(marksFound(owned, marks), 0,
@@ -531,23 +537,29 @@ public class testRouteEditorLocked
         });
     }
 
-    /** A claim on the editor of a route with one command, the Central Station's own (locked) or not. */
+    /** A claim on the editor of a route with one command and one condition, the Central Station's own (locked) or not. */
     private static void onARoute(boolean owned, RouteEditing.OnTheEditor claim) throws Exception
     {
         needsADisplay();
 
-        RouteEditing.with(() -> editorOf(aRoute(owned, 80)), claim);
+        RouteEditing.with(() -> editorOf(aRoute(owned, new NodeRouteCommand(RouteCommand.RouteCommandFeedback(46821, true)),
+            80)), claim);
     }
 
     /** A route that turns these accessories, one command each, locked or not. */
     private static Route aRoute(boolean owned, int... addresses)
+    {
+        return aRoute(owned, null, addresses);
+    }
+
+    private static Route aRoute(boolean owned, NodeExpression conditions, int... addresses)
     {
         List<RouteCommand> commands = new ArrayList<>();
 
         for (int address : addresses) commands.add(AccessoryCommands.turn(address));
 
         MarklinRoute route = new MarklinRoute(null, "Imported", 4242, commands, 0,
-            Route.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+            Route.s88Triggers.CLEAR_THEN_OCCUPIED, false, conditions);
 
         route.setLocked(owned);
 

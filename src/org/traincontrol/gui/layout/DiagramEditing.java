@@ -1,16 +1,14 @@
 package org.traincontrol.gui.layout;
 
 import java.awt.event.MouseEvent;
-import java.util.function.BooleanSupplier;
 import javax.swing.Icon;
 import javax.swing.JLayeredPane;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagramComponent;
 
 /**
- * The track editor as the diagram sees it: its squares' mouse events, the caption drag, and the autonomy panel's
- * questions, each documented where `LayoutEditor` implements it.  The panel's are asked only where
- * `hasAutonomyPanel()`.
+ * The track editor as the diagram sees it: its squares' mouse events and the caption drag, each documented where
+ * `LayoutEditor` implements it, and the autonomy tools.
  */
 public interface DiagramEditing
 {
@@ -39,13 +37,19 @@ public interface DiagramEditing
     int getGridY(LayoutLabel label);
     JLayeredPane getLayeredPane();
 
-    boolean hasAutonomyPanel();
-    BooleanSupplier trainsSwitch();
-    boolean showsParkedTrains();
-    boolean showsHomeLocomotives();
-    boolean drawsCaptions();
-    boolean pickOrReturnInProgress();
-    TileKey tailPickFor();
-    boolean canDropCaption(TileKey from, TileKey to, LayoutDiagramComponent onTarget);
-    boolean moveCaption(TileKey from, TileKey to, LayoutDiagramComponent onTarget);
+    /** The autonomy tools open now, or null; asked at each use, as switching modes opens and closes them. */
+    Tools autonomyMode();
+
+    /** What the diagram asks the autonomy tools, each documented where `AutonomyEditorPanel` implements it. */
+    interface Tools
+    {
+        boolean isShowingTrains();
+        boolean isShowingParkedTrains();
+        boolean isShowingHomeLocomotives();
+        boolean isDrawingCaptions();
+        boolean pickOrReturnInProgress();
+        TileKey tailPickFor();
+        boolean canDropCaption(TileKey from, TileKey to, LayoutDiagramComponent onTarget);
+        boolean moveCaption(TileKey from, TileKey to, LayoutDiagramComponent onTarget);
+    }
 }

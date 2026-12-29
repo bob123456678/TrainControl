@@ -18,6 +18,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -345,10 +346,8 @@ public final class LayoutMenus
     {
         if (controls.layoutMenu == null || controls.modifyLocalLayoutMenu == null || this.managePagesItem != null) return;
 
-        this.managePagesItem = new JMenuItem(I18n.t("ui.main.toolbar.managePages"));
-
+        this.managePagesItem = UiStyle.item(I18n.t("ui.main.toolbar.managePages"), this::openManagePages);
         this.managePagesItem.setToolTipText(I18n.t("ui.main.toolbar.tooltip.modifyLayout"));
-        this.managePagesItem.addActionListener(e -> openManagePages());
 
         int at = indexOnLayoutMenu(controls.modifyLocalLayoutMenu);
 
@@ -554,10 +553,9 @@ public final class LayoutMenus
         if (controls.layoutMenu == null) return;
 
         // One item, for the page on screen: a second one asking which page was rarely worth a menu line.
-        JMenuItem active = new JMenuItem(I18n.t("layout.ui.menuExportActiveDiagram"));
-
+        JMenuItem active = UiStyle.item(I18n.t("layout.ui.menuExportActiveDiagram"),
+            () -> exportDiagram(activeLayoutPage()));
         active.setToolTipText(TooltipText.wrappedIfLong(I18n.t("layout.ui.tooltipExportActiveDiagram")));
-        active.addActionListener(event -> exportDiagram(activeLayoutPage()));
 
         // At the foot; mountLayoutHeadings puts it below the Central Station section.
         controls.layoutMenu.add(active);
@@ -742,10 +740,8 @@ public final class LayoutMenus
 
         for (final String path : shown)
         {
-            JMenuItem item = new JMenuItem(++number + ". " + recentLabel(path, shown));
-
+            JMenuItem item = UiStyle.item(++number + ". " + recentLabel(path, shown), () -> openRecentLayout(path));
             item.setToolTipText(TooltipText.wrappedIfLong(path));
-            item.addActionListener(e -> openRecentLayout(path));
 
             recentLayoutsMenu.add(item);
 

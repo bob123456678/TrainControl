@@ -17,6 +17,7 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**
@@ -150,11 +151,7 @@ public class AutonomyMenu extends JMenu
     /** Go to the Opened Editor, which brings the open editor forward (OB-033): every menu an editor holds offers it. */
     public static JMenuItem goToOpenEditorItem(Runnable showOpenEditor)
     {
-        JMenuItem item = new JMenuItem(I18n.t("autosetup.ui.menuGoToOpenEditor"));
-
-        item.addActionListener(e -> showOpenEditor.run());
-
-        return item;
+        return UiStyle.item(I18n.t("autosetup.ui.menuGoToOpenEditor"), showOpenEditor);
     }
 
     /** Builds the menu.  The guide is in the Help menu only. */
@@ -168,7 +165,7 @@ public class AutonomyMenu extends JMenu
         // Force End Autonomy (FR-330), last and red, only while autonomy is busy, and after both guards: it saves and
         // rebuilds nothing.
         if (!ui.isAutonomyBusy()) return;
-        JMenuItem end = item(I18n.t("autosetup.ui.menuForceEndAutonomy"), ui::forceEndAutonomy);
+        JMenuItem end = UiStyle.item(I18n.t("autosetup.ui.menuForceEndAutonomy"), ui::forceEndAutonomy);
         end.setForeground(java.awt.Color.RED);
         addSeparator();
         add(end);
@@ -218,7 +215,8 @@ public class AutonomyMenu extends JMenu
             {
                 JMenu offer = new JMenu(I18n.t("autosetup.ui.menuNoSetupPossible"));
 
-                JMenuItem download = new JMenuItem(I18n.t("ui.main.toolbar.downloadCSLayout"));
+                JMenuItem download = UiStyle.item(I18n.t("ui.main.toolbar.downloadCSLayout"),
+                    () -> ui.downloadCentralStationLayout());
 
                 boolean canDownload = ui.hasPagesToDownload() && ui.isCentralStationConnected();
 
@@ -229,12 +227,8 @@ public class AutonomyMenu extends JMenu
                     download.setToolTipText(TooltipText.wrappedIfLong(I18n.t("autosetup.ui.tooltipNoLayoutToDownload")));
                 }
 
-                download.addActionListener(event -> ui.downloadCentralStationLayout());
-
-                JMenuItem create = new JMenuItem(I18n.t("ui.main.toolbar.createLayout"));
-
+                JMenuItem create = UiStyle.item(I18n.t("ui.main.toolbar.createLayout"), () -> ui.createNewLayout());
                 create.setEnabled(ui.canCreateNewLayout());
-                create.addActionListener(event -> ui.createNewLayout());
 
                 offer.add(download);
                 offer.add(create);
@@ -322,7 +316,7 @@ public class AutonomyMenu extends JMenu
             // The settings for the whole setup (pace, how many trains at once, what a train may do on arrival) live on
             // a tab inside a tab that nobody finds.  Loaded, not merely chosen: that tab is built when a configuration
             // loads.
-            JMenuItem settings = settingsItem = item(I18n.t("autosetup.ui.menuGlobalSettings"), () ->
+            JMenuItem settings = settingsItem = UiStyle.item(I18n.t("autosetup.ui.menuGlobalSettings"), () ->
             {
                 ui.showAutonomySettingsTab();
             });
@@ -376,7 +370,7 @@ public class AutonomyMenu extends JMenu
         {
             addSeparator();
 
-            add(item(I18n.t("autosetup.ui.menuExportRawGraph"), () -> actions.inspect()));
+            add(UiStyle.item(I18n.t("autosetup.ui.menuExportRawGraph"), () -> actions.inspect()));
         }
     
         // Everything grayed while an editor has the diagram, rather than nothing shown (MT-111): a grayed item says
@@ -426,7 +420,7 @@ public class AutonomyMenu extends JMenu
 
             if (session.getStore().getExcludedPages().contains(name)) continue;
 
-            edit.add(item(name, () -> ui.openAutonomyEditorOnPage(name)));
+            edit.add(UiStyle.item(name, () -> ui.openAutonomyEditorOnPage(name)));
         }
 
         return edit;
@@ -461,7 +455,7 @@ public class AutonomyMenu extends JMenu
         // without its trains.  It is most needed when the current setup will not load.
         JMenuItem importItem = acted(ui, I18n.t("autosetup.ui.btnImportConfiguration"), () -> actions.importConfiguration());
 
-        JMenuItem exportItem = item(I18n.t("autosetup.ui.btnExportConfiguration"), () -> actions.exportConfiguration());
+        JMenuItem exportItem = UiStyle.item(I18n.t("autosetup.ui.btnExportConfiguration"), () -> actions.exportConfiguration());
 
         for (JMenuItem each : new JMenuItem[] {saveAs, rename, exportItem})
         {
@@ -478,13 +472,13 @@ public class AutonomyMenu extends JMenu
 
         // Stopping without deleting, the smaller of the two things wanted here: every other path replaces one
         // configuration with another.
-        JMenuItem unload = item(I18n.t("autosetup.ui.menuUnloadAutonomy"), () -> ui.autonomyLifecycle().unloadAutonomy());
+        JMenuItem unload = UiStyle.item(I18n.t("autosetup.ui.menuUnloadAutonomy"), () -> ui.autonomyLifecycle().unloadAutonomy());
 
         unload.setEnabled(loaded);
         unload.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintUnloadAutonomy")));
 
         // The way back out of having set autonomy up at all.
-        JMenuItem forget = item(I18n.t("autosetup.ui.menuDeleteSetup"), () -> deleteEverything(ui, session));
+        JMenuItem forget = UiStyle.item(I18n.t("autosetup.ui.menuDeleteSetup"), () -> deleteEverything(ui, session));
 
         forget.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintDeleteSetup")));
 
@@ -574,6 +568,12 @@ public class AutonomyMenu extends JMenu
                         box.setSelected(!box.isSelected());
                         return;
                     }
+
+                    // The Yes stops them whatever comes of the save and the reload, which stops them again (OB-855)
+                    if (!moving.isEmpty()) stopEveryTrain();
+
+                    // Asked again: a route or a run may have begun while the question was open (OB-856)
+                    if (ui.refuseWhileARunHoldsTheSetup(ui.frame(), () -> box.setSelected(!box.isSelected()))) return;
                 }
 
                 session.setPageExcluded(name, !box.isSelected());
@@ -602,22 +602,19 @@ public class AutonomyMenu extends JMenu
         return pages;
     }
 
+    /** Orders Stop All on a thread of its own: a stuck connection must not hold the window. */
+    private void stopEveryTrain()
+    {
+        new Thread(() -> ui.getModel().stopAllLocs()).start();
+    }
+
     /** An item that acts and then says that the menu acted. */
     private static JMenuItem acted(Manage ui, String text, Runnable action)
     {
-        return item(text, () ->
+        return UiStyle.item(text, () ->
         {
             action.run();
             ui.autonomyMenuActed();
         });
-    }
-
-    private static JMenuItem item(String text, final Runnable action)
-    {
-        JMenuItem menuItem = new JMenuItem(text);
-
-        menuItem.addActionListener(e -> action.run());
-
-        return menuItem;
     }
 }

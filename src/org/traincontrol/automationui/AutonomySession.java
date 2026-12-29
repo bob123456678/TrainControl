@@ -933,7 +933,7 @@ public class AutonomySession
      * Asked of the railway: `Layout` decides which edges a train covers, joined back by square, both directions, end
      * squares excluded (the points are technically unoccupied).  Walked only as far as the train's length reaches
      * (MT-309), a subset of what the railway holds, the safe direction.  Where the train IS, not what is unavailable
-     * (`CoveredSquares.tilesBlockedByStandingTrains`).
+     * (`CoveredSquares.routesBlockedByStandingTrains`).
      *
      * @param running the layout, which is what knows where the trains are
      * @return the squares to draw as covered, empty when nothing is

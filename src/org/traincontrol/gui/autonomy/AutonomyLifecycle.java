@@ -7,6 +7,7 @@ import org.traincontrol.automationui.SetupRepairs;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.DetailsArea;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import java.awt.Component;
@@ -1134,13 +1135,7 @@ public final class AutonomyLifecycle
     {
         if (controls.fileMenu == null || ui.restoreDataMenuItem() != null) return;
 
-        JMenuItem restore = new JMenuItem(I18n.t("ui.main.toolbar.restoreData"));
-
-        ui.setRestoreDataMenuItem(restore);
-
-        restore.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.restoreData")));
-
-        restore.addActionListener(e ->
+        JMenuItem restore = UiStyle.item(I18n.t("ui.main.toolbar.restoreData"), () ->
         {
             // It replaces the layout folder, so it waits for a run and for the layout editor, as Open Layout does
             if (ui.refuseWhileARunHoldsTheSetup(ui.frame())) return;
@@ -1149,6 +1144,10 @@ public final class AutonomyLifecycle
 
             ui.restoreFromBackup();
         });
+
+        ui.setRestoreDataMenuItem(restore);
+
+        restore.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.restoreData")));
 
         controls.fileMenu.add(restore);
 
@@ -1163,16 +1162,10 @@ public final class AutonomyLifecycle
     {
         if (controls.routesMenu == null || findRouteMenuItem != null) return;
 
-        JMenuItem newRoute = new JMenuItem(I18n.t("route.ui.menuNewRoute"));
-
-        newRoute.addActionListener(e -> ui.newRoute());
-
-        findRouteMenuItem = new JMenuItem(I18n.t("route.ui.menuFindRoute"));
-
-        findRouteMenuItem.addActionListener(e -> ui.findRoute());
+        findRouteMenuItem = UiStyle.item(I18n.t("route.ui.menuFindRoute"), () -> ui.findRoute());
 
         // At the top, above Export and Import, which are about the route list as a file.
-        controls.routesMenu.add(newRoute, 0);
+        controls.routesMenu.add(UiStyle.item(I18n.t("route.ui.menuNewRoute"), () -> ui.newRoute()), 0);
         controls.routesMenu.add(findRouteMenuItem, 1);
         controls.routesMenu.add(new javax.swing.JPopupMenu.Separator(), 2);
     }

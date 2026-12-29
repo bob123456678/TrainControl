@@ -6,6 +6,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**
@@ -32,14 +33,11 @@ public class LocomotiveSelectorContextMenu extends JPopupMenu
 
         if (currentButtonKey >= 0)
         {
-            menuItem = new JMenuItem(
-                I18n.f("loc.ui.menuAssignToButton", String.valueOf((char) currentButtonKey))
-            );
-            menuItem.addActionListener(event -> {
+            add(UiStyle.item(I18n.f("loc.ui.menuAssignToButton", String.valueOf((char) currentButtonKey)), () ->
+            {
                 ui.mapLocToCurrentButton(loc.getName());
                 ui.getLocSelector().refreshToolTips();
-            });
-            add(menuItem);
+            }));
         }
 
         add(LocomotiveMenuItems.settings(ui, loc, I18n.t("loc.ui.menuLocomotiveSettings")));

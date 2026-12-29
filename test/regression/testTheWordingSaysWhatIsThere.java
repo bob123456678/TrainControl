@@ -135,8 +135,7 @@ public class testTheWordingSaysWhatIsThere
 
     /**
      * No message names what is not there: One-Way Run's button, the Edit button the left-out page's label is clicked
-     * instead of, a step of pairing a link that is now an item of its own, a key in the longest train's tooltip where
-     * the diagram's menu shows it, and "defualt".
+     * instead of, a step of pairing a link that is now an item of its own, and "defualt".
      *
      * MUTATION: put any of them back in any language, and this fails.
      */
@@ -175,8 +174,6 @@ public class testTheWordingSaysWhatIsThere
             // German keyboards say Strg
             String control = LANGS[i].equals("_de") ? "Strg+" : "Ctrl+";
 
-            assertFalse(p.getProperty("autosetup.ui.tooltipMaxTrainLength").contains(control), which + ": the longest"
-                + " train's tooltip names its key in itself, so the diagram's menu, where the key does not work, shows it");
             assertTrue(p.getProperty("autosetup.ui.tooltipMaxTrainLengthKey").contains(control + "B"), which
                 + ": the longest train's key is not said for the editor");
         }

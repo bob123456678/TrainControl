@@ -1110,7 +1110,7 @@ public class testDiagramLooksRight extends ClosingTest
     /**
      * Parked Locs labels only the stations a locomotive is parked at (OB-312).
      *
-     * MUTATION: put the placeholder back, and this fails.
+     * MUTATION: put the placeholder back, or in `LayoutGrid` name the station whatever the tools answer, and this fails.
      */
     @Test
     public void testParkedLocsLabelsOnlyWhereATrainIsParked() throws Exception
@@ -1155,6 +1155,11 @@ public class testDiagramLooksRight extends ClosingTest
             assertFalse(drawn.isEmpty(), "precondition: the editor drew no station labels at all");
             assertFalse(drawn.contains(LayoutGrid.LAYOUT_STATION_EMPTY), "Parked Locs labels a station"
                 + " with no locomotive parked at it (OB-312): " + drawn);
+
+            for (TileGraph.TileKey station : session.captions().getLabelledStationTiles())
+            {
+                assertFalse(drawn.contains(ui.autonomyStationNameAt(station)), "Parked Locs names a station: " + drawn);
+            }
         }
         finally
         {

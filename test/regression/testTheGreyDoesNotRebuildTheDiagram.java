@@ -335,6 +335,9 @@ public class testTheGreyDoesNotRebuildTheDiagram extends ClosingTest
 
             assertFalse(dirty.isEmpty(), "precondition: the tile's update redrew nothing at all");
 
+            assertTrue(dirty.contains(changing.getParent()), "a tile whose picture changed did not redraw the squares around"
+                + " it, which its picture may reach (OB-172): " + dirty);
+
             assertFalse(dirty.contains(tab), "a tile whose picture changed redrew the whole panel the diagram sits in -"
                 + " the main window's tab, or the editor's window - on every switch, signal and sensor event: " + dirty);
         }

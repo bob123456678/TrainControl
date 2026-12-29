@@ -1,8 +1,10 @@
 package org.traincontrol.automationui;
 
 import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -11,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.traincontrol.automationui.GraphReducer.Reached;
@@ -35,6 +38,7 @@ public final class BuiltReach
     private final Map<String, String> placeOf = new HashMap<>();
     private final Set<String> stationPlaces = new HashSet<>();
     private final Map<String, TileKey> squareOf;
+    private final Set<String> standing = new HashSet<>();
     private final Set<String> inactive = new HashSet<>();
     private final Set<String> stopOnly = new HashSet<>();
     private final Map<TileKey, List<String>> copiesOf = new LinkedHashMap<>();
@@ -51,6 +55,8 @@ public final class BuiltReach
             String name = point.getString("name");
 
             if (point.optBoolean("station", false)) stations.add(name);
+
+            if (point.has(AutonomyBuilder.LOCOMOTIVE)) standing.add(name);
 
             // As parseAuto reads it: only a boolean false switches a Point off
             if (Boolean.FALSE.equals(point.opt("active"))) inactive.add(name);
@@ -217,15 +223,85 @@ public final class BuiltReach
         return starts.isEmpty() ? copies : starts;
     }
 
-    /** @return whether an edge leaves this copy */
-    public boolean leaves(String copy)
+    /**
+     * Squares with a station copy a train can never leave beside one it can, each to the copy at fault: checks of the
+     * whole square pass while one copy is stuck.
+     */
+    public Map<TileKey, String> copiesWithNoWayOut()
     {
-        return onward.containsKey(copy);
+        return copiesAtFault(copy -> true, this::leaves);
     }
 
-    /** @return whether this copy is somewhere a train may be sent to stop */
-    public boolean isStation(String copy)
+    /**
+     * The same for a copy nothing can reach: a train left there by hand is one Return Home never moves, so on a through
+     * route it blocks everything behind it.
+     */
+    public Map<TileKey, String> copiesWithNoWayIn()
     {
-        return stations.contains(copy);
+        Set<String> entered = new HashSet<>();
+
+        for (List<Way> ways : onward.values()) for (Way way : ways) entered.add(way.end);
+
+        return copiesAtFault(copy -> true, entered::contains);
+    }
+
+    /** The same for a copy a train can leave but not to another station, closures ignored: they are the operator's to undo. */
+    public Map<TileKey, String> copiesReachingNoStation()
+    {
+        return copiesAtFault(this::leaves, this::reachesAStation);
+    }
+
+    /** Each square to its first station copy `judged` and not `healthy`, where another of its station copies is. */
+    private Map<TileKey, String> copiesAtFault(Predicate<String> judged, Predicate<String> healthy)
+    {
+        Map<TileKey, String> out = new LinkedHashMap<>();
+
+        for (String copy : stations)
+        {
+            TileKey square = squareOf.get(copy);
+
+            if (square == null || out.containsKey(square) || !judged.test(copy) || healthy.test(copy)) continue;
+
+            // An all-stuck square is the square-level checks' to report
+            if (startsOf(square).stream().anyMatch(healthy)) out.put(square, copy);
+        }
+
+        return out;
+    }
+
+    /** The copies a train can arrive at, walking on from stations and standing trains (OB-361), and no edge leaves. */
+    Map<String, TileKey> arrivalsWithNoWayOn()
+    {
+        Set<String> seen = new HashSet<>(stations);
+
+        seen.addAll(standing);
+
+        Set<String> arrivedAt = new HashSet<>(standing);
+        Deque<String> toVisit = new ArrayDeque<>(seen);
+
+        while (!toVisit.isEmpty())
+        {
+            for (Way way : onward.getOrDefault(toVisit.poll(), Collections.<Way>emptyList()))
+            {
+                arrivedAt.add(way.end);
+
+                if (seen.add(way.end)) toVisit.add(way.end);
+            }
+        }
+
+        Map<String, TileKey> out = new LinkedHashMap<>();
+
+        copiesOf.forEach((square, copies) ->
+        {
+            for (String copy : copies) if (arrivedAt.contains(copy) && !leaves(copy)) out.put(copy, square);
+        });
+
+        return out;
+    }
+
+    /** @return whether an edge leaves this copy */
+    private boolean leaves(String copy)
+    {
+        return onward.containsKey(copy);
     }
 }

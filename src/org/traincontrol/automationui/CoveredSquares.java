@@ -27,7 +27,11 @@ public final class CoveredSquares
         this.owner = owner;
     }
 
-    /** The session's covered squares with the road of each the train is on (MT-309): a line is drawn, not the tile. */
+    /**
+     * The squares standing trains lie across, with the road of each the train is on (MT-309): a line is drawn, not the
+     * tile.  Where the train IS, only as far as its length reaches, a subset of what `routesBlockedByStandingTrains`
+     * holds blocked, the safe direction.
+     */
     public Map<TileKey, Set<RouteId>> routesCoveredByStandingTrains(
         Layout running)
     {
@@ -196,17 +200,9 @@ public final class CoveredSquares
 
     /**
      * The tiles standing trains have BLOCKED, for graying (OB-280): the places `Layout.placesCoveredByStandingTrains`
-     * claims, as squares.  Whether autonomy is running is the caller's question.
-     */
-    public Set<TileKey> tilesBlockedByStandingTrains(Layout running)
-    {
-        return routesBlockedByStandingTrains(running).keySet();
-    }
-
-    /**
-     * The same, saying which road of each square is blocked (OB-280): grey what routing actually refuses.  Translated
-     * by the ids `GraphReducer.placesAlong` built; per road where the place is per road (double curve, overpass), else
-     * the whole square, no road named.
+     * claims, as squares, with the road of each that is blocked: gray what routing actually refuses.  Translated by the
+     * ids `GraphReducer.placesAlong` built; per road where the place is per road (double curve, overpass), else the
+     * whole square, no road named.  Whether autonomy is running is the caller's question.
      */
     public Map<TileKey, Set<RouteId>> routesBlockedByStandingTrains(Layout running)
     {

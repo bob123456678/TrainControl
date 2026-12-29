@@ -31,7 +31,7 @@ import support.CopyScan;
 public class testNoNewCopies
 {
     /** The groups as they stand.  Never raise it. */
-    private static final int GROUPS_ALLOWED = 29;
+    private static final int GROUPS_ALLOWED = 28;
 
     /**
      * The tokens standing in a second or later copy in `test/`, summed over its groups: an upper bound, so a commit that
@@ -60,7 +60,6 @@ public class testNoNewCopies
         "RowIcons:2 (64)",
         "SessionEdits:2 (70)",
         "SessionEdits:2 (67)",
-        "SetupChecks:2,SetupGuards:1 (67)",
         "SetupLengths:2 (64)",
         "SetupLengths:2 (63)",
         "StoreCollections:2 (64)", // moved from the companion store (FR-343 C2)

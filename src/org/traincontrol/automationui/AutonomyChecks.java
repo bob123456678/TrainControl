@@ -370,109 +370,12 @@ public class AutonomyChecks
     {
     }
 
-    // ONE ENTRY POINT, no convenience overloads: the only call site is `SetupChecks.check()`, and a default that
-    // silently drops an argument is how a defect happens twice (OB-120).
-
-    /**
-     * @param arrivalsClosable the trapped squares whose trapped sides the arrivals menu can close
-     * @param withoutTrainLength squares whose locomotive has no length recorded, to that locomotive (FR-046)
-     * @param repeatedSensorPages included pages repeating another included page's s88 (OB-150)
-     * @param withoutMaxLength station squares with no maximum train length
-     * @param shortRunIns stations whose measured run in is shorter than their stated maximum, each mapped to {the
-     *        stated maximum, the smallest measured room}, and at a platform the figure a train is refused above third
-     * @param berthsGivenNoRoom parking berths whose track before the stop was all answered 0
-     * @param terminiWithTwoWaysIn stations every train must turn around at with more than one unbarred way in, mapped
-     *        to how many (MT-361)
-     * @param berthsBackedInto the squares a train can be backed into (tail first, after a rest on another terminus or
-     *        a reversing point), off the build; null where the setup does not build
-     * @param reach each square to the other stations a train there can be sent to, off the build (`BuiltReach`); null
-     *        where the setup does not build, and then nothing is said about reachability
-     */
-    public static List<Finding> run(TileGraph graph, GraphReducer reducer, Set<TileKey> termini,
-        Set<TileKey> labelledStations, Set<TileKey> mayTurnOnDeadEnd, Map<TileKey, Set<TilePorts.Side>> trapped,
-        Set<TileKey> arrivalsClosable, Map<TileKey, TileKey> coveredCaptions, Map<TileKey, String> placedLocomotives,
-        Map<TileKey, Boolean> shutStations, Set<TileKey> mayTurn, Set<TileKey> mustTurn,
-        Set<TileKey> homes, Set<TileKey> signalsGone, Set<TileKey> stationsWithoutSignal,
-        Map<TileKey, Boolean> facingsImpossible, Map<TileKey, Set<TileKey>> reach,
-        Set<TileKey> closed,
-        Map<TileKey, String> withoutTrainLength, Set<TileKey> withoutMaxLength,
-        Map<TileKey, int[]> shortRunIns, Set<TileKey> berthsGivenNoRoom, Map<TileKey, Integer> halfMeasured,
-        Map<TileKey, Integer> terminiWithTwoWaysIn,
-        Map<TileKey, String> repeatedSensorPages, Map<TileKey, Integer> reversalsWithoutLength,
-        Set<TileKey> notAutoDestinations, Set<TileKey> berthsBackedInto,
-        Map<TileKey, String> copiesWithNoWayOut, Map<TileKey, String> copiesWithNoWayIn,
-        Map<TileKey, String> copiesReachingNoStation,
-        Map<TileKey, Map<TileKey, String>> guardsOnBothLists, Map<TileKey, Map<TileKey, String>> guardsOffTheWayIn,
-        Map<TileKey, Map<TileKey, String>> exitGuardsOffTheWay, Map<TileKey, Map<TileKey, String>> exitGuardsCrossed,
-        Map<TileKey, Map<TileKey, String>> exitGuardsOnTheWayIn, Map<TileKey, String> restrictions)
-    {
-        List<Finding> findings = new ArrayList<>();
-
-        findings.addAll(checkFacings(reducer, facingsImpossible));
-        findings.addAll(checkDuplicateLocomotives(placedLocomotives));
-        findings.addAll(checkLengths(reducer, withoutTrainLength, withoutMaxLength, shortRunIns,
-            berthsGivenNoRoom, halfMeasured, placedLocomotives, notAutoDestinations));
-        findings.addAll(checkRepeatedSensorPages(repeatedSensorPages));
-        findings.addAll(checkTermini(reducer, terminiWithTwoWaysIn));
-        findings.addAll(checkArrivalsLeft(reducer, shutStations));
-
-        // whatever the diagram itself is unhappy about - scissors, unaddressed switches, turntables
-        for (TileGraph.Problem problem : graph.getProblems())
-        {
-            findings.add(new Finding(
-                problem.isBlocking() ? Severity.ERROR : Severity.WARNING,
-                problem.getMessageKey(), String.valueOf(problem.getTile()), problem.getTile()));
-        }
-
-        for (TileGraph.Problem problem : reducer.getProblems())
-        {
-            findings.add(new Finding(
-                problem.isBlocking() ? Severity.ERROR : Severity.WARNING,
-                problem.getMessageKey(), String.valueOf(problem.getTile()), problem.getTile()));
-        }
-
-        findings.addAll(checkNames(reducer));
-        findings.addAll(checkTurning(reducer, mayTurnOnDeadEnd));
-        findings.addAll(checkReversingGoesSomewhere(reducer, mayTurn, mustTurn, reach, notAutoDestinations));
-        findings.addAll(checkTrappedArrivals(reducer, trapped, arrivalsClosable));
-        findings.addAll(checkCoveredCaptions(reducer, coveredCaptions));
-        findings.addAll(checkStations(reducer, termini, mustTurn, closed, reach));
-        findings.addAll(checkStationLabels(reducer, labelledStations));
-        findings.addAll(checkIsolatedPoints(reducer));
-        findings.addAll(checkClosedRuns(graph, reducer));
-        findings.addAll(checkHomesThatNeedReversing(reducer, homes, mustTurn, notAutoDestinations, berthsBackedInto));
-        findings.addAll(checkReversalsWithoutLength(reducer, reversalsWithoutLength));
-        findings.addAll(checkBadCopies(copiesWithNoWayOut, COPY_NO_WAY_OUT));
-        findings.addAll(checkBadCopies(copiesWithNoWayIn, COPY_NO_WAY_IN));
-        findings.addAll(checkBadCopies(copiesReachingNoStation, COPY_REACHES_NOTHING));
-        findings.addAll(checkProtectingSignals(reducer, signalsGone));
-        findings.addAll(checkStationsWithoutSignals(reducer, stationsWithoutSignal));
-        findings.addAll(checkGuards(guardsOnBothLists, GUARD_IS_BOTH, Severity.WARNING));
-        findings.addAll(checkGuards(guardsOffTheWayIn, GUARD_OFF_THE_WAY_IN, Severity.NOTICE));
-        findings.addAll(checkGuards(exitGuardsOffTheWay, EXIT_GUARD_OFF_THE_WAY, Severity.NOTICE));
-        findings.addAll(checkGuards(exitGuardsCrossed, EXIT_GUARD_CROSSED, Severity.NOTICE));
-        findings.addAll(checkGuards(exitGuardsOnTheWayIn, EXIT_GUARD_ON_THE_WAY_IN, Severity.NOTICE));
-
-        // Every restriction, where it is: the square is `{0}`, what it watches `{1}`.
-        findings.addAll(perEntry(restrictions,
-            held -> new Finding(Severity.NOTICE, UNAVAILABLE_WHILE_OCCUPIED, held.getValue(), held.getKey())));
-
-        bySeverity(findings);
-
-        return findings;
-    }
+    // No convenience overloads: a default that silently drops an argument is how a defect happens twice (OB-120).
 
     /** The findings in order of severity, the worst first; sorted in place. */
     static void bySeverity(List<Finding> findings)
     {
-        Collections.sort(findings, new java.util.Comparator<Finding>()
-        {
-            @Override
-            public int compare(Finding a, Finding b)
-            {
-                return a.getSeverity().ordinal() - b.getSeverity().ordinal();
-            }
-        });
+        findings.sort(java.util.Comparator.comparing(Finding::getSeverity));
     }
 
     /** What a finding calls a square: its point's name, or the square itself where it has no point. */
@@ -497,6 +400,27 @@ public class AutonomyChecks
     {
         return perEntry(stuck,
             each -> new Finding(Severity.WARNING, TRAINS_CANNOT_TURN, each.getValue(), each.getKey()));
+    }
+
+    /** Whatever the diagram itself is unhappy about: scissors, unaddressed switches, turntables. */
+    static List<Finding> checkProblems(List<TileGraph.Problem> problems)
+    {
+        List<Finding> findings = new ArrayList<>();
+
+        for (TileGraph.Problem problem : problems)
+        {
+            findings.add(new Finding(problem.isBlocking() ? Severity.ERROR : Severity.WARNING,
+                problem.getMessageKey(), String.valueOf(problem.getTile()), problem.getTile()));
+        }
+
+        return findings;
+    }
+
+    /** Every restriction, where it is: the square is `{0}`, what it watches `{1}`. */
+    static List<Finding> checkRestrictions(Map<TileKey, String> restrictions)
+    {
+        return perEntry(restrictions,
+            held -> new Finding(Severity.NOTICE, UNAVAILABLE_WHILE_OCCUPIED, held.getValue(), held.getKey()));
     }
 
     /** One finding per entry, made by `finding`; none for a null map. */
@@ -609,7 +533,7 @@ public class AutonomyChecks
      * running log.  A station is picked by name as a destination, so an unnamed one is blocking; a plain point only
      * appears in a path, so it is not worth refusing over (a layout has dozens).
      */
-    private static List<Finding> checkNames(GraphReducer reducer)
+    static List<Finding> checkNames(GraphReducer reducer)
     {
         List<Finding> findings = new ArrayList<>();
 
@@ -618,7 +542,6 @@ public class AutonomyChecks
             if (point.getName() != null
                     && !point.getName().equals(GraphReducer.generatedName(point.getTile()))) continue;
 
-            // A station without a name is an ERROR (the user picks a destination by it); a plain point stays a NOTICE.
             findings.add(new Finding(
                 point.isStation() ? Severity.ERROR : Severity.NOTICE,
                 point.isStation() ? UNNAMED_STATION : UNNAMED_POINT,
@@ -633,7 +556,7 @@ public class AutonomyChecks
      * per ARRIVAL (OB-123), not by counting the ways in: a square with two ways in and one way out forces a turn on the
      * train that came in by the departure side and offers a real choice to the other.
      */
-    private static List<Finding> checkTurning(GraphReducer reducer, Set<TileKey> mayTurnOnDeadEnd)
+    static List<Finding> checkTurning(GraphReducer reducer, Set<TileKey> mayTurnOnDeadEnd)
     {
         return onePerSquare(reducer, mayTurnOnDeadEnd, Severity.NOTICE, MAY_TURN_ON_DEAD_END);
     }
@@ -644,7 +567,7 @@ public class AutonomyChecks
      * nowhere.  `mayTurn` and `mustTurn` are the squares where a train may or must change direction; a null `reach`
      * says nothing.
      */
-    private static List<Finding> checkReversingGoesSomewhere(GraphReducer reducer,
+    static List<Finding> checkReversingGoesSomewhere(GraphReducer reducer,
         Set<TileKey> mayTurn, Set<TileKey> mustTurn, Map<TileKey, Set<TileKey>> reach,
         Set<TileKey> notAutoDestinations)
     {
@@ -659,19 +582,14 @@ public class AutonomyChecks
 
         // SOMEWHERE AUTONOMY WOULD ACTUALLY SEND A TRAIN, not merely a station: `Layout.isSendableDestination` requires
         // `isActive() && isAutoDestination() && !isReversing()`, and the set handed in asks the two a SQUARE can answer
-        // (the other clause takes a locomotive, FR-058).  A reversing point whose only reachable station is a parking
-        // berth is useless in the run.  A notice, the one severity that can carry the many non-destination squares.
+        // (the other clause takes a locomotive, FR-058).  May-turn and must-turn are not asked again (OB-195): a
+        // compulsory turn autonomy may choose IS somewhere a reversing square's run can lead.
         Set<TileKey> stationTiles = new LinkedHashSet<>();
 
         for (ReducedPoint point : reducer.getPoints().values())
         {
             if (!point.isStation()) continue;
             if (notAutoDestinations.contains(point.getTile())) continue;
-
-            // NOT ASKED AGAIN HERE (OB-195): `notAutoDestinations` comes from `stationsAutonomyWillNotChoose`, a
-            // question about a SQUARE.  `reversing` is may-turn and must-turn together, and re-applying it would let
-            // the stricter rule override the narrower: a compulsory turn autonomy may choose IS somewhere a reversing
-            // square's run can lead.
 
             stationTiles.add(point.getTile());
         }
@@ -713,7 +631,7 @@ public class AutonomyChecks
      * platforms and not others.  It lists the stations that have none, the half of the pairing audit a check can do
      * without being told what the layout should look like.
      */
-    private static List<Finding> checkStationsWithoutSignals(GraphReducer reducer,
+    static List<Finding> checkStationsWithoutSignals(GraphReducer reducer,
         Set<TileKey> stationsWithoutSignal)
     {
         if (stationsWithoutSignal == null) return new ArrayList<>();
@@ -725,7 +643,7 @@ public class AutonomyChecks
      * A train recorded facing a way its square cannot hold.  The build puts it on the first copy trains may arrive at
      * (`startableCopy`), which may point the other way; only the operator can say which way it really points.
      */
-    private static List<Finding> checkFacings(GraphReducer reducer, Map<TileKey, Boolean> facingsImpossible)
+    static List<Finding> checkFacings(GraphReducer reducer, Map<TileKey, Boolean> facingsImpossible)
     {
         List<Finding> findings = new ArrayList<>();
         // AN ERROR: the train cannot be stood on a copy facing another way, so nothing is sent until it is put right; on a
@@ -736,7 +654,7 @@ public class AutonomyChecks
     }
 
     /** One finding per station and signal: the station is `{0}` and the signal's name `{1}`. */
-    private static List<Finding> checkGuards(Map<TileKey, Map<TileKey, String>> guards, String key, Severity severity)
+    static List<Finding> checkGuards(Map<TileKey, Map<TileKey, String>> guards, String key, Severity severity)
     {
         List<Finding> findings = new ArrayList<>();
 
@@ -755,7 +673,7 @@ public class AutonomyChecks
         return findings;
     }
 
-    private static List<Finding> checkProtectingSignals(GraphReducer reducer, Set<TileKey> signalsGone)
+    static List<Finding> checkProtectingSignals(GraphReducer reducer, Set<TileKey> signalsGone)
     {
         if (signalsGone == null) return new ArrayList<>();
 
@@ -768,13 +686,12 @@ public class AutonomyChecks
      * Decided by the session (`SetupLengths.reversalsWithoutLength`), only on a layout that measures track.  A
      * WARNING: the guard cannot protect this square until it is measured.
      */
-    private static List<Finding> checkReversalsWithoutLength(GraphReducer reducer,
+    static List<Finding> checkReversalsWithoutLength(GraphReducer reducer,
         Map<TileKey, Integer> reversalsWithoutLength)
     {
         return perEntry(reversalsWithoutLength, reversal ->
         {
-            // ONE SQUARE, OR A RUN OF THEM (OB-171): the count is every square still without a length that this
-            // reversal's guard needs.  Two messages rather than one with a number in it, so no "1 squares".
+            // Every square still without a length that this reversal's guard needs (OB-171)
             int missing = reversal.getValue() == null ? 1 : reversal.getValue();
 
             return new Finding(Severity.WARNING, missing > 1 ? REVERSAL_NEEDS_LENGTH_RUN : REVERSAL_NEEDS_LENGTH,
@@ -786,10 +703,9 @@ public class AutonomyChecks
      * A square that emits an arrival copy nothing can leave, or nothing can reach.  Every other check asks about the
      * SQUARE, so none catch it.  ALL THREE ARE WARNINGS: `errorCount() > 0` refuses to start autonomy at all.
      */
-    private static List<Finding> checkBadCopies(Map<TileKey, String> copies, String key)
+    static List<Finding> checkBadCopies(Map<TileKey, String> copies, String key)
     {
-        // Nothing downstream refuses the trip either, so the train really can be sent there: filter at selection, never
-        // refuse at execution, and tell the operator what the diagram says.
+        // Nothing downstream refuses the trip either, so the train really can be sent there
         return perEntry(copies, entry -> new Finding(Severity.WARNING, key, entry.getValue(), entry.getKey()));
     }
 
@@ -801,7 +717,7 @@ public class AutonomyChecks
      * @param notAutoDestinations the stations autonomy never chooses - the parking berths
      * @param berthsBackedInto the squares a route can back a train into; null where the setup does not build
      */
-    private static List<Finding> checkHomesThatNeedReversing(GraphReducer reducer,
+    static List<Finding> checkHomesThatNeedReversing(GraphReducer reducer,
         Set<TileKey> homes, Set<TileKey> mustTurn, Set<TileKey> notAutoDestinations, Set<TileKey> berthsBackedInto)
     {
         List<Finding> findings = new ArrayList<>();
@@ -832,7 +748,7 @@ public class AutonomyChecks
      *
      * @param closable the squares whose trapped sides the arrivals menu can close, the only ones told to
      */
-    private static List<Finding> checkTrappedArrivals(GraphReducer reducer, Map<TileKey, Set<TilePorts.Side>> trapped,
+    static List<Finding> checkTrappedArrivals(Map<TileKey, Set<TilePorts.Side>> trapped,
         Set<TileKey> closable)
     {
         List<Finding> findings = new ArrayList<>();
@@ -841,10 +757,7 @@ public class AutonomyChecks
         {
             TileKey tile = square.getKey();
 
-            // A STATION'S, as `AutonomySession` gathers them: nothing is sent to a plain point (OB-361).  The subject
-            // is the SIDE the train comes in by, in words (OB-201): the square is {0} and the side {1}.  Closing
-            // arrivals is offered only on a station, for sides that are not its last open way in; there the advice is
-            // the other two.
+            // The subject is the SIDE the train comes in by, in words (OB-201): the square is {0} and the side {1}.
             findings.add(new Finding(Severity.WARNING,
                 closable != null && closable.contains(tile) ? ARRIVAL_TRAPPED : ARRIVAL_TRAPPED_NO_CLOSING,
                 sidesInWords(square.getValue()), tile));
@@ -873,7 +786,7 @@ public class AutonomyChecks
      * A station's caption and the user's own writing on the same square.  The grid draws the CAPTION and not the text
      * (MT-017), so the text is hidden; nothing is deleted, and the answer is to move the caption or clear the text.
      */
-    private static List<Finding> checkCoveredCaptions(GraphReducer reducer,
+    static List<Finding> checkCoveredCaptions(GraphReducer reducer,
         Map<TileKey, TileKey> covered)
     {
         return perEntry(covered,
@@ -884,20 +797,21 @@ public class AutonomyChecks
      * Included pages that repeat another included page's sensors (OB-150).  The subject is a PAGE, the thing that can
      * be switched back off: naming one of the two squares would send the reader to an innocent-looking sensor.
      */
-    private static List<Finding> checkRepeatedSensorPages(Map<TileKey, String> repeats)
+    static List<Finding> checkRepeatedSensorPages(Map<TileKey, String> repeats)
     {
-        // WITH ITS SQUARE (MT-223): the message names a specific s88, and a finding that cannot take you to it is the
-        // worst of both.
+        // With its square (MT-223): the message names a specific s88
         return perEntry(repeats, repeat -> new Finding(Severity.ERROR, DUPLICATE_SENSOR_PAGE, repeat.getValue(),
             repeat.getKey()));
     }
     /**
      * Trains with no length, and stations with no maximum (FR-046).  Handed the answers as sets of squares: the maximum
      * is a point property the session holds and a train's length is on the Locomotive, which nothing here can reach.
+     * `shortRunIns` maps a station to {its stated maximum, the smallest measured room}, and at a platform the figure a
+     * train is refused above third.
      */
-    private static List<Finding> checkLengths(GraphReducer reducer, Map<TileKey, String> withoutTrainLength,
+    static List<Finding> checkLengths(GraphReducer reducer, Map<TileKey, String> withoutTrainLength,
         Set<TileKey> withoutMaxLength, Map<TileKey, int[]> shortRunIns, Set<TileKey> berthsGivenNoRoom,
-        Map<TileKey, Integer> halfMeasured, Map<TileKey, String> placed, Set<TileKey> notAutoDestinations)
+        Map<TileKey, Integer> halfMeasured, Set<TileKey> notAutoDestinations)
     {
         List<Finding> findings = new ArrayList<>();
 
@@ -936,13 +850,10 @@ public class AutonomyChecks
 
         for (TileKey square : withoutMaxLength)
         {
-            // The station's name as the subject, as every other finding about a station does it.
             findings.add(new Finding(Severity.WARNING, NO_MAX_TRAIN_LENGTH,
                 nameOf(reducer, square), square));
         }
 
-        // And the two disagreeing: the stated maximum first (the number the reader typed), the measured room second
-        // (the one that will actually refuse the train).
         if (shortRunIns != null)
         {
             for (Map.Entry<TileKey, int[]> station : shortRunIns.entrySet())
@@ -968,7 +879,7 @@ public class AutonomyChecks
      * Stations that must turn every train round and have more than one way in (MT-361); `termini` maps each to how
      * many unbarred sides reach it.
      */
-    private static List<Finding> checkTermini(GraphReducer reducer, Map<TileKey, Integer> termini)
+    static List<Finding> checkTermini(GraphReducer reducer, Map<TileKey, Integer> termini)
     {
         return perEntry(termini, each -> new Finding(Severity.ERROR, TERMINUS_WITH_TWO_WAYS_IN,
             nameOf(reducer, each.getKey()), each.getKey(), each.getValue()));
@@ -980,7 +891,7 @@ public class AutonomyChecks
      * fromJSON refuses the whole layout.  Reported against the SECOND square and any after it: the check cannot tell
      * which is the leftover, and listing all would say the setup has two problems when it has one.
      */
-    private static List<Finding> checkDuplicateLocomotives(Map<TileKey, String> placed)
+    static List<Finding> checkDuplicateLocomotives(Map<TileKey, String> placed)
     {
         List<Finding> findings = new ArrayList<>();
 
@@ -1007,7 +918,6 @@ public class AutonomyChecks
 
             for (int extra = 1; extra < squares.size(); extra++)
             {
-                // The subject is the locomotive, but the editor shows the SQUARE whenever a finding carries one.
                 findings.add(new Finding(Severity.ERROR, DUPLICATE_LOCOMOTIVE,
                     entry.getKey(), squares.get(extra)));
             }
@@ -1020,7 +930,7 @@ public class AutonomyChecks
      * Is any station shut to trains from every direction?  The editor will not let somebody tick the last way in, so
      * this is for the ways round it (a diagram edited after the restriction, a track removed, a setup written by hand).
      */
-    private static List<Finding> checkArrivalsLeft(GraphReducer reducer, Map<TileKey, Boolean> shut)
+    static List<Finding> checkArrivalsLeft(GraphReducer reducer, Map<TileKey, Boolean> shut)
     {
         List<Finding> findings = new ArrayList<>();
 
@@ -1030,7 +940,6 @@ public class AutonomyChecks
         {
             if (!Boolean.TRUE.equals(entry.getValue())) continue;
 
-            // By name, like every other check: the editor substitutes the square's description for a tile's subject.
             ReducedPoint point = reducer == null ? null : reducer.getPoints().get(entry.getKey());
 
             // INFORMATION, not an error (MT-078): barring every side stops AUTONOMY sending a train here but not a
@@ -1050,7 +959,7 @@ public class AutonomyChecks
      * autonomy would announce arrivals at it.  An error.  A station still carrying its generated name is skipped:
      * naming it comes first.
      */
-    private static List<Finding> checkStationLabels(GraphReducer reducer, Set<TileKey> labelled)
+    static List<Finding> checkStationLabels(GraphReducer reducer, Set<TileKey> labelled)
     {
         List<Finding> findings = new ArrayList<>();
 
@@ -1073,7 +982,7 @@ public class AutonomyChecks
         return findings;
     }
 
-    private static List<Finding> checkStations(GraphReducer reducer, Set<TileKey> termini,
+    static List<Finding> checkStations(GraphReducer reducer, Set<TileKey> termini,
         Set<TileKey> mustTurn, Set<TileKey> closed, Map<TileKey, Set<TileKey>> reach)
     {
         List<Finding> findings = new ArrayList<>();
@@ -1173,7 +1082,7 @@ public class AutonomyChecks
     }
 
     /** A Point with no edges at all: a sensor whose track exists but whose every connection has been closed. */
-    private static List<Finding> checkIsolatedPoints(GraphReducer reducer)
+    static List<Finding> checkIsolatedPoints(GraphReducer reducer)
     {
         List<Finding> findings = new ArrayList<>();
 
@@ -1200,7 +1109,7 @@ public class AutonomyChecks
     /**
      * Track closed in both directions: almost always a mis-click, and the tile is still drawn so nothing looks wrong.
      */
-    private static List<Finding> checkClosedRuns(TileGraph graph, GraphReducer reducer)
+    static List<Finding> checkClosedRuns(TileGraph graph)
     {
         List<Finding> findings = new ArrayList<>();
 

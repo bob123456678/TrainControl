@@ -274,16 +274,6 @@ public final class SetupLengths
         return out;
     }
 
-    /** The least whole length `assignStretchLength` accepts for a piece (OB-274): 0, or what it already holds. */
-    public int leastWholeLengthOf(Stretch stretch)
-    {
-        if (stretch == null) return 0;
-
-        int measured = measuredIn(stretch);
-
-        return measured > 0 ? measured : 0;
-    }
-
     /**
      * Shares a piece's length (at least 1) evenly over its squares, writing only a piece that adds up to nothing.  A
      * leftover unit goes first to a square a train stands on (OB-278); the rules read only the total.
@@ -914,17 +904,9 @@ public final class SetupLengths
     /**
      * Stations told they hold more train than their run-in measures (FR-087).  Maps each station to {the stated
      * maximum, the smallest measured room}, and at a platform with a refusing figure under its maximum, that figure
-     * third.  Silent without a maximum or with no track measured.
-     */
-    Map<TileKey, int[]> runInsShorterThanTheBerth()
-    {
-        return runInFigures(null, owner.checks().builtForInspection(), null);
-    }
-
-    /**
-     * The walk behind `runInsShorterThanTheBerth`, collecting too into `givenNoRoom` (null: nobody asks) the parking
-     * berths given no room by a way in answered 0 throughout.  `built` and `named` (null: asked of the builder) give
-     * the refusing figures.
+     * third.  Silent without a maximum or with no track measured.  `givenNoRoom` (null: nobody asks) collects the
+     * parking berths given no room by a way in answered 0 throughout.  `built` and `named` (null: asked of the
+     * builder) give the refusing figures.
      */
     Map<TileKey, int[]> runInFigures(Set<TileKey> givenNoRoom, JSONObject built,
         Map<String, TileKey> named)

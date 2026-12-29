@@ -526,12 +526,6 @@ public final class SetupTrains
         return false;
     }
 
-    /** @return what `homeTiles()` answers, for a test that it matches `tilesWithAHome()` */
-    public Set<TileKey> homesForFindings()
-    {
-        return homeTiles();
-    }
-
     /** `homesElsewhere` under a name a test can call. */
     public List<TileKey> homesElsewhereForTest(TileKey tile, String locomotive)
     {
