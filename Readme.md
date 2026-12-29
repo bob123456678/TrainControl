@@ -376,6 +376,19 @@ Tab icons provided by Freepik.
 
 The two latest versions in short. The [full changelog](Changelog.md) lists every change, and all earlier versions.
 
+* v3.1.9
+    - New Features
+        - The `Autonomy` tab of `Locomotive Settings` shows which way a train faces and where it stands. You can turn it with `Change Direction`, or choose another station under `Location`.
+        - `Skip Missed Sensors` is now on by default. To turn it off, for example if your sensors sometimes trip by mistake, untick it under `Preferences` > `Autonomy`.
+        - If a sensor is tripped while the track power is off, for example when you put a wagon back on the track, autonomy now stops gracefully.
+        - On a CS3, TrainControl asks for the state of a route's sensors before and after each trip, and connects over TCP by itself later if the first try fails.
+        - Locomotive pictures appear at once from the second start on.
+        - You can try TrainControl in a simulation, without a Central Station.
+    - Bug Fixes (mainly these)
+        - Saving: your changes are kept when Windows shuts down with TrainControl open, or when TrainControl is ended in the middle of a save.
+        - Autonomy: trains you drive by hand now also stop when you answer Yes to stopping every train, and `Why Not Moving?` says when a train is only paused.
+        - Central Station: commands given while a CS3 is still starting up are no longer lost.
+        - Track diagram editor: a piece you cut can still be pasted after you delete or edit another square.
 * v3.1.8 [12/26/2026]
     - New Features
         - TrainControl is now available in Czech.
@@ -389,17 +402,6 @@ The two latest versions in short. The [full changelog](Changelog.md) lists every
         - Timetable: a train no longer loses its place, its home or its entries when an error ends its trip, and captured journeys get the right delay.
         - Track diagram editor: stations keep their names, settings and trains when you cut, paste, rotate or undo.
         - Locomotive keyboard: a locomotive you cut stays available until you paste it, and keys show the right pictures.
-* v3.1.7 [12/09/2026]
-    - New Features
-        - TrainControl is now available in Swedish.
-        - Lists of locomotives in the autonomy editor are easier to use, with check boxes and a `Find` box.
-        - For emergencies, `Force End Autonomy...` in the `Autonomy` menu stops the trains and turns the track power off.
-        - Right-click a route square on the track diagram and choose `Edit Route` to open its route.
-        - Programs can manage autonomy configurations, stations and links.
-    - Bug Fixes
-        - Route squares keep working when you change a route's ID.
-        - A program's changes to the autonomy setup are no longer undone by the autonomy windows.
-        - Smaller fixes in autonomy, the route editor and the track diagram editor.
 
 ## Troubleshooting
 
