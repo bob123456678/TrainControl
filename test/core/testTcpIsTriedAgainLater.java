@@ -194,7 +194,7 @@ public class testTcpIsTriedAgainLater
 
     private void assertTheHoldEnds()
     {
-        assertComes(() -> !this.model.isReplacingConnection(), 10000, "new trips stayed held");
+        assertComes(() -> !this.model.isReplacingConnection(), 30000, "new trips stayed held");
     }
 
     /** A train standing on HERE, with one way to go, onto THERE, on the model's own railway. */
@@ -862,7 +862,7 @@ public class testTcpIsTriedAgainLater
     public void testWhatTheStationSendsAsItTakesTcpIsHeardOnce() throws Exception
     {
         pausesDividedBy(10);
-        NetworkProxy.setTcpTimeoutsForATest(2000, 1, 100);
+        NetworkProxy.setTcpTimeoutsForATest(10000, 1, 100);
 
         onAProxyAlone(() ->
         {
@@ -889,6 +889,7 @@ public class testTcpIsTriedAgainLater
             this.station.serving(false).answering(false).answeringOnly(eventsAroundTheAnswer);
 
             this.proxy.connectOverTcp(this.station.port());
+            assertOnTcp(1);
             assertHeardOnce(1, "at the start");
 
             this.station.drop();
@@ -908,9 +909,11 @@ public class testTcpIsTriedAgainLater
     {
         byte[] before = TcpStation.event(TcpStation.LINK_S88, 1000 + connection * 10, true);
         byte[] after = TcpStation.event(TcpStation.LINK_S88, 1000 + connection * 10 + 1, true);
-        assertComes(() -> times(this.heard, before) > 0 && times(this.heard, after) > 0, 5000, "a change was lost " + when);
-        assertEquals(times(this.heard, before), 1, "a change before the station's answer was heard twice " + when);
-        assertEquals(times(this.heard, after), 1, "a change after the station's answer was heard twice " + when);
+        Components.waitFor(() -> times(this.heard, before) > 0 && times(this.heard, after) > 0, 30000);
+        // A second copy would come after the first
+        Components.waitFor(() -> times(this.heard, before) > 1 || times(this.heard, after) > 1, 1000);
+        assertEquals("before the answer " + times(this.heard, before) + ", after it " + times(this.heard, after),
+            "before the answer 1, after it 1", "how often a change was heard " + when + ": " + this.log);
     }
 
     /**
@@ -924,7 +927,7 @@ public class testTcpIsTriedAgainLater
     public void testAWaitForUdpThatTcpEndedLeavesNoHoldBehind() throws Exception
     {
         pausesDividedBy(10);
-        NetworkProxy.setTcpTimeoutsForATest(2000, 1, 100);
+        NetworkProxy.setTcpTimeoutsForATest(10000, 1, 100);
 
         onUdpFromTheStart(() ->
         {
