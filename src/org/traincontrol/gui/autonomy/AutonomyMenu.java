@@ -571,6 +571,9 @@ public class AutonomyMenu extends JMenu
 
                     // The Yes stops them whatever comes of the save and the reload, which stops them again (OB-855)
                     if (!moving.isEmpty()) stopEveryTrain();
+
+                    // Asked again: a route or a run may have begun while the question was open (OB-856)
+                    if (ui.refuseWhileARunHoldsTheSetup(ui.frame(), () -> box.setSelected(!box.isSelected()))) return;
                 }
 
                 session.setPageExcluded(name, !box.isSelected());

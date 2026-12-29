@@ -89,6 +89,7 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where a station that is out of service was also called switched off, inactive or closed in messages, such as in `Why Not Moving?`.
             - Fixed a bug where a station's name was shown with wrong characters when it contained `&` or `<` and `Why Not Moving?` was asked for a train at the only station.
             - Fixed a bug where a train kept driving when you unticked a page in the `Autonomy` menu and answered Yes to stopping every train.
+            - Fixed a bug where a page was left out of autonomy under a running route when the route started while the question about stopping every train was open.
             - Fixed a bug where trains driven by hand were not stopped when you pressed OK in `Force End Autonomy` just as the run ended or the power went off.
         - Track Diagram
             - Fixed a bug where the open track diagram was closed when switching to the layout of a Central Station that has none.
