@@ -3489,13 +3489,29 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     /** `drawGrid` for a window's arrival: a page it grows to the floor is drawn by that call, not again by the growing. */
     private void drawGridOnce()
     {
+        withDrawingHeld(this::drawGrid);
+    }
+
+    /** An edit of the page's squares. */
+    interface Drawing
+    {
+        void run() throws IOException;
+    }
+
+    /** Does `work` with no redraw and no undo step of its own until it is done; a failure is logged. */
+    void withDrawingHeld(Drawing work)
+    {
         boolean was = pauseRepaint;
 
         pauseRepaint = true;
 
         try
         {
-            drawGrid();
+            work.run();
+        }
+        catch (IOException ex)
+        {
+            parent.getModel().log(ex);
         }
         finally
         {
