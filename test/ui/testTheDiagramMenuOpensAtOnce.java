@@ -164,7 +164,7 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
     /**
      * In every language the line that looked has room for each thing it may say, and nothing on the menu moves.
      *
-     * MUTATION: make the submenu's preferred size narrower in `makeRoomForTheAnswer`, or its line taller, and this fails.
+     * MUTATION: drop `makeRoomForTheAnswer()` in `show`, or measure only the looking text there, and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheLineHasRoomForTheAnswer() throws Exception
@@ -190,7 +190,8 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
 
                 assertEquals(places(menu), before, "the menu's items moved as the destinations came, in " + each);
 
-                java.awt.Dimension has = line.getSize();
+                // What it asked for: other items may make the menu wider
+                java.awt.Dimension has = line.getPreferredSize();
 
                 for (String says : new String[] {line.getText(), I18n.t("autolayout.ui.menuNoDestinations")})
                 {

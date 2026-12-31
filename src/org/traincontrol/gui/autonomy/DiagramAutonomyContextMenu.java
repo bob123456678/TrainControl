@@ -620,11 +620,14 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
             && !(options.shown.isEmpty() && options.other.isEmpty());
     }
 
-    /** The looking line with room for its mark, and the submenu that takes its place as large, so nothing moves (FR-355). */
+    /** The looking line with room for its mark and all it may come to say, as the open menu does not grow (FR-355). */
     private void makeRoomForTheAnswer()
     {
         java.awt.Dimension size = looking.getPreferredSize();
-        size.width += ARC_ROOM;
+        String says = looking.getText();
+        looking.setText(I18n.t("autolayout.ui.menuNoDestinations"));
+        size.width = Math.max(size.width, looking.getPreferredSize().width) + ARC_ROOM;
+        looking.setText(says);
         looking.setPreferredSize(size);
         sendTo.setPreferredSize(size);
     }
