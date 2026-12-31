@@ -549,7 +549,7 @@ public final class ReturnHomeController extends SettledQuestion
         button.setIcon(arc);
         button.setDisabledIcon(arc);
 
-        timer = new javax.swing.Timer(60, e ->
+        timer = new javax.swing.Timer(TurningArc.FRAME_MS, e ->
         {
             if (!this.ui.isDisplayable())
             {

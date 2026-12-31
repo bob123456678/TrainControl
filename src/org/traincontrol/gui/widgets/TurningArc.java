@@ -6,6 +6,9 @@ import org.traincontrol.util.ImageUtil;
 /** A three-quarter circle that turns a step each frame (FR-077). */
 public final class TurningArc implements javax.swing.Icon
 {
+    /** How often whoever shows one advances it, so the marks turn at one rate. */
+    public static final int FRAME_MS = 60;
+
     private final int size;
     private final java.awt.Color color;
     private int angle;

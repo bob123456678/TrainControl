@@ -2174,9 +2174,9 @@ public class testTheTrainWindow extends ClosingTest
                 + " own items: " + groups);
         }
 
-        int hand = groups.get(2).get(0).equals(said("autolayout.ui.menuSendTo", train)) ? 3 : 2;
+        assertEquals(groups.get(2).get(0), said("autolayout.ui.menuSendTo", train), "the third group: " + groups);
 
-        assertEquals(groups.subList(hand, groups.size()), Arrays.asList(
+        assertEquals(groups.subList(3, groups.size()), Arrays.asList(
             Arrays.asList(changeTrainAt(full),
                 said("layout.ui.menuPlaceLocomotive", active), said("layout.ui.menuRemoveLocomotive", train),
                 said("autolayout.ui.menuEditLocomotive", train)),
@@ -2684,7 +2684,7 @@ public class testTheTrainWindow extends ClosingTest
     /**
      * Over a train, the destinations the diagram's menu offers are headed "Send <name> To:", not the train's bare name
      * (Adam: "change the gray <loc name> heading to Send <locname> To: if there are ANY destination options below it");
-     * the heading is there only with a destination under it.
+     * a train with none has the heading too, and under it that there are none (MT-1230).
      *
      * MUTATION: head the destinations with `locomotive.getName()` again in `DiagramAutonomyContextMenu.addDestinations`,
      * and this fails.
@@ -2695,15 +2695,14 @@ public class testTheTrainWindow extends ClosingTest
         List<String> shape = null;
         String train = null;
 
-        // A train with somewhere to go: under either heading, the new or the bare name
+        // A train with somewhere to go
         for (TileKey square : squaresWithTheirTrains())
         {
             MainWindow.showThePageOf(ui, square);
 
             List<String> menu = shapeOn(square);
 
-            if (menu.contains("(heading) " + I18n.f("autolayout.ui.menuSendTo", session.trains().getLocomotiveNameAt(square)))
-                || menu.contains("(heading) " + session.trains().getLocomotiveNameAt(square)))
+            if (menu.stream().anyMatch(item -> item.startsWith("-> ")))
             {
                 shape = menu;
                 train = session.trains().getLocomotiveNameAt(square);

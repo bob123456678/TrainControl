@@ -28,9 +28,6 @@ public final class RouteRunningMarks
     /** What a cell gives up on the text's side of the play strip while its route runs, so the name stops short of the mark. */
     public static final int SLOT = SIZE + 6;
 
-    /** The frame, `LoadingSpinner`'s, so the marks turn at one rate. */
-    private static final int FRAME_MS = 60;
-
     private final Supplier<? extends JComponent> list;
 
     private final Function<String, Route> routeNamed;
@@ -112,7 +109,7 @@ public final class RouteRunningMarks
         {
             if (timer == null)
             {
-                timer = new Timer(FRAME_MS, e -> check());
+                timer = new Timer(TurningArc.FRAME_MS, e -> check());
 
                 timer.start();
             }

@@ -99,13 +99,13 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
         assertTrue(at > 0, "precondition: the menu has no \"" + heading + "\": " + usual);
 
         List<String> listed = new ArrayList<>(usual.subList(at + 1, at + 1 + destinations(complete).size()));
-        usual.subList(at, at + 1 + listed.size()).clear();
+        usual.subList(at + 1, at + 1 + listed.size()).clear();
 
         JPopupMenu menu = whileHeld(() ->
         {
             JPopupMenu open = rightClick(first);
 
-            usual.add(at, I18n.t(LOOKING));
+            usual.add(at + 1, I18n.t(LOOKING));
 
             assertEquals(direct(open), usual, "the menu shown while the railway is busy");
             assertFalse(Menus.item(open, I18n.t(LOOKING)).isEnabled(), "the looking line can be chosen");
@@ -162,21 +162,17 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
     }
 
     /**
-     * With a long name and in every language, the line that looked has room for what it says once the destinations are
-     * there, and nothing on the menu moves.
+     * In every language the line that looked has room for each thing it may say, and nothing on the menu moves.
      *
-     * MUTATION: drop `makeRoomForTheAnswer()` in `show`, and this fails.
+     * MUTATION: make the submenu's preferred size narrower in `makeRoomForTheAnswer`, or its line taller, and this fails.
      */
     @Test(timeOut = 120000)
-    public void testTheLineHasRoomForALongName() throws Exception
+    public void testTheLineHasRoomForTheAnswer() throws Exception
     {
         Locale language = I18n.getLocale();
-        Locomotive train = model.getLocByName(trainOn(first));
 
         try
         {
-            train.rename("Baureihe 103 der Deutschen Bundesbahn mit Rheingold-Wagen");
-
             for (String each : LanguageFit.BUNDLED)
             {
                 Components.run(() -> I18n.setLocale(new Locale(each)));
@@ -194,12 +190,21 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
 
                 assertEquals(places(menu), before, "the menu's items moved as the destinations came, in " + each);
 
-                int has = line.getWidth();
+                java.awt.Dimension has = line.getSize();
 
-                Components.run(() -> line.setPreferredSize(null));
+                for (String says : new String[] {line.getText(), I18n.t("autolayout.ui.menuNoDestinations")})
+                {
+                    java.awt.Dimension needs = Components.onTheEventThread(() ->
+                    {
+                        line.setText(says);
+                        line.setPreferredSize(null);
 
-                assertTrue(has >= line.getPreferredSize().width, "\"" + line.getText() + "\" has " + has + " of "
-                    + line.getPreferredSize().width + " pixels");
+                        return line.getPreferredSize();
+                    });
+
+                    assertTrue(has.width >= needs.width && has.height >= needs.height, "\"" + says + "\" has " + has
+                        + " of " + needs);
+                }
 
                 Mouse.closeMenus();
             }
@@ -208,6 +213,54 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
         {
             I18n.setLocale(language);
         }
+    }
+
+    /**
+     * A mark turns at the end of the line while the railway looks, and is gone once it says there are no destinations.
+     *
+     * MUTATION: drop `turnWhileLooking()` in `show`, or `looking = null` in `fillIn`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAMarkTurnsWhileTheRailwayLooks() throws Exception
+    {
+        final JMenuItem[] line = new JMenuItem[1];
+
+        whileHeld(() ->
+        {
+            line[0] = Menus.item(rightClick(first), I18n.t(LOOKING));
+
+            int[] still = endOf(line[0]);
+
+            assertTrue(Components.waitFor(() -> !java.util.Arrays.equals(endOf(line[0]), still), 5000), "nothing turns");
+
+            awaitASearchThatWaits();
+            model.clearAutoLayout();
+
+            return null;
+        });
+
+        awaitAnswered();
+
+        assertEquals(line[0].getText(), I18n.t("autolayout.ui.menuNoDestinations"), "precondition: what the line says");
+        assertEquals(java.util.Arrays.stream(endOf(line[0])).distinct().count(), 1, "a mark is left on the line");
+    }
+
+    /**
+     * A train that can go nowhere has "Send ... To:" on its menu all the same, and under it that there are no
+     * destinations (MT-1230), also while it may not be sent at all.
+     *
+     * MUTATION: head only a list that has destinations in `addDestinations`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testATrainThatCanGoNowhereSaysSo() throws Exception
+    {
+        JPopupMenu menu = menuOf(first, null);
+        List<String> says = direct(menu);
+        int at = says.indexOf(I18n.f("autolayout.ui.menuSendTo", trainOn(first)));
+
+        assertTrue(at >= 0, "no heading: " + says);
+        assertEquals(says.get(at + 1), I18n.t("autolayout.ui.menuNoDestinations"), "under the heading");
+        assertOffersNone(menu);
     }
 
     /**
@@ -624,6 +677,20 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
         assertTrue(destinations(menu).isEmpty(), "the menu lists destinations: " + Menus.texts(menu));
     }
 
+    /** The line's last pixels, where its mark or arrow is. */
+    private static int[] endOf(JMenuItem line)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(line.getWidth(), line.getHeight(),
+                java.awt.image.BufferedImage.TYPE_INT_RGB);
+
+            line.paint(image.getGraphics());
+
+            return image.getRGB(line.getWidth() - 22, 4, 20, line.getHeight() - 8, null, 0, 20);
+        });
+    }
+
     /** Until no right-click waits for its answer, and what the answer did is done. */
     private static void awaitAnswered()
     {
@@ -638,7 +705,9 @@ public class testTheDiagramMenuOpensAtOnce extends WindowPerClaimTest
     {
         awaitAnswered();
 
-        String title = I18n.f("autolayout.ui.menuSendTo", trainOn(square)).replaceAll("\\s*:$", "");
+        assertNotNull(Menus.direct(menu, I18n.f("autolayout.ui.menuSendTo", trainOn(square))), "no heading: " + Menus.texts(menu));
+
+        String title = I18n.t("autolayout.ui.menuDestinations");
         JMenuItem line = Menus.direct(menu, title);
 
         assertTrue(line instanceof JMenu, "the menu has no \"" + title + "\" submenu: " + Menus.texts(menu));
