@@ -72,7 +72,9 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
      */
     private static final int SHOWN_AFTER_MS = 150;
 
-    /** What the turning mark takes at the end of its line, in pixels. */
+    /** Turns at the end of the looking line, where the arrow comes; painted, as an icon would push every item's text aside. */
+    private static final TurningArc ARC = new TurningArc(14);
+    /** What it takes there, in pixels. */
     private static final int ARC_ROOM = 22;
 
     /** Stands for the answer while the railway still looks for it. */
@@ -99,8 +101,6 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
 
     /** The line shown while the railway looks for this train's destinations; null once it has answered. */
     private JMenuItem looking;
-    /** Turns at the end of that line, where the arrow comes; painted, as an icon would push every item's text aside. */
-    private final TurningArc arc = new TurningArc(14);
     /** Takes that line's place once there are destinations: only then has the line an arrow. */
     private javax.swing.JMenu sendTo;
     private Locomotive lookingFor;
@@ -583,7 +583,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
                 protected void paintComponent(java.awt.Graphics g)
                 {
                     super.paintComponent(g);
-                    if (this == looking) arc.paintIcon(this, g, getWidth() - ARC_ROOM, (getHeight() - arc.getIconHeight()) / 2);
+                    if (this == looking) ARC.paintIcon(this, g, getWidth() - ARC_ROOM, (getHeight() - ARC.getIconHeight()) / 2);
                 }
             });
             add(looking);
@@ -608,7 +608,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
                 ((javax.swing.Timer) event.getSource()).stop();
                 return;
             }
-            arc.advance();
+            ARC.advance();
             looking.repaint();
         }).start();
     }

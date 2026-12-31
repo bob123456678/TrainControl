@@ -2225,6 +2225,7 @@ public class testTheTrainWindow extends ClosingTest
         expected.put("blank", Arrays.asList(atRest));
         expected.put("running, over a train", Arrays.asList(headed(full, settings),
             Collections.singletonList(said("autolayout.ui.menuLocomotiveActive", train)), Arrays.asList(
+            said("autolayout.ui.menuSendTo", train), I18n.t("autolayout.ui.menuNoDestinations")), Arrays.asList(
             changeTrainAt(full), said("autolayout.ui.menuEditLocomotive", train)),
             Collections.singletonList(I18n.t("autolayout.ui.menuStopAutonomyGracefully"))));
 
