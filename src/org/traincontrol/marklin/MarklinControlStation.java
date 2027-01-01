@@ -3289,6 +3289,13 @@ public class MarklinControlStation implements ViewListener, ModelListener
         return ViewListener.aRouteIsExecuting(this) || (layout != null && layout.runs().isAnyTripOpen());
     }
 
+    /** Whether a trip drives this locomotive.  No railway lock, as in `logEcho`. */
+    boolean isOnATrip(Locomotive loc)
+    {
+        final Layout layout = this.autoLayout;
+        return layout != null && layout.runs().isOnATrip(loc);
+    }
+
     /** Logs the station's word; outside debug mode not one that changed nothing on a trip.  No railway lock (OB-780). */
     void logEcho(boolean changed, java.util.function.Predicate<RunControl> onATrip, String key, Object... args)
     {

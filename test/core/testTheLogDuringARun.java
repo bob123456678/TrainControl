@@ -318,6 +318,33 @@ public class testTheLogDuringARun extends ClosingTest
                 "SEVERE " + I18n.f(AUTO + "errorReturnToHomeEntryStuck", entry)));
     }
 
+    /**
+     * A train a route turns on its trip keeps its speed in the program, its multi-unit too: read as standing, the trip
+     * would send the speed again at its next point, and the train, which the station has stopped, would drive back
+     * onto track it has given up (D565).
+     *
+     * MUTATION: in `MarklinLocomotive.setDirection`, leave out `isOnATrip`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testATurnOnATripLeavesTheSpeed() throws Exception
+    {
+        MarklinLocomotive second = secondEngine(1.0);
+        List<Integer> speeds = Collections.synchronizedList(new ArrayList<>());
+
+        mover.setCallback(Layout.CB_ROUTE_PROG, loc ->
+        {
+            speeds.addAll(Arrays.asList(loc.getSpeed(), second.getSpeed()));
+            loc.switchDirection();
+            speeds.addAll(Arrays.asList(loc.getSpeed(), second.getSpeed()));
+        });
+
+        assertTrue(railway.journeys().executePathByHand(TrackPlan.path(railway, "LG A", "LG M", "LG B"), mover, 40,
+            Layout.ALWAYS_REVERSE, -1), "precondition: the train was not sent: " + LOGGED);
+
+        assertTrue(speeds.size() == 4 && speeds.get(0) > 0, "precondition: the train did not drive at its turn: " + speeds);
+        assertEquals(speeds.subList(2, 4), speeds.subList(0, 2), "speeds after the turn");
+    }
+
     /** What the railway logs from now on, each line after its level. */
     private List<String> linesWithTheirLevels() throws Exception
     {

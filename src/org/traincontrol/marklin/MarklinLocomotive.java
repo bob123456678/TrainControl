@@ -745,8 +745,9 @@ public class MarklinLocomotive extends Locomotive
             this.lastStartTime = -1;
         }
           
-        // The station stops a locomotive it turns (D565)
-        if (direction != this.getDirection()) this._setSpeed(0);
+        // The station stops a locomotive it turns (D565).  Not on a trip, which sends any speed it does not find, and
+        // would set a train that a route has turned going again, back the way it came.
+        if (direction != this.getDirection() && !this.network.isOnATrip(this)) this._setSpeed(0);
 
         super._setDirection(direction);
         

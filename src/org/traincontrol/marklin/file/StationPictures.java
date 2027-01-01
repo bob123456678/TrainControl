@@ -179,7 +179,7 @@ public final class StationPictures
     /** Names a picture that could not be loaded in the log, once. */
     public static void failed(String url, Exception why)
     {
-        if (NAMED.add(url)) MarklinControlStation.logThroughLatest(I18n.f("loc.ui.errorImageLoad", url), Level.INFO);
+        if (NAMED.add(String.valueOf(url))) MarklinControlStation.logThroughLatest(I18n.f("loc.ui.errorImageLoad", url), Level.INFO);
         MarklinControlStation.logInDebug(String.valueOf(why));
     }
 
