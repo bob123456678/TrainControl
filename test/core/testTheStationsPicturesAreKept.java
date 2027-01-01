@@ -51,6 +51,19 @@ public class testTheStationsPicturesAreKept
         Util.deleteTree(root, 0);
     }
 
+    /** As a CS3 keeps a picture given to it in a browser: the form's header first, and its end after (MT-1226). */
+    private static byte[] uploaded(byte[] picture) throws Exception
+    {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+
+        out.write(("------WebKitFormBoundaryB6PK9Oa1AXedvkht\r\nContent-Disposition: form-data; name=\"file\";"
+            + " filename=\"./a.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes("UTF-8"));
+        out.write(picture);
+        out.write("\r\n------WebKitFormBoundaryB6PK9Oa1AXedvkht--\r\n".getBytes("UTF-8"));
+
+        return out.toByteArray();
+    }
+
     /** What a second start finds at the station, what is then drawn after the copy's 100, and what a third start draws. */
     @DataProvider
     public Object[][] secondStarts() throws Exception
@@ -59,6 +72,7 @@ public class testTheStationsPicturesAreKept
             {"another, older than the copy", StandInStation.png(200), "Sat, 26 Dec 2026 10:00:00 GMT", 200, 200},
             {"the same, sent whole", StandInStation.png(100), null, 100, 100},
             {"another", StandInStation.png(200), "\"b\"", 200, 200},
+            {"another, kept with its upload's header", uploaded(StandInStation.png(200)), "\"b\"", 200, 200},
             {"another, with nothing said of it", StandInStation.png(200), null, 200, 200},
             {"none any more", null, null, 0, 0},
             {"no picture but a page", "<html>".getBytes("UTF-8"), null, 100, 100},
@@ -69,7 +83,7 @@ public class testTheStationsPicturesAreKept
      * At a second start, the station at another address, a picture is drawn from this PC while the data is still read and
      * nothing is asked.  Then the station is asked about it once, and only another picture, or none, draws it again.
      *
-     * MUTATION: in `StationPictures.load`, ask no `KeptPictures`; in `read`, check whatever `ASKED` says, or never, leave out
+     * MUTATION: in `StationPictures.load`, ask no `KeptPictures`; have `startOf` answer 0; in `read`, check whatever `ASKED` says, or never, leave out
      * the comparison of the bytes, or keep what is no picture; in `check`, return on every exception, or draw again on
      * every answer; or have `CS2File.bodyOf` take the date where there is no ETag.
      */

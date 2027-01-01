@@ -142,7 +142,7 @@ public final class CS2File
                 this.sanitizeURL(image) + ".png";
     }
     
-    /** The web app's rule for a CS3 icon path (OB-404). */
+    /** The web app's rule for a CS3 icon path (OB-404), but for a folder that is no whole path, which the station refuses (OB-861). */
     private String cs3IconURL(String iconPath)
     {
         int slash = iconPath.lastIndexOf('/');
@@ -151,7 +151,7 @@ public final class CS2File
         String url = getImageURLCS3(file.endsWith(".png") ? file.substring(0, file.length() - 4) : file);
 
         // The folder is unencoded, as the web app sends it ("?path=".concat(u)), but for its spaces
-        return folder.isEmpty() || "/home/cs3/cs3data/lokicons".equals(folder) || "/usr/local/cs3/lokicons".equals(folder)
+        return !folder.startsWith("/") || "/home/cs3/cs3data/lokicons".equals(folder) || "/usr/local/cs3/lokicons".equals(folder)
             ? url : url + "?path=" + folder.replace(" ", "%20");
     }
 

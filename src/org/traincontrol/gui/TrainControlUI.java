@@ -6369,8 +6369,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             } 
             catch (Exception e)
             {
-                this.model.logf("ui.errorFailedToLoadImage", l.getImageURL());
-                this.model.log(e);
+                StationPictures.failed(l.getImageURL(), e);
             }
 
             final ImageIcon shown = ic;
@@ -6921,7 +6920,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                         }
                                         catch (IOException e)
                                         {
-                                            this.model.logf("loc.ui.errorImageLoad", url);
+                                            StationPictures.failed(url, e);
                                             icon = null;
                                         }
                                     }

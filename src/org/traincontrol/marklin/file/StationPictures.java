@@ -5,6 +5,7 @@ import java.io.ByteArrayInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.HttpURLConnection;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.attribute.FileTime;
 import java.util.Arrays;
@@ -19,9 +20,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiPredicate;
+import java.util.logging.Level;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
 
 /**
  * The one door for the windows' pictures of locomotives and functions (FR-368), in the order of their turns.  Those a
@@ -51,6 +54,9 @@ public final class StationPictures
     private static final Set<String> ASKED = ConcurrentHashMap.newKeySet();
 
     private static final Map<String, Integer> FAILURES = new ConcurrentHashMap<>();
+
+    /** The pictures the log has named as not loaded: once a session, as every window asks for the same one (OB-861). */
+    private static final Set<String> NAMED = ConcurrentHashMap.newKeySet();
 
     private static int reads;
     private static long lastAsked;
@@ -149,7 +155,9 @@ public final class StationPictures
             }
             else if (ASKED.add(url)) STATION.add(Turn.CHECK, () -> check(url));
 
-            BufferedImage picture = ImageIO.read(new MemoryCacheImageInputStream(new ByteArrayInputStream(body.bytes)));
+            int start = startOf(body.bytes);
+            BufferedImage picture = ImageIO.read(new MemoryCacheImageInputStream(
+                new ByteArrayInputStream(body.bytes, start, body.bytes.length - start)));
 
             if (body != copy && picture != null && !body.isShort()) KeptPictures.keep(url, body);
             return picture;
@@ -158,6 +166,21 @@ public final class StationPictures
         {
             if (!ASKED.contains(url)) askAgain(url);
         }
+    }
+
+    /** Where the picture begins: a CS3 keeps some with the header of the browser's upload still in front (OB-861). */
+    private static int startOf(byte[] bytes)
+    {
+        String head = new String(bytes, 0, Math.min(bytes.length, 1000), StandardCharsets.ISO_8859_1);
+        int end = head.startsWith("--") ? head.indexOf("\r\n\r\n") : -1;
+        return end < 0 ? 0 : end + 4;
+    }
+
+    /** Names a picture that could not be loaded in the log, once. */
+    public static void failed(String url, Exception why)
+    {
+        if (NAMED.add(url)) MarklinControlStation.logThroughLatest(I18n.f("loc.ui.errorImageLoad", url), Level.INFO);
+        MarklinControlStation.logInDebug(String.valueOf(why));
     }
 
     /** Asks the station about a copy, or again for a picture that failed, and has the windows draw what has changed. */

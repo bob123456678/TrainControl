@@ -1543,7 +1543,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
                         catch (Exception e)
                         {
                             // Shown as no picture, and said in the log
-                            main.getModel().logf("loc.ui.errorImageLoad", url);
+                            StationPictures.failed(url, e);
                         }
 
                         final ImageIcon shown = loaded;

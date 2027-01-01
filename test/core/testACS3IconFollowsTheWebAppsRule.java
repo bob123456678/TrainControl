@@ -70,6 +70,18 @@ public class testACS3IconFollowsTheWebAppsRule
             "http://" + IP + "/app/assets/lok/BR%2050.png?path=/media/usb0/my%20icons");
     }
 
+    /**
+     * A picture given from a USB stick: Adam's CS3 2.6.1 names it without the folder's whole path, answers 404 with
+     * that folder as `?path=`, and sends the picture without (MT-1226).
+     *
+     * MUTATION: send every folder but the standard two in `cs3IconURL`, and this fails.
+     */
+    @Test
+    public void testAFolderWithoutItsWholePathIsLeftOut() throws Exception
+    {
+        assertEquals(urlFor("lokicons/et41_157"), "http://" + IP + "/app/assets/lok/et41_157.png");
+    }
+
     /** Every locomotive in the 2.6 fixture, all in the standard folders, keeps the URL the old rule gave it. */
     @Test
     public void testEveryFixtureLocomotiveKeepsItsURL() throws Exception

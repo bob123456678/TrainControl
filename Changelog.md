@@ -105,10 +105,13 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where one of two pages with similar names was replaced by the other without a message when downloading the Central Station's layout.
             - Fixed a bug where an error was listed twice in the log when an edit failed in the track diagram editor.
         - Routes
+            - Fixed a bug where TrainControl kept showing the old speed when a route changed the direction of a moving locomotive.
             - Fixed a bug where a route could be edited and later lose the edit when its data on a Central Station 2 could not be read during a sync.
         - Interface
             - Fixed a bug where saved locomotives, window settings or a layout page could be missing at the next start when TrainControl was ended in the middle of a save.
             - Fixed a bug where changes to locomotives, keys and the trains' places were lost when Windows shut down, restarted or logged off with TrainControl open.
+            - Fixed a bug where a locomotive had no picture when the picture came from a USB stick, or had been uploaded in the Central Station 3's web page.
+            - Fixed a bug where the log named the same picture several times when it could not be loaded.
             - Fixed a bug where the space bar could check a locomotive that was scrolled out of sight when you used the Tab key in a list of locomotives.
             - Fixed a bug where a name of exactly 30 characters was refused when adding a locomotive.
             - Fixed a bug where commands given in the first seconds were lost when TrainControl was started while the Central Station 3 was still starting up.

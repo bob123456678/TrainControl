@@ -1,5 +1,6 @@
 package core;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -385,6 +386,30 @@ public class testLocomotive
         assertEquals(l3.getDirection(), l_mu.getDirection());        
     }
     
+    /**
+     * A locomotive turned while it drives stands still, as the station stops it, and so does each of its multi-unit;
+     * told the direction it has, it drives on (D565).
+     *
+     * MUTATION: leave the speed in `MarklinLocomotive.setDirection`, or set it to 0 whatever the direction was, and this
+     * fails.
+     */
+    @Test
+    public void testATurnStopsTheLocomotive()
+    {
+        MarklinLocomotive head = model.getLocByName("Test loc MU");
+        MarklinLocomotive member = model.getLocByName("Test loc child 1");
+
+        link(head, speeds(member, 1.0));
+        head.setSpeed(40);
+        head.setDirection(head.getDirection());
+
+        assertEquals(Arrays.asList(head.getSpeed(), member.getSpeed()), Arrays.asList(40, 40), "told the direction they have");
+
+        head.switchDirection();
+
+        assertEquals(Arrays.asList(head.getSpeed(), member.getSpeed()), Arrays.asList(0, 0), "turned");
+    }
+
     /**
      * Test multi unit creation
      */

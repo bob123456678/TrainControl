@@ -658,8 +658,7 @@ public class testTheFunctionButtonMenu
     /**
      * A locomotive picture that cannot be loaded is said in the log window, and the train shows no picture.
      *
-     * MUTATION: drop `this.model.logf("loc.ui.errorImageLoad", url)` from the `IOException` catch in
-     * `TrainControlUI.repaintLoc`.
+     * MUTATION: drop the line from `StationPictures.failed`, which every window calls.
      */
     @Test
     public void testAPictureThatCannotBeLoadedIsSaidInTheLogWindow() throws Exception

@@ -64,7 +64,7 @@ public final class LocomotiveSelectorItem extends javax.swing.JPanel
                 }
                 catch (java.io.IOException | RuntimeException e)
                 {
-                    this.selector.getUI().getModel().logf("loc.ui.errorImageLoad", loc.getImageURL());
+                    StationPictures.failed(loc.getImageURL(), e);
                     SwingUtilities.invokeLater(() -> locIcon.setIcon(null));
                 }
             });
