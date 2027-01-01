@@ -106,6 +106,7 @@ What changed in each version, newest first: the main additions, then every chang
             - Fixed a bug where an error was listed twice in the log when an edit failed in the track diagram editor.
         - Routes
             - Fixed a bug where TrainControl kept showing the old speed when a route changed the direction of a moving locomotive.
+            - Fixed a bug where a train could drive back the way it came when a route changed its direction while autonomy was driving it.
             - Fixed a bug where a route could be edited and later lose the edit when its data on a Central Station 2 could not be read during a sync.
         - Interface
             - Fixed a bug where saved locomotives, window settings or a layout page could be missing at the next start when TrainControl was ended in the middle of a save.

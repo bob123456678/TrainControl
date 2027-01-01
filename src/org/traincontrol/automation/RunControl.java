@@ -327,10 +327,16 @@ public final class RunControl
     /**
      * Writes a journey's speed unless a stop was ordered since its dispatch or its railway retired; asked again once
      * the command has gone, so a stop ordered meanwhile puts the train back to a stand.  Returns whether it stands.
+     *
+     * Nor is it written to a train that stands since a route or a person turned it, which would drive back onto track
+     * it may have given up (OB-863); one driven on by hand since gets it, or it would reach its stop too fast.
      */
-    boolean drive(Locomotive loc, int speed, int stopsAtDispatch)
+    boolean drive(Trip trip, Locomotive loc, int speed, int stopsAtDispatch)
     {
         if (owner.stopsOrdered.get() != stopsAtDispatch || !owner.isCurrentLayout()) return false;
+
+        if (trip.forward == null) trip.forward = loc.goingForward();
+        if (trip.forward != loc.goingForward() && loc.getSpeed() == 0) return false;
 
         loc.setSpeed(speed);
 

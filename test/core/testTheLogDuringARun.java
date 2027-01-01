@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Handler;
 import java.util.logging.Logger;
@@ -99,7 +100,8 @@ public class testTheLogDuringARun extends ClosingTest
         Settle.idle(railway, 30000);
         model.debug(true);
         model.setSentMessageObserver(null);
-        for (String at : new String[] {Layout.CB_ROUTE_START, Layout.CB_ROUTE_PROG, Layout.CB_ROUTE_END}) mover.setCallback(at, loc -> { });
+        for (String at : new String[] {Layout.CB_ROUTE_START, Layout.CB_ROUTE_PROG, Layout.CB_PRE_ARRIVAL,
+            Layout.CB_ROUTE_END}) mover.setCallback(at, loc -> { });
         mover.setLinkedLocomotives(Collections.<String, Double>emptyMap());
     }
 
@@ -318,31 +320,41 @@ public class testTheLogDuringARun extends ClosingTest
                 "SEVERE " + I18n.f(AUTO + "errorReturnToHomeEntryStuck", entry)));
     }
 
+    /** What happens at a trip's point, the way there, and whether the trip then sends its last leg's speed. */
+    @DataProvider
+    public static Object[][] turnsOnATrip()
+    {
+        Consumer<Locomotive> turned = Locomotive::switchDirection;
+
+        return new Object[][] {{"nothing", "LG M", (Consumer<Locomotive>) loc -> { }, true},
+            {"turned", "LG M", turned, false},
+            {"turned twice", "LG M", turned.andThen(turned), true},
+            {"turned and driven on by hand", "LG M", turned.andThen(loc -> loc.setSpeed(25)), true},
+            {"turned by the trip itself", "LG R", (Consumer<Locomotive>) loc -> { }, true},
+            {"turned again after the trip's own turn", "LG R", turned, false}};
+    }
+
     /**
-     * A train a route turns on its trip keeps its speed in the program, its multi-unit too: read as standing, the trip
-     * would send the speed again at its next point, and the train, which the station has stopped, would drive back
-     * onto track it has given up (D565).
+     * A train that a route or a person turns on its trip stands, as the station stops it, and its multi-unit with it:
+     * the trip sends it no further speed, or it would drive back onto track it has given up (OB-863).
      *
-     * MUTATION: in `MarklinLocomotive.setDirection`, leave out `isOnATrip`, and this fails.
+     * MUTATION: in `RunControl.drive`, leave out the question about `trip.forward`, or about the speed; or leave
+     * `mine.forward` as it was at the trip's own turn in `Journeys`.
      */
-    @Test(timeOut = 120000)
-    public void testATurnOnATripLeavesTheSpeed() throws Exception
+    @Test(dataProvider = "turnsOnATrip", timeOut = 120000)
+    public void testATrainTurnedOnItsTripIsNotSentOn(String what, String by, Consumer<Locomotive> there, boolean sentOn) throws Exception
     {
         MarklinLocomotive second = secondEngine(1.0);
         List<Integer> speeds = Collections.synchronizedList(new ArrayList<>());
 
-        mover.setCallback(Layout.CB_ROUTE_PROG, loc ->
-        {
-            speeds.addAll(Arrays.asList(loc.getSpeed(), second.getSpeed()));
-            loc.switchDirection();
-            speeds.addAll(Arrays.asList(loc.getSpeed(), second.getSpeed()));
-        });
+        mover.setCallback(Layout.CB_ROUTE_PROG, there::accept);
+        mover.setCallback(Layout.CB_PRE_ARRIVAL, loc -> speeds.addAll(Arrays.asList(loc.getSpeed(), second.getSpeed())));
 
-        assertTrue(railway.journeys().executePathByHand(TrackPlan.path(railway, "LG A", "LG M", "LG B"), mover, 40,
+        assertTrue(railway.journeys().executePathByHand(TrackPlan.path(railway, "LG A", by, "LG B"), mover, 40,
             Layout.ALWAYS_REVERSE, -1), "precondition: the train was not sent: " + LOGGED);
 
-        assertTrue(speeds.size() == 4 && speeds.get(0) > 0, "precondition: the train did not drive at its turn: " + speeds);
-        assertEquals(speeds.subList(2, 4), speeds.subList(0, 2), "speeds after the turn");
+        int last = sentOn ? (int) Math.ceil(40 * Math.min(railway.getPreArrivalSpeedReduction(), 1)) : 0;
+        assertEquals(speeds, Arrays.asList(last, last), "speeds on the last leg");
     }
 
     /** What the railway logs from now on, each line after its level. */

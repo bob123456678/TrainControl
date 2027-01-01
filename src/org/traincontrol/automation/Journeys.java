@@ -958,7 +958,7 @@ public final class Journeys
         }
 
         // Fenced as every speed below is: a stop since dispatch, or a retired railway, keeps the train standing.
-        int setOffAt = owner.runs().drive(loc, speed, stopsAtDispatch) ? owner.control.getPowerEpoch() : -1;
+        int setOffAt = owner.runs().drive(mine, loc, speed, stopsAtDispatch) ? owner.control.getPowerEpoch() : -1;
         if (setOffAt >= 0) owner.logStep("autolayout.infoLocomotiveStarted", loc.getName());
 
         // When !this.atomicRoutes: track edges to unlock based on length of train
@@ -1000,7 +1000,7 @@ public final class Journeys
                     calculatedSpeed = Math.min(calculatedSpeed, 100);
 
                     // Not after a stop since dispatch: a stopped train braking onto the next sensor gets no speed back.
-                    if (loc.getSpeed() != calculatedSpeed && owner.runs().drive(loc, calculatedSpeed, stopsAtDispatch))
+                    if (loc.getSpeed() != calculatedSpeed && owner.runs().drive(mine, loc, calculatedSpeed, stopsAtDispatch))
                     {
                         owner.logStep(
                             "autolayout.infoAdjustingSpeedForLocomotive",
@@ -1072,6 +1072,7 @@ public final class Journeys
                         loc.getName()
                     );
 
+                    mine.forward = !mine.forward;
                     loc.switchDirection()
                     .delay(owner.getMinDelay(), owner.getMaxDelay()); // a more realistic appearance
 
@@ -1084,7 +1085,7 @@ public final class Journeys
                         (double) speed * current.getSpeedMultiplier()), 100);
 
                     // Not after a stop since dispatch, and then not waited for either.
-                    if (owner.runs().drive(loc, resume, stopsAtDispatch))
+                    if (owner.runs().drive(mine, loc, resume, stopsAtDispatch))
                     {
                         setOffAt = owner.control.getPowerEpoch();
                         // Given up on a stop or a retired railway, or a Yes landing between the write and this wait
@@ -1194,7 +1195,7 @@ public final class Journeys
                 {        
                     // Destination is next - reduce speed and wait for occupied feedback
                     // Not after a stop ordered since dispatch
-                    if (owner.runs().drive(loc, (int) Math.ceil((double) speed * Math.min(owner.preArrivalSpeedReduction,
+                    if (owner.runs().drive(mine, loc, (int) Math.ceil((double) speed * Math.min(owner.preArrivalSpeedReduction,
                         current.getSpeedMultiplier())), stopsAtDispatch))
                     {
                         owner.logStep(

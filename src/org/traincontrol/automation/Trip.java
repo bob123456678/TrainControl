@@ -35,6 +35,9 @@ final class Trip
     // For a failure (OB-493)
     int milestonesAtTurn;
 
+    // Once it drives
+    Boolean forward;
+
     Trip(List<Edge> path, Layout.ReversalPolicy reversals)
     {
         this.path = path;
