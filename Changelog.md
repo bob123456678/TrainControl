@@ -52,7 +52,7 @@ What changed in each version, newest first: the main additions, then every chang
 
 ## Every change
 
-* v3.1.9
+* v3.1.9 [01/01/2027]
     - New Features
         - Autonomy
             - The `Autonomy` tab of `Locomotive Settings` shows which way the train faces and where it stands, and `Change Direction` turns it there at once.

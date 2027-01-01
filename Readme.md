@@ -376,7 +376,7 @@ Tab icons provided by Freepik.
 
 The two latest versions in short. The [full changelog](Changelog.md) lists every change, and all earlier versions.
 
-* v3.1.9
+* v3.1.9 [01/01/2027]
     - New Features
         - The `Autonomy` tab of `Locomotive Settings` shows which way a train faces and where it stands. You can turn it with `Change Direction`, or choose another station under `Location`.
         - `Skip Missed Sensors` is now on by default. To turn it off, for example if your sensors sometimes trip by mistake, untick it under `Preferences` > `Autonomy`.
