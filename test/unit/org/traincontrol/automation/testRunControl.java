@@ -90,7 +90,10 @@ public class testRunControl
             }
         };
 
-        assertFalse(railway.runs().drive(new Trip(null, null), train, 30, railway.runs().stopsOrdered()), "the train counts as driven");
+        Trip trip = new Trip(null, null);
+        trip.forward = train.goingForward();
+
+        assertFalse(railway.runs().drive(trip, train, 30, railway.runs().stopsOrdered()), "the train counts as driven");
         assertEquals(speeds.toString(), "[30, 0]", "the speeds it was given");
     }
 

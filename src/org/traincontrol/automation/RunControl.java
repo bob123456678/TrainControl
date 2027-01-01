@@ -335,8 +335,8 @@ public final class RunControl
     {
         if (owner.stopsOrdered.get() != stopsAtDispatch || !owner.isCurrentLayout()) return false;
 
-        if (trip.forward == null) trip.forward = loc.goingForward();
-        if (trip.forward != loc.goingForward() && loc.getSpeed() == 0) return false;
+        trip.sees(loc);
+        if (trip.forward != loc.goingForward()) return false;
 
         loc.setSpeed(speed);
 

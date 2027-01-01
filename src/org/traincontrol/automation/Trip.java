@@ -3,6 +3,7 @@ package org.traincontrol.automation;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.traincontrol.base.Locomotive;
 
 /** A train's trip, claim to end; others read it unlocked. */
 final class Trip
@@ -35,13 +36,18 @@ final class Trip
     // For a failure (OB-493)
     int milestonesAtTurn;
 
-    // Once it drives
-    Boolean forward;
+    // As it last drove
+    boolean forward;
 
     Trip(List<Edge> path, Layout.ReversalPolicy reversals)
     {
         this.path = path;
         this.reversals = reversals;
+    }
+
+    void sees(Locomotive loc)
+    {
+        if (loc.getSpeed() > 0) forward = loc.goingForward();
     }
 
     /** Whether `passes` has every pass of it. */

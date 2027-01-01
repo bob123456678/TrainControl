@@ -957,6 +957,8 @@ public final class Journeys
             loc.getCallback(Layout.CB_ROUTE_START).accept(loc);
         }
 
+        mine.forward = loc.goingForward();
+
         // Fenced as every speed below is: a stop since dispatch, or a retired railway, keeps the train standing.
         int setOffAt = owner.runs().drive(mine, loc, speed, stopsAtDispatch) ? owner.control.getPowerEpoch() : -1;
         if (setOffAt >= 0) owner.logStep("autolayout.infoLocomotiveStarted", loc.getName());
@@ -1055,6 +1057,7 @@ public final class Journeys
                 if (owner.isCurrentLayout()
                     && shouldReverseAt(current, path.get(path.size() - 1).getEnd(), loc, reversals))
                 {
+                    mine.sees(loc);
                     loc.setSpeed(0).waitForSpeedBelow(1);
 
                     // Standing again, unless a forced end has already answered this journey, which then arrives.

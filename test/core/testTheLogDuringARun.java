@@ -292,7 +292,7 @@ public class testTheLogDuringARun extends ClosingTest
         railway.setTimetableSequential(true);
         model.debug(false);
 
-        List<String> marked = linesWithTheirLevels();
+        List<String> marked = linesWithTheirLevels(line -> { });
         int waited = Layout.PATH_VALIDATION_MS;
         try
         {
@@ -320,45 +320,78 @@ public class testTheLogDuringARun extends ClosingTest
                 "SEVERE " + I18n.f(AUTO + "errorReturnToHomeEntryStuck", entry)));
     }
 
-    /** What happens at a trip's point, the way there, and whether the trip then sends its last leg's speed. */
+    /** The points a trip passes (at LG R it turns), what happens at each, and whether its last leg's speed is sent. */
     @DataProvider
     public static Object[][] turnsOnATrip()
     {
-        Consumer<Locomotive> turned = Locomotive::switchDirection;
+        Consumer<Locomotive> nothing = loc -> { }, turned = Locomotive::switchDirection;
+        Consumer<Locomotive> drivenOn = turned.andThen(loc -> loc.setSpeed(25));
 
-        return new Object[][] {{"nothing", "LG M", (Consumer<Locomotive>) loc -> { }, true},
-            {"turned", "LG M", turned, false},
-            {"turned twice", "LG M", turned.andThen(turned), true},
-            {"turned and driven on by hand", "LG M", turned.andThen(loc -> loc.setSpeed(25)), true},
-            {"turned by the trip itself", "LG R", (Consumer<Locomotive>) loc -> { }, true},
-            {"turned again after the trip's own turn", "LG R", turned, false}};
+        return new Object[][] {{"nothing", "LG M", Arrays.asList(nothing), true},
+            {"turned", "LG M", Arrays.asList(turned), false},
+            {"turned twice", "LG M", Arrays.asList(turned.andThen(turned)), true},
+            {"turned and driven on by hand", "LG M", Arrays.asList(drivenOn), true},
+            {"turned by the trip itself", "LG R", Arrays.asList(nothing), true},
+            {"turned again after the trip's own turn", "LG R", Arrays.asList(turned), false},
+            {"turned before the trip's own turn", "LG M,LG R", Arrays.asList(turned, nothing), false},
+            {"driven on by hand before the trip's own turn", "LG M,LG R", Arrays.asList(drivenOn, nothing), true},
+            {"driven on by hand, and turned after the trip's own turn", "LG M,LG R", Arrays.asList(drivenOn, turned), false}};
     }
 
     /**
      * A train that a route or a person turns on its trip stands, as the station stops it, and its multi-unit with it:
-     * the trip sends it no further speed, or it would drive back onto track it has given up (OB-863).
+     * the trip sends it no further speed, or it would drive back onto track it has given up (OB-863).  Driven on by
+     * hand, it is the trip's again, which slows it down before its stop.
      *
-     * MUTATION: in `RunControl.drive`, leave out the question about `trip.forward`, or about the speed; or leave
+     * MUTATION: leave out the question about `trip.forward` in `RunControl.drive`, or `sees` there; or leave
      * `mine.forward` as it was at the trip's own turn in `Journeys`.
      */
     @Test(dataProvider = "turnsOnATrip", timeOut = 120000)
-    public void testATrainTurnedOnItsTripIsNotSentOn(String what, String by, Consumer<Locomotive> there, boolean sentOn) throws Exception
+    public void testATrainTurnedOnItsTripIsNotSentOn(String what, String by, List<Consumer<Locomotive>> there, boolean sentOn)
+        throws Exception
     {
         MarklinLocomotive second = secondEngine(1.0);
         List<Integer> speeds = Collections.synchronizedList(new ArrayList<>());
+        java.util.Iterator<Consumer<Locomotive>> next = there.iterator();
 
-        mover.setCallback(Layout.CB_ROUTE_PROG, there::accept);
+        railway.createEdge("LG M", "LG R");
+        mover.setCallback(Layout.CB_ROUTE_PROG, loc -> next.next().accept(loc));
         mover.setCallback(Layout.CB_PRE_ARRIVAL, loc -> speeds.addAll(Arrays.asList(loc.getSpeed(), second.getSpeed())));
 
-        assertTrue(railway.journeys().executePathByHand(TrackPlan.path(railway, "LG A", by, "LG B"), mover, 40,
+        assertTrue(railway.journeys().executePathByHand(TrackPlan.path(railway, ("LG A," + by + ",LG B").split(",")), mover, 40,
             Layout.ALWAYS_REVERSE, -1), "precondition: the train was not sent: " + LOGGED);
 
         int last = sentOn ? (int) Math.ceil(40 * Math.min(railway.getPreArrivalSpeedReduction(), 1)) : 0;
         assertEquals(speeds, Arrays.asList(last, last), "speeds on the last leg");
+        assertFalse(next.hasNext(), "points the trip did not pass");
     }
 
-    /** What the railway logs from now on, each line after its level. */
-    private List<String> linesWithTheirLevels() throws Exception
+    /**
+     * The same of a train turned and driven on by hand while it is on its way to the point where the trip turns it.
+     *
+     * MUTATION: leave out `mine.sees` at the trip's own turn in `Journeys`.
+     */
+    @Test(timeOut = 120000)
+    public void testATrainDrivenOnByHandIsTurnedByItsTrip() throws Exception
+    {
+        List<Integer> speeds = Collections.synchronizedList(new ArrayList<>());
+
+        // The last line before it waits for that point's sensor
+        railway.getPoint("LG R").setSpeedMultiplier(0.5);
+        linesWithTheirLevels(line ->
+        {
+            if (line.endsWith(I18n.f(AUTO + "infoAdjustingSpeedForLocomotive", 20, mover.getName()))) mover.switchDirection().setSpeed(25);
+        });
+        mover.setCallback(Layout.CB_PRE_ARRIVAL, loc -> speeds.add(loc.getSpeed()));
+
+        assertTrue(railway.journeys().executePathByHand(TrackPlan.path(railway, "LG A", "LG R", "LG B"), mover, 40,
+            Layout.ALWAYS_REVERSE, -1), "precondition: the train was not sent: " + LOGGED);
+
+        assertTrue(speeds.size() == 1 && speeds.get(0) > 0, "speed on the last leg: " + speeds);
+    }
+
+    /** What the railway logs from now on, each line after its level; `then` is told of each as it is written. */
+    private List<String> linesWithTheirLevels(Consumer<String> then) throws Exception
     {
         List<String> marked = Collections.synchronizedList(new ArrayList<>());
 
@@ -370,6 +403,7 @@ public class testTheLogDuringARun extends ClosingTest
                     boolean plain = args[0] instanceof String;
                     marked.add((plain ? I18n.levelOf((String) args[0]) : args[0]) + " "
                         + I18n.f((String) args[plain ? 0 : 1], (Object[]) args[plain ? 1 : 2]));
+                    then.accept(marked.get(marked.size() - 1));
                 }
                 else if (method.getName().equals("log")) marked.add((args.length > 1 ? args[1] : "INFO") + " " + args[0]);
 
