@@ -52,6 +52,7 @@ What changed in each version, newest first: the main additions, then every chang
 
 ## Every change
 
+* v3.1.10
 * v3.1.9 [01/01/2027]
     - New Features
         - Autonomy
