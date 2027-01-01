@@ -79,14 +79,7 @@ final class EditorAnnotations
         if (focused) { pickable = SetupGuards.isPairableSignal(panel.componentAt(tile)); ignored = !pickable; stationless = false; }
 
         // An ignored link carries no trains, so no arrows.
-        LayoutDiagramComponent atTile =
-            panel.session.getGraph() == null ? null : panel.session.getGraph().getTiles().get(tile);
-
-        if (atTile != null && TilePorts.hasPortal(atTile.getType())
-            && panel.session.getStore().isPortalDisabled(tile))
-        {
-            ignored = true;
-        }
+        if (panel.session.directions().isDisabledLink(tile)) ignored = true;
 
         // A follower draws no arrows of its own, but is not shaded: it is usable.
         boolean follower = panel.session.directions().followsItsRun(tile);
@@ -117,7 +110,7 @@ final class EditorAnnotations
 
         TileAnnotation annotation =
             new TileAnnotation(marks, length, outlined,
-            badgeFor(tile), shaded, panel.session.directions().isCurveSquare(tile), isPairedPortal(tile),
+            panel.session.directions().badgeOf(tile), shaded, panel.session.directions().isCurveSquare(tile), isPairedPortal(tile),
             panel.traces.get(tile), panel.directionsView() == 1,
             ignored ? null : panel.session.directions().arrivalMarks(tile));
 
@@ -315,39 +308,6 @@ final class EditorAnnotations
         panel.noticeOutline.clear();
         if (on) panel.noticeOutline.addAll(squares);
         panel.redrawTheMarks();
-    }
-
-    /** What this sensor has been designated as, or null when it is not a station. */
-    private TileAnnotation.Badge badgeFor(TileKey tile)
-    {
-        // Every sensor in the graph gets a badge: a plain point is a decision too.
-        if (panel.session.getReducer() == null
-            || !panel.session.getReducer().getPoints().containsKey(tile)) return null;
-
-        String name = panel.session.getStore().getPointName(tile);
-
-        // the contact's road, as on the track diagram (MT-712)
-        TilePorts.Route route = panel.session.directions().stationRoad(tile);
-
-        boolean station = panel.session.getStore().isStation(tile);
-
-        // Read off the three switches, not their derived flags: a station that turns trains is a terminus badge.
-        boolean turns = panel.session.stations().isTurnAround(tile);
-
-        return new TileAnnotation.Badge(
-            station,
-            station && turns,
-            !station && turns,
-            Boolean.FALSE.equals(panel.session.stations().getPointProperty(tile, "active"))
-                || !panel.session.stations().isAutoDestination(tile),
-            name != null && !name.trim().isEmpty(),
-            route == null ? null : route.getA(),
-            route == null ? null : route.getB(),
-            turns && !panel.session.stations().isMustTurnAround(tile),
-            Boolean.FALSE.equals(panel.session.stations().getPointProperty(tile, "active")),
-            // which way a station's track runs out, for the terminus's flat end (FR-118)
-            station ? panel.session.directions().deadEndSide(tile) : null,
-            panel.session.stations().isStopOnly(tile));
     }
 
     /**

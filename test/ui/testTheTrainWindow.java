@@ -52,7 +52,6 @@ import javax.swing.plaf.basic.ComboPopup;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 import org.json.JSONObject;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
@@ -93,9 +92,11 @@ import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 import support.Answering;
 import support.AutonomyPanel;
+import support.ClosingTest;
 import support.Components;
 import support.EditorWindow;
 import support.FrozenEditor;
+import support.HeldState;
 import support.Keys;
 import support.LanguageFit;
 import support.MainWindow;
@@ -116,7 +117,7 @@ import support.WireRecorder;
  *
  * @author Adam
  */
-public class testTheTrainWindow
+public class testTheTrainWindow extends ClosingTest
 {
     private static Railway opened;
     private static MarklinControlStation model;
@@ -129,9 +130,9 @@ public class testTheTrainWindow
     private LayoutEditor editor;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        opened = Railway.open("live-snapshot");
+        opened = closing(Railway.open("live-snapshot"));
 
         model = opened.model;
         ui = opened.ui;
@@ -143,12 +144,6 @@ public class testTheTrainWindow
         assertNotNull(session, "no autonomy setup on this railway");
 
         asOpened = Components.onTheEventThread(() -> session.edits().snapshotSetup());
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (opened != null) opened.close();
     }
 
     @BeforeMethod
@@ -249,12 +244,6 @@ public class testTheTrainWindow
         }
 
         throw new AssertionError("precondition: every locomotive is placed");
-    }
-
-    /** The setup, as text to compare. */
-    private static String theSetup()
-    {
-        return Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
     }
 
     // ---------------------------------------------------------------------------------------------------- the window
@@ -599,7 +588,7 @@ public class testTheTrainWindow
     {
         AutonomyEditorPanel panel = theEditorsPanel();
 
-        String before = theSetup();
+        String before = HeldState.setup(session);
 
         StationSettingsWindow window = StationDoors.openTrain(panel, aSquareWithATrain());
 
@@ -607,7 +596,7 @@ public class testTheTrainWindow
 
         Components.settle();
 
-        assertEquals(theSetup(), before, "looking at a train changed the setup");
+        assertEquals(HeldState.setup(session), before, "looking at a train changed the setup");
 
         assertFalse(panel.isDirty(), "looking at a train dirtied the setup");
     }
@@ -1348,7 +1337,7 @@ public class testTheTrainWindow
 
             assertTrue(StationDoors.live(window, "train.active"), "Active is gray during a run");
 
-            String before = theSetup();
+            String before = HeldState.setup(session);
 
             Locomotive train = model.getLocByName(session.trains().getLocomotiveNameAt(standing));
 
@@ -1358,7 +1347,7 @@ public class testTheTrainWindow
             {
                 assertTrue(train.isAutonomyPaused(), "unticking Active during a run did not pause the train");
 
-                assertEquals(theSetup(), before, "pausing a train during a run edited the setup");
+                assertEquals(HeldState.setup(session), before, "pausing a train during a run edited the setup");
             }
             finally
             {
@@ -1394,12 +1383,12 @@ public class testTheTrainWindow
     /** A press of Active during a run: whether the train alone is paused after it, and the setup as it was. */
     private static void pressActive(StationSettingsWindow window, Locomotive train, boolean pauses) throws Exception
     {
-        String before = theSetup();
+        String before = HeldState.setup(session);
 
         StationDoors.press(window, "train.active", message -> null);
 
         assertEquals(train.isAutonomyPaused(), pauses, "Active's press on the train alone, run on");
-        assertEquals(theSetup(), before,
+        assertEquals(HeldState.setup(session), before,
             "Active's press wrote to the setup");
     }
 
@@ -1533,7 +1522,7 @@ public class testTheTrainWindow
                 assertTrue(Components.waitFor(() -> Components.onTheEventThread(window::isReadOnly) == runs, 5000),
                     "the window's read-only state does not follow the route");
 
-                String before = theSetup();
+                String before = HeldState.setup(session);
 
                 for (String door : new String[] {"diagram", "window"})
                 {
@@ -1556,7 +1545,7 @@ public class testTheTrainWindow
 
                         if (runs)
                         {
-                            assertEquals(theSetup(), before, what + " edited the setup");
+                            assertEquals(HeldState.setup(session), before, what + " edited the setup");
                         }
                     }
                 }
@@ -1713,7 +1702,7 @@ public class testTheTrainWindow
 
         assertTrue(StationDoors.live(window, "station.fullAutonomy"), "precondition: the box is gray");
 
-        String before = theSetup();
+        String before = HeldState.setup(session);
 
         try
         {
@@ -1724,7 +1713,7 @@ public class testTheTrainWindow
 
             StationDoors.press(window, "station.fullAutonomy", message -> null);
 
-            assertEquals(theSetup(), before,
+            assertEquals(HeldState.setup(session), before,
                 "a press after a load wrote to the setup the window opened on");
             assertFalse(Components.onTheEventThread(window::isShowing), "the window stayed open on a setup no longer loaded");
         }
@@ -1751,13 +1740,13 @@ public class testTheTrainWindow
         assertTrue(Components.onTheEventThread(window::isShowing), "precondition: the editor closed the window");
         assertTrue(StationDoors.live(window, "station.fullAutonomy"), "precondition: the box is gray");
 
-        String before = theSetup();
+        String before = HeldState.setup(session);
 
         List<String> said = StationDoors.press(window, "station.fullAutonomy", message -> null);
 
         assertEquals(said, Collections.singletonList(I18n.t("autosetup.ui.menuEditorOpen")),
             "the press was not refused for the open editor");
-        assertEquals(theSetup(), before,
+        assertEquals(HeldState.setup(session), before,
             "a press with the editor open wrote to the setup");
 
         Components.run(window::dispose);
@@ -2185,9 +2174,9 @@ public class testTheTrainWindow
                 + " own items: " + groups);
         }
 
-        int hand = groups.get(2).get(0).equals(said("autolayout.ui.menuSendTo", train)) ? 3 : 2;
+        assertEquals(groups.get(2).get(0), said("autolayout.ui.menuSendTo", train), "the third group: " + groups);
 
-        assertEquals(groups.subList(hand, groups.size()), Arrays.asList(
+        assertEquals(groups.subList(3, groups.size()), Arrays.asList(
             Arrays.asList(changeTrainAt(full),
                 said("layout.ui.menuPlaceLocomotive", active), said("layout.ui.menuRemoveLocomotive", train),
                 said("autolayout.ui.menuEditLocomotive", train)),
@@ -2236,6 +2225,7 @@ public class testTheTrainWindow
         expected.put("blank", Arrays.asList(atRest));
         expected.put("running, over a train", Arrays.asList(headed(full, settings),
             Collections.singletonList(said("autolayout.ui.menuLocomotiveActive", train)), Arrays.asList(
+            said("autolayout.ui.menuSendTo", train), I18n.t("autolayout.ui.menuNoDestinations")), Arrays.asList(
             changeTrainAt(full), said("autolayout.ui.menuEditLocomotive", train)),
             Collections.singletonList(I18n.t("autolayout.ui.menuStopAutonomyGracefully"))));
 
@@ -2695,7 +2685,7 @@ public class testTheTrainWindow
     /**
      * Over a train, the destinations the diagram's menu offers are headed "Send <name> To:", not the train's bare name
      * (Adam: "change the gray <loc name> heading to Send <locname> To: if there are ANY destination options below it");
-     * the heading is there only with a destination under it.
+     * a train with none has the heading too, and under it that there are none (MT-1230).
      *
      * MUTATION: head the destinations with `locomotive.getName()` again in `DiagramAutonomyContextMenu.addDestinations`,
      * and this fails.
@@ -2706,15 +2696,14 @@ public class testTheTrainWindow
         List<String> shape = null;
         String train = null;
 
-        // A train with somewhere to go: under either heading, the new or the bare name
+        // A train with somewhere to go
         for (TileKey square : squaresWithTheirTrains())
         {
             MainWindow.showThePageOf(ui, square);
 
             List<String> menu = shapeOn(square);
 
-            if (menu.contains("(heading) " + I18n.f("autolayout.ui.menuSendTo", session.trains().getLocomotiveNameAt(square)))
-                || menu.contains("(heading) " + session.trains().getLocomotiveNameAt(square)))
+            if (menu.stream().anyMatch(item -> item.startsWith("-> ")))
             {
                 shape = menu;
                 train = session.trains().getLocomotiveNameAt(square);

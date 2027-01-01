@@ -33,6 +33,7 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.Components;
 import support.Reflect;
 import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
@@ -45,6 +46,7 @@ import support.AutonomyPanel;
 import support.DestinationRows;
 import support.MainWindow;
 import support.Railway;
+import support.Settle;
 
 /**
  * OB-192: the window froze while autonomy ran.  One test per half: the railway must not take the window's monitor
@@ -52,13 +54,13 @@ import support.Railway;
  * railway's, nor on the event thread at all (this class; `testNothingOnTheEventThreadTakesTheRailwaysMonitor` is the
  * census of the rest).  Bounded: every wait is a `Future.get(timeout)`, so a failure is a message, not a hang.
  *
- * MUTATION: have `refreshCoveredTrack` ask `getAutonomySession().covered().tilesBlockedByStandingTrains(...)` on the event
+ * MUTATION: have `refreshCoveredTrack` ask `getAutonomySession().covered().routesBlockedByStandingTrains(...)` on the event
  * thread again and `testTheDiagramRefreshDoesNotWaitOnTheRailway` times out with the event thread parked on
  * `Layout.edgesCoveredByStandingTrains`.
  *
  * @author Adam
  */
-public class testTheDiagramRefreshDoesNotWaitOnTheRailway
+public class testTheDiagramRefreshDoesNotWaitOnTheRailway extends ClosingTest
 {
     private static Railway railway;
     private static MarklinControlStation model;
@@ -75,9 +77,9 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     private static final long PATIENCE_MS = 3000;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        railway = Railway.open("live-snapshot");
+        railway = closing(Railway.open("live-snapshot"));
         model = railway.model;
         ui = railway.ui;
         session = railway.session();
@@ -97,14 +99,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (layout != null) layout.stopLocomotives();
-        }
-        finally
-        {
-            if (railway != null) railway.close();
-        }
+        if (layout != null) layout.stopLocomotives();
     }
 
     // ---------------------------------------------------------------- the claim
@@ -259,7 +254,6 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
         try
         {
-
             final List<TileKey> squares = new ArrayList<>(session.getStationIndex().squares());
 
             assertFalse(squares.isEmpty(),
@@ -811,14 +805,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
             {
                 taken.countDown();
 
-                try
-                {
-                    release.await(HOLD_MS, TimeUnit.MILLISECONDS);
-                }
-                catch (InterruptedException interrupted)
-                {
-                    Thread.currentThread().interrupt();
-                }
+                Settle.await(release, HOLD_MS, TimeUnit.MILLISECONDS);
             }
         }, "OB-192 a driving thread");
 

@@ -14,6 +14,8 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
+import support.ClosingTest;
+import support.DiskState;
 
 /**
  * Importing a 2.7.4c graph does not switch your routes off (MT-297): `parseAuto` ends in
@@ -25,7 +27,7 @@ import org.traincontrol.marklin.MarklinRoute;
  *
  * @author Adam
  */
-public class testAnImportDoesNotSwitchYourRoutesOff
+public class testAnImportDoesNotSwitchYourRoutesOff extends ClosingTest
 {
     private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
@@ -47,17 +49,16 @@ public class testAnImportDoesNotSwitchYourRoutesOff
     private static Map<Integer, Boolean> afterActivations;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         java.io.File file = new java.io.File(new java.io.File(sandbox.getFolder(),
             "config" + java.io.File.separator + "autonomy_legacy"), "autonomy.json");
 
         if (!file.exists()) throw new AssertionError("this fixture carries no legacy autonomy.json");
 
-        org.json.JSONObject legacy = new org.json.JSONObject(new String(
-            java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+        org.json.JSONObject legacy = new org.json.JSONObject(DiskState.text(file));
 
         model = support.TestStation.simulated();
 
@@ -80,9 +81,7 @@ public class testAnImportDoesNotSwitchYourRoutesOff
             throw new AssertionError("no route is enabled at all, so nothing here could be switched off");
         }
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         session.getStore().configurationFiles().createConfiguration("Imported", null);
         session.getStore().setActiveConfiguration("Imported");
@@ -114,29 +113,22 @@ public class testAnImportDoesNotSwitchYourRoutesOff
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
+        // PUT THE RAILWAY BACK.  The route database is the real one - `init` restores it from the
+        // operator's own state - and the control above deliberately switches every route off.
+        if (model != null && enabledBefore != null)
         {
-            // PUT THE RAILWAY BACK.  The route database is the real one - `init` restores it from the
-            // operator's own state - and the control above deliberately switches every route off.
-            if (model != null && enabledBefore != null)
+            for (MarklinRoute route : model.getRoutes())
             {
-                for (MarklinRoute route : model.getRoutes())
-                {
-                    Boolean was = enabledBefore.get(route.getId());
+                Boolean was = enabledBefore.get(route.getId());
 
-                    if (was == null) continue;
+                if (was == null) continue;
 
-                    if (was && !route.isEnabled()) route.enable();
+                if (was && !route.isEnabled()) route.enable();
 
-                    if (!was && route.isEnabled()) route.disable();
-                }
-
-                if (model.getRoute(PROBE) != null) model.deleteRoute(PROBE);
+                if (!was && route.isEnabled()) route.disable();
             }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
+
+            if (model.getRoute(PROBE) != null) model.deleteRoute(PROBE);
         }
     }
 

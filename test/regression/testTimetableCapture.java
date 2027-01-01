@@ -3,7 +3,6 @@ package regression;
 import java.util.LinkedList;
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -36,12 +35,6 @@ public class testTimetableCapture
 
             model.setFeedbackState(Integer.toString(address), false);
         }
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownModel()
-    {
-        if (model != null) model.stop();
     }
 
     /** With capture on, a dispatch lands in the timetable. */

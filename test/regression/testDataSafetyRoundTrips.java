@@ -14,6 +14,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import support.Diagrams;
+import support.LayoutSandbox;
 import static support.Trees.delete;
 
 /**
@@ -93,9 +94,7 @@ public class testDataSafetyRoundTrips
 
         try
         {
-            AutonomySession arriving = new AutonomySession(second);
-
-            arriving.open(Arrays.asList(page()));
+            AutonomySession arriving = LayoutSandbox.sessionOn(second, Arrays.asList(page()));
 
             arriving.getStore().bundles().importBundle("Only", bundle);
             arriving.getStore().setActiveConfiguration("Only");
@@ -200,9 +199,7 @@ public class testDataSafetyRoundTrips
 
     private AutonomySession furnished() throws IOException
     {
-        AutonomySession session = new AutonomySession(folder);
-
-        session.open(Arrays.asList(page()));
+        AutonomySession session = LayoutSandbox.sessionOn(folder, Arrays.asList(page()));
 
         session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");

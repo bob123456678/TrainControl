@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import org.json.JSONObject;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
@@ -18,6 +17,7 @@ import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.util.I18n;
 import support.AutonomySessionFixture;
+import support.Components;
 import support.Diagrams;
 import support.DiskState;
 import support.SetupPages;
@@ -133,7 +133,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         AutonomySession edited = reopenedOn(page);
         edited.rebuild();
 
-        assertEquals(edited.captions().captionsFor(station), squares(beside, further),
+        assertEquals(edited.captions().captionsFor(station), Components.setOf(beside, further),
             "precondition: the setup did not read the second caption in");
 
         List<AutonomyChecks.Finding> found = shownTwice(edited);
@@ -149,7 +149,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         assertEquals(finding.getTile(), beside, "the finding is not filed on the first square the name is drawn on");
         assertEquals(finding.getCount(), 2, "the finding does not say how many places the station is shown in");
 
-        assertEquals(new LinkedHashSet<>(finding.getRelated()), squares(beside, further),
+        assertEquals(new LinkedHashSet<>(finding.getRelated()), Components.setOf(beside, further),
             "the finding does not point at both caption squares");
 
         // What the reader is told, as the editor renders it: {0} the station, {1} the finding's subject, {2} the count
@@ -266,7 +266,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         assertEquals(shownTwice(session).size(), 1, "two captions beside the station are not reported: " + session.checks().check());
 
         assertEquals(new LinkedHashSet<>(shownTwice(session).get(0).getRelated()),
-            squares(beside, further), "the places are not the two beside the station");
+            Components.setOf(beside, further), "the places are not the two beside the station");
     }
 
     /**
@@ -636,10 +636,10 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         session.imports().importBundle("Imported", bundle);
 
-        assertEquals(session.captions().captionsFor(shown), squares(shown),
+        assertEquals(session.captions().captionsFor(shown), Components.setOf(shown),
             "the import gave a station already shown a second caption");
 
-        assertEquals(session.captions().captionsFor(notShown), squares(onMain(4, 2)),
+        assertEquals(session.captions().captionsFor(notShown), Components.setOf(onMain(4, 2)),
             "the import did not give a station shown nowhere the file's caption");
 
         assertTrue(shownTwice(session).isEmpty(), "the import left the setup with an error: " + session.checks().check());
@@ -678,7 +678,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         session.imports().importBundle("Imported", bundle);
 
-        assertEquals(session.captions().captionsFor(shown), squares(onMain(7, 0)),
+        assertEquals(session.captions().captionsFor(shown), Components.setOf(onMain(7, 0)),
             "the import did not keep exactly the first square, in reading order, of the ones the file names");
     }
 
@@ -710,7 +710,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         session.imports().importBundle("Imported", bundle);
 
         assertEquals(session.captions().captionsFor(shown),
-            squares(onMain(1, 3), onSecond(3, 2)),
+            Components.setOf(onMain(1, 3), onSecond(3, 2)),
             "the import did not keep the other page's caption and skip the second on the station's page");
 
         assertTrue(shownTwice(session).isEmpty(), "the import left the setup with an error: " + session.checks().check());
@@ -735,18 +735,18 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         // ANOTHER PAGE ADDS: the station's own caption stays where it was
         session.captions().setCaption(there, station);
 
-        assertEquals(session.captions().captionsFor(station), squares(station, there),
+        assertEquals(session.captions().captionsFor(station), Components.setOf(station, there),
             "showing the station on another page took its caption off its own page");
 
         // THE SAME PAGE MOVES: the one on that page goes, the other page's stays
         session.captions().setCaption(beside, station);
 
-        assertEquals(session.captions().captionsFor(station), squares(beside, there),
+        assertEquals(session.captions().captionsFor(station), Components.setOf(beside, there),
             "showing the station on its own page again did not move the caption there, or took the other page's with it");
 
         session.captions().setCaption(thereToo, station);
 
-        assertEquals(session.captions().captionsFor(station), squares(beside, thereToo),
+        assertEquals(session.captions().captionsFor(station), Components.setOf(beside, thereToo),
             "showing the station on the other page again did not move that page's caption");
 
         // PLACING IT, on its own page: moves that page's, and leaves the other's
@@ -822,7 +822,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         assertTrue(reopened.migration().getMigrationFailures().isEmpty(),
             "precondition: the page should have been written: " + reopened.migration().getMigrationFailures());
 
-        assertEquals(reopened.captions().captionsFor(station), squares(kept, labelled),
+        assertEquals(reopened.captions().captionsFor(station), Components.setOf(kept, labelled),
             "the label on the other page did not become a caption there, or took the first page's off");
 
         assertEquals(second.getComponent(1, 2).getLabel(), "", "the old label was left on the page");
@@ -848,10 +848,10 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         session.imports().importLegacy(legacyFileOf(legacyStation("Hauptbahnhof", 11), legacyStation("Nebenbahnhof", 12)));
 
-        assertEquals(session.captions().captionsFor(other), squares(onSecond(3, 2), other),
+        assertEquals(session.captions().captionsFor(other), Components.setOf(onSecond(3, 2), other),
             "a caption on another page kept the import from captioning the station on its own square");
 
-        assertEquals(session.captions().captionsFor(same), squares(onMain(4, 2)),
+        assertEquals(session.captions().captionsFor(same), Components.setOf(onMain(4, 2)),
             "the import captioned a station that is captioned on its own page");
     }
 
@@ -872,12 +872,6 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     private void captioned(TileKey station, TileKey... squares)
     {
         for (TileKey square : squares) session.getStore().setCaption(square, station);
-    }
-
-    /** These squares, whatever their order. */
-    private static Set<TileKey> squares(TileKey... squares)
-    {
-        return new LinkedHashSet<>(Arrays.asList(squares));
     }
 
     /**

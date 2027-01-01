@@ -259,7 +259,6 @@ public class TimetablePath
         }
 
         json.put("path", pathArray);
-        
         json.put("executionTime", this.executionTime);
         json.put("secondsToNext", this.secondsToNext);
 

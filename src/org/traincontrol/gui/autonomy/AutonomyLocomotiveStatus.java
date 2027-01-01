@@ -49,11 +49,10 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
     private final JScrollPane autoLocScroll;
 
     /** What a locomotive's card asks of the main window; each member is documented where the window implements it. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
         AutonomySession autonomySession();
         Locomotive getActiveLoc();
-        ViewListener getModel();
         void mapLocToCurrentButton(String s);
         void pauseTrainAlone(Locomotive train, boolean paused);
         void sendATrainByHand(Layout railway, List<Edge> path, Locomotive train);
@@ -658,7 +657,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
 
             if (at != null)
             {
-                out.append(escape(I18n.f("autolayout.ui.whyStanding", locomotive.getName(), stationName(at))))
+                out.append(TooltipText.escaped(I18n.f("autolayout.ui.whyStanding", locomotive.getName(), stationName(at))))
                     .append("<br><br>");
             }
 
@@ -666,21 +665,16 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
 
             // Whatever stops the train itself moving comes on its own: a list of stations would give one reason that
             // is not about them.
-            if (table.cannotStart != null) return out.append(escape(table.cannotStart)).toString();
+            if (table.cannotStart != null) return out.append(TooltipText.escaped(table.cannotStart)).toString();
 
-            if (table.rows().isEmpty()) return out.append(escape(I18n.t("autolayout.ui.whyNothingToReport"))).toString();
+            if (table.rows().isEmpty()) return out.append(TooltipText.escaped(I18n.t("autolayout.ui.whyNothingToReport"))).toString();
 
             return out.append(table.html(Integer.MAX_VALUE)).toString();
         }
         catch (RuntimeException e)
         {
-            return escape(I18n.t("autolayout.ui.whyCouldNotWorkOut") + "  " + e);
+            return TooltipText.escaped(I18n.t("autolayout.ui.whyCouldNotWorkOut") + "  " + e);
         }
-    }
-
-    private static String escape(String text)
-    {
-        return text.replace("&", "&amp;").replace("<", "&lt;");
     }
 
     /**

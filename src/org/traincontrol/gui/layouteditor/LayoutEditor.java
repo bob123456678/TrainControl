@@ -79,6 +79,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.util.ControlHints;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.util.Preference;
@@ -102,7 +103,6 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.TileSelection;
 import org.traincontrol.gui.util.UiStyle;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 
 /**
  * Track diagram editor
@@ -113,18 +113,14 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     public static enum tool {MOVE, COPY};
 
     /** The window as the track editor sees it: the diagram's host, and what the editor asks of it besides. */
-    public interface Main extends DiagramHost
+    public interface Main extends DiagramHost, org.traincontrol.gui.util.FeatureMain.WithSetup
     {
-        AutonomySession getAutonomySession();
         void autonomySetupChanged();
         void rebuildRunningLayoutFromSetup(Map<String, String[]> standingBefore);
         void standTheTrainsBack(Map<String, String[]> standing);
         Map<String, String[]> whereTheTrainsAre();
         void refreshStaticAutonomyLayer();
         String getEditedConfiguration();
-        boolean aRunHoldsTheSetup();
-        boolean refuseWhileARunHoldsTheSetup(Component source);
-        void repaintLayout();
         void layoutEditingCompleteThen(Runnable after);
         void layoutEditingCompleteFromTheEditor();
         void addBlankPageFromTheEditor(LayoutEditor editor);
@@ -134,6 +130,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         void combinePagesFromTheEditor(LayoutEditor editor);
         void sortPagesByName(DiagramEditing from);
         void movePage(int by, DiagramEditing from);
+        boolean refusedToSaveOverAHeldFile(Component over, String page);
         void editRoute(String name);
         void pressFromWindow(java.awt.Window from, Runnable handler);
         void openAutonomyEditor(TileGraph.TileKey where);
@@ -142,7 +139,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         AutonomySession editableAutonomySession();
         void editorWindowClosed();
         void autonomyEditorClosed();
-        void autonomyEditorClosedFromTheEditor(Runnable then);
+        void autonomyEditorClosedFromTheEditor(boolean asOpened, Runnable then);
         void selectLayoutPage(String page);
         void rememberEditorChoice(boolean autonomy);
         void setEditLayoutEnabled(boolean enabled);
@@ -173,7 +170,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      * The autonomy tools as the editor mounts and asks them, each documented where `AutonomyEditorPanel` implements it;
      * `Main.autonomyModeFor` builds them, with the notice strip they write to.
      */
-    public interface AutonomyMode
+    public interface AutonomyMode extends DiagramEditing.Tools
     {
         JComponent view();
         boolean isVisible();
@@ -205,14 +202,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         TileAnnotation annotationFor(TileGraph.TileKey tile);
         void showWhatAClickDoes(LayoutLabel label);
         void receiveClick(MouseEvent e, LayoutLabel label);
-        boolean isShowingTrains();
-        boolean isShowingParkedTrains();
-        boolean isShowingHomeLocomotives();
-        boolean isDrawingCaptions();
-        boolean pickOrReturnInProgress();
-        TileGraph.TileKey tailPickFor();
-        boolean canDropCaption(TileGraph.TileKey from, TileGraph.TileKey to, LayoutDiagramComponent onTarget);
-        boolean moveCaption(TileGraph.TileKey from, TileGraph.TileKey to, LayoutDiagramComponent onTarget);
         boolean takesATrainForItsStation();
         String locomotiveAt(TileGraph.TileKey tile);
         boolean isAToolArmed();
@@ -473,7 +462,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     private boolean settledByDiscarding;
 
     /**
-     * Follows a route's new id into the snapshots Cancel and Ctrl+Z put back (OB-577).
+     * Follows a route's new id into the snapshots Cancel and Ctrl+Z put back (OB-577), and what is held for a paste.
      * @param from the old id
      * @param to the new id
      */
@@ -485,7 +474,12 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             List<LayoutEditorUndo.Step> steps = new ArrayList<>(this.previousLayoutComponents);
             steps.addAll(this.previousLayoutComponentsRedo);
             if (undoPoint.pageAsOpened != null) steps.add(undoPoint.pageAsOpened);
-            for (LayoutEditorUndo.Step was : steps) LayoutDiagram.renumber(was.page, from, to);
+            List<LayoutDiagramComponent> squares = new ArrayList<>();
+            for (LayoutEditorUndo.Step was : steps) squares.addAll(was.page);
+            // Not the palette's own piece, whose address is no route's
+            if (this.lastX != -1) squares.add(this.lastComponent);
+            if (this.groupClipboard != null) this.groupClipboard.tiles.forEach(tile -> squares.add(tile.component));
+            LayoutDiagram.renumber(squares, from, to);
         }
         catch (Exception e)
         {
@@ -628,8 +622,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     public LayoutEditor(LayoutDiagram l, int size, Main ui, int pageIndex)
     {
         initComponents();
-        showTextCheckbox.setToolTipText("Ctrl+L");
-        showAddressCheckbox.setToolTipText("Ctrl+D");
+        showTextCheckbox.setToolTipText(ControlHints.control() + "+L");
+        showAddressCheckbox.setToolTipText(ControlHints.control() + "+D");
         ApplicationLook.applyWindowIcon(this);
 
         // Bold 12 like every other button; the designer drew these at 11.
@@ -1529,39 +1523,17 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
                 ((GroupLayout) formPane.getLayout()).replace(this.showAddressCheckbox, visibility);
 
-                this.showAddressCheckbox.setAlignmentX(Component.LEFT_ALIGNMENT);
-                autonomyPanel.getShowLengths().setAlignmentX(Component.LEFT_ALIGNMENT);
+                // Addresses, lengths, trains (FR-119), the diagram's text (FR-133, OB-312) and ignored squares (FR-197)
+                for (JCheckBox box : Arrays.asList(this.showAddressCheckbox, autonomyPanel.getShowLengths(),
+                    autonomyPanel.getShowUnmeasured(), autonomyPanel.getShowTrains(),
+                    autonomyPanel.getShowTextLabels(), autonomyPanel.getShowIgnored()))
+                {
+                    // The form's gap between two boxes, or they would read as one control
+                    if (visibility.getComponentCount() > 0) visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
 
-                visibility.add(this.showAddressCheckbox);
-
-                // The form's gap, or the two would read as one control.
-                visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
-
-                visibility.add(autonomyPanel.getShowLengths());
-
-                // Under Track Lengths, at the same gap as every other pair: one subject, not one control.
-                visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
-
-                autonomyPanel.getShowUnmeasured().setAlignmentX(Component.LEFT_ALIGNMENT);
-                visibility.add(autonomyPanel.getShowUnmeasured());
-
-                // And the trains (FR-119), a subject of their own
-                visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
-
-                autonomyPanel.getShowTrains().setAlignmentX(Component.LEFT_ALIGNMENT);
-                visibility.add(autonomyPanel.getShowTrains());
-
-                // And the diagram's text (FR-133, OB-312)
-                visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
-
-                autonomyPanel.getShowTextLabels().setAlignmentX(Component.LEFT_ALIGNMENT);
-                visibility.add(autonomyPanel.getShowTextLabels());
-
-                // And the squares autonomy ignores (FR-197)
-                visibility.add(Box.createVerticalStrut(CHECKBOX_GAP));
-
-                autonomyPanel.getShowIgnored().setAlignmentX(Component.LEFT_ALIGNMENT);
-                visibility.add(autonomyPanel.getShowIgnored());
+                    box.setAlignmentX(Component.LEFT_ALIGNMENT);
+                    visibility.add(box);
+                }
 
                 // What the captions say, as one choice (FR-061)
                 visibility.add(sideHeading("autosetup.ui.captionsHeading"));
@@ -1721,15 +1693,19 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
 
     /**
-     * Closes an autonomy-mode editor and puts the shared diagram back: render() set edit mode on the LayoutDiagram the
-     * main window paints too, and the window's always-on-top state.
+     * Closes an autonomy-mode editor, or either one with nothing changed (`asOpened`, OB-828), the pages not read again,
+     * and puts the shared diagram back: render() set edit mode on the LayoutDiagram the main window paints too, and the
+     * window's always-on-top state.
      */
-    private void closeAutonomyMode()
+    private void closeUnread(boolean asOpened)
     {
         layout.setEdit(false);
 
+        // The track editor opens with its text shown
+        if (!isAutonomyMode()) layout.setEditHideText(false);
+
         // The main window puts back what opening this changed (always-on-top, Edit), which autonomy mode's path skips.
-        parent.autonomyEditorClosedFromTheEditor(null);
+        parent.autonomyEditorClosedFromTheEditor(asOpened, null);
 
         dispose();
     }
@@ -1855,6 +1831,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
 
     /** @return the autonomy tools, or null when the editor is editing the diagram */
+    @Override
     public AutonomyMode autonomyMode()
     {
         return autonomyPanel;
@@ -1929,63 +1906,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     public java.awt.Frame frame()
     {
         return this;
-    }
-
-    @Override
-    public boolean hasAutonomyPanel()
-    {
-        return autonomyPanel != null;
-    }
-
-    /** The panel's Trains switch, bound to the panel open now. */
-    @Override
-    public java.util.function.BooleanSupplier trainsSwitch()
-    {
-        return autonomyPanel::isShowingTrains;
-    }
-
-    @Override
-    public boolean showsParkedTrains()
-    {
-        return autonomyPanel.isShowingParkedTrains();
-    }
-
-    @Override
-    public boolean showsHomeLocomotives()
-    {
-        return autonomyPanel.isShowingHomeLocomotives();
-    }
-
-    @Override
-    public boolean drawsCaptions()
-    {
-        return autonomyPanel.isDrawingCaptions();
-    }
-
-    @Override
-    public boolean pickOrReturnInProgress()
-    {
-        return autonomyPanel.pickOrReturnInProgress();
-    }
-
-    @Override
-    public org.traincontrol.automationui.TileGraph.TileKey tailPickFor()
-    {
-        return autonomyPanel.tailPickFor();
-    }
-
-    @Override
-    public boolean canDropCaption(org.traincontrol.automationui.TileGraph.TileKey from,
-        org.traincontrol.automationui.TileGraph.TileKey to, LayoutDiagramComponent onTarget)
-    {
-        return autonomyPanel.canDropCaption(from, to, onTarget);
-    }
-
-    @Override
-    public boolean moveCaption(org.traincontrol.automationui.TileGraph.TileKey from,
-        org.traincontrol.automationui.TileGraph.TileKey to, LayoutDiagramComponent onTarget)
-    {
-        return autonomyPanel.moveCaption(from, to, onTarget);
     }
 
     /**
@@ -2314,6 +2234,15 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         this.refreshSelectionBorders();
     }
 
+    /** Outlines every square of `squares` that the grid shows. */
+    private void highlightAll(TileSelection squares, Color color)
+    {
+        for (TileSelection.At at : squares.all())
+        {
+            this.highlightLabel(this.grid.getValueAt(at.getX(), at.getY()), color);
+        }
+    }
+
     /**
      * Draws the outline round every picked square, and takes it off the rest.
      */
@@ -2324,28 +2253,13 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // Before the picked squares, so a picked one still shows picked.
         this.highlightLabel(hoveredLabel(), COMPONENT_BORDER_HOVERED_COLOR);
 
-        for (TileSelection.At at : this.selection.all())
-        {
-            LayoutLabel label = this.grid.getValueAt(at.getX(), at.getY());
-
-            if (label != null) this.highlightLabel(label, COMPONENT_BORDER_SELECTED_COLOR);
-        }
+        highlightAll(this.selection, COMPONENT_BORDER_SELECTED_COLOR);
 
         // The box being dragged, after, so a square already picked and inside it looks picked.
-        for (TileSelection.At at : this.previewSelection.all())
-        {
-            LayoutLabel label = this.grid.getValueAt(at.getX(), at.getY());
-
-            if (label != null) this.highlightLabel(label, COMPONENT_BORDER_SELECTED_COLOR);
-        }
+        highlightAll(this.previewSelection, COMPONENT_BORDER_SELECTED_COLOR);
 
         // And where a dragged group would land, in blue, last: the live answer.
-        for (TileSelection.At at : this.landingSelection.all())
-        {
-            LayoutLabel label = this.grid.getValueAt(at.getX(), at.getY());
-
-            if (label != null) this.highlightLabel(label, COMPONENT_BORDER_LANDING_COLOR);
-        }
+        highlightAll(this.landingSelection, COMPONENT_BORDER_LANDING_COLOR);
 
         // The grip last of all, visible even on a picked square.
         int[] handle = this.selection.handle();
@@ -2633,7 +2547,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 layout.addComponent(lc, grid.getCoordinates(label)[0], grid.getCoordinates(label)[1]);
 
                 // Only when something was edited: a cancel must not disarm the tool.  The re-add above is a no-op then.
-                if (newText != null) this.resetClipboard();
+                if (newText != null) this.selectionOps.letGoUnlessCut(label, !squaresCut().isEmpty());
             }
             catch (IOException ex)
             {
@@ -2706,7 +2620,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                         }
                     }
                     
-                    this.resetClipboard();
+                    this.selectionOps.letGoUnlessCut(label, !squaresCut().isEmpty());
                 }
             }
             catch (Exception ex)
@@ -3192,15 +3106,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             }
 
             // And the picked squares, or a hover would hide a selection Delete still acts on.
-            if (panel == this.grid.getContainer())
-            {
-                for (TileSelection.At at : this.selection.all())
-                {
-                    LayoutLabel picked = this.grid.getValueAt(at.getX(), at.getY());
-
-                    if (picked != null) this.highlightLabel(picked, COMPONENT_BORDER_SELECTED_COLOR);
-                }
-            }
+            if (panel == this.grid.getContainer()) highlightAll(this.selection, COMPONENT_BORDER_SELECTED_COLOR);
         }
     }
     /** Whether the page can grow by this much within MAX_SIZE (`LayoutEditorReshape.roomToGrow`). */
@@ -3329,7 +3235,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
         catch (Exception e)
         {
-            this.parent.getModel().log(e.getMessage());
             this.parent.getModel().log(e);
         }
     }
@@ -3429,7 +3334,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
         catch (Exception e)
         {
-            this.parent.getModel().log(e.getMessage());
             this.parent.getModel().log(e);
         }
     }
@@ -3440,18 +3344,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     {
         try
         {
-            int confirmation = JOptionPane.showOptionDialog(
-                this,
-                I18n.t("layout.ui.confirmDeleteTrackDiagram"),
-                I18n.t("layout.ui.dialogPleaseConfirm"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                WrappingOptionPaneUI.YES_NO_OPTS[1] // NOT [0]: a reflexive Enter on this one destroys something // default selection = "Yes"
-            );
-
-            if (confirmation == JOptionPane.YES_OPTION)
+            // Default to No: a reflexive Enter on this one destroys something
+            if (Dialogs.yesNo(this, I18n.t("layout.ui.confirmDeleteTrackDiagram"),
+                I18n.t("layout.ui.dialogPleaseConfirm"), JOptionPane.PLAIN_MESSAGE, false))
             {
                 this.snapshotLayout();
                 
@@ -3467,7 +3362,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
         catch (Exception e)
         {
-            this.parent.getModel().log(e.getMessage());
             this.parent.getModel().log(e);
         }   
     }
@@ -3492,13 +3386,29 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     /** `drawGrid` for a window's arrival: a page it grows to the floor is drawn by that call, not again by the growing. */
     private void drawGridOnce()
     {
+        withDrawingHeld(this::drawGrid);
+    }
+
+    /** An edit of the page's squares. */
+    interface Drawing
+    {
+        void run() throws IOException;
+    }
+
+    /** Does `work` with no redraw and no undo step of its own until it is done; a failure is logged. */
+    void withDrawingHeld(Drawing work)
+    {
         boolean was = pauseRepaint;
 
         pauseRepaint = true;
 
         try
         {
-            drawGrid();
+            work.run();
+        }
+        catch (IOException ex)
+        {
+            parent.getModel().log(ex);
         }
         finally
         {
@@ -3545,7 +3455,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
         catch (Exception e)
         {
-            this.parent.getModel().log(e.getMessage());
             this.parent.getModel().log(e);
         }
     }
@@ -3776,7 +3685,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         final boolean clicked = squareClicked;
         final String typed = currentFindingFilter();
 
-        parent.autonomyEditorClosedFromTheEditor(
+        parent.autonomyEditorClosedFromTheEditor(false,
             () -> parent.openCarryingTheClick(clicked, typed, open));
 
         dispose();
@@ -3794,18 +3703,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
         if (isAutonomyMode())
         {
-            int result = JOptionPane.showOptionDialog(
-                this,
-                undoPoint.withTheTrainsMovingBack(I18n.t("autosetup.ui.confirmExitWithoutSaving")),
-                I18n.t("layout.ui.dialogExitConfirmation"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                WrappingOptionPaneUI.YES_NO_OPTS[1] // NOT [0]: a reflexive Enter on this one destroys something
-            );
-
-            if (result != JOptionPane.YES_OPTION) return false;
+            // Default to No, here and below: a reflexive Enter destroys something
+            if (!Dialogs.yesNo(this, undoPoint.withTheTrainsMovingBack(I18n.t("autosetup.ui.confirmExitWithoutSaving")),
+                I18n.t("layout.ui.dialogExitConfirmation"), JOptionPane.PLAIN_MESSAGE, false)) return false;
 
             String failed = discardAutonomyWork();
 
@@ -3820,18 +3720,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             return true;
         }
 
-        int result = JOptionPane.showOptionDialog(
-            this,
-            I18n.t("layout.ui.confirmExitWithoutSaving"),
-            I18n.t("layout.ui.dialogExitConfirmation"),
-            JOptionPane.YES_NO_OPTION,
-            JOptionPane.PLAIN_MESSAGE,
-            null,
-            WrappingOptionPaneUI.YES_NO_OPTS,
-            WrappingOptionPaneUI.YES_NO_OPTS[1] // NOT [0]: a reflexive Enter on this one destroys something // default selection = "Yes"
-        );
-
-        return result == JOptionPane.YES_OPTION;
+        return Dialogs.yesNo(this, I18n.t("layout.ui.confirmExitWithoutSaving"),
+            I18n.t("layout.ui.dialogExitConfirmation"), JOptionPane.PLAIN_MESSAGE, false);
     }
 
     /**
@@ -4127,6 +4017,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             this.previousLayoutComponents.clear();
             this.previousLayoutComponentsRedo.clear();
             this.undoOps.stepLetGo = false;
+            this.undoOps.edited = false;
 
             this.layout = arriving;
 
@@ -4224,6 +4115,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 return true;
             }
 
+            if (parent.refusedToSaveOverAHeldFile(this, layout.getName())) return false;
             layout.saveChanges(null, false);
 
             // Taken again, as above: Cancel puts back what is edited after the save, and nothing from before it (OB-654)
@@ -4311,14 +4203,24 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         return true;
     }
 
+    /** Whether nothing was changed since the page was read, in either mode; what was saved since counts as changed. */
+    private boolean isAsOpened()
+    {
+        return !changingPage && !undoOps.edited && !undoPoint.setupChangedSince()
+            && !(isAutonomyMode() && autonomyPanel.isDirty());
+    }
+
     /** If there are unsaved changes, checks with the user prior to closing the window. */
     private void confirmExit()
     {
+        // Before the question, as a discard changes things too
+        final boolean asOpened = isAsOpened();
+
         if (!mayLeave()) return;
 
-        if (isAutonomyMode())
+        if (asOpened || isAutonomyMode())
         {
-            closeAutonomyMode();
+            closeUnread(asOpened);
             return;
         }
         
@@ -4343,10 +4245,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         JMenu menu = new JMenu(I18n.t("layout.ui.menuTools"));
 
         // Acts on no page, so a Sort that changes nothing leaves the main window where it was
-        JMenuItem sort = new JMenuItem(I18n.t("ui.main.toolbar.sortPages"));
-
+        JMenuItem sort = UiStyle.item(I18n.t("ui.main.toolbar.sortPages"),
+            () -> runPageAction(() -> parent.sortPagesByName(this), false));
         sort.setFocusable(false);
-        sort.addActionListener(e -> runPageAction(() -> parent.sortPagesByName(this), false));
 
         menu.add(sort);
         menu.addSeparator();
@@ -4363,10 +4264,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         findPointSeparator = menu.getMenuComponent(menu.getMenuComponentCount() - 1);
 
         // Beside the page actions, not in the sidebar (FR-055)
-        findPointItem = new JMenuItem(I18n.t("layout.ui.menuFindAPoint"));
-
+        findPointItem = UiStyle.item(I18n.t("layout.ui.menuFindAPoint"), this::findAPoint);
         findPointItem.setFocusable(false);
-        findPointItem.addActionListener(e -> findAPoint());
 
         // The key the editor's key handler acts on, shown and not bound again; the tooltip keeps its sentence.
         ControlHints.showShortcut(findPointItem, FIND_A_POINT_KEY);
@@ -4459,11 +4358,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
     private JMenuItem pageMenuItem(String key, Runnable action)
     {
-        JMenuItem item = new JMenuItem(I18n.t(key));
+        JMenuItem item = UiStyle.item(I18n.t(key), () -> runPageAction(action));
 
         item.setFocusable(false);
-
-        item.addActionListener(e -> runPageAction(action));
 
         return item;
     }
@@ -5139,247 +5036,123 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             // Pressed before the question now up, which blocks this window's keys
             if (aQuestionIsUp()) return;
 
-            // The keys that show or hide something, and so work in autonomy mode too, come before the guard below.
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_G)
-            {
-                toggleTrackLengths();
+            LayoutLabel over = hoveredLabel();
+            boolean group = !this.selection.isEmpty();
 
-                return;
-            }
+            // The keys that show or hide something, and so work in autonomy mode too, come before the guard below.
+            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_G) toggleTrackLengths();
 
             // Control+L and Control+D, for the same reason (MT-109).
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_L)
+            else if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_L)
             {
                 // In the autonomy editor, the next caption option (OB-272, FR-133); in the track editor, the text
                 // switch.
                 if (autonomyPanel != null && autonomyPanel.isVisible()) autonomyPanel.cycleCaptionMode();
                 else toggleText();
-
-                return;
             }
-
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_D)
-            {
-                toggleAddresses();
-
-                return;
-            }
+            else if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_D) toggleAddresses();
 
             // Control+F finds a point by name, in the autonomy editor only (FR-055)
-            if (is(evt, FIND_A_POINT_KEY))
-            {
-                findAPoint();
-
-                return;
-            }
+            else if (is(evt, FIND_A_POINT_KEY)) findAPoint();
 
             // Control+K toggles the grid and its coordinates (OB-179), in both modes: warnings are written in
             // coordinates.
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_K)
-            {
-                setShowGrid(!LayoutGrid.showGrid());
+            else if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_K) setShowGrid(!LayoutGrid.showGrid());
 
-                return;
-            }
+            // Control+H, the home of the square under the pointer; this and the keys after it ask `hoveredSquare`, as the
+            // placement variables are unset in this mode (MT-258) and a page change may leave an old label (OB-198).
+            else if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_H)
+                onTheHoveredSquare(square -> autonomyPanel.promptHomeFor(square));
 
-            // Control+H sets the home of the square under the pointer, by `hoveredSquare`, as the placement variables
-            // are unset in this mode (MT-258).
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_H)
-            {
-                onTheHoveredSquare(over -> autonomyPanel.promptHomeFor(over));
+            // Control+S names it (MT-257), as the menu's Rename.
+            else if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_S)
+                onTheHoveredSquare(square -> autonomyPanel.promptNameFor(square));
 
-                return;
-            }
-
-            // Control+S names the square under the pointer (MT-257), as the menu's Rename.
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_S)
-            {
-                // `hoveredSquare` (MT-258), which refuses a label a page change left (OB-198).
-                onTheHoveredSquare(over -> autonomyPanel.promptNameFor(over));
-
-                return;
-            }
-
-            // Control+E measures the square under the pointer (FR-066); the main window's key chain filters Control
+            // Control+E measures it (FR-066); the main window's key chain filters Control
             // (OB-197, `regression.testNoTwoShortcutsShareAKey`).
-            if (is(evt, LENGTH_KEY))
+            else if (is(evt, LENGTH_KEY)) onTheHoveredSquare(square -> autonomyPanel.promptLengthFor(square));
+
+            // Control+N shows a station's name on it (FR-086, MT-397).
+            else if (is(evt, STATION_KEY)) onTheHoveredSquare(square -> autonomyPanel.showStationNameFor(square));
+
+            // Control+O opens Station Settings on it (FR-111), or, with the pointer off the diagram, on the finding
+            // chosen in the list (FR-072).
+            else if (is(evt, SETTINGS_KEY))
             {
-                onTheHoveredSquare(over -> autonomyPanel.promptLengthFor(over));
-
-                return;
-            }
-
-            // Control+N shows a station's name on the square under the pointer (FR-086, MT-397).
-            if (is(evt, STATION_KEY))
-            {
-                onTheHoveredSquare(over -> autonomyPanel.showStationNameFor(over));
-
-                return;
-            }
-
-            // Control+O opens Station Settings on the square under the pointer (FR-111), or, with the pointer off the
-            // diagram, on the finding chosen in the list (FR-072).
-            if (is(evt, SETTINGS_KEY))
-            {
-                org.traincontrol.automationui.TileGraph.TileKey over = hoveredSquare();
-
-                if (autonomyPanel != null && !switching && !changingPage)
-                {
-                    if (over != null) autonomyPanel.openStationSettings(over);
-                    else autonomyPanel.openStationSettingsForTheFinding();
-                }
-
-                return;
+                if (hoveredSquare() != null) onTheHoveredSquare(square -> autonomyPanel.openStationSettings(square));
+                else if (autonomyPanel != null && !switching && !changingPage)
+                    autonomyPanel.openStationSettingsForTheFinding();
             }
 
             // Control+B, B for berth: the station's maximum train length (`regression.testNoTwoShortcutsShareAKey`
             // lists what is free).
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_B)
-            {
-                onTheHoveredSquare(over -> autonomyPanel.promptMaxTrainLengthFor(over));
-
-                return;
-            }
+            else if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_B)
+                onTheHoveredSquare(square -> autonomyPanel.promptMaxTrainLengthFor(square));
 
             // Plus and minus walk the pages in both editors (FR-036, MT-109).  Four keycodes: VK_EQUALS without shift,
             // VK_ADD on the numpad, and other layouts may report either.
-            if (!evt.isControlDown())
-            {
-                int code = evt.getKeyCode();
-
-                if (code == KeyEvent.VK_PLUS || code == KeyEvent.VK_ADD
-                    || code == KeyEvent.VK_EQUALS)
-                {
-                    stepPage(1);
-
-                    return;
-                }
-
-                if (code == KeyEvent.VK_MINUS || code == KeyEvent.VK_SUBTRACT)
-                {
-                    stepPage(-1);
-
-                    return;
-                }
-            }
+            else if (!evt.isControlDown() && (evt.getKeyCode() == KeyEvent.VK_PLUS
+                || evt.getKeyCode() == KeyEvent.VK_ADD || evt.getKeyCode() == KeyEvent.VK_EQUALS)) stepPage(1);
+            else if (!evt.isControlDown() && (evt.getKeyCode() == KeyEvent.VK_MINUS
+                || evt.getKeyCode() == KeyEvent.VK_SUBTRACT)) stepPage(-1);
 
             // Escape, above the guard (FR-065).
-            if (evt.getKeyCode() == KeyEvent.VK_ESCAPE)
-            {
-                escapePressed();
-
-                return;
-            }
+            else if (evt.getKeyCode() == KeyEvent.VK_ESCAPE) escapePressed();
 
             // Control+Enter is Save in both modes (FR-200).
-            if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_ENTER)
-            {
-                saveButton.doClick(0);
-
-                return;
-            }
+            else if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_ENTER) saveButton.doClick(0);
 
             // Control+V places the main window's selected locomotive on the square under the pointer and Delete takes
             // its train off (FR-200), but never Control+Delete, the main window's database delete.  Above the guard,
             // whose Control+V is the track editor's paste.  Only with the pointer on the squares.
-            if (isAutonomyMode() && (is(evt, PASTE_KEY) || is(evt, DELETE_KEY) && !evt.isControlDown()))
+            else if (isAutonomyMode() && (is(evt, PASTE_KEY) || is(evt, DELETE_KEY) && !evt.isControlDown()))
             {
                 boolean place = is(evt, PASTE_KEY);
 
-                if (this.pointerOnGrid) onTheHoveredSquare(over -> autonomyPanel.placeOrRemoveByKey(over, place));
-
-                return;
+                if (this.pointerOnGrid)
+                    onTheHoveredSquare(square -> autonomyPanel.placeOrRemoveByKey(square, place));
             }
 
             // Every shortcut below places, cuts, rotates or retextures a tile, which autonomy mode must not, nor a
             // window between a switch's Discard and its arrival, which would write the page being left.
-            if (isAutonomyMode() || switching || changingPage) return;
+            else if (isAutonomyMode() || switching || changingPage) return;
 
-            LayoutLabel over = hoveredLabel();
             // Selection shortcuts live here: key bindings are dead in this window, as the unfocusable controls leave
-            // the frame the focus owner.  Selection first, then the single tile.
-            if (is(evt, PASTE_KEY))
+            // the frame the focus owner.  The picked group first, then the single tile.
+            else if (is(evt, PASTE_KEY))
             {
-                if (this.hasGroupClipboard() && over != null)
-                {
-                    this.pasteSelection(getX(over), getY(over));
-                }
-                else if (this.hasToolFlag() && over != null)
-                {
-                    this.executeTool(over);
-                }
+                if (this.hasGroupClipboard() && over != null) this.pasteSelection(getX(over), getY(over));
+                else if (this.hasToolFlag() && over != null) this.executeTool(over);
             }
             else if (is(evt, CUT_KEY))
             {
                 // Cut, so a group can move to another page.
-                if (!this.selection.isEmpty())
-                {
-                    this.cutSelection();
-                }
-                else
-                {
-                    this.initCopy(over, null, true);
-                }
+                if (group) this.cutSelection();
+                else this.initCopy(over, null, true);
             }
             else if (is(evt, COPY_KEY))
             {
-                if (!this.selection.isEmpty())
-                {
-                    this.copySelection();
-                }
-                else
-                {
-                    this.initCopy(over, null, false);
-                }
+                if (group) this.copySelection();
+                else this.initCopy(over, null, false);
             }
             else if (is(evt, ROTATE_KEY))
             {
-                if (!this.selection.isEmpty())
-                {
-                    this.rotateSelection();
-                }
-                else
-                {
-                    this.rotate(over);
-                }
+                if (group) this.rotateSelection();
+                else this.rotate(over);
             }
             // No Shift+C or Shift+R: a mis-aimed one would overwrite a whole row.
-            else if (is(evt, TEXT_KEY))
-            {
-                this.editText(over);
-            }
-            else if (is(evt, ADDRESS_KEY))
-            {
-                this.editAddress(over);
-            }
-            else if (is(evt, GROW_KEY))
-            {
-                // growEdges, as the menu does.
-                this.growEdges();
-            }
-            else if (is(evt, UNDO_KEY))
-            {
-                this.undo();
-            }
-            else if (is(evt, REDO_KEY))
-            {
-                this.redo();
-            }
+            else if (is(evt, TEXT_KEY)) this.editText(over);
+            else if (is(evt, ADDRESS_KEY)) this.editAddress(over);
+            // growEdges, as the menu does.
+            else if (is(evt, GROW_KEY)) this.growEdges();
+            else if (is(evt, UNDO_KEY)) this.undo();
+            else if (is(evt, REDO_KEY)) this.redo();
             // Select by Dragging a Box (FR-107)
-            else if (is(evt, SELECT_BY_DRAGGING_KEY))
-            {
-                this.selectOnce();
-            }
+            else if (is(evt, SELECT_BY_DRAGGING_KEY)) this.selectOnce();
             else if (is(evt, DELETE_KEY))
             {
-                if (!this.selection.isEmpty())
-                {
-                    this.deleteSelection();
-                }
-                else
-                {
-                    this.delete(over);
-                }
+                if (group) this.deleteSelection();
+                else this.delete(over);
             }
         });
     }//GEN-LAST:event_formKeyPressed
@@ -5394,12 +5167,14 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             // In autonomy mode Save means the setup, the only thing edited.
             if (isAutonomyMode())
             {
-                // Closed only on a save that happened, or it would contradict the failure dialog.
-                if (autonomyPanel.save()) closeAutonomyMode();
+                // Closed only on a save that happened, or it would contradict the failure dialog; asked after it, as a
+                // save tidies the setup.
+                if (autonomyPanel.save()) closeUnread(isAsOpened());
 
                 return;
             }
 
+            if (parent.refusedToSaveOverAHeldFile(this, layout.getName())) return;
             layout.saveChanges(null, false);
 
             // Dropped: the snapshot exists only for Cancel.

@@ -58,6 +58,7 @@ import org.traincontrol.base.RouteCommand;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.ThreeWaySwitch;
 import org.traincontrol.gui.layout.DiagramHighlights;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.TooltipText;
@@ -66,7 +67,6 @@ import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.DetailsArea;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.NodeAnd;
@@ -92,14 +92,12 @@ public class RouteEditorWindow extends JFrame
     }
 
     /** What the editor asks of the main window (FR-259). */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
-        org.traincontrol.model.ViewListener getModel();
         void repaintLayout();
         void syncAndFollow();
         DiagramHighlights diagramHighlights();
         RouteListPanel routeListPanel();
-        java.awt.Frame frame();
         boolean isAlwaysOnTop();
     }
     final Main parent;
@@ -128,10 +126,8 @@ public class RouteEditorWindow extends JFrame
     private final CommandTable commands = new CommandTable(this);
     private final ConditionTable conditions = new ConditionTable(this);
 
-    /** The condition expression as loaded, kept when the rows cannot express it. */
+    /** The condition expression as loaded, which a locked route is read and tested by. */
     private NodeExpression conditionsAsFound;
-
-    boolean conditionsEditable = true;
 
     /** Whether this route came from the Central Station, and so may be read but not changed. */
     boolean locked = false;
@@ -716,11 +712,8 @@ public class RouteEditorWindow extends JFrame
 
         if (discardAnswerForTest != null) return discardAnswerForTest;
 
-        return JOptionPane.showOptionDialog(this,
-            I18n.t("route.ui.confirmDiscardChanges"),
-            I18n.t("route.ui.titleDiscardChanges"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == 0;
+        return Dialogs.yesNo(this, I18n.t("route.ui.confirmDiscardChanges"), I18n.t("route.ui.titleDiscardChanges"),
+            JOptionPane.QUESTION_MESSAGE, false);
     }
     /** Ends a cell edit in either table as Enter would, so what it shows is in the route. */
     private void commitOpenEdits()
@@ -743,13 +736,8 @@ public class RouteEditorWindow extends JFrame
             return;
         }
 
-        int answer = JOptionPane.showOptionDialog(this,
-            I18n.t("route.ui.confirmDiscardChanges"),
-            I18n.t("route.ui.titleDiscardChanges"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]);
-
-        if (answer == 0) dispose();
+        if (Dialogs.yesNo(this, I18n.t("route.ui.confirmDiscardChanges"), I18n.t("route.ui.titleDiscardChanges"),
+            JOptionPane.QUESTION_MESSAGE, false)) dispose();
     }
 
     /** Everything the window says, as one string: compared, never parsed. */
@@ -1157,7 +1145,7 @@ public class RouteEditorWindow extends JFrame
     {
         if (addConditionButton == null) return;
 
-        refreshActions(conditionActions, !locked && conditionsEditable, addConditionButton, undoButton, redoButton,
+        refreshActions(conditionActions, !locked, addConditionButton, undoButton, redoButton,
             conditions);
         groupButton.setEnabled(conditions.canGroupSelected());
         ungroupButton.setEnabled(conditions.canUngroupSelected());
@@ -1439,12 +1427,6 @@ public class RouteEditorWindow extends JFrame
         updateReadsAs();
     }
 
-    /** How many commands the list holds, so a test can see that a capture arrived. */
-    public int commandCount()
-    {
-        return commands.rows.size();
-    }
-
     /**
      * The commands this route would be saved as, kept and edited rows in the table's order.
      *
@@ -1471,14 +1453,6 @@ public class RouteEditorWindow extends JFrame
         }
 
         return built;
-    }
-
-    /**
-     * Removes one command, which is what the minus button does to the selected row.
-     */
-    public void removeCommandAt(int index)
-    {
-        commands.removeAt(index);
     }
 
     /** Whether a thrown accessory should write itself into the command list. */
@@ -1516,9 +1490,6 @@ public class RouteEditorWindow extends JFrame
 
         if (capturingIntoConditions())
         {
-            // A bracketed condition list is read-only, and Save would throw an append away.
-            if (!conditionsEditable) return;
-
             // Joined by the word of the last condition's level, as Add Condition joins one
             conditions.append(parsed);
 
@@ -1548,209 +1519,13 @@ public class RouteEditorWindow extends JFrame
         return captureTarget.getSelectedIndex() == 1;
     }
 
-    /**
-     * Sends captures to the conditions or to the commands, for a test that cannot click.
-     */
-    public void setCapturingIntoConditions(boolean intoConditions)
-    {
-        captureTarget.setSelectedIndex(intoConditions ? 1 : 0);
-    }
-
-    /** Puts text in the sensor field, for a test about what the editor accepts (OB-178). */
-    public void setS88TextForTest(String text)
-    {
-        s88Field.setText(text);
-    }
-
-    /**
-     * Whether auto-fire is ticked, for the same test - ticked as a click ticks it, so what listens to the box hears it.
-     */
-    public void setAutoFireForTest(boolean on)
-    {
-        if (enabledBox.isSelected() != on) enabledBox.doClick();
-    }
-
-    /** Everything this editor would refuse to save, as message keys resolved to text (OB-178). */
-    public List<String> problemsForTest()
-    {
-        return everythingWrong();
-    }
-    /**
-     * Sets a cell of the command table, as typing in it would.  These setters go through the table model, where what
-     * a row keeps when its kind changes is decided.
-     */
-    public void setCommandKindForTest(int row, CommandRow.Kind kind)
-    {
-        commands.getModel().setValueAt(CommandRow.labelFor(kind), row, CommandTable.KIND);
-    }
-
-    public void setCommandTargetForTest(int row, String target)
-    {
-        commands.getModel().setValueAt(target, row, CommandTable.TARGET);
-    }
-
-    public void setCommandSettingForTest(int row, String setting)
-    {
-        commands.getModel().setValueAt(setting, row, CommandTable.SETTING);
-    }
-
-    /**
-     * The function NUMBER of a row, its own column (MT-464): `setCommandSettingForTest` reaches only the on-or-off
-     * half.
-     */
-    public void setCommandFunctionNumberForTest(int row, String number)
-    {
-        commands.getModel().setValueAt(number, row, CommandTable.NUMBER);
-    }
-
-    /**
-     * @param row which row
-     * @return what that row of the command table holds, or null where it is a kept command
-     */
-    public CommandRow commandRowForTest(int row)
-    {
-        return commands.rows.get(row).getRow();
-    }
-
-    /**
-     * @return how many rows the command table holds
-     */
-    public int commandRowCountForTest()
-    {
-        return commands.rows.size();
-    }
-
-    /** The marks of a command row, as a click drives them (MT-029); MOVE_UP and MOVE_DOWN as the menu's (FR-162). */
-    public void clickCommandMarkForTest(int row, String mark)
-    {
-        if (MOVE_UP.equals(mark) || MOVE_DOWN.equals(mark))
-        {
-            commands.setRowSelectionInterval(row, row);
-            commands.shiftChosen(MOVE_UP.equals(mark) ? -1 : 1);
-        }
-        else if (DELETE_ROW.equals(mark)) deleteRow(commands, row);
-        else if (COPY_ROW.equals(mark)) duplicateRow(commands, row);
-        else throw new IllegalArgumentException("no such mark: " + mark);
-    }
-
-    /** For tests: the live condition outline the table holds. */
-    public List<ConditionOutline.Row> conditionRowsForTest()
-    {
-        return conditions.rows;
-    }
-
-    /**
-     * For tests: put an outline into the condition table, as loading a route does.
-     *
-     * @param rows the outline
-     */
-    public void setConditionRowsForTest(List<ConditionOutline.Row> rows)
-    {
-        conditions.rows.clear();
-        conditions.rows.addAll(rows);
-        conditions.forget();
-        conditions.fireTableDataChanged();
-    }
-
-    /** For tests: deletes one condition row, as the trash does outside a selection. */
-    public void deleteConditionForTest(int row)
-    {
-        conditions.removeAt(row);
-    }
-
-    /** For tests: the "Reads as" label's text, markup included. */
-    public String readsAsForTest()
-    {
-        return readsAs.getText();
-    }
-
-    /** For tests: chooses a kind in a condition's Kind cell, as its drop-down does. */
-    public void setConditionKindForTest(int line, CommandRow.Kind kind)
-    {
-        conditions.getModel().setValueAt(CommandRow.labelFor(kind), conditions.lineOf(line), ConditionTable.KIND);
-    }
-
-    /** For tests: adds an empty command row, the way Add Command does. */
-    public void addCommandRowForTest()
-    {
-        commands.addRow();
-    }
-
-    /**
-     * For tests: leaves no row selected, since a selected row wears the look-and-feel's colors, not the table's ink.
-     */
-    public void clearCommandSelectionForTest()
-    {
-        commands.clearSelection();
-    }
-
-    /** For tests: a command cell as the table paints it, color and tooltip included (OB-246). */
-    public Component commandCellForTest(int row, int column)
-    {
-        return commands.prepareRenderer(commands.getCellRenderer(row, column), row, column);
-    }
-
-    /** @return the ink a row Save would refuse is drawn in */
-    public static Color refusedInkForTest()
-    {
-        return WRONG;
-    }
-
-    /** For tests: a condition's Kind cell as painted; for a joining word, its group's caption (OB-396). */
-    public JLabel conditionCellForTest(int line)
-    {
-        return conditionCellForTest(line, ConditionTable.KIND);
-    }
-
-    /**
-     * For tests: a condition cell as painted (FR-141).  Columns: handle 0, Kind 1, Name/Address 2, Setting 3, Protocol
-     * 4, trash 5, copy 6.
-     */
-    public JLabel conditionCellForTest(int line, int column)
-    {
-        int shown = conditions.lineOf(line);
-
-        if (shown < 0) return conditions.captionOf(line);
-
-        return (JLabel) conditions.prepareRenderer(conditions.getCellRenderer(shown, column), shown, column);
-    }
-
     /** The color "Reads as" gives on, straight and green - the settings that let a train go. */
     public static final String READS_GO_COLOUR = "#1a7f37";
 
     /** The color "Reads as" gives off, turn and red. */
     public static final String READS_STOP_COLOUR = "#c62828";
 
-    /** The marks, so a test names them the way the table does */
-    public static String markMoveUp() { return MOVE_UP; }
-
-    /** @return the move-down mark */
-    public static String markMoveDown() { return MOVE_DOWN; }
-
-    /** @return the delete mark */
-    public static String markDelete() { return DELETE_ROW; }
-
-    /** @return the duplicate mark */
-    public static String markCopy() { return COPY_ROW; }
-
-    /** Whether the command list offers Add Command: showing and able to be pressed. */
-    public boolean offersToAddCommands()
-    {
-        return offers(commandActions, addCommandButton);
-    }
-
-    /** The same question of the condition list: whether its Add Condition is showing and can be pressed. */
-    public boolean offersToAddConditions()
-    {
-        return offers(conditionActions, addConditionButton);
-    }
-
-    private static boolean offers(JPanel row, JButton add)
-    {
-        return row != null && row.isVisible() && add.isEnabled();
-    }
-
-    /** How many conditions the list holds, so a test can see that a capture arrived. */
+    /** How many conditions the list holds. */
     public int conditionCount()
     {
         // Conditions, not lines: the outline holds the joining words as lines of their own.
@@ -1772,7 +1547,7 @@ public class RouteEditorWindow extends JFrame
         readsAs.setText(readingOfTheConditions());
 
         // Shown for one condition or more; with none, the table sits right under the heading
-        boolean reading = !conditionsEditable || conditionCount() > 0;
+        boolean reading = locked || conditionCount() > 0;
 
         if (readsAs.isVisible() != reading)
         {
@@ -1783,19 +1558,13 @@ public class RouteEditorWindow extends JFrame
 
         // Checked only when the route fires itself; a route run by hand ignores its conditions.
         unasked.setVisible(!enabledBox.isSelected()
-            && (conditionsEditable ? conditionCount() > 0 : conditionsAsFound != null));
-    }
-
-    /** Whether the conditions' warning is showing: there are conditions and Automatically Fire is off. */
-    public boolean warnsTheConditionsAreUnaskedForTest()
-    {
-        return unasked.isVisible() && unasked.getText().equals(I18n.t("route.ui.frameConditionsNeedAutomaticFire"));
+            && (locked ? conditionsAsFound != null : conditionCount() > 0));
     }
 
     /** How the conditions read, in words, as `updateReadsAs` shows them above the warning when there is one. */
     private String readingOfTheConditions()
     {
-        if (!conditionsEditable)
+        if (locked)
         {
             String text = conditionsAsFound == null ? ""
                 : NodeExpression.toTextRepresentation(conditionsAsFound,
@@ -1868,9 +1637,7 @@ public class RouteEditorWindow extends JFrame
      */
     static final int DUPLICATE = 9;
 
-    // Values, so the renderer draws the mark; MOVE_UP and MOVE_DOWN are for `clickCommandMarkForTest` (FR-162).
-    private static final String MOVE_UP = "up";
-    private static final String MOVE_DOWN = "down";
+    // Values, so the renderer draws the mark.
     static final String DELETE_ROW = "delete";
     static final String COPY_ROW = "copy";
 
@@ -2172,10 +1939,8 @@ public class RouteEditorWindow extends JFrame
 
     static JMenuItem menuItem(String key, boolean enabled, Runnable action)
     {
-        JMenuItem item = new JMenuItem(I18n.t(key));
-
+        JMenuItem item = UiStyle.item(I18n.t(key), action);
         item.setEnabled(enabled);
-        item.addActionListener(e -> action.run());
 
         return item;
     }
@@ -2200,7 +1965,7 @@ public class RouteEditorWindow extends JFrame
         if (locked) return;
 
         if (table == commands) commands.addRow();
-        else if (conditionsEditable) conditions.addRow();
+        else conditions.addRow();
     }
 
     /**
@@ -2241,9 +2006,6 @@ public class RouteEditorWindow extends JFrame
 
         commands.setEnabled(false);
         conditions.setEnabled(false);
-
-        // The marks in the rows go with it: a trash can that declines reads as a fault rather than a rule.
-        conditionsEditable = false;
 
         if (saveButton != null) saveButton.setEnabled(false);
 
@@ -2419,7 +2181,7 @@ public class RouteEditorWindow extends JFrame
         // A level that disagrees with itself means two things at once; saving would pick one quietly.
         if (conditions.hasProblems()) wrong.add(I18n.t("route.ui.frameLogicDisagrees"));
 
-        if (conditionsEditable)
+        if (!locked)
         {
             int line = 0;
 
@@ -2465,45 +2227,6 @@ public class RouteEditorWindow extends JFrame
         if (has != null && !has.trim().isEmpty() && !out.contains(has.trim())) out.add(has.trim());
 
         return out.toArray(new String[0]);
-    }
-
-    /** What the function column would offer for a row, for a test (MT-464). */
-    public List<String> functionChoicesForTest(int row)
-    {
-        // Through the cell editor the table would use, not functionsOffered: the editor decides what can be typed.
-        return offeredBy(commands, row, CommandTable.NUMBER);
-    }
-
-    /** What a command's locomotive or route cell would offer, for a test. */
-    public List<String> targetChoicesForTest(int row)
-    {
-        return offeredBy(commands, row, CommandTable.TARGET);
-    }
-
-    /** What a condition's locomotive cell would offer, for a test. */
-    public List<String> conditionTargetChoicesForTest(int line)
-    {
-        return offeredBy(conditions, conditions.lineOf(line), ConditionTable.TARGET);
-    }
-
-    /** What one cell's editor offers, read through the editor the table would use. */
-    private static List<String> offeredBy(JTable table, int row, int column)
-    {
-        TableCellEditor editor = table.getCellEditor(row, column);
-
-        if (!(editor instanceof DefaultCellEditor)) return null;
-
-        Component control = ((DefaultCellEditor) editor).getComponent();
-
-        if (!(control instanceof JComboBox)) return null;
-
-        JComboBox<?> box = (JComboBox<?>) control;
-
-        List<String> out = new ArrayList<>();
-
-        for (int at = 0; at < box.getItemCount(); at++) out.add(String.valueOf(box.getItemAt(at)));
-
-        return out;
     }
 
     /** What is wrong with one row: it cannot be built, or it names something that does not exist. */
@@ -2779,8 +2502,7 @@ public class RouteEditorWindow extends JFrame
         // trace.
         try
         {
-            conditions = conditionsEditable
-                ? ConditionOutline.toExpression(this.conditions.rows) : conditionsAsFound;
+            conditions = locked ? conditionsAsFound : ConditionOutline.toExpression(this.conditions.rows);
         }
         catch (RuntimeException e)
         {
@@ -2864,13 +2586,7 @@ public class RouteEditorWindow extends JFrame
                     return;
                 }
 
-                if (!parent.getModel().newRoute(name, built, s88, trigger, enabledBox.isSelected(),
-                    expression))
-                {
-                    // Checked, as the edit path below is: a refusal says so rather than closing with nothing said.
-                    JOptionPane.showMessageDialog(this, I18n.f("route.ui.errorEditRouteFailed", name));
-                    return;
-                }
+                if (!written(null, name, built, s88, trigger, expression)) return;
             }
             else
             {
@@ -2898,35 +2614,21 @@ public class RouteEditorWindow extends JFrame
 
                     if (!confirmedMove(I18n.f("route.ui.confirmRouteRenamed", originalName, nowCalled), 1)) return;
 
-                    if (!parent.getModel().editRoute(nowCalled, saveAs, built, s88, trigger,
-                        enabledBox.isSelected(), expression))
-                    {
-                        JOptionPane.showMessageDialog(this, I18n.f("route.ui.errorEditRouteFailed", saveAs));
-                        return;
-                    }
+                    if (!written(nowCalled, saveAs, built, s88, trigger, expression)) return;
                 }
                 else if ("gone".equals(moved))
                 {
                     // Added back rather than lost: originalName is final, so editRoute would return false.
                     if (!confirmedMove(I18n.f("route.ui.confirmRouteGoneSaveAsNew", originalName), 0)) return;
 
-                    if (!parent.getModel().newRoute(name, built, s88, trigger, enabledBox.isSelected(), expression))
-                    {
-                        JOptionPane.showMessageDialog(this, I18n.f("route.ui.errorEditRouteFailed", name));
-                        return;
-                    }
+                    if (!written(null, name, built, s88, trigger, expression)) return;
                 }
                 else
                 {
                     if ("changed".equals(moved)
                         && !confirmedMove(I18n.f("route.ui.confirmRouteChangedUnderneath", originalName), 1)) return;
 
-                    if (!parent.getModel().editRoute(originalName, name, built, s88, trigger,
-                        enabledBox.isSelected(), expression))
-                    {
-                        JOptionPane.showMessageDialog(this, I18n.f("route.ui.errorEditRouteFailed", name));
-                        return;
-                    }
+                    if (!written(originalName, name, built, s88, trigger, expression)) return;
                 }
             }
 
@@ -2956,12 +2658,25 @@ public class RouteEditorWindow extends JFrame
         }
     }
 
+    /** Writes the route: `was` as `name`, or a new one for null; a refusal is said here and leaves the window open. */
+    private boolean written(String was, String name, List<RouteCommand> built, int s88, Route.s88Triggers trigger,
+        NodeExpression expression)
+    {
+        boolean enabled = enabledBox.isSelected();
+
+        if (was == null ? parent.getModel().newRoute(name, built, s88, trigger, enabled, expression)
+            : parent.getModel().editRoute(was, name, built, s88, trigger, enabled, expression)) return true;
+
+        JOptionPane.showMessageDialog(this, I18n.f("route.ui.errorEditRouteFailed", name));
+
+        return false;
+    }
+
     /** A route-moved question, true on Yes; `preselected` is the button Enter takes. */
     private boolean confirmedMove(String question, int preselected)
     {
-        return JOptionPane.showOptionDialog(this, question, I18n.t("route.ui.titleRouteMoved"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[preselected]) == 0;
+        return Dialogs.yesNo(this, question, I18n.t("route.ui.titleRouteMoved"), JOptionPane.QUESTION_MESSAGE,
+            preselected == 0);
     }
 
     /**

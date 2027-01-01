@@ -19,6 +19,7 @@ import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.SessionImport;
+import org.traincontrol.automationui.SetupTrains;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
@@ -641,10 +642,10 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         assertEquals(session.directions().staticAnnotationFor(buffer).getBadge().getDeadEnd(), Side.W, "the diagram's badge for the"
             + " station against the buffer stop does not say which way its track runs out");
 
-        TileAnnotation.Badge badge = Reflect.call(Class.forName("org.traincontrol.gui.autonomyeditor.EditorAnnotations"),
-            AutonomyPanel.part(anEditorOn("main"), "annotations"), "badgeFor", open);
+        TileAnnotation drawn = Reflect.call(Class.forName("org.traincontrol.gui.autonomyeditor.EditorAnnotations"),
+            AutonomyPanel.part(anEditorOn("main"), "annotations"), "annotationFor", open);
 
-        assertEquals(badge.getDeadEnd(), Side.E, "the editor's badge"
+        assertEquals(drawn.getBadge().getDeadEnd(), Side.E, "the editor's badge"
             + " for the station whose track stops does not say which way it runs out");
 
         session.directions().setDirection(onMain(6, 1), new RouteId(0, 0), Direction.TOWARD_B);
@@ -1550,7 +1551,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         List<TileKey> bulk = session.trains().tilesWithAHome();
 
-        assertEquals(new LinkedHashSet<>(bulk), session.trains().homesForFindings(),
+        assertEquals(new LinkedHashSet<>(bulk), Reflect.<Set<TileKey>>call(SetupTrains.class, session.trains(), "homeTiles"),
             "the squares the bulk clear would touch and the squares the findings call homes are not "
             + "the same set.  They are the same question asked twice, and when they drift the button "
             + "acts on track the diagram never warned about (WK3-C3).  Bulk: " + bulk);

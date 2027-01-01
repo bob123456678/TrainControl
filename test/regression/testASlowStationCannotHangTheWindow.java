@@ -42,16 +42,16 @@ public class testASlowStationCannotHangTheWindow
         "TrainControlUI.java#checkForUpdate = OFF THE EVENT THREAD: its own thread",
         "TrainControlUI.java#syncHolding = OFF THE EVENT THREAD: BusyDialog.run's worker, or the caller's thread when"
             + " that is not the event thread",
-        "TrainControlUI.java#repaintIcon = OFF THE EVENT THREAD: the ImageLoader executor",
+        "TrainControlUI.java#repaintIcon = OFF THE EVENT THREAD: a thread of StationPictures",
         "TrainControlUI.java#layoutEditingComplete = OFF THE EVENT THREAD: its own refresh thread",
         "LayoutFileActions.java#combineOnAWorker = OFF THE EVENT THREAD: its worker",
-        "TrainControlUI.java#renderActiveLoc = OFF THE EVENT THREAD: the ImageLoaderLoc executor",
+        "TrainControlUI.java#renderActiveLoc = OFF THE EVENT THREAD: a thread of StationPictures",
         "UpdateFlow.java#downloadTheUpdate = OFF THE EVENT THREAD: its own thread",
         "LocomotiveIconActions.java#cropTheCentralStationPicture = OFF THE EVENT THREAD: BusyDialog.run's worker",
         "ManualSync.java#askAndApply = OFF THE EVENT THREAD: the pressed Sync's thread, since it answers through"
             + " invokeAndWait",
         "LocomotiveSelectorItem.java#LocomotiveSelectorItem = OFF THE EVENT THREAD: the image loader",
-        "LocomotiveFunctionsTab.java#loadStandardIcons = OFF THE EVENT THREAD: ICON_LOADER",
+        "LocomotiveFunctionsTab.java#loadStandardIcons = OFF THE EVENT THREAD: a thread of StationPictures",
         "LocomotiveFunctionsTab.java#pictureAt = OFF THE EVENT THREAD: the image loader",
         "LocomotiveSettingsWindow.java#typedAtOnce = OFF THE EVENT THREAD: the image loader, for the picture panel"
             + " (the scanner names the member above it)");
@@ -72,8 +72,7 @@ public class testASlowStationCannotHangTheWindow
         LOCAL_PICTURES.put("TileOverlay.java#trainIcon", "a picture inside the jar");
         LOCAL_PICTURES.put("LayoutDiagramComponent.java#getImage", "a picture inside the jar");
         LOCAL_PICTURES.put("InfoMark.java#load", "a picture inside the jar");
-        LOCAL_PICTURES.put("LocomotiveIconActions.java#pictureCanBeRead", "a file the user chose on this computer");
-        LOCAL_PICTURES.put("LocomotiveIconActions.java#cropLocIcon", "a file the user chose on this computer");
+        LOCAL_PICTURES.put("LocomotiveIconActions.java#readPicture", "a file the user chose on this computer");
     }
 
     /** Every call from a user-interface class onto a station read is written down with its thread. */

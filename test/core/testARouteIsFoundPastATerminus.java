@@ -3,7 +3,6 @@ package core;
 import java.util.ArrayList;
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -11,6 +10,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
+import support.ClosingTest;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
@@ -20,26 +20,17 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
  *
  * @author Adam
  */
-public class testARouteIsFoundPastATerminus
+public class testARouteIsFoundPastATerminus extends ClosingTest
 {
     private static MarklinControlStation model;
 
-    /** A throwaway copy of the fixture layout, opened BEFORE the model: `init` reads the layout preference (OB-111). */
-    private static support.LayoutSandbox sandbox;
-
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulatedInDebug();
         model.stop();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /** E is offered to a train at S, by the longer route, and the autonomy answer has no reason against it. */

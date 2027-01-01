@@ -104,9 +104,9 @@ public class testMaxActiveTrains
 
     /**
      * It binds only while the railway is running itself: a hand dispatch is exempt (Adam: the cap "stays enforced only
-     * under full autonomy").  The guard is `maxActiveTrains > 0 && isAutoRunning() && trainsUnderway() >=
-     * maxActiveTrains`, and the middle clause is the whole of this claim, deliberate (behaviour/tiers-and-choice.md
-     * section 1): a cap is a preference about how much railway the operator wants moving, unlike the length rules.
+     * under full autonomy").  The guard is `maxActiveTrains > 0 && isAutoRunning()` and one train
+     * more than `maxActiveTrains`, and the middle clause is the whole of this claim, deliberate
+     * (behaviour/tiers-and-choice.md section 1): a cap is a preference about how much railway the operator wants moving, unlike the length rules.
      * `executeTimetableInternal` sets `running` too, so a timetable and Return Home are capped; the claim is only
      * "nothing running means no cap", wording that is Adam's to settle.  The claims above all start with
      * `runLocomotives()`, so they would pass with the clause deleted.

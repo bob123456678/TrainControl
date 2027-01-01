@@ -23,6 +23,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Reflect;
 import static support.Settle.until;
 
@@ -33,9 +34,8 @@ import static support.Settle.until;
  * Every journey here is driven by hand: autonomy's simulation is off, and each claim makes the sensors as the train
  * would, so nothing waits on a guessed time.
  */
-public class testAStalledCutOrHandDrivenTrain
+public class testAStalledCutOrHandDrivenTrain extends ClosingTest
 {
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
 
     private static final List<String> logged = new CopyOnWriteArrayList<>();
@@ -52,9 +52,9 @@ public class testAStalledCutOrHandDrivenTrain
     private static int nextTrain = 0;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
 
@@ -71,8 +71,6 @@ public class testAStalledCutOrHandDrivenTrain
         Locomotive.FEEDBACK_ADVISORY_MS = adviseWas;
 
         if (tap != null) Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-
-        if (sandbox != null) sandbox.close();
     }
 
     /**
@@ -838,8 +836,8 @@ public class testAStalledCutOrHandDrivenTrain
             held.sendHeldAtDeparture(4000);
             underWay.send(underWay.entry);
 
-            assertTrue(until(() -> underWay.train.getSpeed() > 0, WAIT_MS), "precondition: the train under way never "
-                + "set off");
+            // Not only a speed: the journey reads the power's epoch after it, and a cut in between is one before it set off
+            underWay.waitsOn(heldSecond ? "ZZB" : "YYB");
 
             assertEquals(forceEnd(held), Boolean.TRUE, "the forced end did not end the held journey as asked");
             assertEquals(underWay.end(), Boolean.TRUE, "the forced end did not end the journey under way as an "
@@ -1070,14 +1068,15 @@ public class testAStalledCutOrHandDrivenTrain
         }
     }
 
-    /** Once a timetable sends `train` along `path`, makes its sensors, and once it has arrived clears them again. */
+    /** Once a timetable sends `train` along `path`, makes its sensors, and once it has arrived clears them again; the next
+     * leg may have set off by then. */
     private static void drives(Layout rail, Locomotive train, List<Edge> path, String leg)
     {
-        assertTrue(support.Settle.underWay(rail, train, WAIT_MS), leg + " was never sent");
+        assertTrue(until(() -> path.equals(rail.getActiveLocomotives().get(train)), WAIT_MS), leg + " was never sent");
 
         for (Edge e : path) model.setFeedbackState(e.getEnd().getS88(), true);
 
-        assertTrue(until(() -> !rail.getActiveLocomotives().containsKey(train), WAIT_MS), leg + " never arrived");
+        assertTrue(until(() -> !path.equals(rail.getActiveLocomotives().get(train)), WAIT_MS), leg + " never arrived");
 
         for (Edge e : path) model.setFeedbackState(e.getEnd().getS88(), false);
     }
@@ -1367,17 +1366,10 @@ public class testAStalledCutOrHandDrivenTrain
         /** Whether the journey is waiting on this point's sensor now. */
         boolean awaits(String point)
         {
-            try
-            {
-                java.util.Map<?, ?> pending =
-                    (java.util.Map<?, ?>) Reflect.get(Layout.class, rail, "locomotivePendingS88");
+            java.util.Map<?, ?> pending =
+                (java.util.Map<?, ?>) Reflect.get(Layout.class, rail, "locomotivePendingS88");
 
-                return s88(point).equals(pending.get(train));
-            }
-            catch (Exception e)
-            {
-                throw new AssertionError("cannot read which sensor the journey waits on", e);
-            }
+            return s88(point).equals(pending.get(train));
         }
 
         /** Returns once the journey is waiting on this point's sensor. */

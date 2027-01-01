@@ -12,8 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import javax.swing.JDialog;
 import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
@@ -35,6 +33,7 @@ import support.Components;
 import support.DiskState;
 import support.LayoutSandbox;
 import support.LogTap;
+import support.Prefs;
 import support.Reflect;
 import support.TestStation;
 import support.Trees;
@@ -81,8 +80,8 @@ public class testANewLayoutNeverReplacesOne
         }
         finally
         {
-            putBack(Preference.RECENT_LAYOUTS, recentWas);
-            putBack(Preference.LAST_LOCAL_LAYOUT, lastLocalWas);
+            Prefs.putBack(Preference.RECENT_LAYOUTS.key, recentWas);
+            Prefs.putBack(Preference.LAST_LOCAL_LAYOUT.key, lastLocalWas);
             if (sandbox != null) sandbox.close();
         }
     }
@@ -130,10 +129,7 @@ public class testANewLayoutNeverReplacesOne
     {
         File taken = aLayout("taken with nobody there");
         List<String> logged = Collections.synchronizedList(new ArrayList<>());
-        Handler tap = LogTap.messagesInto(logged);
-        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
-
-        try
+        try (LogTap tap = LogTap.on(logged))
         {
             nothingChanges(taken, () ->
             {
@@ -141,10 +137,6 @@ public class testANewLayoutNeverReplacesOne
                 return null;
             });
             assertTrue(logged.contains(refusal(taken)), "not logged: " + logged);
-        }
-        finally
-        {
-            Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
         }
     }
 
@@ -331,6 +323,39 @@ public class testANewLayoutNeverReplacesOne
         isOpen(found, pages);
     }
 
+    /**
+     * Create New Layout needs nothing of the folder the program was started in, which can be read-only (OB-814), and
+     * leaves no archive behind.  A folder in the archive's old place stands in for one that takes no file.
+     *
+     * MUTATION: in `LayoutFileActions.initializeEmptyLayout`, unpack through `new File(DEMO_LAYOUT_ZIP)`, or drop the
+     * `to.delete()`.
+     */
+    @Test(timeOut = 120000)
+    public void testANewLayoutNeedsNoRoomInTheWorkingFolder() throws Exception
+    {
+        File inTheWay = new File(org.traincontrol.gui.layout.LayoutFileActions.DEMO_LAYOUT_ZIP), folder = new File(root, "from read-only");
+        List<String> before = archivesUnpacked();
+
+        assertTrue(inTheWay.mkdir(), "precondition: " + inTheWay.getAbsolutePath() + " could not be made");
+
+        try
+        {
+            assertEquals(attended(() -> press(CREATE, folder, 1)).size(), 1, "more than the folder was asked about");
+        }
+        finally
+        {
+            inTheWay.delete();
+        }
+
+        isOpen(folder, SAMPLE_PAGES);
+        assertEquals(archivesUnpacked(), before, "the archive was left behind");
+    }
+
+    private static List<String> archivesUnpacked()
+    {
+        return Arrays.asList(new File(System.getProperty("java.io.tmpdir")).list((at, name) -> name.matches("sample_layout\\d+\\.zip")));
+    }
+
     private List<String> firstLaunchIn(File folder) throws Exception
     {
         return during(null, 0, () -> ui.createAndApplyEmptyLayout(folder.getPath(), false));
@@ -414,11 +439,5 @@ public class testANewLayoutNeverReplacesOne
         Trees.copyForTheRun(new File("test/test_layout"), copy);
 
         return copy;
-    }
-
-    private static void putBack(Preference preference, String value)
-    {
-        if (value == null) Preference.node().remove(preference.key);
-        else Preference.node().put(preference.key, value);
     }
 }

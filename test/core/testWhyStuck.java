@@ -3,6 +3,7 @@ package core;
 import java.awt.MediaTracker;
 import java.io.File;
 import java.lang.reflect.Constructor;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -27,14 +28,22 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.LayoutExplanations;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.StationIndex;
+import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.Accessory.accessoryDecoderType;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
 import org.traincontrol.gui.autonomy.DestinationTable;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
+import support.AutonomyPanel;
+import support.Components;
 import support.DiskState;
 import support.Reflect;
 import support.TestStation;
@@ -121,6 +130,60 @@ public class testWhyStuck
             + " '" + byHand + "' - the headshunt is autonomy's rule, not a hand-driven send's");
     }
 
+    /**
+     * Asked on a railway's only station, the answer names it as it was typed.
+     *
+     * MUTATION: in `EditorWhy.applyWhy`, escape the station's name before the sentence it goes into, and this fails.
+     */
+    @Test
+    public void testTheOnlyStationIsNamedAsTyped() throws Exception
+    {
+        LayoutDiagram page = new LayoutDiagram("only", 4, 3, null, null);
+        TileKey square = new TileKey("only", 2, 1);
+
+        page.addComponent(componentType.STRAIGHT, 1, 1, 0, 0, 0, 0, accessoryDecoderType.MM2, null);
+        page.addComponent(componentType.FEEDBACK, 2, 1, 0, 0, 7, 13, accessoryDecoderType.MM2, null);
+        page.setPageId("2");
+
+        AutonomySession session = new AutonomySession(Files.createTempDirectory("whyonly").toFile());
+
+        session.open(Arrays.asList(page));
+        session.initialize("Only");
+        session.stations().setStation(square, true);
+        session.stations().setPointName(square, "Yard A & B > 1");
+        session.rebuild();
+
+        try
+        {
+            model.parseAuto(session.buildConfiguration());
+
+            Layout layout = model.getAutoLayout();
+
+            standAt(layout, session.getStationIndex().pointNamesAt(square).get(0));
+
+            AutonomyEditorPanel panel = Components.onTheEventThread(() -> new AutonomyEditorPanel(session, null, () -> { }));
+
+            panel.setLayoutSource(() -> layout);
+
+            Object answers = AutonomyPanel.part(panel, "whyAnswers");
+
+            Components.run(() -> Reflect.call(answers.getClass(), answers, "applyWhy", square,
+                session.getGraph().getTiles().get(square)));
+
+            assertTrue(AutonomyPanel.awaitWhy(panel, 60000), "no answer came");
+
+            Components.drain(1);
+
+            String said = AutonomyPanel.hintMarkup(panel);
+
+            assertTrue(said.contains("(Yard A &amp; B &gt; 1)"), "the station's name is not written as typed: " + said);
+        }
+        finally
+        {
+            model.clearAutoLayout();
+        }
+    }
+
     /** A -> R -> B, R a reversing square, nothing measured, on sensors of their own numbered from `sensors`. */
     private static Layout aHeadshunt(int sensors, String... names) throws Exception
     {
@@ -151,7 +214,7 @@ public class testWhyStuck
 
         String html = table.html(12);
 
-        assertTrue(html.contains(">Q&amp;A &lt;Yard></td>"), "the station's name is not escaped: " + html);
+        assertTrue(html.contains(">Q&amp;A &lt;Yard&gt;</td>"), "the station's name is not escaped: " + html);
 
         // The rows' own width, read without whatever comes before their table
         String rows = html.substring(html.lastIndexOf("<table", html.indexOf("<th")));
@@ -937,6 +1000,29 @@ public class testWhyStuck
         Set<String> said = reasonsFor(tight, "WSR B", false);
         assertEquals(said.size(), 1, "of two ways too short: " + said);
         assertTrue(said.toString().contains("WSR One"), "not the way by name first: " + said);
+    }
+
+    /**
+     * A station with its direct way occupied is somewhere to go at every ask, by a way that joins that one a square later on
+     * track that names no switch settings, and is told the same reason at every ask once that way is occupied too (OB-802).
+     *
+     * MUTATION: as `testRouteSearch.testAWayAroundIsFoundAtEveryAsk`.
+     */
+    @Test
+    public void testAWayThatJoinsAnotherIsKnownAtEveryAsk() throws Exception
+    {
+        Layout layout = TrackPlan.on(model, 47810).stations("WSJ A", "WSJ B").plain("WSJ One", "WSJ Two")
+            .line("WSJ A", "WSJ One", "WSJ B").line("WSJ A", "WSJ Two", "WSJ One").layout();
+        standAt(layout, "WSJ A");
+        layout.getEdge("WSJ A", "WSJ One").setOccupied();
+
+        Set<String> said = new java.util.HashSet<>();
+        for (int ask = 0; ask < 400; ask++) said.add(layout.explainDestinations(train(), true).get("WSJ B"));
+        assertEquals(said, java.util.Collections.singleton(null), "why it cannot go by the free way");
+
+        layout.getEdge("WSJ A", "WSJ Two").setOccupied();
+        assertEquals(reasonsFor(layout, "WSJ B", false).toString(),
+            "[" + I18n.f("autolayout.errorEdgeOccupied", "WSJ A -> WSJ One") + "]", "of two occupied ways");
     }
 
     @DataProvider

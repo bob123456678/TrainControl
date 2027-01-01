@@ -11,6 +11,7 @@ import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.util.UiStyle;
+import org.traincontrol.gui.widgets.TurningArc;
 import org.traincontrol.util.I18n;
 
 /**
@@ -20,9 +21,8 @@ import org.traincontrol.util.I18n;
 public final class DiagramAutonomyContextMenu extends JPopupMenu
 {    
     /** What the diagram's autonomy menu asks of the main window; each member is documented where `TrainControlUI` implements it. */
-    public interface Main extends ReturnHomeMenuItem.Main
+    public interface Main extends ReturnHomeMenuItem.Main, org.traincontrol.gui.util.FeatureMain.WithSetup
     {
-        boolean aRunHoldsTheSetup();
         boolean addAutonomyFacingItems(JPopupMenu menu, org.traincontrol.automationui.TileGraph.TileKey tile);
         boolean anEditorIsOpenOrOnItsWay();
         AutonomyOverlayToggle autonomyOverlayToggle();
@@ -33,8 +33,6 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
         java.awt.Window dialogParent();
         void editRoute(String name);
         Locomotive getActiveLoc();
-        org.traincontrol.automationui.AutonomySession getAutonomySession();
-        org.traincontrol.model.ViewListener getModel();
         boolean isAutonomyLoaded();
         void itemsPressFromWindow(java.awt.Component menu, java.awt.Window from);
         void jumpToAutonomyLocTab();
@@ -63,6 +61,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
         ui.itemsPressFromWindow(this, from);
         if (looking != null) makeRoomForTheAnswer();
         super.show(invoker, x, y);
+        if (looking != null) turnWhileLooking();
     }
 
     public static final int MAX_PATHS = 12;
@@ -72,6 +71,11 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
      * it, so the menu opens complete, and a click answered within about 200 ms still feels answered at once.
      */
     private static final int SHOWN_AFTER_MS = 150;
+
+    /** Turns at the end of the looking line, where the arrow comes; painted, as an icon would push every item's text aside. */
+    private static final TurningArc ARC = new TurningArc(14);
+    /** What it takes there, in pixels. */
+    private static final int ARC_ROOM = 22;
 
     /** Stands for the answer while the railway still looks for it. */
     private static final PathOptions LOOKING = new PathOptions(null, null, null, null);
@@ -95,7 +99,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
     /** The last right-click still waiting for its answer, on the event thread; an answer to any other is dropped. */
     private static javax.swing.Timer asked;
 
-    /** The line shown while the railway looks for this train's destinations; null on a menu that opened complete. */
+    /** The line shown while the railway looks for this train's destinations; null once it has answered. */
     private JMenuItem looking;
     /** Takes that line's place once there are destinations: only then has the line an arrow. */
     private javax.swing.JMenu sendTo;
@@ -538,23 +542,17 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
 
         if (placesTheActive)
         {
-            JMenuItem place = new JMenuItem(I18n.f("layout.ui.menuPlaceLocomotive", ui.getActiveLoc().getName()));
-
             // The active one at the click, keeping its heading, through the diagram's one placement (FR-331)
-            place.addActionListener(event -> ui.diagramLocGestures().place(ui.getActiveLoc(), square, current, true));
-
-            add(place);
+            add(UiStyle.item(I18n.f("layout.ui.menuPlaceLocomotive", ui.getActiveLoc().getName()),
+                () -> ui.diagramLocGestures().place(ui.getActiveLoc(), square, current, true)));
         }
 
         // Left out while a route runs.  Turning it is Change Direction (MT-086).
         if (stationHere && current.getCurrentLocomotive() != null && !held)
         {
-            JMenuItem remove = new JMenuItem(I18n.f("layout.ui.menuRemoveLocomotive", current.getCurrentLocomotive().getName()));
-
             // As Delete takes it off (FR-331); a method, so this constructor asks the railway nothing.
-            remove.addActionListener(event -> ui.diagramLocGestures().takeOff(current, square, false, true));
-
-            add(remove);
+            add(UiStyle.item(I18n.f("layout.ui.menuRemoveLocomotive", current.getCurrentLocomotive().getName()),
+                () -> ui.diagramLocGestures().takeOff(current, square, false, true)));
         }
 
         if (placesOne)
@@ -568,24 +566,51 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
         if (locomotive != null) add(editLocomotiveItem(locomotive));
     }
 
-    /** The standing train's destinations under "Send <name> To:" (MT-922), or the line that looks for them (FR-355). */
+    /** "Send <name> To:" over any train (MT-922, MT-1230): its destinations, that it has none, or that they are looked for. */
     private void addDestinations(Locomotive locomotive, PathOptions options)
     {
-        if (locomotive != null && options == LOOKING)
+        if (locomotive == null) return;
+
+        add(grayed(new JMenuItem(I18n.f("autolayout.ui.menuSendTo", locomotive.getName()))));
+
+        if (options == LOOKING)
         {
             lookingFor = locomotive;
-            sendTo = new javax.swing.JMenu(UiStyle.withoutColon(I18n.f("autolayout.ui.menuSendTo", locomotive.getName())));
-            looking = new JMenuItem(I18n.t("autolayout.ui.menuLooking"));
-            looking.setEnabled(false);
+            sendTo = new javax.swing.JMenu(I18n.t("autolayout.ui.menuDestinations"));
+            looking = grayed(new JMenuItem(I18n.t("autolayout.ui.menuLooking"))
+            {
+                @Override
+                protected void paintComponent(java.awt.Graphics g)
+                {
+                    super.paintComponent(g);
+                    if (this == looking) ARC.paintIcon(this, g, getWidth() - ARC_ROOM, (getHeight() - ARC.getIconHeight()) / 2);
+                }
+            });
             add(looking);
         }
-        else if (offersAny(locomotive, options))
+        else if (offersAny(locomotive, options)) listDestinations(this, locomotive, options);
+        else add(grayed(new JMenuItem(I18n.t("autolayout.ui.menuNoDestinations"))));
+    }
+
+    private static JMenuItem grayed(JMenuItem item)
+    {
+        item.setEnabled(false);
+        return item;
+    }
+
+    /** Until the answer comes or the menu closes. */
+    private void turnWhileLooking()
+    {
+        new javax.swing.Timer(TurningArc.FRAME_MS, event ->
         {
-            JMenuItem whose = new JMenuItem(I18n.f("autolayout.ui.menuSendTo", locomotive.getName()));
-            whose.setEnabled(false);
-            add(whose);
-            listDestinations(this, locomotive, options);
-        }
+            if (looking == null || !isVisible())
+            {
+                ((javax.swing.Timer) event.getSource()).stop();
+                return;
+            }
+            ARC.advance();
+            looking.repaint();
+        }).start();
     }
 
     /** Whether there is a destination in the answer, and it is about the train standing here now. */
@@ -595,18 +620,14 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
             && !(options.shown.isEmpty() && options.other.isEmpty());
     }
 
-    /** The looking line as large as anything it may come to say, as the open menu does not grow (FR-355). */
+    /** The looking line with room for its mark and all it may come to say, as the open menu does not grow (FR-355). */
     private void makeRoomForTheAnswer()
     {
         java.awt.Dimension size = looking.getPreferredSize();
-        for (JMenuItem each : new JMenuItem[] {new JMenuItem(I18n.t("autolayout.ui.menuNoDestinations")), sendTo})
-        {
-            // Measured on this menu, whose items share their columns
-            add(each);
-            size.width = Math.max(size.width, each.getPreferredSize().width);
-            size.height = Math.max(size.height, each.getPreferredSize().height);
-            remove(each);
-        }
+        String says = looking.getText();
+        looking.setText(I18n.t("autolayout.ui.menuNoDestinations"));
+        size.width = Math.max(size.width, looking.getPreferredSize().width) + ARC_ROOM;
+        looking.setText(says);
         looking.setPreferredSize(size);
         sendTo.setPreferredSize(size);
     }
@@ -618,16 +639,19 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
 
         // Another railway by now: nothing found on the old one can be sent
         boolean any = offersAny(lookingFor, options) && options.railway == ui.getModel().getAutoLayoutIfLoaded();
+        JMenuItem looked = looking;
+        looking = null;
         if (!any)
         {
-            looking.setText(I18n.t("autolayout.ui.menuNoDestinations"));
+            looked.setText(I18n.t("autolayout.ui.menuNoDestinations"));
+            looked.repaint();
             return;
         }
 
         listDestinations(sendTo.getPopupMenu(), lookingFor, options);
         TooltipText.wrapTheTooltips(sendTo);
         ui.itemsPressFromWindow(sendTo, from);
-        int line = getComponentIndex(looking);
+        int line = getComponentIndex(looked);
         remove(line);
         add(sendTo, line);
         validate();
@@ -635,7 +659,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
 
         // A submenu opens as the pointer comes, and one resting on the line has come already
         javax.swing.MenuSelectionManager menus = javax.swing.MenuSelectionManager.defaultManager();
-        if (java.util.Arrays.asList(menus.getSelectedPath()).contains(looking))
+        if (java.util.Arrays.asList(menus.getSelectedPath()).contains(looked))
         {
             menus.setSelectedPath(new javax.swing.MenuElement[] {this, sendTo, sendTo.getPopupMenu()});
         }
@@ -654,9 +678,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
             if (++shown >= Math.min(MAX_PATHS, options.shown.size())
                 && theListWasCutShort(options.shown.size() + options.other.size(), shown, options.other.size()))
             {
-                JMenuItem rest = new JMenuItem("...");
-                rest.addActionListener(event -> ui.jumpToAutonomyLocTab());
-                into.add(rest);
+                into.add(UiStyle.item("...", () -> ui.jumpToAutonomyLocTab()));
                 break;
             }
         }
@@ -680,7 +702,6 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
             I18n.f("autolayout.ui.menuLocomotiveActive", train.getName()), !train.isAutonomyPaused());
 
         active.setToolTipText(I18n.t("autolayout.ui.hintLocomotiveActive"));
-
         active.addActionListener(event -> ui.pressIsActive(session, train, active.isSelected()));
 
         add(active);
@@ -692,11 +713,8 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
      */
     private JMenuItem editLocomotiveItem(final Locomotive standing)
     {
-        JMenuItem edit = new JMenuItem(I18n.f("autolayout.ui.menuEditLocomotive", standing.getName()));
-
-        edit.addActionListener(event -> ui.openLocomotiveAutonomySettings(standing));
-
-        return edit;
+        return UiStyle.item(I18n.f("autolayout.ui.menuEditLocomotive", standing.getName()),
+            () -> ui.openLocomotiveAutonomySettings(standing));
     }
 
     /**
@@ -741,15 +759,10 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
     {
         String refusal = ui.whyAutonomyEditorCannotOpen();
 
-        JMenuItem openEditor = new JMenuItem(I18n.t("autosetup.ui.menuOpenFullEditor"));
+        // On the square that was clicked, so the editor comes up on the right page with that tile found and flashing.
+        JMenuItem openEditor = UiStyle.item(I18n.t("autosetup.ui.menuOpenFullEditor"), () -> ui.openAutonomyEditor(here));
 
-        if (refusal == null)
-        {
-            // On the square that was clicked, so the editor comes up on the right page with that tile found and
-            // flashing.
-            openEditor.addActionListener(event -> ui.openAutonomyEditor(here));
-        }
-        else
+        if (refusal != null)
         {
             openEditor.setEnabled(false);
             openEditor.setToolTipText(I18n.t(refusal));
@@ -792,12 +805,9 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
     private JMenuItem destinationItem(Main ui, org.traincontrol.automation.Layout railway, List<Edge> path,
         Locomotive locomotive)
     {
-        JMenuItem item = new JMenuItem("-> " + stationName(path.get(path.size() - 1).getEnd()));
-
         // Through the one door both hand doors send through (whether a train may be sent at all, and the dispatch); its
         // messages belong to the main window.
-        item.addActionListener(event -> ui.sendATrainByHand(railway, path, locomotive));
-
-        return item;
+        return UiStyle.item("-> " + stationName(path.get(path.size() - 1).getEnd()),
+            () -> ui.sendATrainByHand(railway, path, locomotive));
     }
 }

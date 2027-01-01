@@ -620,14 +620,7 @@ public final class StationDoors
 
     private static Object field(Class<?> owner, Object of, String name)
     {
-        try
-        {
-            return Reflect.get(owner, of, name);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(name + " is not in Station Settings: " + missing, missing);
-        }
+        return Reflect.get(owner, of, name);
     }
 
     /** Stops the window looking at the railway once a second, so it changes only as a claim presses it. */

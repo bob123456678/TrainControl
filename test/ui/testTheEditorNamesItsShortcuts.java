@@ -78,6 +78,7 @@ import support.FrozenEditor;
 import support.FrozenWindowTest;
 import support.MainWindow;
 import support.PageWindow;
+import support.Prefs;
 import support.StationDoors;
 
 /**
@@ -1683,8 +1684,7 @@ public class testTheEditorNamesItsShortcuts extends FrozenWindowTest
         {
             Components.run(() -> item.setSelected(tickedWas));
 
-            if (was == null) TrainControlUI.getPrefs().remove(Preference.ALWAYS_ON_TOP.key);
-            else TrainControlUI.getPrefs().put(Preference.ALWAYS_ON_TOP.key, was);
+            Prefs.putBack(Preference.ALWAYS_ON_TOP.key, was);
 
             Components.run(() -> ui.setAlwaysOnTop(onTopWas));
         }

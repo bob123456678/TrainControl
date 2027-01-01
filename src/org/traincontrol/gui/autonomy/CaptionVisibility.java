@@ -13,10 +13,9 @@ import org.traincontrol.gui.util.CoalescedWorker;
 public final class CaptionVisibility
 {
     /** What the caption rule asks of the main window; each member is documented where the window implements it. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
         org.traincontrol.automationui.AutonomySession autonomySession();
-        org.traincontrol.model.ViewListener getModel();
         void paintCaptionsFromTheAnswer();
     }
 

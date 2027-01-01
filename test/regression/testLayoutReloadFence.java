@@ -8,7 +8,6 @@ import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinLocomotive;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 
@@ -46,12 +45,6 @@ public class testLayoutReloadFence
     {
         model = support.TestStation.simulatedInDebug();
         model.stop();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (model != null) model.deleteLoc("RF loc");
     }
 
     /**

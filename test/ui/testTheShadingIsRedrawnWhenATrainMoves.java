@@ -66,9 +66,7 @@ public class testTheShadingIsRedrawnWhenATrainMoves
 
         model = support.TestStation.simulatedInDebug();
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
 
         javax.swing.SwingUtilities.invokeAndWait(new Runnable()
         {
@@ -164,7 +162,7 @@ public class testTheShadingIsRedrawnWhenATrainMoves
 
             Set<TileKey> markedHere = new LinkedHashSet<>();
 
-            for (TileKey square : session.tilesCoveredByStandingTrains(built))
+            for (TileKey square : session.covered().routesCoveredByStandingTrains(built).keySet())
             {
                 if (page.getName().equals(square.getPage())) markedHere.add(square);
             }
@@ -269,7 +267,7 @@ public class testTheShadingIsRedrawnWhenATrainMoves
 
                 ui.updateVisiblePoints();
 
-                for (TileKey square : session.tilesCoveredByStandingTrains(built))
+                for (TileKey square : session.covered().routesCoveredByStandingTrains(built).keySet())
                 {
                     if (page == null || page.getName().equals(square.getPage())) return square;
                 }
@@ -277,7 +275,7 @@ public class testTheShadingIsRedrawnWhenATrainMoves
 
             ui.updateVisiblePoints();
 
-            for (TileKey square : session.tilesCoveredByStandingTrains(built))
+            for (TileKey square : session.covered().routesCoveredByStandingTrains(built).keySet())
             {
                 // A null page means "anywhere" - the first pass does not know which page to look at.
                 if (page == null || page.getName().equals(square.getPage())) return square;

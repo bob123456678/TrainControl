@@ -52,10 +52,12 @@ import org.traincontrol.util.Preference;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertNull;
 import static support.MainWindow.showsSomethingRuns;
+import support.ClosingTest;
 import support.Components;
 import support.MainWindow;
 import support.PageWindow;
 import support.Pixels;
+import support.Prefs;
 import support.Railway;
 import support.Reflect;
 import support.Rendered;
@@ -72,7 +74,7 @@ import support.Settle;
  *
  * @author Adam
  */
-public class testAPendingTurnSurvivesTheRebuild
+public class testAPendingTurnSurvivesTheRebuild extends ClosingTest
 {
     private static Railway railway;
     private static MarklinControlStation model;
@@ -89,9 +91,9 @@ public class testAPendingTurnSurvivesTheRebuild
     private static final String PENDING_POINT = "D3C5 no such point";
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        railway = Railway.open("live-snapshot");
+        railway = closing(Railway.open("live-snapshot"));
         model = railway.model;
         ui = railway.ui;
         session = railway.session();
@@ -116,14 +118,7 @@ public class testAPendingTurnSurvivesTheRebuild
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (model != null && model.hasAutoLayout()) model.getAutoLayout().stopLocomotives();
-        }
-        finally
-        {
-            if (railway != null) railway.close();
-        }
+        if (model != null && model.hasAutoLayout()) model.getAutoLayout().stopLocomotives();
     }
 
     /** The turn the railway owes the setup is still owed after the setup is rebuilt. */
@@ -300,7 +295,7 @@ public class testAPendingTurnSurvivesTheRebuild
     {
         for (TileKey square : session.getGraph().getTiles().keySet())
         {
-            TileKey station = on.test(square) ? ui.stationCaptions().autonomyCaptionAt(square) : null;
+            TileKey station = on.test(square) ? ui.stationCaptions().autonomyCaptions().apply(square) : null;
 
             if (station != null && session.getStore().getPointName(station) != null) return station;
         }
@@ -408,8 +403,8 @@ public class testAPendingTurnSurvivesTheRebuild
 
             Components.run(() -> graceful.setEnabled(gracefulWas));
 
-            putBack(Preference.RESTRICTION_ARROWS.key, restrictionsWere);
-            putBack(Preference.ALLOWED_DIRECTIONS.key, allowedWere);
+            Prefs.putBack(Preference.RESTRICTION_ARROWS.key, restrictionsWere);
+            Prefs.putBack(Preference.ALLOWED_DIRECTIONS.key, allowedWere);
 
             theSpinnersRefresh();
             theMarksRefresh();
@@ -429,13 +424,6 @@ public class testAPendingTurnSurvivesTheRebuild
         Components.run(ui::refreshStaticAutonomyLayer);
 
         settle();
-    }
-
-    /** A setting of the operator's as it was before a claim changed it; null where it was not set. */
-    private static void putBack(String key, String was)
-    {
-        if (was == null) TrainControlUI.getPrefs().remove(key);
-        else TrainControlUI.getPrefs().put(key, was);
     }
 
     /** How many red or green pixels the track diagram's marks paint over every square it marks, each on black. */
@@ -969,7 +957,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
             if (kept != null) forgetTheBounds(kept);
 
-            putBack(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, rememberWas);
+            Prefs.putBack(PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, rememberWas);
 
             Components.drain(1);
         }
@@ -1137,7 +1125,7 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            putBack(Preference.INACTIVE_LABELS.key, inactiveWere);
+            Prefs.putBack(Preference.INACTIVE_LABELS.key, inactiveWere);
 
             session.stations().setPointName(at, name);
             session.setPageExcluded(out, false);
@@ -1264,7 +1252,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
         for (TileKey square : session.getGraph().getTiles().keySet())
         {
-            if (!page.equals(square.getPage()) || ui.stationCaptions().autonomyCaptionAt(square) != null) continue;
+            if (!page.equals(square.getPage()) || ui.stationCaptions().autonomyCaptions().apply(square) != null) continue;
 
             Map<RouteId, ?> roads = session.getGraph().getRoutes(square);
 

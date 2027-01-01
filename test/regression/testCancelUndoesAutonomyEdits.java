@@ -1013,11 +1013,7 @@ public class testCancelUndoesAutonomyEdits extends FrozenWindowTest
     /** The setup as the file holds it, read by a session of its own. */
     private static AutonomySession fromDisk() throws Exception
     {
-        AutonomySession reread = new AutonomySession(sandbox.getFolder());
-
-        reread.open(LayoutSandbox.wiredPages(model));
-
-        return reread;
+        return LayoutSandbox.sessionOn(sandbox.getFolder(), LayoutSandbox.wiredPages(model));
     }
 
     /** A click on a square with no tool armed, through the panel's own door. */
@@ -1077,7 +1073,7 @@ public class testCancelUndoesAutonomyEdits extends FrozenWindowTest
                 });
                 // CANCEL'S TAIL once "exit without saving" is answered: mayLeave's discard, then the close
                 said[0] = EditorWindow.call(editor, "discardAutonomyWork");
-                EditorWindow.call(editor, "closeAutonomyMode");
+                EditorWindow.call(editor, "closeUnread", false);
             });
             Components.drain(8);
             assertNull(said[0], "precondition: the discard failed: " + said[0]);

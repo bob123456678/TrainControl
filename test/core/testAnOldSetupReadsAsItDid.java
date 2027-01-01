@@ -1,24 +1,22 @@
 package core;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.json.JSONObject;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomyBuilder;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.marklin.MarklinControlStation;
+import support.DiskState;
+import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * An old setup needs no conversion (FR-111): on the frozen real railway, written before the new settings, every station
@@ -28,31 +26,17 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public class testAnOldSetupReadsAsItDid
+public class testAnOldSetupReadsAsItDid extends ScenarioTest
 {
-    private static support.Scenario scenario;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
-
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = support.Scenario.open("live-snapshot");
-
-        model = scenario.getModel();
+        use(Scenario.open("live-snapshot"));
 
         model.stop();
-
-        session = scenario.getSession();
     }
 
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (scenario != null) scenario.close();
-    }
-
-    private static JSONObject pointsOfTheConfiguration()
+    private JSONObject pointsOfTheConfiguration()
     {
         return session.getStore().getConfiguration(session.getStore().getActiveConfiguration()).getJSONObject("points");
     }
@@ -195,7 +179,7 @@ public class testAnOldSetupReadsAsItDid
         {
             if (!file.isFile()) continue;
 
-            String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            String text = DiskState.text(file);
 
             assertFalse(text.contains(Point.RUN_THROUGH), file.getName() + " gained the stop-only key");
 

@@ -21,6 +21,8 @@ import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
+import support.DiskState;
 import support.LayoutSandbox;
 import support.Scenario;
 import support.TestStation;
@@ -45,7 +47,7 @@ import static org.testng.Assert.*;
  * <p><b>A missing input is a failure, not a pass or a skip.</b> The three bundles are copies of Adam's, kept in
  * {@code test/layouts/autonomy-bundles}, so the claims run on every machine.
  */
-public class testRouteInventory
+public class testRouteInventory extends ClosingTest
 {
     private static MarklinControlStation model;
 
@@ -57,7 +59,7 @@ public class testRouteInventory
     private static final Map<String, byte[]> TRACKED_AT_REST = new LinkedHashMap<>();
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         try
         {
@@ -72,7 +74,7 @@ public class testRouteInventory
                 for (File file : tracked) TRACKED_AT_REST.put(file.getName(), Files.readAllBytes(file.toPath()));
             }
 
-            sandbox = LayoutSandbox.open(new File("test/test_layout"));
+            sandbox = closing(LayoutSandbox.open(new File("test/test_layout")));
 
             model = TestStation.simulatedInDebug();
         }
@@ -89,18 +91,11 @@ public class testRouteInventory
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
+        // NOTHING TRACKED WAS WRITTEN
+        for (Map.Entry<String, byte[]> found : TRACKED_AT_REST.entrySet())
         {
-            // NOTHING TRACKED WAS WRITTEN
-            for (Map.Entry<String, byte[]> found : TRACKED_AT_REST.entrySet())
-            {
-                assertEquals(Files.readAllBytes(new File("test/test_layout/config/autonomy", found.getKey()).toPath()),
-                    found.getValue(), "test/test_layout/config/autonomy/" + found.getKey() + " was written by this class");
-            }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
+            assertEquals(Files.readAllBytes(new File("test/test_layout/config/autonomy", found.getKey()).toPath()),
+                found.getValue(), "test/test_layout/config/autonomy/" + found.getKey() + " was written by this class");
         }
     }
 
@@ -157,7 +152,7 @@ public class testRouteInventory
         }
 
         RouteInventoryResult result = report("3-hand-authored-2.8.1",
-            new String(Files.readAllBytes(hand.toPath()), StandardCharsets.UTF_8));
+            DiskState.text(hand));
 
         assertTrue(result.valid,
             "test/test_layout/config/autorun/autonomy.json must build into a valid layout");
@@ -171,8 +166,7 @@ public class testRouteInventory
     {
         AutonomySession session = opened(scratchLayout());
 
-        int filled = session.imports().importBundle("probe", new JSONObject(
-            new String(Files.readAllBytes(bundle.toPath()), StandardCharsets.UTF_8)));
+        int filled = session.imports().importBundle("probe", new JSONObject(DiskState.text(bundle)));
         System.out.println("  imported " + filled + " values from " + bundle.getName());
 
         return session.buildConfiguration();
@@ -190,10 +184,7 @@ public class testRouteInventory
         List<LayoutDiagram> pages = new ArrayList<>();
         for (String name : model.getLayoutList()) pages.add(model.getLayout(name));
 
-        AutonomySession session = new AutonomySession(folder);
-        session.open(pages);
-
-        return session;
+        return LayoutSandbox.sessionOn(folder, pages);
     }
 
     /** A folder with no autonomy setup in it, so an imported bundle has nothing to merge against. */

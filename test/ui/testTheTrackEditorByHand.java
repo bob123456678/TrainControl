@@ -40,6 +40,7 @@ import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.DiskState;
 import support.Display;
 import support.EditorWindow;
 import support.Mouse;
@@ -1363,7 +1364,10 @@ public class testTheTrackEditorByHand
      * MUTATION: `LayoutEditorSelection.follow` does nothing, and every case fails but the groups' that undo last; `moved`
      * keeps no place for a square built over, and those built over fail; `follow` keeps the piece as picked up, and its turn
      * undone fails; one place per square, and the one built over
-     * twice does.
+     * twice does.  In `LayoutEditorSelection.delete`, always let go, and those deleting another fail (OB-829); never, and
+     * "itself deleted" and "a copy" do; keep a group whether or not it was cut, and "a group copied" does; keep
+     * one whose cut was pasted, and "a group cut and pasted" does.  Let go in `editText` or `editAddress` whatever is held,
+     * and those editing another fail (OB-842); in `letGoUnlessCut` keep every cut piece, and "its own text edited" does.
      */
     @Test(dataProvider = "putDownAfterTheTrackMoved")
     public void testAPieceHeldWhileTheTrackMovesIsTheOneThatMoves(String held, int x, int y, String steps)
@@ -1383,8 +1387,10 @@ public class testTheTrackEditorByHand
 
             play(editor, Arrays.copyOf(each, each.length - 1));
 
-            // A shift up or left takes away what stood on the line it was asked on
-            if (steps.startsWith("cut 7,3, shiftLeft")) all = pieces(editor);
+            // A shift up or left takes away what stood on the line it was asked on, a delete elsewhere its piece; an address
+            // edited is another piece here
+            if (steps.startsWith("cut 7,3, shiftLeft") || steps.contains("delete 0,3") || steps.contains("pick 0,3")
+                || steps.contains("address")) all = pieces(editor);
 
             play(editor, each[each.length - 1]);
 
@@ -1435,6 +1441,24 @@ public class testTheTrackEditorByHand
             rows.add(new Object[] {"built over: " + over, 12, 9, "pick 7,3, pick 8,3, cut, " + over + ", paste 12,9"});
         }
 
+        // A Delete elsewhere (OB-829), and a text or an address edited elsewhere (OB-842)
+        for (String row : new String[] {"another deleted / cut 7,3, delete 0,3, paste 12,9",
+            "another deleted, undone and redone / cut 7,3, delete 0,3, undo, redo, paste 12,9",
+            "others picked and deleted / cut 7,3, pick 0,3, pick 5,3, delete, paste 12,9",
+            "a copy, another deleted: let go / cut 7,3, paste 12,9, copy 5,3, delete 0,3, paste 10,9",
+            "a group copied and deleted: let go / cut 7,3, paste 12,9, pick 5,3, pick 6,3, copy, delete 0,3, paste 10,9",
+            "a group cut and pasted, another deleted: let go / pick 7,3, pick 8,3, cut, paste 12,9, pick 12,9, pick 13,9, delete 0,3, paste 10,8",
+            "another's text edited / cut 7,3, text 4,3, paste 12,9",
+            "another's address edited / cut 7,3, address 5,3 51, paste 12,9",
+            "a group, another's text edited / pick 7,3, pick 8,3, cut, text 4,3, paste 12,9",
+            "a copy, another's text edited: let go / cut 7,3, paste 12,9, copy 5,3, text 4,3, paste 10,9",
+            "a group cut and pasted, another's text edited: let go / pick 7,3, pick 8,3, cut, paste 12,9, text 4,3, paste 10,8"})
+        {
+            rows.add(new Object[] {row.split(" / ")[0], 12, 9, row.split(" / ")[1]});
+        }
+        rows.add(new Object[] {"itself deleted, undone: let go", 7, 3, "cut 7,3, delete 7,3, undo, paste 13,10"});
+        rows.add(new Object[] {"its own text edited: let go", 7, 3, "cut 7,3, text 7,3, paste 13,10"});
+
         return rows.toArray(new Object[0][]);
     }
 
@@ -1445,7 +1469,9 @@ public class testTheTrackEditorByHand
      * all of it the end (OB-665).
      *
      * MUTATION: in `LayoutEditorUndo.moveTiles`, put nothing off the page in the setup, and all fail; keep the `waiting` of
-     * an undone step in `show`, and the rows that undo do; leave `deletePage` out of `tellTheSetup`, and all do.
+     * an undone step in `show`, and the rows that undo do; leave `deletePage` out of `tellTheSetup`, and all do.  In
+     * `LayoutEditorSelection`, let go of a cut in `delete`, and the rows deleting 5,3 or 5,2 fail (OB-829); forget a cut's empty
+     * squares in `deleteSelection`, and the one that picks 7,3 does.
      */
     @Test(dataProvider = "cutGroupsTheTrackMovesOver")
     public void testACutGroupBuiltOverIsPastedWithItsSetup(String pastedFirst, String steps) throws Exception
@@ -1503,6 +1529,42 @@ public class testTheTrackEditorByHand
         }
     }
 
+    /**
+     * Pressed in the right-click menu, Paste puts down the group copied, Shift Down makes a row above the square and Increase
+     * Size a row and a column.
+     *
+     * MUTATION: in `LayoutEditorContextMenu`, have Paste use the tool whatever is on the clipboard, Shift Down shift right,
+     * or Increase Size do nothing, and this fails.
+     */
+    @Test
+    public void testTheMenusItemsDoWhatTheySay() throws Exception
+    {
+        LayoutEditor editor = open();
+
+        try
+        {
+            org.traincontrol.base.LayoutDiagram page = editor.getMarklinLayout();
+            assertTrue(page.getComponent(12, 9) == null && page.getComponent(13, 9) == null, "precondition: 12,9 is taken");
+
+            play(editor, "pick 7,3, pick 8,3, copy".split(", "));
+            choose(editor, 12, 9, I18n.t("ui.paste"));
+            assertTrue(page.getComponent(12, 9) != null && page.getComponent(13, 9) != null, "Paste did not put down the two"
+                + " squares copied");
+
+            play(editor, "shiftDown 0,1");
+            assertTrue(page.getComponent(12, 9) == null && page.getComponent(12, 10) != null, "Shift Down did not move them"
+                + " down");
+
+            int wide = page.getSx(), tall = page.getSy();
+            chooseIn(editor, 0, 0, I18n.t("layout.ui.menuDiagram"), I18n.f("layout.ui.menuIncreaseSize", wide, tall));
+            assertEquals(page.getSx() + "x" + page.getSy(), (wide + 1) + "x" + (tall + 1), "Increase Size");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
     /** What to do with the group cut (BranchPlatform's where 6,2 leads, else MainPlatform's), pasted first and last. */
     @DataProvider(name = "cutGroupsTheTrackMovesOver")
     public static Object[][] cutGroupsTheTrackMovesOver()
@@ -1516,10 +1578,14 @@ public class testTheTrackEditorByHand
             {up + ", shiftDown 0,1, shiftRight 1,6", "shiftUp 0,2, shiftDown 0,1, shiftRight 1,6, paste 11,9"},
             {"paste 12,9, escape, pick 6,3, drag 6,3 7,3", "pick 6,3, drag 6,3 7,3, paste 12,9"},
             {up, "shiftUp 0,2, undo, redo, paste 10,8, undo, undo, redo, paste 10,8"},
+            {"paste 12,9, escape, delete 5,3", "delete 5,3, paste 12,9"},
             {up, "shiftUp 0,2, paste 12,6, undo, paste 10,8, undo, redo"},
+            {"paste 12,9, escape, delete 5,3", "delete 5,3, undo, redo, paste 12,9"},
             {up + ", paste 12,5", "shiftUp 0,2, paste 10,8, paste 12,5"},
+            {"paste 12,9, escape, delete 5,3", "pick 5,3, pick 7,3, delete, paste 12,9"},
             {up + ", pick 4,2, drag 4,2 9,0", "shiftUp 0,2, pick 4,2, drag 4,2 9,0, paste 10,8"},
             {up + ", pick 10,8, delete", "shiftUp 0,2, pick 4,5, paste 10,8, escape, pick 10,8, delete"},
+            {up + ", escape, delete 5,2", "shiftUp 0,2, delete 5,2, paste 10,8"},
         };
     }
 
@@ -1633,8 +1699,7 @@ public class testTheTrackEditorByHand
         {
             if (file.getName().equals("setup.json") || file.getName().startsWith("configuration"))
             {
-                out.put(file.getName(), new String(java.nio.file.Files.readAllBytes(file.toPath()),
-                    java.nio.charset.StandardCharsets.UTF_8));
+                out.put(file.getName(), DiskState.text(file));
             }
         }
 
@@ -1756,7 +1821,7 @@ public class testTheTrackEditorByHand
 
             for (java.io.File file : new java.io.File(sandbox.getFolder(), "config/autonomy").listFiles())
             {
-                text.append(new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+                text.append(DiskState.text(file));
             }
 
             assertFalse(java.util.regex.Pattern.compile("[: ]-\\d+,-?\\d|\\d,-\\d").matcher(text).find(), "off the page: " + text);
@@ -2095,7 +2160,8 @@ public class testTheTrackEditorByHand
 
     /**
      * Does each step as the user does: a key (cut, copy, paste, rotate, over a square where one is given; undo, redo,
-     * delete, escape), a click, a shift-click (pick), a drag, + or -, or one of the four shifts from a square's menu.
+     * delete, escape), a click, a shift-click (pick), a drag, + or -, one of the four shifts from a square's menu, a text
+     * typed after Control+T, or an address from the square's menu.
      */
     private static void play(LayoutEditor editor, String... steps) throws Exception
     {
@@ -2112,6 +2178,20 @@ public class testTheTrackEditorByHand
             }
             else if (words[0].equals("+") || words[0].equals("-")) Components.press(Components.withText(editor, words[0]));
             else if (words[0].equals("fill")) Components.onTheEventThread(editor::fillSelection);
+            else if (words[0].equals("address"))
+            {
+                editAddress(editor, Integer.parseInt(at[0]), Integer.parseInt(at[1]), words[2], null);
+            }
+            else if (words[0].equals("text"))
+            {
+                Mouse.enter(on);
+
+                try (Answering answering = Answering.start(asked -> Answering.type("Up Line")))
+                {
+                    key(editor, KeyEvent.VK_T, true);
+                    assertTrue(answering.awaitAsked(1, 10000), "Control+T asked nothing");
+                }
+            }
             else if (words[0].equals("click")) Mouse.click(on);
             else if (words[0].equals("pick")) Mouse.click(on, MouseEvent.BUTTON1, 1, InputEvent.SHIFT_DOWN_MASK);
             else if (words[0].equals("drag"))

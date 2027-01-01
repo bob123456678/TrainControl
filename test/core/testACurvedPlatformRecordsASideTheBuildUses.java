@@ -7,7 +7,6 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -18,6 +17,7 @@ import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.marklin.MarklinLocomotive;
+import support.ClosingTest;
 
 /**
  * A train put down by hand on a CURVED station has its tail recorded on a side the build enters the square by, not on
@@ -35,7 +35,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
  *
  * @author Adam
  */
-public class testACurvedPlatformRecordsASideTheBuildUses
+public class testACurvedPlatformRecordsASideTheBuildUses extends ClosingTest
 {
     private static support.Scenario scenario;
 
@@ -60,10 +60,10 @@ public class testACurvedPlatformRecordsASideTheBuildUses
     private static final int ADDRESS = 71;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // The sandbox is opened inside Scenario.open, BEFORE the model is built (OB-111).
-        scenario = support.Scenario.open("curve-into-platform");
+        scenario = closing(support.Scenario.open("curve-into-platform"));
 
         scenario.getModel().stop();
 
@@ -73,17 +73,6 @@ public class testACurvedPlatformRecordsASideTheBuildUses
         }
 
         scenario.getModel().newMM2Locomotive(LOC, ADDRESS);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null)
-        {
-            try { scenario.getModel().deleteLoc(LOC); } catch (Exception ignored) { }
-
-            scenario.close();
-        }
     }
 
     /**

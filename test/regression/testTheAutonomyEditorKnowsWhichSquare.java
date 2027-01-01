@@ -21,6 +21,7 @@ import support.Diagrams;
 import support.EditorWindow;
 import support.FrozenEditor;
 import support.FrozenWindowTest;
+import support.LayoutSandbox;
 import support.Reflect;
 import support.SourceOf;
 
@@ -59,9 +60,8 @@ public class testTheAutonomyEditorKnowsWhichSquare extends FrozenWindowTest
         diagram.setEdit(true);
         diagram.checkBounds();
 
-        final AutonomySession itsSetup = new AutonomySession(Files.createTempDirectory("tc-which-square").toFile());
-
-        itsSetup.open(Arrays.asList(diagram));
+        final AutonomySession itsSetup = LayoutSandbox.sessionOn(Files.createTempDirectory("tc-which-square").toFile(),
+            Arrays.asList(diagram));
 
         Reflect.setRun(ui, "autonomySession", itsSetup);
 
@@ -141,10 +141,10 @@ public class testTheAutonomyEditorKnowsWhichSquare extends FrozenWindowTest
 
         assertTrue(at > 0, "the Control+S branch is gone from the editor altogether");
 
-        // The branch's own body: from the test down to the next `return;`.
-        int ends = body.indexOf("return;", at);
+        // The branch's own body: from the test down to the next branch.
+        int ends = body.indexOf("else if", at);
 
-        assertTrue(ends > at, "the Control+S branch never returns, so its body cannot be read");
+        assertTrue(ends > at, "no branch follows the Control+S one, so its body cannot be read");
 
         String branch = body.substring(at, ends);
 

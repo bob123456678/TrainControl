@@ -314,8 +314,8 @@ public class testTheAutonomyEditorsBulkDoors
      * The Autonomy menu's delete asks first, with No as the answer the Enter key gives, and No (or closing the question)
      * changes nothing: the configurations and the files stay, and the railway stays built.
      *
-     * MUTATION: in `deleteEverything`, go back only for a closed-box answer (`answer < -5`) and No deletes the setup;
-     * give the dialog `YES_NO_OPTS[0]` as its default and the default is Yes.
+     * MUTATION: in `deleteEverything`, go on whatever the question gives and No deletes the setup; pass it true, and the
+     * default is Yes.
      */
     @Test
     public void testDeleteEverythingAnsweredNoChangesNothing() throws Exception
@@ -614,11 +614,8 @@ public class testTheAutonomyEditorsBulkDoors
     /** The setup read back from the files, as a restart reads it. */
     private static AutonomySession readBack() throws Exception
     {
-        AutonomySession reread = new AutonomySession(frozen.sandbox.getFolder());
-
-        reread.open(LayoutSandbox.wiredPages(frozen.model));
-
-        return reread;
+        return LayoutSandbox.sessionOn(frozen.sandbox.getFolder(),
+            LayoutSandbox.wiredPages(frozen.model));
     }
 
     // ---------------------------------------------------------------- the menus

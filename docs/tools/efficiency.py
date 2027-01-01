@@ -17,8 +17,8 @@ scratchpad/w-* worktree seen in the transcripts sits in).  Nothing depends on wh
 message id counts once, at its first timestamp, inside the window.
 
 Work: the OB and FR ids that first-parent merges on dev name in their subject, and the ids leading the subject of any
-other commit between the two code refs ("FR-269, FR-270: ..."), plus tracker receipts that name the release and are
-fixed; an id an earlier ledger row counted is skipped.  An item is tooling when the commits naming it (Tracker and
+other commit between the two code refs ("FR-269, FR-270: ..."), plus fixed tracker receipts whose `became` (else
+`what`) names a commit between them, or whose `what` names the release; an id an earlier ledger row counted is skipped.  An item is tooling when the commits naming it (Tracker and
 Markdown-only commits aside; else the merges naming it) touch nothing under src/, or when its tracker title starts with "Tests:" or "Test:" (a
 test-only item whose commits trimmed a line of src/ to meet a guard).  Lines: codesize.py's figures at both
 refs and git's added and removed .java lines.  A release tag on master is a release-tree commit; its second parent is
@@ -98,8 +98,14 @@ def turns_of(path, roots, scratch):
                    m["usage"], ours(d.get("cwd") or "", roots), d.get("sessionId"), agent, launched)
 
 
+def weighted(r):
+    """A model row's tokens in input-token equivalents; cache writes the usage does not split are 5-minute ones."""
+    turns, fresh, writes, reads, output, hour = r
+    return fresh + 1.25 * (writes - hour) + 2 * hour + 0.1 * reads + 5 * output
+
+
 def tokens(projects, roots, start, end):
-    """Per model [turns, input, cache writes, cache reads, output] of the TrainControl turns in (start, end], the
+    """Per model [turns, input, cache writes, cache reads, output, 1-hour writes among the writes] of the TrainControl turns in (start, end], the
     sessions and agents they came from, each session's TrainControl share, and the agents launched by sessions whose
     agent transcripts are gone."""
     roots, read, shares, scratch = [norm(r) for r in roots], [], {}, set()
@@ -140,12 +146,13 @@ def tokens(projects, roots, start, end):
 
     for t, counted, lost in seen.values():
         if counted and start < t[1] <= end:
-            u, row = t[3], models.setdefault(t[2], [0] * 5)
+            u, row = t[3], models.setdefault(t[2], [0] * 6)
             row[0] += 1
             row[1] += u.get("input_tokens") or 0
             row[2] += u.get("cache_creation_input_tokens") or 0
             row[3] += u.get("cache_read_input_tokens") or 0
             row[4] += u.get("output_tokens") or 0
+            row[5] += (u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0
             sessions.add(t[5])
             launched += len(spawns[t[0]])
 
@@ -206,7 +213,7 @@ def landed(base, head, files=True):
         for kind, n in ITEM.findall("" if notes else subject):
             own.setdefault(f"{kind}-{n}", set()).update(changed)
 
-    return {ref: own.get(ref, merged.get(ref)) for ref in lead | set(merged)}
+    return {ref: own.get(ref, merged.get(ref, set())) for ref in lead | set(merged)}
 
 
 def earliest_base(path, dev):
@@ -216,22 +223,48 @@ def earliest_base(path, dev):
     return bound(tags[0], dev, None)[2] if tags else None
 
 
+def kind(files):
+    return "product" if any(f.startswith("src/") for f in files) else "tooling"
+
+
 def work(release, base, head, since):
+    span = lambda a, b: set(git("rev-list", a + ".." + b).split())
+    inside, before = span(base, head), span(since, base) if since else set()
     earlier = set(landed(since, base, False)) if since and since != base else set()
-    items = {k: ("product" if any(f.startswith("src/") for f in v) else "tooling")
-             for k, v in landed(base, head).items() if k not in earlier}
     named, titles, open_items = re.compile(r"\bfor v?" + re.escape(release) + r"\b", re.I), {}, []
+    receipts, fixes = [], {}
 
     if os.path.exists(TRACKER):
         db = sqlite3.connect("file:" + TRACKER + "?mode=ro", uri=True)
         titles = dict(db.execute("select ref, title from issue"))
 
-        for ref, what, state in db.execute("select ref, what, state from receipt"):
-            if ref not in items and ref not in earlier and named.search(what or ""):
-                if (state or "").startswith("fixed"):
-                    items[ref] = "tooling" if "tooling" in what.lower() else "product"
-                elif state != "declined":
-                    open_items.append(ref)
+        receipts = db.execute("select ref, what, state, became from receipt").fetchall()
+
+    for ref, what, state, became in receipts:
+        if (state or "").startswith("fixed"):
+            for text in (became, what):
+                shas = {c for h in re.findall(r"\b[0-9a-f]{7,40}\b", text or "") for c in inside | before if c.startswith(h)}
+
+                if shas:
+                    break
+
+            if shas & before:
+                earlier.add(ref)
+            elif shas:
+                fixes[ref] = shas
+
+    items = {k: kind(v) for k, v in landed(base, head).items() if k not in earlier}
+
+    for ref, shas in fixes.items():
+        if ref not in items and ref not in earlier:
+            items[ref] = kind([f for c in shas for f in git("diff", "--name-only", c + "^1", c).splitlines()])
+
+    for ref, what, state, became in receipts:
+        if ref not in items and ref not in earlier and named.search(what or ""):
+            if (state or "").startswith("fixed"):
+                items[ref] = "tooling" if "tooling" in what.lower() else "product"
+            elif state != "declined":
+                open_items.append(ref)
 
     for ref in items:
         if items[ref] == "product" and TESTS_ITEM.match(titles.get(ref, "")):
@@ -270,14 +303,15 @@ def big(n):
 
 
 def row(label, window, tok, w, ln):
-    total = sum(sum(r[1:]) for r in tok["models"].values())
+    total = sum(sum(r[1:5]) for r in tok["models"].values())
+    cost = sum(weighted(r) for r in tok["models"].values())
     output = sum(r[4] for r in tok["models"].values())
     turns = sum(r[0] for r in tok["models"].values())
     src_changed = ln["src"].get("added", 0) + ln["src"].get("removed", 0)
-    per = lambda n: f"{big(total / n)} / {big(output / n)}" if n else "-"
+    per = lambda n: f"{big(cost / n)} / {big(output / n)}" if n else "-"
     churn = lambda a: f"+{a.get('added', 0):,} / -{a.get('removed', 0):,}"
 
-    return (f"| {label} | {window} | {tok['sessions']} / {tok['agents']} | {turns:,} | {big(total)} | {big(output)} "
+    return (f"| {label} | {window} | {tok['sessions']} / {tok['agents']} | {turns:,} | {big(total)} | {big(output)} | {big(cost)} "
             f"| {len(w['bugs'])} | {len(w['features'])} | {len(w['tooling'])} | {churn(ln['src'])} | {churn(ln['test'])} "
             f"| {per(len(w['bugs']))} | {per(len(w['features']))} | {per(src_changed / 100)} |")
 
@@ -293,9 +327,13 @@ def read_rows(path):
 def append(text, release, path=LEDGER):
     rows = read_rows(path)[0]
     mine = [i for i, r in enumerate(rows) if r.startswith(f"| {release} ")]
+    version = lambda v: tuple(int(x) for x in v.split("."))
+    later = [i for i, r in enumerate(rows) for m in [re.match(r"\| (\d+(?:\.\d+)+)", r)] if m and version(m[1]) > version(release)]
 
     if mine:
         rows[mine[0]] = text
+    elif later:
+        rows.insert(later[0], text)
     else:
         rows.insert(max(i for i, r in enumerate(rows) if r.startswith("|")) + 1, text)
 
@@ -305,10 +343,10 @@ def append(text, release, path=LEDGER):
 
 def detail(start, end, base, head, tok, w, ln):
     print(f"\nwindow (UTC): {start:%Y-%m-%d %H:%M} to {end:%Y-%m-%d %H:%M}; code {base[:9]}..{head[:9]}")
-    print(f"\n{'model':<22}{'turns':>9}{'input':>12}{'cache writes':>15}{'cache reads':>15}{'output':>12}")
+    print(f"\n{'model':<22}{'turns':>9}{'input':>12}{'cache writes':>15}{'cache reads':>15}{'output':>12}{'1h writes':>12}")
 
     for model, r in sorted(tok["models"].items()):
-        print(f"{model:<22}" + "".join(f"{v:>{n},}" for v, n in zip(r, (9, 12, 15, 15, 12))))
+        print(f"{model:<22}" + "".join(f"{v:>{n},}" for v, n in zip(r, (9, 12, 15, 15, 12, 12))))
 
     print(f"\nsessions {tok['sessions']}, agent transcripts {tok['agents']}; agents launched {tok['launched']:,}, "
           f"{tok['missing']:,} of them from sessions whose agent transcripts are gone")
@@ -351,8 +389,12 @@ def selftest_tokens(work_dir):
     tree, sub = os.path.join(work_dir, "scratchpad", "w-x"), os.path.join(repo, "docs")
     spawn = lambda *ids: [{"type": "tool_use", "name": "Agent", "id": i} for i in ids]
 
-    def line(mid, ts, cwd, model="m-a", u=(1, 10, 100, 1000), session="s1", kind="assistant", content=None):
+    def line(mid, ts, cwd, model="m-a", u=(1, 10, 100, 1000), session="s1", kind="assistant", content=None, hour=0):
         usage = dict(zip(("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"), u))
+
+        if hour:
+            usage["cache_creation"] = {"ephemeral_5m_input_tokens": u[1] - hour, "ephemeral_1h_input_tokens": hour}
+
         return json.dumps({"type": kind, "timestamp": ts, "cwd": cwd, "sessionId": session,
                            "message": {"id": mid, "model": model, "usage": usage, "content": content}})
 
@@ -361,7 +403,7 @@ def selftest_tokens(work_dir):
         ("p1", "s1.jsonl"): [line("a", "2026-01-02T00:00:00Z", repo, content=spawn("t1")),
                              line("a", "2026-01-02T00:00:00Z", repo, content=spawn("t4")),
                              line("b", "2026-01-02T01:00:00Z", elsewhere), line("c", "2026-01-01T00:00:00Z", repo),
-                             line("d", "2026-01-03T00:00:01Z", repo), line("e", "2026-01-02T02:00:00Z", sub, "m-b"),
+                             line("d", "2026-01-03T00:00:01Z", repo), line("e", "2026-01-02T02:00:00Z", sub, "m-b", hour=4),
                              line("f", "2026-01-02T03:00:00Z", repo, "<synthetic>"),
                              line("i", "2026-01-02T20:00:00-05:00", repo),
                              line("g", "2026-01-02T03:00:00Z", repo, kind="user"), "not json"],
@@ -397,12 +439,17 @@ def selftest_tokens(work_dir):
     # is mostly elsewhere: k1 and its agent y out, though run in the checkout; z in by its brief naming the checkout, v
     # by its brief naming a worktree, q by its brief naming a file in the scratch folder s2's worktree turn ran in; x
     # in by its session.
-    assert got["models"] == {"m-a": [4, 4, 40, 400, 4000], "m-b": [4, 4, 40, 400, 4000]}, got["models"]
+    assert got["models"] == {"m-a": [4, 4, 40, 400, 4000, 0], "m-b": [4, 4, 40, 400, 4000, 4]}, got["models"]
+    # 4 + 1.25 * 40 (or * 36 + 2 * 4) + 0.1 * 400 + 5 * 4000
+    assert [weighted(got["models"][m]) for m in ("m-a", "m-b")] == [20094, 20097]
+    none = {"bugs": ["OB-1"] * 2, "features": [], "tooling": []}
+    cells = [c.strip() for c in row("9.9.9", "w", got, none, {"src": {}, "test": {}}).split("|")[1:-1]]
+    assert cells[4:7] == ["8.9k", "8.0k", "40.2k"] and cells[-3] == "20.1k / 4.0k", cells
     assert (got["sessions"], got["agents"], got["launched"], got["missing"]) == (3, 4, 4, 2), got
     assert got["shares"] == [(2, 3), (2, 2), (1, 3)], got["shares"]
 
     late = tokens(projects, [repo], parse_time("2026-01-02T03:00:00Z"), parse_time("2026-01-04"))
-    assert late["models"] == {"m-a": [4, 4, 40, 400, 4000], "m-b": [3, 3, 30, 300, 3000]}, late["models"]
+    assert late["models"] == {"m-a": [4, 4, 40, 400, 4000, 0], "m-b": [3, 3, 30, 300, 3000, 0]}, late["models"]
 
 
 def selftest_work(work_dir):
@@ -423,6 +470,7 @@ def selftest_work(work_dir):
 
     run("init", "-q", "-b", "main")
     since = commit("first", "src/A.java")
+    old = commit("an old fix, no id", "src/A.java")
     base = commit("OB-5: an earlier fix", "src/A.java")
     run("checkout", "-q", "-b", "b")
     commit("FR-2, OB-3: build it", "src/B.java")
@@ -430,6 +478,8 @@ def selftest_work(work_dir):
     commit("OB-5: again", "src/A.java")
     commit("Runner: wait longer (OB-6, FR-10)", "docs/tools/r.sh")
     commit("The fix the claim found (OB-7)", "src/A.java")
+    fix = commit("a fix only its receipt names", "src/F.java")
+    note = commit("a runner fix only its receipt names", "docs/tools/s.sh")
     run("checkout", "-q", "main")
     commit("Tracker: OB-9 filed, OB-8 merged", "docs/triage.db")
     commit("Changelog: the OB-8 fix", "docs/Readme.md")
@@ -438,12 +488,17 @@ def selftest_work(work_dir):
     commit("the fix, no id", "src/C.java")
     run("checkout", "-q", "main")
     run("merge", "-q", "--no-ff", "-m", "Merge c: (OB-8)", "c")
+    merge = git("rev-parse", "--short=9", "HEAD")
     commit("FR-11: a watcher", "src/E.java")
     head = commit("OB-7 round 2: a claim", "test/U.java")
     os.makedirs(os.path.dirname(TRACKER))
     db = sqlite3.connect(TRACKER)
     db.execute("create table issue (ref, title)")
-    db.execute("create table receipt (ref, what, state)")
+    db.execute("create table receipt (ref, what, state, became)")
+    db.executemany("insert into receipt values (?, ?, ?, ?)", [
+        ("OB-20", "Fixed.", "fixed validated", fix[:9]), ("OB-21", f"Fixed in {note[:9]}.", "fixed unvalidated", "-"),
+        ("OB-22", "Fixed.", "fixed validated", old[:9]), ("OB-23", "Waits.", "pending", fix[:9]),
+        ("OB-24", "Fixed.", "fixed validated", merge), ("OB-25", f"Fixed; red on {old[:9]}.", "fixed validated", fix[:9])])
     db.executemany("insert into issue values (?, ?)", [("FR-11", "Tests: a watcher"), ("FR-2", "A feature")])
     db.commit()
     db.close()
@@ -454,8 +509,9 @@ def selftest_work(work_dir):
     w = work("9.9.9", base, head, since)
     got = (w["bugs"], w["features"], w["tooling"], w["skipped"])
     # FR-11 touched src/ but its tracker title says Tests:, so it is tooling
-    assert got == (["OB-3", "OB-7", "OB-8"], ["FR-2"], ["OB-6", "FR-11"], ["OB-5"]), got
-    assert work("9.9.9", base, head, None)["bugs"] == ["OB-3", "OB-5", "OB-7", "OB-8"]
+    assert got == (["OB-3", "OB-7", "OB-8", "OB-20", "OB-24", "OB-25"], ["FR-2"], ["OB-6", "OB-21", "FR-11"],
+                   ["OB-5"]), got
+    assert work("9.9.9", base, head, None)["bugs"] == ["OB-3", "OB-5", "OB-7", "OB-8", "OB-20", "OB-24", "OB-25"]
 
     ledger = os.path.join(work_dir, "ledger.md")
 
@@ -465,8 +521,9 @@ def selftest_work(work_dir):
     append("| 3.1.1 (partial) | v3_1_0 to v3_1_1 |", "3.1.1", ledger)
     append("| 3.1.11 (to date) | v3_1_10 to now |", "3.1.11", ledger)
     append("| 3.1.11 | v3_1_10 to v3_1_11 |", "3.1.11", ledger)
+    append("| 3.1.9 | v3_1_8 to v3_1_9 |", "3.1.9", ledger)
     rows = read_rows(ledger)[1]
-    assert rows == ["| 3.1.10 | v3_1_9 to v3_1_10 |", "| 3.1.1 (partial) | v3_1_0 to v3_1_1 |",
+    assert rows == ["| 3.1.9 | v3_1_8 to v3_1_9 |", "| 3.1.10 | v3_1_9 to v3_1_10 |", "| 3.1.1 (partial) | v3_1_0 to v3_1_1 |",
                     "| 3.1.11 | v3_1_10 to v3_1_11 |"], rows
 
     run("tag", "v3_1_0", since)

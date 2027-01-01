@@ -45,6 +45,7 @@ import support.Keys;
 import support.MainWindow;
 import support.Mouse;
 import support.OwnClipboard;
+import support.Prefs;
 import support.Questions;
 import support.Reflect;
 import support.SettingsFixture;
@@ -143,8 +144,7 @@ public class testMappingPagesAndLocomotiveDoors
         }
         finally
         {
-            if (tipsWere == null) TrainControlUI.getPrefs().remove(HoverTooltips.PREF);
-            else TrainControlUI.getPrefs().put(HoverTooltips.PREF, tipsWere);
+            Prefs.putBack(HoverTooltips.PREF, tipsWere);
 
             OwnClipboard.giveBack();
         }
@@ -190,7 +190,8 @@ public class testMappingPagesAndLocomotiveDoors
     /**
      * Next shows the next page, whose A drives that page's train; Prev turns back, and A drives the first page's again.
      *
-     * MUTATION: `locMappingNumber - 1` in `NextLocMappingActionPerformed`, and this fails.
+     * MUTATION: `locMappingNumber - 1` in `NextLocMappingActionPerformed`, or `PrevLocMapping` lit on every page, and
+     * this fails.
      */
     @Test
     public void testNextAndPrevTurnThePage() throws Exception
@@ -218,6 +219,10 @@ public class testMappingPagesAndLocomotiveDoors
         Keys.press(keyboard(), KeyEvent.VK_A);
 
         assertTrue(waitFor(() -> ui.getActiveLoc() == one), "after Prev, A did not drive the first page's train again");
+
+        Components.run(() -> ui.switchLocMapping(1));
+
+        assertFalse(prev.isEnabled(), "Prev is still lit on page 1");
     }
 
     /**

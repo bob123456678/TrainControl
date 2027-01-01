@@ -11,18 +11,22 @@ import examples.SwitchesSignalsAndSensors;
 import java.io.File;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
+import support.ClosingTest;
+import support.DiskState;
+import support.TrackPlan;
 
 /**
  * The API examples in test/examples run, against a station that is not there (FR-138): each runs on a simulated station
@@ -33,10 +37,8 @@ import org.traincontrol.marklin.MarklinLocomotive;
  * MUTATION: change a call in an example so it does something else (turn where it says straight, say), and the line it
  * reports no longer matches.
  */
-public class testTheApiExamplesRun
+public class testTheApiExamplesRun extends ClosingTest
 {
-    private static support.LayoutSandbox sandbox;
-
     private static MarklinControlStation station;
 
     /** The example classes, by source file. */
@@ -60,18 +62,15 @@ public class testTheApiExamplesRun
     };
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // The layout preference points at a copy, because init reads it.
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
+
+        // One flag for the whole JVM, which the example sets
+        closing(() -> MarklinControlStation.DEBUG_SIMULATE_PACKETS = false);
 
         station = support.TestStationAddress.withNoStation(() -> SimulatedStation.open());
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /** Whether a report has a line that says exactly this, with a message that prints the report. */
@@ -410,6 +409,51 @@ public class testTheApiExamplesRun
     }
 
     /**
+     * The sample's shape for one train, simulating itself: "API A", then "API way", then "API B".
+     */
+    private static Layout oneWay(Layout layout, Locomotive train) throws Exception
+    {
+        TrackPlan plan = TrackPlan.on(layout, station, 47800).stations("API A").plain("API way").stations("API B")
+            .rail("API A", "API way").rail("API way", "API B");
+
+        layout.getPoint("API A").setLocomotive(train);
+
+        return plan.simulated();
+    }
+
+    /**
+     * A callback set to null is taken off, as AutomationAPI.md says: the train makes its whole trip without it (OB-796).
+     *
+     * MUTATION: in `Locomotive.setCallback`, put whatever is given, and the trip breaks off where the callback was due.
+     */
+    @Test(timeOut = 60000)
+    public void testACallbackSetToNullIsTakenOff() throws Exception
+    {
+        Locomotive train = station.newMM2Locomotive("Callback train", 64);
+        List<String> heard = Collections.synchronizedList(new ArrayList<>());
+
+        try
+        {
+            Layout layout = oneWay(new Layout(station), train);
+
+            for (String name : new String[] {Layout.CB_ROUTE_START, Layout.CB_ROUTE_PROG, Layout.CB_PRE_ARRIVAL, Layout.CB_ROUTE_END})
+            {
+                train.setCallback(name, loc -> heard.add(name));
+                train.setCallback(name, null);
+            }
+
+            assertTrue(layout.executePath(TrackPlan.path(layout, "API A", "API way", "API B"), train, 40, null),
+                "the train did not make its trip");
+            assertEquals(layout.getLocomotiveLocation(train), layout.getPoint("API B"), "the train did not arrive");
+            assertEquals(heard, Collections.emptyList(), "a callback taken off was still called");
+        }
+        finally
+        {
+            station.deleteLoc(train.getName());
+        }
+    }
+
+    /**
      * Each example takes its station as a parameter, has a main to run by itself, and none opens a real station: the
      * only init in the folder is the simulation.
      */
@@ -494,7 +538,7 @@ public class testTheApiExamplesRun
     /** A Java file's code, without comments and text in quotes. */
     private static String code(File source) throws Exception
     {
-        String text = new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
+        String text = DiskState.text(source);
 
         return text.replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("//[^\\n]*", " ").replaceAll("\"(\\\\.|[^\"\\\\])*\"", "\"\"");
     }

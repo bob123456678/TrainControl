@@ -8,7 +8,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.json.JSONObject;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -18,11 +17,12 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automation.StandingRules;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomyChecks;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
+import support.Scenario;
+import support.ScenarioTest;
 import static org.testng.Assert.*;
 
 /**
@@ -31,19 +31,16 @@ import static org.testng.Assert.*;
  * the east only Q stops, and only MX 26 runs through, so Q must turn.  `testPointAllowed` (test/unit) tests one cell
  * alone.
  */
-public class testTrainsBySide
+public class testTrainsBySide extends ScenarioTest
 {
-    private static support.Scenario scenario;
-    private static AutonomySession session;
     private static JSONObject pristine;
     private static TileKey approach, westEnd;
     private static Locomotive q, mx, plain;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = support.Scenario.openSimulated("single-switch");
-        session = scenario.getSession();
+        use(Scenario.openSimulated("single-switch"));
         pristine = session.edits().snapshotSetup();
         approach = scenario.tile(3, 3);
         westEnd = scenario.tile(1, 3);
@@ -60,14 +57,8 @@ public class testTrainsBySide
         plain.setReversible(false);
     }
 
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
-    }
-
     /** St31Apost, from the pristine setup. */
-    private static void st31()
+    private void st31()
     {
         session.edits().restoreSetup(new JSONObject(pristine.toString()));
 
@@ -80,7 +71,7 @@ public class testTrainsBySide
         session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
     }
 
-    private static Layout build() throws Exception
+    private Layout build() throws Exception
     {
         Layout railway = scenario.build();
 
@@ -89,7 +80,7 @@ public class testTrainsBySide
         return railway;
     }
 
-    private static List<Point> copies(Layout railway)
+    private List<Point> copies(Layout railway)
     {
         List<Point> out = new ArrayList<>();
 
@@ -99,7 +90,7 @@ public class testTrainsBySide
     }
 
     /** Approach's copy a train stands on facing this way: the plain one, or the one it turned on. */
-    private static Point copy(Layout railway, String facing, boolean turned)
+    private Point copy(Layout railway, String facing, boolean turned)
     {
         for (Point each : copies(railway))
         {
@@ -122,7 +113,7 @@ public class testTrainsBySide
     }
 
     /** Whether a trip from one station to another runs over Approach for this train. */
-    private static boolean runsOver(Layout railway, Locomotive loc, String from, String to)
+    private boolean runsOver(Layout railway, Locomotive loc, String from, String to)
     {
         for (List<Edge> path : pathsFrom(railway, loc, railway.getPoint(from)))
         {
@@ -138,7 +129,7 @@ public class testTrainsBySide
     }
 
     /** The copies of Approach a train may end a trip on, coming from a station. */
-    private static List<String> endsFrom(Layout railway, Locomotive loc, String from)
+    private List<String> endsFrom(Layout railway, Locomotive loc, String from)
     {
         List<String> out = new ArrayList<>();
 
@@ -320,7 +311,7 @@ public class testTrainsBySide
         assertEquals(endsFrom(railway, mx, "MainPlatform"), Collections.emptyList(), "MX 26 may stop there");
     }
 
-    private static byte[] savedSetup() throws Exception
+    private byte[] savedSetup() throws Exception
     {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         File[] files = new File(scenario.getFolder(), "config/autonomy").listFiles();
@@ -795,14 +786,7 @@ public class testTrainsBySide
 
         List<String> said = Collections.synchronizedList(new ArrayList<String>());
 
-        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
-
-        java.util.logging.Logger log =
-            java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName());
-
-        log.addHandler(tap);
-
-        try
+        try (support.LogTap tap = support.LogTap.on(said))
         {
             pathsFrom(railway, q, plainCopy);
             before = q.goingForward();
@@ -839,10 +823,6 @@ public class testTrainsBySide
             assertEquals(railway.getLocomotiveLocation(q), railway.getPoint("WestEnd"), "the send moved Q");
             assertEquals(q.goingForward(), before, "the send turned Q");
         }
-        finally
-        {
-            log.removeHandler(tap);
-        }
     }
 
     /** The edges held other than by this train standing, by name. */
@@ -861,7 +841,7 @@ public class testTrainsBySide
     }
 
     /** The model as a railway's control, its replacement epoch the count given (FR-186). */
-    private static org.traincontrol.model.ViewListener replacedBy(java.util.concurrent.atomic.AtomicInteger count)
+    private org.traincontrol.model.ViewListener replacedBy(java.util.concurrent.atomic.AtomicInteger count)
     {
         Object model = scenario.getModel();
 
@@ -1112,7 +1092,7 @@ public class testTrainsBySide
         assertFalse(runsOver(barred, q, "MainPlatform", "WestEnd"), "Q passed from the barred east against its list");
     }
 
-    private static List<String> said()
+    private List<String> said()
     {
         List<String> out = new ArrayList<>();
 
@@ -1127,7 +1107,7 @@ public class testTrainsBySide
         return out;
     }
 
-    private static int cannotTurn()
+    private int cannotTurn()
     {
         int out = 0;
 

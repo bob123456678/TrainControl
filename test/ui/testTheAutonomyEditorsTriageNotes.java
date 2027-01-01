@@ -1330,9 +1330,7 @@ public class testTheAutonomyEditorsTriageNotes extends FrozenWindowTest
         // Saved as the editor's Save writes, then read back; not the button, which also stands every train on the railway
         assertTrue(Components.onTheEventThread(panel::save), "precondition: the setup did not save");
 
-        AutonomySession saved = new AutonomySession(sandbox.getFolder());
-
-        saved.open(LayoutSandbox.wiredPages(model));
+        AutonomySession saved = LayoutSandbox.sessionOn(sandbox.getFolder(), LayoutSandbox.wiredPages(model));
         assertEquals(directions(saved), before, "a direction changed in the saved setup");
     }
 

@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.HomeStaging;
@@ -15,6 +14,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 
 /**
  * Return Home finds a plan on a crowded railway where one exists - the shortest where the budget allows, and some plan
@@ -27,7 +27,7 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public class testReturnHomeFindsAPlanOnAFullRailway
+public class testReturnHomeFindsAPlanOnAFullRailway extends ClosingTest
 {
     private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
@@ -36,13 +36,13 @@ public class testReturnHomeFindsAPlanOnAFullRailway
     private static final int FIRST_ADDRESS = 2461;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         File frozen = new File("test/operator_layout");
 
         if (!frozen.isDirectory()) throw new AssertionError("test/operator_layout is not here - this suite runs his stations");
 
-        sandbox = support.LayoutSandbox.open(frozen);
+        sandbox = closing(support.LayoutSandbox.open(frozen));
 
         model = support.TestStation.simulatedInDebug();
         model.stop();
@@ -63,22 +63,6 @@ public class testReturnHomeFindsAPlanOnAFullRailway
         if (layout == null || !layout.isValid()) throw new AssertionError("his setup did not parse here: " + Layout.getLastError());
 
         for (int i = 0; i < 6; i++) model.newMM2Locomotive(name(i), FIRST_ADDRESS + i);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (model != null)
-        {
-            for (int i = 0; i < 6; i++)
-            {
-                try { model.deleteLoc(name(i)); } catch (Exception ignored) { }
-            }
-
-            model.stop();
-        }
-
-        if (sandbox != null) sandbox.close();
     }
 
     private static String name(int i)

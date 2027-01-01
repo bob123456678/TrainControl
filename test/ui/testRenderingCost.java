@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javax.swing.JPanel;
-import org.testng.annotations.AfterClass;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -22,7 +21,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
+import support.ClosingTest;
 import support.Components;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Display;
@@ -49,7 +48,7 @@ import static support.Diagrams.accessory;
  *
  * The numbers themselves are printed, so a run of this class is the report's evidence.
  */
-public class testRenderingCost
+public class testRenderingCost extends ClosingTest
 {
     private static MarklinControlStation model;
     private static TileGraph graph;
@@ -57,12 +56,10 @@ public class testRenderingCost
     private static List<LayoutDiagram> parsed;
     private static Set<String> pageExclusions;
 
-    private static LayoutSandbox sandbox;
-
     private static final File SAMPLE = new File("test/test_layout");
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         if (!SAMPLE.isDirectory()) throw new AssertionError("no sample layout to measure against");
 
@@ -71,7 +68,7 @@ public class testRenderingCost
         // `init` loads whatever layout the preference names. With none, `setViewListener` below offers
         // to create a track diagram - and waits for an answer no test will give, so the run stalls
         // with a window sitting on Adam’s screen. He watched it happen during a battery.
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
         model = TestStation.simulated();
 
         parsed = theSampleLayout();
@@ -111,13 +108,7 @@ public class testRenderingCost
     /** The sample layout's pages, read afresh. */
     private static List<LayoutDiagram> theSampleLayout() throws Exception
     {
-        String path = "file:///" + SAMPLE.getAbsolutePath().replace('\\', '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-
-        parser.setLayoutDataLoc(path);
-
-        return LayoutSandbox.wired(model, parser);
+        return LayoutSandbox.pagesIn(model, SAMPLE);
     }
 
     /** Builds a page's labels in a main window of the claim's own, closed again whatever the claim finds. */
@@ -455,11 +446,5 @@ public class testRenderingCost
             + " labels for " + cells + " cells.  Building it constructs exactly one label per cell, "
             + "measured six times; anything materially above that means the grid has started building "
             + "itself more than once");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void putTheLayoutPreferenceBack()
-    {
-        if (sandbox != null) sandbox.close();
     }
 }

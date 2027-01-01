@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.TreeMap;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -15,6 +14,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automation.TrainFit;
 import org.traincontrol.base.Locomotive;
+import support.ClosingTest;
 import support.TileLengths;
 import support.TrackPlan;
 
@@ -28,7 +28,7 @@ import support.TrackPlan;
  *
  * @author Adam
  */
-public class testWhichSquaresTheRoomRuleClosesOff
+public class testWhichSquaresTheRoomRuleClosesOff extends ClosingTest
 {
     /**
      * (square, length) pairs that had somewhere to go before the ruling (MT-333) and have nowhere after it.  A pin, not
@@ -62,11 +62,11 @@ public class testWhichSquaresTheRoomRuleClosesOff
     private static Locomotive probe;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // The frozen copy, not the railway he is operating (OB-111): every figure below is a measurement of the lengths
         // on the railway it opens, and his live one moves as he works.
-        scenario = support.Scenario.open("live-snapshot");
+        scenario = closing(support.Scenario.open("live-snapshot"));
 
         // A new locomotive cannot reverse, which is the train these figures were measured with.
         probe = scenario.newTrain("stranding probe", 82);
@@ -83,12 +83,6 @@ public class testWhichSquaresTheRoomRuleClosesOff
         {
             if (point.isDestination()) STATIONS.add(point);
         }
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     @Test

@@ -1,6 +1,7 @@
 package regression;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import java.awt.AWTEvent;
@@ -10,9 +11,13 @@ import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.AWTEventListener;
 import java.awt.event.HierarchyEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.WindowEvent;
+import java.awt.image.BufferedImage;
 import java.beans.PropertyChangeListener;
 import java.io.File;
+import java.net.InetAddress;
+import java.nio.file.Files;
 import java.security.Permission;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,16 +26,22 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.prefs.PreferenceChangeListener;
 import java.util.prefs.Preferences;
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.UIManager;
@@ -40,22 +51,30 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.Startup;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.BusyDialog;
+import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CSDetect;
+import org.traincontrol.marklin.udp.NetworkProxy;
 import org.traincontrol.model.StartUpScreen;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
+import org.traincontrol.util.Util;
 import support.Answering;
 import support.Components;
 import support.Display;
+import support.Keys;
 import support.LayoutSandbox;
 import support.MainWindow;
+import support.Mouse;
 import support.NoExit;
+import support.Pixels;
 import support.Reflect;
 import support.SourceOf;
 import support.StandInStation;
 import support.StationRig;
+import support.Trees;
 
 /**
  * OB-445: start-up's questions to the user, the Central Station's address and the "no answer" message, are asked on
@@ -145,6 +164,226 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
 
         assertTrue(watcher.seen().isEmpty(), "a start-up question was built or shown off the event thread (OB-445): "
             + watcher.seen());
+    }
+
+    /**
+     * The link under the address starts a simulation as `simulate` does (FR-348): the window opens, sends to this
+     * computer alone and saves nothing at the session's end; closed, it leaves no address and only the files and
+     * preferences a session with a station leaves; and the next start asks again.
+     *
+     * MUTATION: in `MarklinControlStation.init`, leave out one of the three lines of the link; or in
+     * `LayoutMenus.mountDebugMenu`, the question about the echo.
+     */
+    @Test(timeOut = 240000)
+    public void testTryWithoutAStationIsASimulationThatTheNextStartForgets() throws Exception
+    {
+        final Set<String> withAStation = whatIsWritten(folder ->
+            new StationRig(folder, StandInStation.cs3("260", null), true, true).onItsWindow((rig, ui) ->
+            {
+                rig.connectAsAUser();
+                saveAsAClose(rig.model);
+            }));
+
+        // The rig puts an address back, and no layout
+        prefs.remove(Preference.CENTRAL_STATION_IP.key);
+        StationRig.layoutFolder(sandbox.getFolder().getPath());
+
+        final Set<String> without = whatIsWritten(folder ->
+        {
+            final String dataWas = System.getProperty(Util.DATA_DIR_PROPERTY);
+            final boolean echoWas = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
+
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+            System.setProperty(Util.DATA_DIR_PROPERTY, new File(folder, "data").getPath());
+
+            MarklinControlStation started = null;
+
+            try (Answering answering = Answering.start(message -> message.startsWith(I18n.t("ui.enterCentralStationIp"))
+                ? Answering.press(I18n.t("ui.linkTrySimulation")) : null))
+            {
+                started = MarklinControlStation.init(null, false, true, false, false);
+
+                final TrainControlUI ui = (TrainControlUI) started.getGUI();
+                final Object wire = Reflect.get(MarklinControlStation.class, started, "NetworkInterface");
+
+                assertTrue(started.isSimulation() && started.isDebug(), "no simulation started");
+                assertTrue(((InetAddress) Reflect.get(NetworkProxy.class, wire, "transmitIP")).isLoopbackAddress(),
+                    "the session sends to another computer");
+                Components.drain(2);
+                assertTrue(ui.isShowing(), "no window on screen");
+                assertNull(MainWindow.sessionHook(ui), "saves at the session's end (OB-843)");
+                assertTrue(MarklinControlStation.DEBUG_SIMULATE_PACKETS, "the simulation answers no command");
+                Components.settle();
+                assertEquals(answering.asked().size(), 1, "more was asked or said: " + answering.asked());
+
+                saveAsAClose(started);
+            }
+            finally
+            {
+                disposeTheMainWindows();
+                if (started != null) started.stop();
+                MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
+                if (dataWas == null) System.clearProperty(Util.DATA_DIR_PROPERTY);
+                else System.setProperty(Util.DATA_DIR_PROPERTY, dataWas);
+            }
+        });
+
+        assertTrue(without.contains("LocDB.data"), "precondition: the session saved its data: " + without);
+        assertNull(prefs.get(Preference.CENTRAL_STATION_IP.key, null), "an address was saved");
+        without.removeAll(withAStation);
+        assertEquals(without, Collections.emptySet(), "saved by a session without a station alone");
+        assertEquals(noExit.exits(), Collections.emptyList(), "a start ended");
+
+        try (Answering answering = Answering.start(message ->
+            NO_ADDRESS.equals(message) ? null : Answering.press(I18n.t("ui.cancel"))))
+        {
+            startUp();
+
+            assertEquals(answering.questions().get(0).title, I18n.t("ui.ipAddressInputTitle"),
+                "the next start did not ask: " + answering.asked());
+        }
+    }
+
+    /**
+     * The question under the user's hands (FR-348): it opens in the field, where Enter is OK; Tab goes on to the link,
+     * which shows it, and which a click, Enter and Space press.
+     *
+     * MUTATION: in `Startup.theAddress`, a link that does nothing; or its border without `hasFocus`, or a font of
+     * its own; or another text in the (i) mark; or a fourth option; or no `requestFocusInWindow`; or in
+     * `ChoiceTable.link`, Enter bound to "none".
+     */
+    @Test(timeOut = 120000)
+    public void testTheLinkUnderTheAddressWorksByMouseAndKeys() throws Exception
+    {
+        assertEquals(answered((field, link) -> Keys.press(field, KeyEvent.VK_ENTER)), "0 " + NOBODY, "Enter in the field");
+        assertEquals(answered((field, link) -> Mouse.click(link)), "3 " + NOBODY, "a click on the link");
+        assertEquals(answered((field, link) -> Keys.press(link, KeyEvent.VK_ENTER)), "3 " + NOBODY, "Enter on the link");
+        assertEquals(answered((field, link) -> Keys.press(link, KeyEvent.VK_SPACE)), "3 " + NOBODY, "Space on the link");
+        assertEquals(answered((field, link) ->
+        {
+            final JOptionPane pane = (JOptionPane) SwingUtilities.getAncestorOfClass(JOptionPane.class, field);
+            final Window question = SwingUtilities.getWindowAncestor(field);
+
+            assertTrue(Components.waitFor(() -> Keys.focusOwnerOf(question) == field, 10000), "opens outside the field");
+            assertEquals(pane.getOptions(), new Object[] {I18n.t("ui.ok"), I18n.t("ui.cancel"), I18n.t("ui.autoDetect")},
+                "the question's buttons");
+            assertEquals(link.getAccessibleContext().getAccessibleName(), link.getText(), "what a screen reader says");
+            assertEquals(link.getFont().getSize(),
+                Components.find(question, JLabel.class, each -> I18n.t("ui.hintCentralStationIp").equals(each.getText()))
+                    .getFont().getSize(), "the link's size");
+            assertNotNull(Components.find(question, JLabel.class, each -> each.getIcon() == InfoMark.icon()
+                && TooltipText.wrapped(I18n.t("ui.infoTrySimulation")).equals(each.getToolTipText())), "the (i) mark");
+            Components.run(() ->
+            {
+                assertEquals(SwingUtilities.convertPoint(link, 0, 0, question).x,
+                    SwingUtilities.convertPoint(field, 0, 0, question).x, "the link's left edge");
+                assertEquals(question.getFocusTraversalPolicy().getComponentAfter(question, field), link, "Tab's next stop");
+                assertEquals(Pixels.drawn(outline(link, false)), 0, "an outline without the focus");
+                assertTrue(Pixels.drawn(outline(link, true)) > 0, "nothing shows the focus");
+            });
+            Keys.press(link, KeyEvent.VK_ESCAPE);
+        }), "-1 " + NOBODY, "Escape on the link");
+    }
+
+    /** The link's border as it is painted while the link has the focus, or has not. */
+    private static BufferedImage outline(AbstractButton link, boolean focused)
+    {
+        final BufferedImage painted = new BufferedImage(40, 20, BufferedImage.TYPE_INT_ARGB);
+
+        link.getBorder().paintBorder(new JLabel()
+        {
+            @Override
+            public boolean hasFocus()
+            {
+                return focused;
+            }
+        }, painted.createGraphics(), 0, 0, 40, 20);
+
+        return painted;
+    }
+
+    /** What the question for an address answers, the button and the text, once `hands` are done with field and link. */
+    private static String answered(BiConsumer<JTextField, AbstractButton> hands) throws Exception
+    {
+        final FutureTask<Map.Entry<Integer, String>> asking = new FutureTask<>(() -> new Startup().askForTheAddress(NOBODY));
+        final AbstractButton[] link = new AbstractButton[1];
+
+        new Thread(asking, "the address question").start();
+        assertTrue(Components.waitFor(() ->
+        {
+            for (Window each : Window.getWindows())
+            {
+                if (each.isShowing()) link[0] = Components.withText(each, I18n.t("ui.linkTrySimulation"));
+                if (link[0] != null) return true;
+            }
+
+            return false;
+        }, 20000), "the question has no link");
+        Components.settle();
+
+        final Window question = SwingUtilities.getWindowAncestor(link[0]);
+
+        try
+        {
+            hands.accept(Components.find(question, JTextField.class, null), link[0]);
+            Map.Entry<Integer, String> answer = asking.get(10, TimeUnit.SECONDS);
+
+            return answer.getKey() + " " + answer.getValue();
+        }
+        finally
+        {
+            Components.run(question::dispose);
+        }
+    }
+
+    private static void saveAsAClose(MarklinControlStation started)
+    {
+        Components.settle();
+        Components.run(() ->
+        {
+            started.saveState(false);
+            MainWindow.call((TrainControlUI) started.getGUI(), "saveState", false);
+        });
+    }
+
+    private interface Session
+    {
+        void run(File folder) throws Exception;
+    }
+
+    /** The files a session leaves in the `data` folder of a folder of its own, and the preferences it writes. */
+    private Set<String> whatIsWritten(Session session) throws Exception
+    {
+        final Set<String> wrote = Collections.synchronizedSet(new TreeSet<>());
+        final File folder = Files.createTempDirectory("tc-no-station").toFile();
+        final CountDownLatch told = new CountDownLatch(1);
+        final PreferenceChangeListener writes = change ->
+        {
+            if (change.getKey().equals("tc-told")) told.countDown();
+            else wrote.add(change.getKey());
+        };
+
+        Files.createDirectory(new File(folder, "data").toPath());
+        prefs.addPreferenceChangeListener(writes);
+
+        try
+        {
+            session.run(folder);
+
+            // Told on a thread of its own, in order
+            prefs.put("tc-told", "");
+            assertTrue(told.await(10, TimeUnit.SECONDS), "precondition: the preferences told no change");
+
+            for (String file : new File(folder, "data").list()) wrote.add(file);
+
+            return wrote;
+        }
+        finally
+        {
+            prefs.removePreferenceChangeListener(writes);
+            prefs.remove("tc-told");
+            Trees.delete(folder);
+        }
     }
 
     /**

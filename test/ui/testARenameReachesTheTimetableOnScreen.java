@@ -12,6 +12,7 @@ import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.Reflect;
@@ -29,11 +30,9 @@ import support.Reflect;
  *
  * @author Adam
  */
-public class testARenameReachesTheTimetableOnScreen
+public class testARenameReachesTheTimetableOnScreen extends ClosingTest
 {
     private static MarklinControlStation model;
-
-    private static support.LayoutSandbox sandbox;
 
     private static final String BEFORE = "TT rename before";
     private static final String AFTER = "TT rename after";
@@ -41,9 +40,9 @@ public class testARenameReachesTheTimetableOnScreen
     private static final int ADDRESS = 74;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
         model.stop();
@@ -59,8 +58,6 @@ public class testARenameReachesTheTimetableOnScreen
             try { model.deleteLoc(AFTER); } catch (Exception ignored) { }
             try { model.deleteLoc(BEFORE); } catch (Exception ignored) { }
         }
-
-        if (sandbox != null) sandbox.close();
     }
 
     @Test(timeOut = 120000)

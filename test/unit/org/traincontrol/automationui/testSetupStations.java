@@ -20,7 +20,7 @@ public class testSetupStations
     /**
      * A list keeps its mode when only its names change, and one list is not a list by side.
      *
-     * MUTATION: in `setTrainList`, store the names under `WhichTrains.ALL`, and this fails.
+     * MUTATION: in `setWhichTrains` with a list, store the names under `WhichTrains.ALL`, and this fails.
      */
     @Test
     public void testATrainListKeepsItsModeWhenItsNamesChange() throws Exception
@@ -31,7 +31,7 @@ public class testSetupStations
         assertEquals(stations.getWhichTrains(STATION), WhichTrains.WHITELIST);
         assertEquals(stations.getTrainList(STATION), Arrays.asList("ICE", "BR 103"));
 
-        stations.setTrainList(STATION, Arrays.asList("BR 111"));
+        stations.setWhichTrains(STATION, WhichTrains.WHITELIST, Arrays.asList("BR 111"));
 
         assertEquals(stations.getTrainList(STATION), Arrays.asList("BR 111"));
         assertEquals(stations.getWhichTrains(STATION), WhichTrains.WHITELIST, "a new list let every train in");
@@ -149,9 +149,9 @@ public class testSetupStations
         session.stations().setPointProperty(STATION, "loc", new JSONObject().put("name", "BR 111").put("speed", 50));
         session.save();
 
-        assertFalse(session.stations().updateStoredSpeed("ICE", 80), "another locomotive's record changed");
+        assertFalse(session.stations().updateStoredRecord("ICE", "speed", 80), "another locomotive's record changed");
         assertFalse(session.isDirty(), "nothing changed and the setup reads as edited");
-        assertTrue(session.stations().updateStoredSpeed("BR 111", 80), "the record did not change");
+        assertTrue(session.stations().updateStoredRecord("BR 111", "speed", 80), "the record did not change");
         assertTrue(session.isDirty(), "a changed record leaves the setup reading as saved");
         assertEquals(((JSONObject) session.stations().getPointProperty(STATION, "loc")).getInt("speed"), 80);
     }

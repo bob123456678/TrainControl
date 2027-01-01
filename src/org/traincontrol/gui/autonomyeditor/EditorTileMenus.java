@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.ArrayList;
 import java.util.List;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.automationui.SetupTrains;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
@@ -12,6 +13,7 @@ import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
@@ -33,37 +35,6 @@ import javax.swing.JRadioButtonMenuItem;
 final class EditorTileMenus
 {
     private final AutonomyEditorPanel editor;
-
-    /** A square's facing question: the train it is about, what is offered, what is ticked. */
-    static final class FacingFacts
-    {
-        final String standing;
-        final List<TilePorts.Side> facings;
-        final TilePorts.Side recorded;
-
-        FacingFacts(String standing, List<TilePorts.Side> facings,
-            TilePorts.Side recorded)
-        {
-            this.standing = standing;
-            this.facings = facings;
-            this.recorded = recorded;
-        }
-
-        /**
-         * Nothing ticked where no facing is known; a square holding one facing knows it, the only copy being where the
-         * train stands.
-         */
-        boolean isTicked(TilePorts.Side facing)
-        {
-            return facing == current();
-        }
-
-        /** The facing the train has: the recorded one, else the only one offered, else null. */
-        TilePorts.Side current()
-        {
-            return recorded != null ? recorded : facings.size() == 1 ? facings.get(0) : null;
-        }
-    }
 
     /** A square's arrived-from question: the sides offered, the side recorded, one recorded the track has not. */
     static final class ArrivedFacts
@@ -177,7 +148,6 @@ final class EditorTileMenus
             if (!editor.menuOnly) ControlHints.showShortcut(settings, LayoutEditor.SETTINGS_KEY);
 
             menu.add(settings);
-
             menu.addSeparator();
 
             // PUTTING a train down is only at a station; TAKING one off is not, as a square can stop being one under it.
@@ -201,11 +171,11 @@ final class EditorTileMenus
                 JMenuItem train = trainItem(target);
 
                 // Change Train at... first, Place a Locomotive Here... last; an empty group's divider goes in tidy()
-                boolean placesOne = trainStanding(target) == null;
+                boolean placesOne = editor.session.trains().trainStanding(target) == null;
 
                 if (train != null && !placesOne) menu.add(train);
 
-                JMenuItem placeSelected = placeSelectedItem(target, trainStanding(target));
+                JMenuItem placeSelected = placeSelectedItem(target, editor.session.trains().trainStanding(target));
 
                 if (placeSelected != null) menu.add(placeSelected);
 
@@ -406,7 +376,6 @@ final class EditorTileMenus
         // behind a divider.  The separator is added unconditionally and `tidy` decides whether it survives, so this cannot
         // leave a stray line above the submenu.
         menu.addSeparator();
-
         menu.add(editor.bulk.bulkTools());
 
         AutonomyEditorPanel.tidy(menu);
@@ -417,11 +386,7 @@ final class EditorTileMenus
     /** Station Settings..., for a square's menu on either surface. */
     JMenuItem settingsItem(final TileKey target)
     {
-        JMenuItem item = new JMenuItem(I18n.t("autosetup.ui.menuStationSettings"));
-
-        item.addActionListener(e -> editor.openStationSettings(target));
-
-        return item;
+        return UiStyle.item(I18n.t("autosetup.ui.menuStationSettings"), () -> editor.openStationSettings(target));
     }
 
     /**
@@ -476,7 +441,7 @@ final class EditorTileMenus
 
         String standing = editor.locomotiveAt(target);
 
-        JMenuItem item = place ? placeSelectedItem(target, trainStanding(target))
+        JMenuItem item = place ? placeSelectedItem(target, editor.session.trains().trainStanding(target))
             : standing == null ? null : removeItem(target, standing);
 
         if (item == null) return;
@@ -494,16 +459,12 @@ final class EditorTileMenus
     /** Change Train at Bramley..., or Place a Locomotive Here... on an empty station; null on an empty non-station. */
     JMenuItem trainItem(final TileKey target)
     {
-        final String standing = trainStanding(target);
+        final String standing = editor.session.trains().trainStanding(target);
 
         if (standing == null && !editor.session.getStore().isStation(target)) return null;
 
-        JMenuItem item = new JMenuItem(standing == null ? I18n.t("autosetup.ui.menuPlaceHere")
-            : I18n.f("autosetup.ui.menuChangeTrainAt", editor.describeTile(target)));
-
-        item.addActionListener(e -> editor.openTrainTab(target));
-
-        return item;
+        return UiStyle.item(standing == null ? I18n.t("autosetup.ui.menuPlaceHere")
+            : I18n.f("autosetup.ui.menuChangeTrainAt", editor.describeTile(target)), () -> editor.openTrainTab(target));
     }
 
     /** The text-square menu, built and handed back.  See buildTileMenu. */
@@ -531,7 +492,6 @@ final class EditorTileMenus
         // And bulk tools, as every square of track ends with (MT-474): they are about the whole setup rather than the
         // square under the pointer, so they go at the bottom behind a divider, as `buildTileMenu` places them (MT-257).
         menu.addSeparator();
-
         menu.add(editor.bulk.bulkTools());
 
         AutonomyEditorPanel.tidy(menu);
@@ -680,7 +640,6 @@ final class EditorTileMenus
 
             // Not in the group, and not enabled: it is a statement about the square, not a choice.
             gone.setEnabled(false);
-
             gone.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintArrivedFromNotOnTrack")));
 
             menu.add(gone);
@@ -715,57 +674,10 @@ final class EditorTileMenus
         }
     }
 
-    /**
-     * The train the railway has standing here, and only then the setup's: after a run the setup names the pre-run occupant
-     * (behaviour/editing-while-running.md 6a), so a click would turn neither.  `setFacingAndMove` turns the one named.
-     */
-    String trainStanding(final TileKey target)
-    {
-        if (target == null) return null;
-
-        Layout showing = editor.runningLayout == null ? null : editor.runningLayout.get();
-
-        String onTheRailway = editor.session == null ? null : editor.session.trains().trainOnTheRailway(target, showing);
-
-        return onTheRailway != null ? onTheRailway : editor.locomotiveAt(target);
-    }
-
-    /** The one door of a facing chosen by hand, from the menu or Station Settings' Train tab. */
+    /** The one door of a facing chosen by hand: the menu's, Station Settings' Train tab's and Locomotive Settings'. */
     void chooseFacing(final TileKey target, final TilePorts.Side facing)
     {
         editor.session.setFacingAndMove(target, facing);
-    }
-
-    /** What the facing question offers here, or null unless a locomotive is standing there. */
-    FacingFacts facingFacts(final TileKey target)
-    {
-        final String standing = trainStanding(target);
-
-        if (standing == null) return null;
-
-        // One way out: the train can only leave that way, so it is ticked, as the caption and icon point (OB-510)
-        final TilePorts.Side only = editor.session.getStationIndex().onlyWayOutAt(target);
-        if (only != null) return new FacingFacts(standing, java.util.Collections.singletonList(only), only);
-
-        Layout showing = editor.runningLayout == null ? null : editor.runningLayout.get();
-        final List<TilePorts.Side> facings = new ArrayList<>(editor.session.trains().facingChoices(target));
-
-        // WHAT THE RAILWAY SAYS, and only then what the file says (OB-181): the station label reads which COPY of the square the
-        // train stands on, which on a split square IS its direction, while the stored facing is written only when somebody places
-        // a train by hand.  The file is the fallback: an empty square has no train whose direction this could be.
-        TilePorts.Side facingOnTheRailway = editor.session.trains().facingOnTheRailway(target, showing);
-
-        // NOT ONE THE TRACK DOES NOT RUN (OB-348), which the caption does not show and the icon cannot be drawn along
-        final TilePorts.Side recorded =
-            facingOnTheRailway != null ? facingOnTheRailway : editor.session.trains().recordedFacingAlongTheTrack(target);
-
-        // And whatever is actually recorded, even when this square cannot hold it (OB-177): the radios are ticked by
-        // `facing == recorded`, so one not among the offered would tick NOTHING, reading as "no facing" for a train
-        // that has one (`facingsThatCannotBeHeld` reports it).  It gets an entry rather than a silent correction: which
-        // is wrong, the record or the track, is not this menu's to decide.  Not where no track leads out (OB-348).
-        if (recorded != null && !facings.isEmpty() && !facings.contains(recorded)) facings.add(recorded);
-
-        return new FacingFacts(standing, facings, recorded);
     }
 
     /**
@@ -775,7 +687,7 @@ final class EditorTileMenus
      */
     boolean addFacingItems(JPopupMenu menu, final TileKey target)
     {
-        final FacingFacts facts = facingFacts(target);
+        final SetupTrains.FacingFacts facts = editor.session.trains().facingFacts(target);
 
         if (facts == null) return false;
 
@@ -802,7 +714,7 @@ final class EditorTileMenus
      * diagram's menu where the track allows one facing, and the radios where there is no single other.  A facing has
      * to be one the BUILD can hold.
      */
-    private JMenuItem changeDirectionItem(final TileKey target, final FacingFacts facts)
+    private JMenuItem changeDirectionItem(final TileKey target, final SetupTrains.FacingFacts facts)
     {
         final List<TilePorts.Side> facings = facts.facings;
 
@@ -818,10 +730,10 @@ final class EditorTileMenus
             return grayed(label, facings.isEmpty() ? "autosetup.ui.hintFacingNoWayOut" : "autosetup.ui.hintFacingOnlyOne");
         }
 
-        if (now != null && facings.size() == 2)
-        {
-            final TilePorts.Side other = facings.get(facings.get(0) == now ? 1 : 0);
+        final TilePorts.Side other = facts.other();
 
+        if (other != null)
+        {
             // The railway too, not only the setup: `setFacingAndMove` stands the train on the copy facing the new way.
             return editor.radio(null, label, "autosetup.ui.hintFacing", false, () -> chooseFacing(target, other));
         }

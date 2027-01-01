@@ -296,6 +296,6 @@ public class testTheShadingFollowsTheTrain
         // The labels repaint themselves through invokeLater
         Components.drain(1);
 
-        return session.tilesCoveredByStandingTrains(layout);
+        return session.covered().routesCoveredByStandingTrains(layout).keySet();
     }
 }

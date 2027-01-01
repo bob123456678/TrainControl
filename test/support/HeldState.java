@@ -90,4 +90,10 @@ public final class HeldState
         out.append("-- ").append(heading).append(" ").append(sorted.size()).append("\n");
         sorted.forEach(line -> out.append("  ").append(line).append("\n"));
     }
+
+    /** The whole autonomy setup as an edit would keep it to put back, read on the event thread. */
+    public static String setup(org.traincontrol.automationui.AutonomySession session)
+    {
+        return Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
+    }
 }

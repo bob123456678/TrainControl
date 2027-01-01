@@ -13,7 +13,9 @@ import javax.swing.JLabel;
 import javax.swing.JTextField;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import org.traincontrol.gui.util.UiStyle;
 import support.Components;
+import support.Pixels;
 
 /**
  * `LocomotivePicker` on its own (OB-574), with no window: the none row and the ticks, a single choice, Find, groups,
@@ -138,6 +140,68 @@ public class testLocomotivePicker
         {
             on.getActionMap().get(action).actionPerformed(null);
             return null;
+        });
+    }
+
+    /**
+     * The row that has the keyboard, General or a train, has a light band across the whole list with its name readable
+     * on it (D596), gone when the keyboard leaves; no other row has one.  The rows are only told, not given the keyboard,
+     * as the desktop's other tests share that.
+     *
+     * MUTATION: in `LocomotivePicker.row`, drop `setBackground` from `KeyboardOnRow`'s `focusGained` or `focusLost`, set it on every row at
+     * once, or drop the maximum width, and this fails.
+     */
+    @Test
+    public void testTheRowWithTheKeyboardHasALightBand()
+    {
+        // The band is the application look's: the plain one fills no box
+        on(() ->
+        {
+            org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
+            return null;
+        });
+        for (LocomotivePicker picker : new LocomotivePicker[] {picker(Collections.singletonList("BR 01")), single(null)})
+        {
+            String rows = Components.named(picker, "home.none", AbstractButton.class) == null ? "trainsFor." : "home.";
+            on(() ->
+            {
+                // No window, so nothing lays the parts out by itself
+                picker.setSize(400, 400);
+                for (java.awt.Container each : Components.all(picker, java.awt.Container.class, null)) each.doLayout();
+                return null;
+            });
+            for (String name : new String[] {"train.BR 01", "train.ICE 3", "none"})
+            {
+                AbstractButton row = row(picker, rows + name);
+                assertEquals(Arrays.asList(banded(row), told(row, true), told(row, false)), Arrays.asList(false, true, false),
+                    rows + name + ": a band before, while and after it has the keyboard");
+            }
+        }
+    }
+
+    /** The row told that it has the keyboard, or lost it: whether it is banded then. */
+    private static boolean told(AbstractButton row, boolean has)
+    {
+        on(() ->
+        {
+            for (java.awt.event.FocusListener each : row.getFocusListeners())
+            {
+                if (has) each.focusGained(new java.awt.event.FocusEvent(row, java.awt.event.FocusEvent.FOCUS_GAINED));
+                else each.focusLost(new java.awt.event.FocusEvent(row, java.awt.event.FocusEvent.FOCUS_LOST));
+            }
+            return null;
+        });
+        return banded(row);
+    }
+
+    /** Whether the row, painted, has the band at the far end of its line, too. */
+    private static boolean banded(AbstractButton row)
+    {
+        return on(() ->
+        {
+            int far = row.getParent().getWidth() - 30, tall = row.getHeight();
+            return Pixels.on(java.awt.Color.WHITE, far + 1, tall, row::paint).getRGB(far, tall / 2)
+                == UiStyle.KEYBOARD_HERE.getRGB();
         });
     }
 
@@ -539,18 +603,33 @@ public class testLocomotivePicker
      * Another Locomotive...'s picks (the extra button's answer) come back ticked under the last group, as does a train
      * chosen before that is in no group.
      *
-     * MUTATION: have `add` leave the picks unticked, or put them in no group, and this fails.
+     * The button's answer of null, its window canceled, changes nothing.
+     *
+     * MUTATION: have `add` leave the picks unticked, or put them in no group, or drop `extra`'s null test, and this fails.
      */
     @Test
-    public void testTheExtraButtonsPicksComeBackTicked()
+    public void testTheExtraButtonsPicksComeBackTicked() throws Exception
     {
         LocomotivePicker picker = picker(Arrays.asList("ICE 3", "BN Lights"));
+        List<List<String>> answers = new ArrayList<>(Arrays.asList(null, Arrays.asList(OTHERS.get(1))));
+        on(() -> picker.extra("trainsFor.another", "Another", owner -> answers.remove(0)));
+        java.lang.reflect.Field field = LocomotivePicker.class.getDeclaredField("extra");
+        field.setAccessible(true);
+        JButton extra = (JButton) field.get(picker);
 
         assertTrue(ticked(picker, "trainsFor.train.BN Lights"), "a train chosen off the layout is not shown ticked");
 
         on(() ->
         {
-            picker.add(Arrays.asList(OTHERS.get(1)));
+            extra.doClick();
+            return null;
+        });
+
+        assertEquals(picker.chosen(), Arrays.asList("ICE 3", "BN Lights"), "a canceled window changed the trains chosen");
+
+        on(() ->
+        {
+            extra.doClick();
             return null;
         });
 

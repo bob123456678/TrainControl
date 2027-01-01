@@ -2,8 +2,8 @@ package org.traincontrol.marklin;
 
 import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.Feedback;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RemoteDevice;
-import java.util.Iterator;
 import java.util.Set;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
@@ -61,22 +61,7 @@ public class MarklinFeedback extends Feedback
      */
     public void updateTiles()
     {
-        // No thread: updateImage already marshals its Swing work to the EDT, so this is cheap and
-        // non-blocking.  Spawning one per call - potentially per feedback event - only widened the
-        // window for concurrent iteration, which is what made the plain HashSet blow up.  The other
-        // device classes have always done this inline.
-        Iterator<DeviceTile> i = this.tiles.iterator();
-
-        while (i.hasNext())
-        {
-            DeviceTile nxtTile = i.next();
-            nxtTile.updateImage(false);
-
-            if (!nxtTile.isParentVisible())
-            {
-                i.remove();
-            }
-        }
+        DeviceTile.updateAll(this.tiles, false);
     }
         
     @Override
@@ -98,12 +83,21 @@ public class MarklinFeedback extends Feedback
 
                     // Until a connect's or reconnect's confirmation is in, a change only puts the state right (D133);
                     // during a later sync's pass only an answer, its old state equal to its new, does (D139).  A pass
-                    // under way when the frame was heard counts, as its last answer ends it before this runs (OB-490)
+                    // under way when the frame was heard counts, as its last answer ends it before this runs (OB-490).
+                    // An answer from a sensor that has changed before is one at any time (FR-372)
                     boolean asking = m.heardAsking() || this.network.isAskingSensors();
                     boolean answer = m.getData()[4] == m.getData()[5];
                     boolean confirming = m.heardConfirming() || this.network.isConfirming();
 
-                    this.changeTo(state == 1, confirming || (asking && answer));
+                    // First, so a train arriving by it finds the run stopped; an answer is a state, no trip (FR-373)
+                    if (state == 1 && !was && !answer && !confirming) this.network.sensorTripped(this.getName());
+
+                    // No train claims its route in between
+                    synchronized (Locomotive.monitor)
+                    {
+                        if (m.isAwaited()) return;
+                        this.changeTo(state == 1, confirming || (asking && answer));
+                    }
                                         
                     this.updateTiles();
 
@@ -131,6 +125,8 @@ public class MarklinFeedback extends Feedback
     @Override
     synchronized public void setState(boolean val)
     {
+        if (val && !this.isSet()) this.network.sensorTripped(this.getName());
+
         this.changeTo(val, false);
 
         if (this.network.isDebug())

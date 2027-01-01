@@ -4,6 +4,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.traincontrol.automation.Layout.TriFunction;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
@@ -61,6 +63,51 @@ public final class RunControl
         owner.stopsEnded = owner.stopsOrdered.get();
         Locomotive.wakeEveryWait();
     }
+    /** For the window's doors that replace the railway after a stop: returns once each route still being set or checked, or
+     * of a train pausing before it sets off turned, is given back and its signals are red, which a railway replaced can no
+     * longer do, or after half a second (OB-849). */
+    public void awaitTheGiveBack()
+    {
+        final List<Trip> trips = new java.util.ArrayList<>(owner.trips.values());
+        final long until = System.currentTimeMillis() + 500;
+        synchronized (Accessory.actuationConfirmedMonitor)
+        {
+            for (Trip trip : trips) trip.replaced = true;
+            // The check and a train's pause look when woken
+            Accessory.actuationConfirmedMonitor.notifyAll();
+            try
+            {
+                while (trips.stream().anyMatch(trip -> trip.claimed && !trip.ended) && System.currentTimeMillis() < until)
+                {
+                    Accessory.actuationConfirmedMonitor.wait(10);
+                }
+            }
+            catch (InterruptedException ex)
+            {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+    /** The pause of a train turned to set off: false once its railway is being replaced (OB-849). */
+    boolean pauseUnlessReplaced(Trip mine)
+    {
+        final long until = System.currentTimeMillis() + (owner.getMaxDelay() == 0 ? 0 : pacedWaitMillis());
+        synchronized (Accessory.actuationConfirmedMonitor)
+        {
+            try
+            {
+                for (long left; !mine.replaced && (left = until - System.currentTimeMillis()) > 0;)
+                {
+                    Accessory.actuationConfirmedMonitor.wait(left);
+                }
+            }
+            catch (InterruptedException ex)
+            {
+                Thread.currentThread().interrupt();
+            }
+        }
+        return !mine.replaced;
+    }
     /** Ends the run now, power off only (FR-330): each journey under way arrives; a train never set off stays. */
     public void endTheRunNow()
     {
@@ -101,6 +148,50 @@ public final class RunControl
             owner.gracefulStops.incrementAndGet();
         }
     }
+    /** How long after a cut of the track power a train may roll onto its next sensor (FR-373); tests lengthen it. */
+    static volatile long ROLLING_MS = 2000;
+    /** Ends the run as Graceful Stop does, for this sensor tripped while the track power is off: trains under way finish
+     * once it is back.  Not for the next one of a train still rolling, nor for a simulated train's own, which are
+     * announced under the sensor's epoch (FR-373). */
+    public void stopForATrip(String s88, long msSinceTheCut)
+    {
+        Object announcing = owner.simFeedbackEpochs.get(s88);
+        if (owner.control.getPowerState() || announcing != null && Thread.holdsLock(announcing)
+            || msSinceTheCut < ROLLING_MS && isNextOfATrain(s88, msSinceTheCut)) return;
+        synchronized (owner.stopLock)
+        {
+            if (!owner.running) return;
+            this.stopGracefully();
+        }
+        owner.control.logf("autolayout.infoStoppingSensorPowerOff");
+    }
+    /** Whether a train under way was last counted at this sensor (its next axle), waits for it now, or will once its
+     * journey has read those before it, which are occupied: it moves on only once each has held; or one arrived at it
+     * just before the cut, its trip over.  Takes no lock of the railway's. */
+    private boolean isNextOfATrain(String s88, long msSinceTheCut)
+    {
+        for (Map.Entry<Locomotive, Trip> each : owner.trips.entrySet())
+        {
+            Trip trip = each.getValue();
+            String awaited = owner.locomotivePendingS88.get(each.getKey());
+            if (s88.equals(owner.getLatestMilestoneS88(each.getKey()))) return true;
+            if (awaited == null || trip.milestones == null) continue;
+            for (Edge e : trip.path.subList(trip.milestones.size() - 1, trip.path.size()))
+            {
+                String next = e.getEnd().getS88();
+                // Not past a turn it has yet to make
+                if (!awaited.equals(next) && owner.journeys().mayTurnHere(e.getStart(), trip.reversals)) break;
+                if (s88.equals(next)) return true;
+                if (next != null && !owner.control.getFeedbackState(next)) break;
+            }
+        }
+        for (Point at : owner.points.values())
+        {
+            Long arrived = s88.equals(at.getS88()) ? owner.lastArrival.get(owner.routes().recencyKeyOf(at)) : null;
+            if (arrived != null && System.currentTimeMillis() - arrived - msSinceTheCut < ROLLING_MS) return true;
+        }
+        return false;
+    }
     /** Graceful Stops pressed, read with stopsOrdered where a timetable run is chosen. */
     public int gracefulStops()
     {
@@ -133,6 +224,12 @@ public final class RunControl
             train -> train == loc || train.getLinkedLocomotives().containsKey(loc));
     }
 
+    /** Whether any train is on a trip, its route still being set included.  Takes no lock of the railway's. */
+    public boolean isAnyTripOpen()
+    {
+        return !owner.trips.isEmpty();
+    }
+
     /** Whether the route of a trip, until its end, has this switch or signal.  Takes no lock of the railway's. */
     public boolean isOnATrip(Accessory accessory)
     {
@@ -145,6 +242,16 @@ public final class RunControl
         }
 
         return false;
+    }
+
+    /** Asks the station for a route's sensors as it starts and ends, up to `waitMs` (FR-372).  None that a train on its way
+     * waits for: an answer is a state, and would read as its arrival. */
+    void askTheSensors(List<Edge> path, long waitMs)
+    {
+        if (!owner.isSimulate() && owner.isCurrentLayout()) owner.control.askSensors(path.stream().flatMap(e -> Stream
+            .of(e.getStart(), e.getEnd())).filter(Point::hasS88).map(p -> Integer.valueOf(p.getS88().trim()))
+            .collect(Collectors.toSet()), s88 -> java.util.Optional.ofNullable(whoseJourneyAwaits(Integer.toString(s88),
+            null)).map(owner.trips::get).orElse(null), waitMs);
     }
 
     /** The route each train is still locking, a copy.  Ask it BEFORE activeLocomotives: the hand-over drops a claim
@@ -220,10 +327,16 @@ public final class RunControl
     /**
      * Writes a journey's speed unless a stop was ordered since its dispatch or its railway retired; asked again once
      * the command has gone, so a stop ordered meanwhile puts the train back to a stand.  Returns whether it stands.
+     *
+     * Nor is it written to a train that stands since a route or a person turned it, which would drive back onto track
+     * it may have given up (OB-863); one driven on by hand since gets it, or it would reach its stop too fast.
      */
-    boolean drive(Locomotive loc, int speed, int stopsAtDispatch)
+    boolean drive(Trip trip, Locomotive loc, int speed, int stopsAtDispatch)
     {
         if (owner.stopsOrdered.get() != stopsAtDispatch || !owner.isCurrentLayout()) return false;
+
+        trip.sees(loc);
+        if (trip.forward != loc.goingForward()) return false;
 
         loc.setSpeed(speed);
 
@@ -241,8 +354,14 @@ public final class RunControl
      */
     void giveBackUnrun(Trip mine, Locomotive loc, Point stood, String why)
     {
-        forgetConfirmations(mine.path);
-        owner.journeys().standBack(mine.path, stood, loc, mine);
+        giveBackUnrun(mine, mine.path, loc, stood, why);
+    }
+
+    /** The same, of a route whose setting a stop cut short: only the track it had taken. */
+    void giveBackUnrun(Trip mine, List<Edge> taken, Locomotive loc, Point stood, String why)
+    {
+        forgetConfirmations(taken);
+        owner.journeys().standBack(taken, stood, loc, mine);
 
         if (why != null) owner.routes().notSent(mine, why, loc.getName());
     }

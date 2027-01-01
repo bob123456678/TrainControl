@@ -80,11 +80,9 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
-        if (model != null)
-        {
-            model.clearAutoLayout();
-            model.stop();
-        }
+        if (model != null) model.clearAutoLayout();
+
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
     }
 
     /** Discards the layout the claim built, its trains and its callbacks. */
@@ -727,7 +725,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
 
     /**
      * Somebody who says so can run the route anyway (MT-189): the MODEL half, that saying yes really sets the
-     * accessory.  The dialog is `TrainControlUI.askAboutRouteConflict`, checked by hand in MT-189.
+     * accessory.  The dialog is `RouteListPanel.askAboutRouteConflict`, checked by hand in MT-189.
      *
      * MUTATION: making `execRouteOverridingConflicts` pass `false` fails this test.
      */

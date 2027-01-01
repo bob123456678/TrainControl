@@ -19,7 +19,6 @@ import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinRoute;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import support.Reflect;
@@ -90,13 +89,6 @@ public class testInvalidInput
         model.stop();
 
         model.newMM2Locomotive(LOC_PLACED, LOC_PLACED_ADDRESS);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (model != null) model.deleteLoc(LOC_PLACED);
-        if (model != null) model.deleteRoute(ROUTE_NAME);
     }
 
     // Helpers
@@ -359,11 +351,8 @@ public class testInvalidInput
         assertEquals(layout.getInvalidReason(), I18n.f("autolayout.errorMaxActiveTrainsNotANumber"));
 
         List<String> said = java.util.Collections.synchronizedList(new ArrayList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(said);
-        java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
-        log.addHandler(tap);
 
-        try
+        try (support.LogTap tap = support.LogTap.on(said))
         {
             layout = Layout.fromJSON(config(POINT_A, "", ", 'maxActiveTrains': 4"), model);
             assertEquals(layout.getMaxActiveTrains(), 4);
@@ -383,10 +372,6 @@ public class testInvalidInput
             assertEquals(layout.getMaxActiveTrains(), 0, "a negative maxActiveTrains is read as 0");
             assertEquals(java.util.Collections.frequency(said, I18n.f("autolayout.warnMaxActiveTrainsNegative", -2)), 1,
                 "the negative value was not logged once: " + said);
-        }
-        finally
-        {
-            log.removeHandler(tap);
         }
     }
 

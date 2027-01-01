@@ -63,6 +63,7 @@ import support.AutonomySessionFixture;
 import support.Components;
 import support.Diagrams;
 import support.Pixels;
+import support.Prefs;
 import support.Reflect;
 import support.SetupPages;
 
@@ -603,8 +604,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         }
         finally
         {
-            if (was == null) prefs.remove(key);
-            else prefs.put(key, was);
+            Prefs.putBack(key, was);
         }
     }
 

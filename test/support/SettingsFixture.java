@@ -179,8 +179,7 @@ public final class SettingsFixture
         {
             if (stationWasUnset) support.TestStationAddress.set(null);
 
-            if (iconFolderWas == null) TrainControlUI.getPrefs().remove(Preference.LAST_USED_ICON_FOLDER.key);
-            else TrainControlUI.getPrefs().put(Preference.LAST_USED_ICON_FOLDER.key, iconFolderWas);
+            Prefs.putBack(Preference.LAST_USED_ICON_FOLDER.key, iconFolderWas);
 
             java.io.File[] files = folder.listFiles();
 

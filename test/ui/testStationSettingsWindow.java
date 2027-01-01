@@ -144,10 +144,12 @@ import org.traincontrol.util.Util;
 import support.Answering;
 import support.AutonomyPanel;
 import support.Components;
+import support.Contrast;
 import support.Display;
 import support.EditorWindow;
 import support.FrozenEditor;
 import support.FrozenWindowTest;
+import support.HeldState;
 import support.Keys;
 import support.LayoutSandbox;
 import support.MainWindow;
@@ -155,10 +157,12 @@ import support.Mouse;
 import support.Narrowed;
 import support.OwnClipboard;
 import support.Pixels;
+import support.Prefs;
 import support.Questions;
 import support.Railway;
 import support.Reflect;
 import support.RunningRoute;
+import support.Settle;
 import support.SourceOf;
 import support.StandingTrain;
 import support.StationDoors;
@@ -273,7 +277,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         assertFalse(panel.isDirty(), "precondition: the editor opened dirty");
 
-        String before = setup();
+        String before = HeldState.setup(session);
         Map<String, Long> files = filesWritten();
 
         StationSettingsWindow window = StationDoors.open(panel, square);
@@ -282,7 +286,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         StationDoors.close(window);
 
-        assertEquals(setup(), before, "looking at a station changed the setup");
+        assertEquals(HeldState.setup(session), before, "looking at a station changed the setup");
 
         assertFalse(panel.isDirty(), "looking at a station dirtied the setup");
 
@@ -311,7 +315,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             int key = Components.onTheEventThread(() -> list.getSelectedIndex() < list.getItemCount() - 1)
                 ? KeyEvent.VK_DOWN : KeyEvent.VK_UP;
 
-            String before = setup();
+            String before = HeldState.setup(session);
 
             try (Answering answering = Answering.start(message -> null))
             {
@@ -320,7 +324,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
                 assertNotEquals(Components.onTheEventThread(list::getSelectedItem), was, "precondition: the arrow did not step "
                     + name);
                 assertEquals(answering.asked(), Collections.emptyList(), "an arrow in " + name + " asked");
-                assertEquals(setup(), before, "an arrow in " + name + " changed the setup");
+                assertEquals(HeldState.setup(session), before, "an arrow in " + name + " changed the setup");
 
                 Keys.press(list, KeyEvent.VK_ESCAPE);
             }
@@ -329,7 +333,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             assertTrue(Components.onTheEventThread(window::isShowing), "Escape on a stepped " + name + " closed the window");
         }
 
-        String before = setup();
+        String before = HeldState.setup(session);
         Object was = stepHome(window);
 
         try (Answering answering = Answering.start(message -> null))
@@ -338,7 +342,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
                 KeyEvent.VK_ENTER);
         }
 
-        assertNotEquals(setup(), before, "Enter on Home changed nothing");
+        assertNotEquals(HeldState.setup(session), before, "Enter on Home changed nothing");
         assertNotEquals(homeShows(window), was, "Enter on Home did not keep the choice");
 
         StationDoors.close(window);
@@ -355,10 +359,10 @@ public class testStationSettingsWindow extends FrozenWindowTest
     {
         StationSettingsWindow window = StationDoors.open(panel, aStation());
 
-        String before = setup();
+        String before = HeldState.setup(session);
         Object was = stepHome(window);
 
-        assertEquals(setup(), before, "precondition: the arrow changed the setup");
+        assertEquals(HeldState.setup(session), before, "precondition: the arrow changed the setup");
 
         StationDoors.toAnotherWindow(window, StationDoors.part(window, "station.home", JComboBox.class));
 
@@ -366,7 +370,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         StationDoors.close(window);
 
-        assertEquals(setup(), before, "another window clicked applied the choice shown in Home");
+        assertEquals(HeldState.setup(session), before, "another window clicked applied the choice shown in Home");
     }
 
     /**
@@ -386,7 +390,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         assertNotEquals(Components.onTheEventThread(stepped::getSelectedItem), was, "precondition: the arrow did not step May depart");
 
-        String before = setup();
+        String before = HeldState.setup(session);
 
         try (Answering answering = Answering.start(message -> null))
         {
@@ -405,7 +409,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             RunningRoute.aRouteRuns(ui, false);
         }
 
-        assertEquals(setup(), before, "a run starting with May depart stepped wrote the choice");
+        assertEquals(HeldState.setup(session), before, "a run starting with May depart stepped wrote the choice");
 
         StationDoors.close(window);
     }
@@ -434,7 +438,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
     @Test(timeOut = 180000)
     public void testNoSquareOnThePageChangesByBeingLookedAt() throws Exception
     {
-        String before = setup();
+        String before = HeldState.setup(session);
 
         int looked = 0;
 
@@ -457,7 +461,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         StationDoors.close(window);
 
-        assertEquals(setup(), before, "looking at the sensors of a page changed the setup");
+        assertEquals(HeldState.setup(session), before, "looking at the sensors of a page changed the setup");
 
         assertFalse(panel.isDirty(), "looking at the sensors of a page dirtied the setup");
     }
@@ -486,9 +490,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         StationDoors.pressAndWait(window, "station.fullAutonomy");
 
-        AutonomySession reread = new AutonomySession(frozen.sandbox.getFolder());
-
-        reread.open(LayoutSandbox.wiredPages(model));
+        AutonomySession reread = LayoutSandbox.sessionOn(frozen.sandbox.getFolder(), LayoutSandbox.wiredPages(model));
 
         assertEquals(reread.stations().isAutoDestination(square), !was, "the change from the diagram did not reach the file");
 
@@ -1421,14 +1423,14 @@ public class testStationSettingsWindow extends FrozenWindowTest
             assertTrue(held.isReadOnly(), "precondition: the window is not read-only during a run");
             assertFalse(StationDoors.live(held, "station.runsThrough"), "a box is live during a run");
 
-            String before = setup();
+            String before = HeldState.setup(session);
 
             List<String> said = StationDoors.pressThoughGrayed(StationDoors.part(held, "station.runsThrough",
                 AbstractButton.class));
 
             assertTrue(said.contains(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)), "a press during a run"
                 + " did not say why: " + said);
-            assertEquals(setup(), before, "a press during a run changed the setup");
+            assertEquals(HeldState.setup(session), before, "a press during a run changed the setup");
 
             StationDoors.close(held);
         }
@@ -1477,7 +1479,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
     {
         TileKey square = aNamelessSensor();
 
-        String before = setup();
+        String before = HeldState.setup(session);
 
         StationSettingsWindow window = StationDoors.open(panel, square);
 
@@ -1491,7 +1493,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         assertFalse(StationDoors.on(window, "station.stops"), "after Cancel the box stays on");
 
-        assertEquals(setup(), before, "Cancel wrote something");
+        assertEquals(HeldState.setup(session), before, "Cancel wrote something");
     }
 
     // ---------------------------------------------------------------------------------------------------------- fields
@@ -2001,20 +2003,20 @@ public class testStationSettingsWindow extends FrozenWindowTest
         assertEquals(StationDoors.text(window, "station.maxLength"), "", "lengths that differ show a value");
         assertTrue(visible(window, "station.maxLengthMixed"), "lengths that differ do not say so");
 
-        String before = setup();
+        String before = HeldState.setup(session);
 
         StationDoors.typeAndEnter(window, "station.maxLength", "");
         Mouse.press(StationDoors.part(window, "station.several", JLabel.class),
             MouseEvent.BUTTON1);
         StationDoors.current(window);
 
-        assertEquals(setup(), before, "Enter on the blank, or a press away from it, wrote to the stations");
+        assertEquals(HeldState.setup(session), before, "Enter on the blank, or a press away from it, wrote to the stations");
 
         lengthArrow(window, true);
 
         assertEquals(StationDoors.text(window, "station.maxLength"), I18n.t("autosetup.ui.stationLengthAny"),
             "the up arrow from the blank did not step to Any");
-        assertEquals(setup(), before, "a click on an arrow wrote before the box was left");
+        assertEquals(HeldState.setup(session), before, "a click on an arrow wrote before the box was left");
 
         StationDoors.close(window);
 
@@ -2293,12 +2295,12 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         assertTrue(visible(window, "station.nameProblem"), "precondition: the taken name was not refused");
 
-        String before = setup();
+        String before = HeldState.setup(session);
 
         stepHome(window);
         StationDoors.close(window);
 
-        assertNotEquals(setup(), before, "closing with a refused name showing dropped the choice stepped in Home");
+        assertNotEquals(HeldState.setup(session), before, "closing with a refused name showing dropped the choice stepped in Home");
     }
 
     /** The name of a named square other than this one. */
@@ -2746,10 +2748,10 @@ public class testStationSettingsWindow extends FrozenWindowTest
     }
 
     /**
-     * Information For's Another... list (FR-325) holds the same least size: asked smaller, its words, Find, both
+     * Information For's Another... picker (FR-325) holds the same least size: asked smaller, its words, Find, both
      * buttons and about three rows stay whole (OB-600).
      *
-     * MUTATION: drop the `holdAtLeast` from `LocomotivePicker.several`, and this fails.
+     * MUTATION: drop the `setMinimumSize` from `LocomotivePicker.ask`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testInformationForsAnotherListHoldsItsLeastSize() throws Exception
@@ -2761,16 +2763,14 @@ public class testStationSettingsWindow extends FrozenWindowTest
         try
         {
             List<String> cut = cutWhenSmall(another, Components.onTheEventThread(() ->
-                Components.named(another, "trainsFor.anotherList", JList.class).getCellBounds(0, 0).height));
+                Components.find(another, AbstractButton.class, b -> b.getName() != null
+                    && b.getName().startsWith("trainsForAnother.train.")).getHeight()));
             assertTrue(cut.isEmpty(), "the Another... list made small cuts its parts: " + cut);
         }
         finally
         {
-            for (JDialog each : new JDialog[] {another, popup})
-            {
-                Components.run(() -> Components.named(each, "trainsFor.cancel", AbstractButton.class).doClick());
-                assertTrue(Components.waitFor(() -> !each.isShowing(), 10000), "Cancel left " + each.getTitle() + " open");
-            }
+            pressAndGone(another, "trainsForAnother.cancel");
+            pressAndGone(popup, "trainsFor.cancel");
             StationDoors.close(window);
         }
     }
@@ -3237,14 +3237,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         AutonomyPanel.<ExecutorService>part(panel, "WhyRenderer").execute(() ->
         {
-            try
-            {
-                held.await(60, TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
+            Settle.await(held, 60, TimeUnit.SECONDS);
         });
 
         return held;
@@ -3849,7 +3842,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
      * comes with unticking Trains can pass through or pressing Parking, goes with ticking it again or pressing Station,
      * and the editor's Cancel takes it off the track diagram.
      *
-     * MUTATION: build the editor's badge (`badgeFor`) without `isStopOnly`, or leave `stopOnly` out of `Badge.equals`,
+     * MUTATION: build the badge (`SetupDirections.badgeOf`) without `isStopOnly`, or leave `stopOnly` out of `Badge.equals`,
      * and this fails.
      */
     @Test(timeOut = 180000)
@@ -3978,15 +3971,8 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
     private static TileAnnotation worn(LayoutLabel label)
     {
-        try
-        {
-            return (TileAnnotation) Reflect.get(LayoutLabel.class, label,
-                "autonomyAnnotation");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError(e);
-        }
+        return (TileAnnotation) Reflect.get(LayoutLabel.class, label,
+            "autonomyAnnotation");
     }
 
     // ------------------------------------------------------------------------------------------------------------ matrix
@@ -4141,6 +4127,14 @@ public class testStationSettingsWindow extends FrozenWindowTest
         Components.press(StationDoors.part(window, button, AbstractButton.class));
 
         return Questions.awaitTitled(I18n.t(titleKey), null, button + " opened no " + titleKey);
+    }
+
+    /** Presses a button of a window that closes it, and waits until it is gone. */
+    private static void pressAndGone(JDialog dialog, String button)
+    {
+        Components.press(StationDoors.part(dialog, button, AbstractButton.class));
+
+        assertTrue(Components.waitFor(() -> !dialog.isShowing(), 10000), button + " left " + dialog.getTitle() + " open");
     }
 
     /** Presses the pencil, sets the ticks to these trains alone, presses OK and waits for the table; where it opened. */
@@ -4439,11 +4433,13 @@ public class testStationSettingsWindow extends FrozenWindowTest
     }
 
     /**
-     * Another Locomotive... (FR-325) lists the roster less the layout's trains, Find narrowing it; a pick comes back
-     * ticked under Other locomotives, and OK makes the table answer for it.
+     * Another Locomotive... (FR-325) is the locomotive picker over Information For, with check boxes and the keyboard in
+     * Find: the roster less the layout's trains, in its order, Find narrowing it; the picks come back ticked under Other
+     * locomotives, and OK makes the table answer for them.
      *
-     * MUTATION: have `LocomotivePicker.several` return nothing on OK, list the layout's trains too (`pickTrains`), or lose
-     * the selection when Find changes, or drop either window's `applyWindowIcon`, and this fails.
+     * MUTATION: have `pickTrains` answer nothing for Another Locomotive..., list the layout's trains too, take one train
+     * only, or ask over Station Settings; have `LocomotivePicker.fill` lose the ticks when Find changes; or drop
+     * `applyWindowIcon` from `ask`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAnotherLocomotiveAddsATrainOffTheLayout() throws Exception
@@ -4462,23 +4458,25 @@ public class testStationSettingsWindow extends FrozenWindowTest
         assertFalse(Components.onTheEventThread(() -> popup.getIconImages().isEmpty()
             || another.getIconImages().isEmpty()), "a locomotive picker opens with Java's icon, not the application's");
 
-        List<String> offered = Components.onTheEventThread(() ->
-        {
-            @SuppressWarnings("unchecked")
-            JList<String> list = Components.named(another, "trainsFor.anotherList", JList.class);
-            List<String> all = new ArrayList<>();
-            for (int i = 0; i < list.getModel().getSize(); i++) all.add(list.getModel().getElementAt(i));
-            list.setSelectedValue(first, false);
-            Components.named(another, "trainsFor.anotherFind", JTextField.class).setText(pick);
-            for (int i = 0; i < list.getModel().getSize(); i++)
-            {
-                if (list.getModel().getElementAt(i).equals(pick)) list.addSelectionInterval(i, i);
-            }
-            Components.named(another, "trainsFor.ok", AbstractButton.class).doClick();
-            return all;
-        });
+        assertSame(another.getOwner(), popup, "Another Locomotive... hangs off another window than Information For");
+        assertEquals(another.getLocation(), StationDoors.pickerOver(popup, another.getSize()),
+            "Another Locomotive... is not centered over Information For");
+        JTextField find = StationDoors.part(another, "trainsForAnother.find", JTextField.class);
+        assertSame(Keys.focusOwnerOf(another), find, "the keyboard does not start in Find");
+        assertEquals(StationDoors.part(another, "trainsForAnother.prompt", javax.swing.JLabel.class).getText(),
+            I18n.t("autosetup.ui.trainsForAnotherExplain"), "nothing says which locomotives are listed");
+        assertEquals(StationDoors.pickerRows(another), off,
+            "Another Locomotive... offers other than the roster less the layout's trains");
 
-        assertEquals(offered, off, "Another Locomotive... offers other than the roster less the layout's trains");
+        Components.run(() ->
+        {
+            Components.named(another, "trainsForAnother.train." + first, JCheckBox.class).doClick();
+            find.setText(pick);
+            Components.named(another, "trainsForAnother.train." + pick, JCheckBox.class).doClick();
+        });
+        assertFalse(StationDoors.pickerRows(another).contains(first), "Find left " + first + " in the list");
+        pressAndGone(another, "trainsForAnother.ok");
+
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
         {
             AbstractButton box = Components.named(popup, "trainsFor.train." + pick, AbstractButton.class);
@@ -4493,6 +4491,121 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         assertTrue(Components.waitFor(() -> both.equals(StationDoors.text(window, "station.trainsFor")), 10000),
             "the line does not count both picks: " + StationDoors.text(window, "station.trainsFor"));
+    }
+
+    /**
+     * A row out of sight that takes the keyboard, as by Tab from Find, is shown, and so is each that Down goes to; a row partly
+     * in sight stays where it is as it takes the keyboard, or a click on it would miss.
+     *
+     * MUTATION: in `LocomotivePicker`, drop `row`'s focus listener or its `isEmpty` check, or `show` from `move`, and this
+     * fails.
+     */
+    @Test(timeOut = 120000)
+    public void testTheRowWithTheKeyboardIsInSight() throws Exception
+    {
+        JDialog popup = pressFor(StationDoors.open(panel, aStation()), "station.trainsForPick", "autosetup.ui.trainsForTitle");
+        JDialog another = pressFor(popup, "trainsFor.another", "autosetup.ui.trainsForAnotherTitle");
+        List<String> names = StationDoors.pickerRows(another);
+        AbstractButton first = StationDoors.part(another, "trainsForAnother.train." + names.get(0), AbstractButton.class);
+        JViewport view = (JViewport) javax.swing.SwingUtilities.getAncestorOfClass(JViewport.class, first);
+        int tall = first.getHeight();
+
+        assertTrue(names.size() > 20, "precondition: the list is too short to scroll");
+        takesTheKeyboard(first, view, view.getView().getHeight() - view.getHeight());
+        assertEquals(seen(first), tall, "Tab landed on a row out of sight");
+        assertTrue(Contrast.between(first.getForeground(), first.getBackground()) > 7, "a name is hard to read on the band");
+
+        for (int n = 0; n < 20; n++)
+        {
+            AbstractButton from = StationDoors.part(another, "trainsForAnother.train." + names.get(n), AbstractButton.class);
+            Components.run(() -> from.getActionMap().get("picker.DOWN").actionPerformed(null));
+            assertEquals(seen(StationDoors.part(another, "trainsForAnother.train." + names.get(n + 1), AbstractButton.class)),
+                tall, "Down went out of sight after row " + n);
+        }
+
+        takesTheKeyboard(first, view, first.getY() + tall / 2);
+        assertEquals(seen(first), tall - tall / 2, "a row partly in sight moved as it took the keyboard");
+        pressAndGone(another, "trainsForAnother.cancel");
+    }
+
+    /** The list scrolled to `y`, and the row told it has the keyboard: told only, as the desktop's other tests share that. */
+    private static void takesTheKeyboard(AbstractButton row, JViewport view, int y)
+    {
+        Components.run(() ->
+        {
+            view.setViewPosition(new java.awt.Point(0, y));
+            for (java.awt.event.FocusListener each : row.getFocusListeners())
+                each.focusGained(new java.awt.event.FocusEvent(row, java.awt.event.FocusEvent.FOCUS_GAINED));
+        });
+    }
+
+    /** How many pixels of the row's height are in sight. */
+    private static int seen(Component row)
+    {
+        return Components.onTheEventThread(() -> ((javax.swing.JComponent) row).getVisibleRect().height);
+    }
+
+    /**
+     * Another Locomotive... left by Cancel, Escape or its close box after a train is ticked, or by OK with none ticked,
+     * leaves Information For's list as it was; a train that list has already is offered unticked, and is not listed twice.
+     *
+     * MUTATION: have `LocomotivePicker.ask` answer the ticks on Cancel, open Another Locomotive... with
+     * `matrix.chosen()` ticked, or have `add` skip `listed`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testAnotherLocomotiveLeftWithNothingPickedChangesNothing() throws Exception
+    {
+        List<String> off = new ArrayList<>(model.getLocList());
+        off.removeAll(session.lengths().trainsWhereTheyStand().values());
+        StationSettingsWindow window = StationDoors.open(panel, aStation());
+        JDialog first = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
+        leaveAnother(first, off.get(0), another -> pressAndGone(another, "trainsForAnother.ok"));
+        pressAndGone(first, "trainsFor.ok");
+        JDialog popup = pressFor(window, "station.trainsForPick", "autosetup.ui.trainsForTitle");
+        List<String> before = ticksIn(popup);
+        assertTrue(before.contains(off.get(0) + " true"), "precondition: the first pick is not ticked: " + before);
+
+        leaveAnother(popup, off.get(1), another -> pressAndGone(another, "trainsForAnother.cancel"));
+        assertEquals(ticksIn(popup), before, "Cancel changed the list");
+        leaveAnother(popup, off.get(1), another -> Components.run(() -> another.getRootPane().getActionForKeyStroke(
+            javax.swing.KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0)).actionPerformed(null)));
+        assertEquals(ticksIn(popup), before, "Escape changed the list");
+        leaveAnother(popup, off.get(1), another -> Components.run(() -> another.dispatchEvent(
+            new java.awt.event.WindowEvent(another, java.awt.event.WindowEvent.WINDOW_CLOSING))));
+        assertEquals(ticksIn(popup), before, "the close box changed the list");
+        leaveAnother(popup, null, another -> pressAndGone(another, "trainsForAnother.ok"));
+        assertEquals(ticksIn(popup), before, "OK with nothing ticked changed the list");
+        leaveAnother(popup, off.get(0), another -> pressAndGone(another, "trainsForAnother.ok"));
+        assertEquals(ticksIn(popup), before, "a train in the list already, picked again, changed it");
+
+        pressAndGone(popup, "trainsFor.cancel");
+        StationDoors.close(window);
+    }
+
+    /** Opens Another Locomotive..., with no box ticked, ticks `train` unless it is null, and leaves it by `way`. */
+    private static void leaveAnother(JDialog popup, String train, java.util.function.Consumer<JDialog> way)
+    {
+        JDialog another = pressFor(popup, "trainsFor.another", "autosetup.ui.trainsForAnotherTitle");
+        for (String each : ticksIn(another)) assertTrue(each.endsWith(" false"), "it opens with a box ticked: " + each);
+        if (train != null) Components.press(StationDoors.part(another, "trainsForAnother.train." + train, JCheckBox.class));
+        Components.settle();
+        way.accept(another);
+        assertTrue(Components.waitFor(() -> !another.isShowing(), 10000), "Another Locomotive... stayed open");
+        Components.settle();
+    }
+
+    /** The picker's boxes in this dialog, top to bottom, each with whether it is ticked. */
+    private static List<String> ticksIn(JDialog dialog)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<String> out = new ArrayList<>();
+            for (JCheckBox each : Components.all(StationDoors.picker(dialog.getContentPane()), JCheckBox.class, b -> true))
+            {
+                out.add(each.getText() + " " + each.isSelected());
+            }
+            return out;
+        });
     }
 
     /** What the lines under the picture show. */
@@ -4894,7 +5007,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         restrictAsAFileWould(square, Direction.TOWARD_A);
 
-        String before = setup();
+        String before = HeldState.setup(session);
 
         Mouse.click(squareOn(square));
         Components.drain(8);
@@ -4903,7 +5016,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
 
         assertNotNull(window, "a click on a station with an arrow opened no Station Settings");
         assertEquals(Components.onTheEventThread(window::squareForTest), square, "Station Settings opened on another square");
-        assertEquals(setup(), before, "a click on a station changed its arrows");
+        assertEquals(HeldState.setup(session), before, "a click on a station changed its arrows");
         assertTrue(StationDoors.live(window, "station.depart.0"), "May depart is gray on a station with an old arrow");
         assertEquals(departShows(window), towardA(square), "May depart does not show the station's old arrow");
 
@@ -4922,7 +5035,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
     {
         TileKey square = aStation();
 
-        String before = setup();
+        String before = HeldState.setup(session);
 
         Mouse.click(squareOn(square), MouseEvent.BUTTON1, 2, 0);
         Components.drain(8);
@@ -4932,7 +5045,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         assertEquals(open.size(), 1, "a double-click opened " + open.size() + " Station Settings windows");
         assertEquals(Components.onTheEventThread(open.get(0)::squareForTest), square,
             "Station Settings opened on another square");
-        assertEquals(setup(), before, "a double-click on a station changed the setup");
+        assertEquals(HeldState.setup(session), before, "a double-click on a station changed the setup");
 
         StationDoors.close(open.get(0));
     }
@@ -4993,7 +5106,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         {
             aRunHolds(true);
 
-            String before = setup();
+            String before = HeldState.setup(session);
 
             Mouse.click(squareOn(square));
             Components.drain(8);
@@ -5007,7 +5120,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             {
                 assertFalse(StationDoors.live(window, part), part + " is live during a run");
             }
-            assertEquals(setup(), before, "a click during a run changed the setup");
+            assertEquals(HeldState.setup(session), before, "a click during a run changed the setup");
 
             StationDoors.close(window);
         }
@@ -6548,7 +6661,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             assertFalse(StationDoors.live(window, "station.depart.0"), "precondition: May depart is live at a track end");
 
             Object shown = departShows(window);
-            String before = setup();
+            String before = HeldState.setup(session);
             String[] hover = new String[3];
 
             routedClick(window, "DEPART", hover);
@@ -6556,7 +6669,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             StationDoors.current(window);
 
             assertEquals(departShows(window), shown, "a click stepped a grayed May depart");
-            assertEquals(setup(), before, "a click on a station with May depart grayed changed the setup");
+            assertEquals(HeldState.setup(session), before, "a click on a station with May depart grayed changed the setup");
             assertTrue(hover[2] != null && hover[2].contains(I18n.f("autosetup.ui.flyDepartForced", I18n.t("autosetup.ui.side"
                 + end))), "the tooltip does not say why: " + hover[2]);
         }
@@ -6585,8 +6698,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         {
             for (int key = 0; key < KEYS.length; key++)
             {
-                if (were[key] == null) TrainControlUI.getPrefs().remove(KEYS[key]);
-                else TrainControlUI.getPrefs().put(KEYS[key], were[key]);
+                Prefs.putBack(KEYS[key], were[key]);
             }
         }
     }
@@ -7705,7 +7817,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         Components.settle();
 
         Set<String> before = armsInForce(found[1]);
-        String setupBefore = setup();
+        String setupBefore = HeldState.setup(session);
 
         try (Answering answering = Answering.start(message -> null))
         {
@@ -7724,7 +7836,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             Components.settle();
 
             assertEquals(armsInForce(found[1]), before, "a click as a run began changed the run's direction");
-            assertEquals(setup(), setupBefore, "a click as a run began changed the setup");
+            assertEquals(HeldState.setup(session), setupBefore, "a click as a run began changed the setup");
         }
         finally
         {
@@ -7931,7 +8043,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         Components.run(() ->
         {
             // A list on file, so All except sets it without asking for one
-            session.stations().setTrainList(square, Collections.singletonList(train));
+            session.stations().setWhichTrains(square, WhichTrains.ALL, Collections.singletonList(train));
         });
 
         StationSettingsWindow window = StationDoors.open(panel, square);
@@ -8154,7 +8266,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
                 if (!Components.onTheEventThread(() -> window.pictureMarksForTest().containsKey(key))) continue;
 
                 Set<String> before = Components.onTheEventThread(window::pictureStateForTest);
-                String setupBefore = setup();
+                String setupBefore = HeldState.setup(session);
 
                 String[] hover = new String[3];
 
@@ -8164,7 +8276,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
                 if (!"block".equals(hover[0])) wrong.add(name + " " + key + ": the pointer is over " + hover[0]);
                 else if (hover[2] == null || !hover[2].equals(hover[1])) wrong.add(name + " " + key + ": the tooltip is " + hover[1]);
 
-                if (!before.equals(Components.onTheEventThread(window::pictureStateForTest)) || !setupBefore.equals(setup())) done[2]++;
+                if (!before.equals(Components.onTheEventThread(window::pictureStateForTest)) || !setupBefore.equals(HeldState.setup(session))) done[2]++;
                 else if (!refusal(hover[2], key))
                 {
                     wrong.add(name + " " + key + ": the click changed nothing, the tip says " + hover[2]);
@@ -8746,11 +8858,6 @@ public class testStationSettingsWindow extends FrozenWindowTest
             .stream().map(key -> String.valueOf(session.stations().getPointProperty(square, key))).collect(Collectors.joining("; ")));
     }
 
-    private static String setup()
-    {
-        return Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
-    }
-
     /** Every file in the sandbox and when it last changed. */
     private static Map<String, Long> filesWritten() throws Exception
     {
@@ -8984,7 +9091,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         TileKey square = aStation();
         StationSettingsWindow window = atTheDefaults(square);
         String train = awayFromTheDefaults(window, square);
-        String before = setup();
+        String before = HeldState.setup(session);
         String[] asks = {I18n.f("autosetup.ui.stationClearExitGuard", StationDoors.text(window, "station.exitGuard")),
             I18n.f("autosetup.ui.stationClearEntryGuard", StationDoors.text(window, "station.entryGuard")),
             I18n.f("autosetup.ui.stationResetAsk", I18n.t("autosetup.ui.stationWhich"),
@@ -8999,7 +9106,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
                 RESETS[i][1] + "'s question");
             assertEquals(asked.startsOn, I18n.t("ui.no"), RESETS[i][1] + "'s question does not start on No");
             assertSame(asked.owner, window, RESETS[i][1] + "'s question does not hang off the window");
-            assertEquals(setup(), before, "No at " + RESETS[i][1] + " changed the setup");
+            assertEquals(HeldState.setup(session), before, "No at " + RESETS[i][1] + " changed the setup");
             assertTrue(StationDoors.shows(window, RESETS[i][1]), "No at " + RESETS[i][1] + " hid it");
         }
 
@@ -9087,7 +9194,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
             assertEquals(StationDoors.text(window, each), I18n.t("autosetup.ui.labelNone"), each + " after its reset");
         }
 
-        String never = setup();
+        String never = HeldState.setup(session);
 
         cellsSet(window, square);
 
@@ -9098,7 +9205,7 @@ public class testStationSettingsWindow extends FrozenWindowTest
         assertEquals(asked.message, I18n.f("autosetup.ui.stationWhichOneList", Components.onTheEventThread(() ->
             AutonomyPanel.<String>call(panel, "describeTile", square)), I18n.t("autosetup.ui.stationWhichAll")), "the line's X asks otherwise");
         assertEquals(asked.startsOn, I18n.t("ui.no"), "the line's X does not start on No");
-        assertEquals(setup(), never, "the line's X did not store what a square never set has");
+        assertEquals(HeldState.setup(session), never, "the line's X did not store what a square never set has");
         assertFalse(StationDoors.on(window, "station.whichPerSide"), "Different per side stays ticked after the line's X");
         assertFalse(StationDoors.shows(window, "station.whichSidesReset"), "the line's X still shows after its reset");
 
@@ -9119,12 +9226,12 @@ public class testStationSettingsWindow extends FrozenWindowTest
         String side = Components.onTheEventThread(() -> session.stations().arrivalSides(square).get(0).name());
         String train = model.getLocList().get(0);
         String before = trainsOf(square);
-        String unticked = setup();
+        String unticked = HeldState.setup(session);
 
         StationDoors.undoPoint(editor);
         StationDoors.press(window, "station.whichPerSide");
 
-        assertEquals(setup(), unticked, "ticking Different per side wrote");
+        assertEquals(HeldState.setup(session), unticked, "ticking Different per side wrote");
 
         StationDoors.pickAndAnswer(window, "station.which." + side + ".through", I18n.t("autosetup.ui.stationWhichWhite"),
             message -> StationDoors.choosing(train));

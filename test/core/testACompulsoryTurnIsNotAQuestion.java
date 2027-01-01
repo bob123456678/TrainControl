@@ -30,6 +30,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ManualReversalPrompt;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.FastSimulation;
+import support.LayoutSandbox;
 import support.Scenario;
 import support.Settle;
 import support.SourceOf;
@@ -275,7 +276,7 @@ public class testACompulsoryTurnIsNotAQuestion
             built.edgesCoveredByStandingTrains();
 
         Set<TileKey> squares =
-            session.tilesCoveredByStandingTrains(built);
+            session.covered().routesCoveredByStandingTrains(built).keySet();
 
         // MEASURED: on the snapshot three edges are covered by the standing trains (FR-136 1b, H0004), so the join
         // below runs for real.  The empty branch stays for a layout with no recorded lengths, where nothing can be covered.
@@ -352,8 +353,7 @@ public class testACompulsoryTurnIsNotAQuestion
 
         folder = Files.createTempDirectory("tc-built-line").toFile();
 
-        line = new AutonomySession(folder);
-        line.open(Arrays.asList(page));
+        line = LayoutSandbox.sessionOn(folder, Arrays.asList(page));
         line.initialize("built line");
 
         TileKey alpha = new TileKey("main", 1, 1);

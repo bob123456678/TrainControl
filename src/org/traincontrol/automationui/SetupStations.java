@@ -177,6 +177,12 @@ public final class SetupStations
         return out;
     }
 
+    /** Every station on a page autonomy runs. */
+    public Set<TileKey> allStations()
+    {
+        return owner.pointsWhere(owner.store::isStation);
+    }
+
     /**
      * The stations autonomy never chooses (OB-195), by the square's clauses of `Layout.isSendableDestination`:
      * `isAutoDestination` (**Can Be Chosen in Full Autonomy**) and `isActive`.  `isMustTurnAround` is not a clause.
@@ -450,12 +456,6 @@ public final class SetupStations
             && (whichIn(one) == WhichTrains.ALL || new HashSet<>(listIn(one)).equals(new HashSet<>(listIn(other))));
     }
 
-    /** Replaces this square's one list, under whichever of the three is chosen. */
-    public void setTrainList(TileKey tile, Collection<String> names)
-    {
-        storeTrains(tile, getWhichTrains(tile), names);
-    }
-
     /**
      * Chooses which trains this square lets in, keeping its one list: All keeps it under a key the build leaves out and
      * an older build does not read, so a list held back is never a list in force.  Blacklist with an empty list reads
@@ -641,16 +641,6 @@ public final class SetupStations
 
         // The split names are computed from these properties; this does not rebuild.
         owner.deriveStationIndex();
-    }
-
-    /**
-     * {@link #updateStoredRecord} for the preset speed: 0 removes it, so a load gives the layout's default.
-     *
-     * @return true when a stored speed was changed
-     */
-    public boolean updateStoredSpeed(String locomotive, int speed)
-    {
-        return updateStoredRecord(locomotive, "speed", speed > 0 ? speed : null);
     }
 
     /**

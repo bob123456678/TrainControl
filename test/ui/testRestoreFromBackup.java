@@ -23,8 +23,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import javax.swing.JDialog;
@@ -53,6 +51,7 @@ import org.traincontrol.marklin.MarklinSimpleComponent;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.DiskState;
 import support.FaultWatch;
@@ -77,7 +76,7 @@ import support.Trees;
  * dialogs.  Backups go to the run's own data folder; the exit is refused by a security manager and recorded.  The run's
  * data files are put back after the class, and every archive a claim made is deleted.
  */
-public class testRestoreFromBackup
+public class testRestoreFromBackup extends ClosingTest
 {
     private static final String DATABASE = MarklinControlStation.DATA_FILE_NAME;
     private static final String WINDOW_STATE = BackupAction.DATA_FILE_NAME;
@@ -114,7 +113,7 @@ public class testRestoreFromBackup
     private boolean stillInTheRestore;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         if (GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
 
@@ -126,21 +125,14 @@ public class testRestoreFromBackup
 
         found = SavedData.take();
         putTheOpenedLayoutsBack = StationRig.layoutsOpenedNow();
-        sandbox = LayoutSandbox.open();
+        sandbox = closing(LayoutSandbox.open());
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (found != null) found.putBack();
-            if (putTheOpenedLayoutsBack != null) putTheOpenedLayoutsBack.run();
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (found != null) found.putBack();
+        if (putTheOpenedLayoutsBack != null) putTheOpenedLayoutsBack.run();
     }
 
     @BeforeMethod
@@ -250,11 +242,50 @@ public class testRestoreFromBackup
     }
 
     /**
+     * Windows ends the session while the end of a restore is on the screen: nothing is saved over the restored files
+     * (OB-843).
+     *
+     * MUTATION: in `RestoreAction.restoreFromBackup`, leave out `saveIfTheSessionEnds(false)`.
+     */
+    @Test
+    public void testTheSessionsEndSavesNothingOverARestore() throws Exception
+    {
+        final Thread sessionEnds = MainWindow.shownAsWithAStation(ui);
+        final File archive = backUp();
+        final Map<String, byte[]> held = DiskState.entriesOf(archive);
+        final String end = startOf("ui.infoRestoreComplete");
+        final boolean[] ended = {false};
+
+        model.newMM2Locomotive("OB843 added since", 78);
+
+        try (Answering answering = Answering.start(message ->
+        {
+            if (message.startsWith(end))
+            {
+                sessionEnds.run();
+                ended[0] = true;
+            }
+
+            return message.contains("\u2022") ? Answering.press(RESTORE) : Answering.pressAt(0);
+        }).choosing(archive))
+        {
+            pressInTheFileMenu("restoreData");
+            assertTrue(Components.waitFor(() -> guard.exits().contains(0), 120000), "no end: " + answering.asked());
+            Components.settle();
+            FaultWatch.takeExpected("no exit in a test");
+        }
+
+        assertTrue(ended[0], "precondition: the session did not end under the restore's last message");
+        assertRestored(held);
+    }
+
+    /**
      * An archive that is not a whole, readable TrainControl backup is refused with the reason before anything is asked or
      * written: no backup is taken, the data files stay as they are, and the station's own unreadable-database mark is
      * left as it was.
      *
-     * MUTATION: make `Archive.readsAsALocomotiveDatabase` answer true, and the broken database is offered for restore.
+     * MUTATION: make `Archive.readsAsALocomotiveDatabase` answer true, and the broken database is offered for restore; or
+     * leave out the refusal without a gleisbild.cs2, and so is a layout without its list of pages.
      */
     @Test
     public void testABrokenArchiveIsRefusedAndChangesNothing() throws Exception
@@ -273,6 +304,11 @@ public class testRestoreFromBackup
 
         assertRefused(zip("nothing-of-ours.zip", Collections.singletonMap("readme.txt", new byte[] {1})),
             I18n.f("ui.errorRestoreNotABackup", "nothing-of-ours.zip"));
+
+        outside.remove("layout/config/../../escaped.txt");
+        outside.put("layout/config/gleisbilder/Main.cs2", new byte[] {1});
+        assertRefused(zip("no-page-list.zip", outside), I18n.f("ui.errorRestoreUnreadable", "no-page-list.zip",
+            "layout/config/gleisbild.cs2"));
 
         Components.settle();
 
@@ -457,19 +493,11 @@ public class testRestoreFromBackup
     {
         File good = backUp();
         final List<String> logged = Collections.synchronizedList(new ArrayList<>());
-        Handler listening = LogTap.everyMessageInto(logged);
-        Logger station = Logger.getLogger(MarklinControlStation.class.getName());
 
-        station.addHandler(listening);
-
-        try
+        try (LogTap listening = LogTap.on(logged))
         {
             restore(aBrokenDatabase(), RESTORE, 1, 2000);
             restore(good, I18n.t("ui.cancel"), 1, 2000);
-        }
-        finally
-        {
-            station.removeHandler(listening);
         }
 
         for (String key : new String[] {"log.databaseLoadedFromFile", "log.databaseInitDefault", "log.databaseBadDataFile"})
@@ -502,13 +530,14 @@ public class testRestoreFromBackup
      * TrainControl does not close.
      *
      * MUTATION: in `RestoreAction.restoreFromBackup`, go on when the backup taken first is incomplete, and the restore
-     * runs and closes TrainControl.
+     * runs and closes TrainControl; or leave out `saveIfTheSessionEnds(true)`, and the session's end saves nothing more.
      */
     @Test(timeOut = 180000)
     public void testARestoreWithoutACompleteBackupOfWhatItReplacesWritesNothing() throws Exception
     {
         File archive = backUp();
 
+        MainWindow.shownAsWithAStation(ui);
         noteTypedInTheSettingsWindow();
 
         byte[] windowState = onDisk(WINDOW_STATE);
@@ -526,6 +555,7 @@ public class testRestoreFromBackup
         assertTrue(Arrays.equals(onDisk(WINDOW_STATE), windowState), "the restore changed the window state");
         assertTrue(guard.exits().isEmpty() && Components.onTheEventThread(ui::isDisplayable),
             "TrainControl closed after a restore that wrote nothing");
+        assertNotNull(MainWindow.sessionHook(ui), "the end of the Windows session saves nothing after it (OB-843)");
     }
 
     /**

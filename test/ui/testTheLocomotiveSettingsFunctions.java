@@ -19,7 +19,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Logger;
 import javax.imageio.spi.IIORegistry;
 import javax.imageio.spi.ImageReaderSpi;
 import javax.swing.AbstractButton;
@@ -1485,12 +1484,8 @@ public class testTheLocomotiveSettingsFunctions
         loc.setLocalFunctionImageURL(F, missing);
 
         final List<String> logged = Collections.synchronizedList(new ArrayList<>());
-        final java.util.logging.Handler tap = LogTap.messagesInto(logged);
-        final Logger log = Logger.getLogger(MarklinControlStation.class.getName());
 
-        log.addHandler(tap);
-
-        try
+        try (LogTap tap = LogTap.on(logged))
         {
             open();
 
@@ -1520,10 +1515,6 @@ public class testTheLocomotiveSettingsFunctions
 
             for (int i = 0; i < 4; i++) paint.run();
         }
-        finally
-        {
-            log.removeHandler(tap);
-        }
 
         long count = 0;
 
@@ -1539,7 +1530,7 @@ public class testTheLocomotiveSettingsFunctions
      * The icons and the picture are fetched off the event thread: with neither in the image cache, opening the window
      * reads them all, and no image is read on the event thread.
      *
-     * MUTATION: load the standard icons in one `invokeLater` on `ICON_LOADER` (every `getLocImage` on the event
+     * MUTATION: load the standard icons in one `invokeLater` (every `getLocImage` on the event
      * thread), and this fails.
      */
     @Test

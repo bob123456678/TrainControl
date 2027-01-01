@@ -11,12 +11,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import org.json.JSONObject;
 import org.testng.Assert;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -99,15 +96,6 @@ public class testHomeStaging
         for (Point point : model.getAutoLayout().getPoints())
         {
             if (point.getS88() != null) model.setFeedbackState(point.getS88(), false);
-        }
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        for (String name : TEST_LOCS)
-        {
-            if (model != null) model.deleteLoc(name);
         }
     }
 
@@ -1412,18 +1400,10 @@ public class testHomeStaging
     private static List<String> heardWhileLoading(String configuration)
     {
         List<String> heard = new CopyOnWriteArrayList<>();
-        Handler ear = LogTap.everyMessageInto(heard);
-        Logger modelLog = Logger.getLogger(MarklinControlStation.class.getName());
 
-        modelLog.addHandler(ear);
-
-        try
+        try (LogTap ear = LogTap.on(heard))
         {
             model.parseAuto(configuration);
-        }
-        finally
-        {
-            modelLog.removeHandler(ear);
         }
 
         return heard;
@@ -1572,9 +1552,8 @@ public class testHomeStaging
         }
         finally
         {
-            // The database is the real one, so the name goes back whatever happened above.  Not asserted: an assertion
-            // in a finally replaces the failure it is cleaning up after, and tearDownClass deletes by the original
-            // name.
+            // The claims after this one name the train, so its name goes back whatever happened above.  Not asserted: an
+            // assertion in a finally replaces the failure it is cleaning up after.
             model.renameLoc(renamed, LOC_A);
         }
     }

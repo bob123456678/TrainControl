@@ -483,7 +483,7 @@ data.getLocByName("140 024-1 DB AG").setCallback(Layout.CB_ROUTE_PROG, (lc) ->
 
 A callback runs on the train's own thread.  A standing train leaves once it is done, but a moving train rolls on, and TrainControl only looks for its next sensor after the callback.  So keep `CB_ROUTE_PROG` and `CB_PRE_ARRIVAL` short.
 
-Setting a callback replaces the one before.  To take one off, set one that does nothing, `(loc) -> {}`, and not `null`.
+Setting a callback replaces the one before, and `null` takes it off.
 
 `layout.applyDefaultLocCallbacks(loc)` sets callbacks that turn on the locomotive's departure and arrival functions for a moment.  To switch the functions preset in the TrainControl UI, use these instead:
 
@@ -505,7 +505,7 @@ If you want to try this out for yourself, be sure to change the locomotive names
 
 A few additional notes:
 * Each locomotive must already be set to go in the direction modeled in the graph (i.e., forward).  You can also set this in the code by calling `Locomotive.setDirection`.
-* `layout.stopLocomotives()` lets each train finish its journey and then stops.  `layout.stopEveryTrainWhereItIs()` stops them all at once.  Each train then still holds its route.  To go on, call `layout.runs().endTheStoppedJourneys()` and wait until `layout.isRunning()` is `false`.  Each train then counts as standing at the last point it passed.  If that is not a station, send it on with `executePath`, as `runLocomotives` starts trains only from stations.
+* `layout.stopLocomotives()` lets each train finish its journey and then stops.  `layout.stopEveryTrainWhereItIs()` stops them all at once.  Each train then still holds its route.  Only a train whose route was still being set is not sent at all, and gives its route back.  To go on, call `layout.runs().endTheStoppedJourneys()` and wait until `layout.isRunning()` is `false`.  Each train then counts as standing at the last point it passed.  If that is not a station, send it on with `executePath`, as `runLocomotives` starts trains only from stations.
 * `layout.setMaxDelay(10)` and `layout.setMinDelay(2)` set how long a train waits before it leaves again, in seconds (default 1 to 5).  To raise both, set the maximum first.
 * Upon reaching the second-to-last point in its path, each locomotive's speed is halved to make for a more natural stop.  Change this with `layout.setPreArrivalSpeedReduction` (default 0.5, or 50%.  Above 0 and up to 1.00, where 1.00 means no reduction).  The more S88's you have, the better!
 

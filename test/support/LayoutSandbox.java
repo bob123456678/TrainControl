@@ -10,6 +10,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.prefs.Preferences;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.util.Util;
 
 /**
  * A throwaway copy of the fixture layout, with the window pointed at it (OB-111).
@@ -24,7 +25,7 @@ import org.traincontrol.gui.TrainControlUI;
  *
  * @author Adam
  */
-public final class LayoutSandbox
+public final class LayoutSandbox implements AutoCloseable
 {
     private final Preferences prefs = TrainControlUI.getPrefs();
 
@@ -91,6 +92,7 @@ public final class LayoutSandbox
      * Puts the preference back to what it WAS, including unset: a test that leaves a path behind changes which layout
      * the application opens next time.
      */
+    @Override
     public void close()
     {
         // Put back first, so an exception below cannot leave the application believing nobody is there.
@@ -99,6 +101,9 @@ public final class LayoutSandbox
         putBack(prefs, was);
 
         forgetTheRepairMarker();
+
+        // Copies the program keeps of a stand-in's pictures (FR-369), not one class's to leave to the next
+        if (SavedData.isolated()) Util.deleteTree(new File(Util.dataPath("tc_station_pictures")), 0);
     }
 
     /**
@@ -174,8 +179,7 @@ public final class LayoutSandbox
         {
             if (!repairMarker().exists()) return;
 
-            String was = new String(java.nio.file.Files.readAllBytes(repairMarker().toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
+            String was = DiskState.text(repairMarker());
 
             String now = prefs.get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
 
@@ -498,5 +502,16 @@ public final class LayoutSandbox
                 return FileVisitResult.CONTINUE;
             }
         });
+    }
+
+    /** The setup in this folder, opened on these pages as the application opens it: a session of its own. */
+    public static org.traincontrol.automationui.AutonomySession sessionOn(File folder,
+        java.util.List<org.traincontrol.base.LayoutDiagram> pages) throws IOException
+    {
+        org.traincontrol.automationui.AutonomySession session = new org.traincontrol.automationui.AutonomySession(folder);
+
+        session.open(pages);
+
+        return session;
     }
 }

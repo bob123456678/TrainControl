@@ -20,16 +20,13 @@ import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.border.Border;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.TileOverlay;
-import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.HandPointer;
-import org.traincontrol.gui.util.RouteConflict;
 import org.traincontrol.gui.util.TrackPower;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.ImageUtil;
@@ -393,16 +390,14 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                         if (choice != TrackPower.TURN_ON && choice != TrackPower.WITHOUT) return;
                                         powerOnFirst = choice == TrackPower.TURN_ON;
                                     }
-                                    // Asked after either yes too; remembered so the worker below does not refuse a click
-                                    // already accepted.
+                                    // Remembered, so the worker below does not refuse a click already accepted
                                     boolean askedAboutProtection = false;
 
                                     if (tcUI.getModel().hasAutoLayout() && tcUI.getModel().isAutonomyRunning())
                                     {
                                         Collection<Accessory> activeAccs = tcUI.getModel().getAutoLayout().getActiveAccs();
-                                        // A platform's protecting signal, usually driven by occupancy: green is refused
-                                        // to a route, so to a click too (one answer with `MarklinRoute.heldReason`).
-                                        // Tested on the command, as a three-way bypasses `Accessory.doSwitch()`.
+                                        // One answer with `MarklinRoute.heldReason`, on the command, as a three-way
+                                        // bypasses `Accessory.doSwitch()`
                                         boolean protecting =
                                             aboutToClearProtection(tcUI, component.getAccessory())
                                             || aboutToClearProtection(tcUI, component.getAccessory2());
@@ -412,43 +407,12 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                                     && activeAccs.contains(component.getAccessory2()))
                                                 || protecting)
                                         {
-                                            Object[] options = {
-                                                I18n.t("ui.ok"),
-                                                I18n.t("ui.cancel")
-                                            };
+                                            if (!TrackPower.askDuringARun(asked, tcUI.frame(), protecting)) return;
 
-                                            int choice = Dialogs.option(
-                                                asked, tcUI.frame(),
-                                                protecting
-                                                    ? I18n.t("layout.ui.confirmAccessoryProtecting")
-                                                    : I18n.t("layout.ui.confirmAccessoryActiveRoute"),
-                                                I18n.t("layout.ui.dialogPleaseConfirm"),
-                                                JOptionPane.YES_NO_CANCEL_OPTION,
-                                                JOptionPane.QUESTION_MESSAGE,
-                                                options,
-                                                options[0]
-                                            );
-                                            // As above: Escape must not throw a turnout under a running route.
-                                            switch (choice)
-                                            {
-                                                case 0: // ok
-                                                    break;
-                                                default: // cancel, Escape, or the close box
-                                                    return;
-                                            }
-
-                                            // Only when the protection question was the one answered: agreeing to throw
-                                            // an accessory on an active route says nothing about a platform.
+                                            // A yes about an active route says nothing about a platform
                                             askedAboutProtection = protecting;
                                         }                                
                                     }
-
-                                    // The same for a route tile, which has no accessory of its own; only a MarklinRoute
-                                    // knows the autonomy graph.
-                                    final org.traincontrol.marklin.MarklinRoute onTile =
-                                        component.isRoute()
-                                            && component.getRoute() instanceof org.traincontrol.marklin.MarklinRoute
-                                        ? (org.traincontrol.marklin.MarklinRoute) component.getRoute() : null;
 
                                     lastClicked = System.currentTimeMillis();
 
@@ -460,31 +424,14 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                     {
                                         if (powerOn) TrackPower.turnOnToSwitch(tcUI.getModel(), component.getAddress());
 
-                                        // Asked here, once the power is on, or the route would run into dead track.
-                                        if (onTile != null)
+                                        // As the Routes tab runs it, its conflict asked over the window clicked in; once
+                                        // the power is on, or the route would run into dead track.
+                                        if (component.isRoute())
                                         {
-                                            // Off this worker before anything can block on a person: submitSwitching
-                                            // has one thread shared by every tile.
-                                            new Thread(() ->
+                                            if (component.getRoute() != null)
                                             {
-                                                tcUI.routesStartHereFrom(asked);
-
-                                                // Three answers: a conflict that cleared before the dialog must not
-                                                // come back as "override", which runs the route unguarded.
-                                                RouteConflict answer =
-                                                    tcUI.askAboutRouteConflict(onTile, tcUI.stillShowing(asked), null);
-
-                                                if (answer == RouteConflict.OVERRIDE)
-                                                {
-                                                    onTile.execRouteOverridingConflicts();
-
-                                                    return;
-                                                }
-
-                                                if (answer == RouteConflict.REFUSED) return;
-
-                                                component.execSwitching();
-                                            }, ROUTE_CONFLICT_THREAD).start();
+                                                tcUI.executeRoute(component.getRoute().getName(), asked);
+                                            }
 
                                             return;
                                         }
@@ -876,8 +823,9 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                 this.setToolTipText(this.component.toSimpleString());
                             //}
                             
-                            // Change the cursor to indicate the component is clickable
-                            this.setCursor(HandPointer.cursor());
+                            // Change the cursor to indicate the component is clickable.  Only once: Windows looks up
+                            // the pointer each time it is set (OB-820)
+                            if (!isCursorSet() || !HandPointer.isHand(getCursor())) this.setCursor(HandPointer.cursor());
                         }
                     }
                     catch (IOException ex)
@@ -890,16 +838,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                 {
                     // Its own square and the squares around it, not the whole window, which would redraw everything on
                     // every switch, signal and sensor event.  Overlapping children are drawn together (OB-172).
-                    java.awt.Container around = getParent();
-
-                    if (around != null)
-                    {
-                        around.repaint(getX() - getWidth(), getY() - getHeight(), 3 * getWidth(), 3 * getHeight());
-                    }
-                    else
-                    {
-                        this.repaint();
-                    }
+                    repaintWithNeighbors(true);
                     
                     if (this.component.isFeedback())
                     {
@@ -1062,9 +1001,15 @@ public final class LayoutLabel extends JLabel implements DeviceTile
         // repaint() is safe from any thread; the monitor publishes from its own worker.  And the tiles around it when a
         // train comes or goes (MT-642): its icon is not clipped to this tile, and on a curve it reaches onto the next
         // ones.
+        repaintWithNeighbors((was != null && was.hasTrain()) || (effective != null && effective.hasTrain()));
+    }
+
+    /** Repaints this tile, and with `neighbors` the tiles around it, where there is a diagram around it. */
+    private void repaintWithNeighbors(boolean neighbors)
+    {
         java.awt.Container around = getParent();
 
-        if (around != null && ((was != null && was.hasTrain()) || (effective != null && effective.hasTrain())))
+        if (neighbors && around != null)
         {
             around.repaint(getX() - getWidth(), getY() - getHeight(), 3 * getWidth(), 3 * getHeight());
         }
@@ -1089,18 +1034,8 @@ public final class LayoutLabel extends JLabel implements DeviceTile
         autonomyAnnotation = effective;
 
         // And the tiles around it where a train stands: the icon reaches past this tile.
-        java.awt.Container around = getParent();
-
         TileOverlay train = autonomyOverlay;
-
-        if (around != null && (train != null && train.hasTrain()))
-        {
-            around.repaint(getX() - getWidth(), getY() - getHeight(), 3 * getWidth(), 3 * getHeight());
-        }
-        else
-        {
-            this.repaint();
-        }
+        repaintWithNeighbors(train != null && train.hasTrain());
     }
 
     /**
@@ -1268,13 +1203,6 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     }
 
     /**
-     * The orange a train is drawn in (MT-309): opaque, and the one strongly colored line on a diagram, as green, red
-     * and yellow mean something else; gray where autonomy will not choose the square (MT-492).  The solid one of two
-     * (`TailColour.SOFT`); the line itself is `tailColour()`.
-     */
-    public static final Color TRAIN_MARK = org.traincontrol.automationui.DiagramColours.TRAIN;
-
-    /**
      * How solid a square is drawn while the railway refuses it (MT-278): like `TileAnnotation.IGNORED_ALPHA` (0.62) but
      * lower, as an ignored square is permanent and blocked track a fact about this minute.
      */
@@ -1329,132 +1257,6 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     }
 
     /**
-     * One coach of a train along one road of a square (T2), as a center line, or null where the road is too short; ends
-     * trimmed by half a gap so gaps fall at the joins between squares (a dash pattern would restart per square).  `a`
-     * and `b` are the road's ends.
-     */
-    private static java.awt.geom.Line2D coach(int[] a, int[] b, int span)
-    {
-        double dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
-
-        if (len < 1) return null;
-
-        double ux = dx / len, uy = dy / len;
-
-        // Half a gap at each end, and the round cap's reach inside it, so the drawn coach stops half a gap short
-        float band = Math.max(3f, span / 7f);
-        double trim = COACH_GAP * span / 2.0 + band / 2.0;
-
-        if (len <= 2 * trim) return null;
-
-        return new java.awt.geom.Line2D.Double(a[0] + ux * trim, a[1] + uy * trim, b[0] - ux * trim, b[1] - uy * trim);
-    }
-
-    /** The gap between two coaches, as a share of a square. */
-    public static final double COACH_GAP = 0.16;
-
-    /** How a train's body is drawn along the track it lies on. */
-    public enum TailStyle
-    {
-        /** A line edge to edge along each road, as since MT-309 and FR-106. */
-        LINE,
-
-        /** Whole coaches, one to a square, the gaps at the joins (T2) - see `coach`. */
-        COACHES
-    }
-
-    /** The style trains are drawn in: the line by default; the coaches are only ever a choice. */
-    private static volatile TailStyle tailStyle = TailStyle.LINE;
-
-    /** The style trains are drawn in, asked in one place so a preference can choose it later. */
-    public static TailStyle tailStyle()
-    {
-        return tailStyle;
-    }
-
-    /** Chooses how trains are drawn from now on - for that preference, and for a test; null is the default. */
-    public static void setTailStyle(TailStyle style)
-    {
-        tailStyle = style == null ? TailStyle.LINE : style;
-    }
-
-    /** How a train's line ends where the train ends. */
-    public enum TailEnds
-    {
-        /** Rounded, stopped short of the square's edge so the round cap lies inside it. */
-        ROUNDED,
-
-        /** Run to the square's edge and cut off flat there. */
-        SQUARE
-    }
-
-    /** How a train's line ends: rounded.  `TailEnds.SQUARE` is the line cut off flat on the square's edge. */
-    private static volatile TailEnds tailEnds = TailEnds.ROUNDED;
-
-    /** How a train's line ends, asked in ONE place as `tailStyle` and `tailColour` are. */
-    public static TailEnds tailEnds()
-    {
-        return tailEnds;
-    }
-
-    /** Chooses how a train's line ends from now on - for a preference, and for a test; null is the default. */
-    public static void setTailEnds(TailEnds ends)
-    {
-        tailEnds = ends == null ? TailEnds.ROUNDED : ends;
-    }
-
-    /** The color a train's body is drawn in. */
-    public enum TailColour
-    {
-        /**
-         * The old orange at 55%, the track showing through (`DiagramColours.TRAIN_SEE_THROUGH`); over a running train's
-         * own dark gray line, the orange that comes out the same (`DiagramColours.TRAIN_OVER_RUN`).
-         */
-        SEE_THROUGH(org.traincontrol.automationui.DiagramColours.TRAIN_SEE_THROUGH,
-            org.traincontrol.automationui.DiagramColours.TRAIN_OVER_RUN),
-
-        /** A soft orange, solid (`DiagramColours.TRAIN`), the same over a run line. */
-        SOFT(org.traincontrol.automationui.DiagramColours.TRAIN, org.traincontrol.automationui.DiagramColours.TRAIN);
-
-        private final Color colour;
-
-        private final Color overTheRun;
-
-        TailColour(Color colour, Color overTheRun)
-        {
-            this.colour = colour;
-            this.overTheRun = overTheRun;
-        }
-
-        /** @return the color itself */
-        public Color colour()
-        {
-            return colour;
-        }
-
-        /** @return the color over a running train's own run line, which it comes out as `colour` does over track */
-        public Color overTheRun()
-        {
-            return overTheRun;
-        }
-    }
-
-    /** The color trains are drawn in: see-through by default, and easy to switch. */
-    private static volatile TailColour tailColour = TailColour.SEE_THROUGH;
-
-    /** The color trains are drawn in, asked in ONE place so a preference can choose it later, as `tailStyle` is. */
-    public static TailColour tailColour()
-    {
-        return tailColour;
-    }
-
-    /** Chooses the color trains are drawn in from now on - for that preference, and for a test; null is the default. */
-    public static void setTailColour(TailColour colour)
-    {
-        tailColour = colour == null ? TailColour.SEE_THROUGH : colour;
-    }
-
-    /**
      * Draws what a standing train has done to this square: the gray it has blocked (the wash, under the line) and the
      * orange it is lying on.  One line along each covered road, not a wash of the square (confusing on double curves),
      * and none where the window names no road.  The viewer only.
@@ -1465,8 +1267,8 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     }
 
     /**
-     * Draws the train's line, as `paintCoveredMark(g)` does, or over a run line in the color that comes out there as
-     * the line does over track.
+     * Draws the train's line see-through, as `paintCoveredMark(g)` does, or over a run line in the color that comes out
+     * there as the line does over track.
      */
     private void paintCoveredMark(java.awt.Graphics2D g, boolean overTheRun)
     {
@@ -1486,7 +1288,8 @@ public final class LayoutLabel extends JLabel implements DeviceTile
 
         g.setStroke(new java.awt.BasicStroke(width, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
 
-        g.setColor(overTheRun ? tailColour().overTheRun() : tailColour().colour());
+        g.setColor(overTheRun ? org.traincontrol.automationui.DiagramColours.TRAIN_OVER_RUN
+            : org.traincontrol.automationui.DiagramColours.TRAIN_SEE_THROUGH);
 
         // One shape for all of the square's roads, drawn once: a see-through color drawn road by road lays itself twice
         // where two roads meet and comes out darker there.
@@ -1499,26 +1302,13 @@ public final class LayoutLabel extends JLabel implements DeviceTile
 
             if (a == null || b == null) continue;
 
-            // A coach or a line edge to edge, whichever the diagram is set to draw - see `tailStyle`
-            if (tailStyle() == TailStyle.COACHES)
-            {
-                java.awt.geom.Line2D coach = coach(a, b, span);
+            // Rounded where the train ends: the square clips what it draws, so a round cap at the last side would be cut
+            // flat.  At a side the train goes no further than, the line stops short by what its cap needs; between
+            // squares it runs to the edge (two see-through caps would show).
+            double[] from = endOf(a, b, road.getA(), width / 2);
+            double[] to = endOf(b, a, road.getB(), width / 2);
 
-                if (coach != null) body.append(coach, false);
-            }
-            else
-            {
-                // Rounded where the train ends: the square clips what it draws, so a round cap at the last side would
-                // be cut flat.  At a side the train goes no further than, the line stops short by what its cap needs;
-                // between squares it runs to the edge (two see-through caps would show).  Square, edge to edge, where
-                // `tailEnds` says.
-                boolean round = tailEnds() == TailEnds.ROUNDED;
-
-                double[] from = round ? endOf(a, b, road.getA(), width / 2) : new double[] {a[0], a[1]};
-                double[] to = round ? endOf(b, a, road.getB(), width / 2) : new double[] {b[0], b[1]};
-
-                body.append(new java.awt.geom.Line2D.Double(from[0], from[1], to[0], to[1]), false);
-            }
+            body.append(new java.awt.geom.Line2D.Double(from[0], from[1], to[0], to[1]), false);
         }
 
         g.draw(body);
@@ -1872,27 +1662,22 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     }
 
     /**
-     * Whether clicking this accessory would turn protection off at a platform somebody stands at.  Both halves, as
-     * either alone is the wrong question: `protectsAnOccupiedSquare` knows nothing of the signal's direction, the
-     * aspect nothing of who stands where; `MarklinRoute.heldReason` asks both.
+     * Whether clicking this accessory would turn protection off at a platform somebody stands at: the switch keyboard's
+     * question too, by `PathLocks.clearsProtection`.
      */
     private static boolean aboutToClearProtection(DiagramHost tcUI, Accessory accessory)
     {
         if (accessory == null || tcUI == null || tcUI.getModel() == null) return false;
 
-        // Asked once, not built: this is the switching thread, and Unload can clear the model between asking whether
-        // there is a railway and asking for it
+        // Asked once, not built: Unload can clear it between two questions
         final org.traincontrol.automation.Layout running = tcUI.getModel().getAutoLayoutIfLoaded();
 
         if (running == null) return false;
 
-        // And only while autonomy runs, as the authorizing dialog asks: idle, no dialog could be shown,
-        // `warnedAboutProtection` would stay false, and the worker would refuse every click that sets a protecting
-        // signal green over a square the model believes occupied.
+        // Only while autonomy runs, as the question is: idle, none is asked, and the worker would refuse every such click
         if (!tcUI.getModel().isAutonomyRunning()) return false;
 
-        // A tile toggles, so the click is about to command green exactly when the accessory is not straight now.  The
-        // rest of the question lives on `PathLocks.clearsProtection`, which the switch keyboard asks too.
+        // A tile toggles: it commands green exactly when the accessory is not straight now
         return running.locks().clearsProtection(accessory, !accessory.isStraight());
     }
 }

@@ -10,7 +10,6 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
@@ -20,6 +19,8 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
+import support.ClosingTest;
+import support.DiskState;
 import support.Reflect;
 import support.SourceOf;
 import static org.traincontrol.marklin.MarklinControlStation.init;
@@ -42,15 +43,14 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
  *
  * @author Adam
  */
-public class testAStopRouteStandsAlone
+public class testAStopRouteStandsAlone extends ClosingTest
 {
     private static final String HIS = "Auto Emergency Stop Bottom Secondary";
 
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         if (System.getProperty(Util.DATA_DIR_PROPERTY) == null)
         {
@@ -59,15 +59,9 @@ public class testAStopRouteStandsAlone
         }
 
         // BEFORE the model: `init` reads the machine-global layout preference (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulatedInDebug();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**
@@ -463,9 +457,7 @@ public class testAStopRouteStandsAlone
     /** The routes file of his frozen railway, read as the Import door reads it. */
     private static JSONObject hisRoutesFile() throws Exception
     {
-        return new JSONObject(new String(java.nio.file.Files.readAllBytes(new java.io.File(
-            support.Scenario.folderFor("live-snapshot"), "config/gleisbilder/routes.json").toPath()),
-            java.nio.charset.StandardCharsets.UTF_8));
+        return new JSONObject(DiskState.text(new java.io.File(support.Scenario.folderFor("live-snapshot"), "config/gleisbilder/routes.json")));
     }
 
     /** His mixed route in a routes file; the claim fails when the file has none. */

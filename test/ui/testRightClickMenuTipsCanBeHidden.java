@@ -61,6 +61,7 @@ import support.Menus;
 import support.Mouse;
 import support.OwnClipboard;
 import support.PageWindow;
+import support.Prefs;
 import support.Railway;
 import support.Reflect;
 import support.StandingTrain;
@@ -144,8 +145,7 @@ public class testRightClickMenuTipsCanBeHidden
         ToolTipManager.sharedInstance().setInitialDelay(tooltipDelay);
         tick(false);
 
-        if (wasStored == null) TrainControlUI.getPrefs().remove(HoverTooltips.PREF);
-        else TrainControlUI.getPrefs().put(HoverTooltips.PREF, wasStored);
+        Prefs.putBack(HoverTooltips.PREF, wasStored);
     }
 
     /** The setting alone, without its checkbox. */
@@ -1079,14 +1079,7 @@ public class testRightClickMenuTipsCanBeHidden
     /** A field of the tooltip manager, which keeps what it shows to itself. */
     private static Object tipManager(String name)
     {
-        try
-        {
-            return Reflect.get(ToolTipManager.class, ToolTipManager.sharedInstance(), name);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return Reflect.get(ToolTipManager.class, ToolTipManager.sharedInstance(), name);
     }
 
     /** A pointer move to the item's middle, posted to the window it is drawn in, which passes it on as AWT does. */

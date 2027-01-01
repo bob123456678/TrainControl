@@ -15,17 +15,14 @@ import org.traincontrol.util.I18n;
 public final class DiagramTrainKeys
 {
     /** What the keys ask of the main window (FR-259). */
-    public interface Main extends TailCrossedPrompt.Main
+    public interface Main extends TailCrossedPrompt.Main, org.traincontrol.gui.util.FeatureMain.WithSetup
     {
-        org.traincontrol.model.ViewListener getModel();
-        java.awt.Frame frame();
         void closeOpenMenu();
         String getActiveDiagramConfiguration();
         Locomotive getActiveLoc();
         boolean isPageExcludedFromAutonomy(String page);
         void noteIfTheSetupWasNotTidied(org.traincontrol.automationui.AutonomyCompanionStore.Reconciliation report);
         boolean overlayShown();
-        boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         void repaintAutoLocList(boolean external);
         Object shownPage();
         StationCaptionText stationCaptions();
@@ -33,14 +30,27 @@ public final class DiagramTrainKeys
     }
     private final Main ui;
 
-    /** What Control+X took off a square, for a Control+V (not the button clipboard); the 3 cut fields are event thread only. */
-    private Locomotive cutLocomotive;
+    /** What Control+X took off a square, for a Control+V (not the button clipboard), or null; event thread only. */
+    private CutTrain held;
 
-    /** The Point the cut locomotive stood on when taken off the railway; the paste walks from here (OB-270). */
-    private String cutFrom;
+    /** A train taken off the railway and what only the railway could say of it; set and let go of whole. */
+    static final class CutTrain
+    {
+        private final Locomotive train;
 
-    /** Which way the cut locomotive pointed when taken off the railway (MT-368); a train off it cannot be asked. */
-    private TilePorts.Side cutFacing;
+        /** The Point it stood on, or null; the paste walks from here (OB-270). */
+        private final String from;
+
+        /** Which way it pointed, or null (MT-368). */
+        private final TilePorts.Side facing;
+
+        CutTrain(Locomotive train, String from, TilePorts.Side facing)
+        {
+            this.train = train;
+            this.from = from;
+            this.facing = facing;
+        }
+    }
 
     /** Which side the train being placed came in by, decided before the drop, so a dismissed question changes nothing. */
     private String tailAtTheLanding;
@@ -68,14 +78,10 @@ public final class DiagramTrainKeys
         return lastSeenDirection;
     }
 
-    /** Lets go of the cut train when it is `l`, a locomotive being deleted, so a paste cannot bring it back. */
+    /** Lets go of the cut train when it is `l`, one placed or being deleted, so a paste cannot bring it back. */
     public void forgetCut(Locomotive l)
     {
-        if (!l.equals(cutLocomotive)) return;
-        cutLocomotive = null;
-        // The heading goes with it, or a later cut of a DIFFERENT train would inherit it.
-        cutFacing = null;
-        cutFrom = null;
+        if (this.held != null && l.equals(this.held.train)) this.held = null;
     }
 
     /**
@@ -122,14 +128,10 @@ public final class DiagramTrainKeys
      */
     public boolean dropByPaste(Locomotive train, TileGraph.TileKey to)
     {
-        Locomotive cutWas = this.cutLocomotive;
-        TilePorts.Side facingWas = this.cutFacing;
-        String fromWas = this.cutFrom;
+        CutTrain heldWas = this.held;
         TileGraph.TileKey hoveredWas = hoveredDiagramTile;
 
-        this.cutLocomotive = train;
-        this.cutFacing = null;
-        this.cutFrom = null;
+        this.held = new CutTrain(train, null, null);
         hoveredDiagramTile = to;
         dropping = true;
 
@@ -143,9 +145,7 @@ public final class DiagramTrainKeys
         {
             TailCrossedPrompt.beQuiet(false);
             dropping = false;
-            this.cutLocomotive = cutWas;
-            this.cutFacing = facingWas;
-            this.cutFrom = fromWas;
+            this.held = heldWas;
             hoveredDiagramTile = hoveredWas;
         }
 
@@ -218,7 +218,7 @@ public final class DiagramTrainKeys
             return true;
         }
 
-        if (paste) return place(this.cutLocomotive != null ? this.cutLocomotive : ui.getActiveLoc(), aimed, point, false);
+        if (paste) return place(this.held != null ? this.held.train : ui.getActiveLoc(), aimed, point, false);
 
         return takeOff(point, aimed, cut, false);
     }
@@ -265,27 +265,26 @@ public final class DiagramTrainKeys
 
             // A cut train keeps the heading it was cut with (MT-368): Control+X took it off the railway, so the walk
             // has nowhere to start.  Only where the landing can HOLD it (as `facingAfterAPaste`), only for the
-            // clipboard's train, and only while it is off the railway: `placing == this.cutLocomotive` stays true
-            // while another door can put it back, so the condition is "the walk had nowhere to start".
+            // clipboard's train, and only while it is off the railway: it stays held when another door puts it back,
+            // so the condition is "the walk had nowhere to start".
             boolean stillLifted = ui.getModel() == null || ui.getModel().getAutoLayout() == null
                 || ui.getModel().getAutoLayout().getLocomotiveLocation(placing) == null;
+            CutTrain lifted = stillLifted && this.held != null && placing == this.held.train ? this.held : null;
 
             // Walked from the square it was cut from, first (OB-270): the cut heading is a compass heading, and a
             // route that loops round arrives the other way.  The cut heading stands only where no route reaches it.
             TilePorts.Side walkedFromTheCut =
-                placing == this.cutLocomotive && stillLifted && this.cutFrom != null
-                    && ui.getAutonomySession() != null && ui.getModel() != null
-                ? ui.getAutonomySession().trains().facingByPathFrom(ui.getModel().getAutoLayout(), this.cutFrom, aimed) : null;
+                lifted != null && lifted.from != null && ui.getAutonomySession() != null && ui.getModel() != null
+                ? ui.getAutonomySession().trains().facingByPathFrom(ui.getModel().getAutoLayout(), lifted.from, aimed) : null;
 
             if (walkedFromTheCut != null)
             {
                 this.facingAtTheLanding = walkedFromTheCut;
             }
-            else if (this.cutFacing != null && placing == this.cutLocomotive && stillLifted
-                && ui.getAutonomySession() != null
-                && ui.getAutonomySession().stations().facingsFor(aimed).containsValue(this.cutFacing))
+            else if (lifted != null && lifted.facing != null && ui.getAutonomySession() != null
+                && ui.getAutonomySession().stations().facingsFor(aimed).containsValue(lifted.facing))
             {
-                this.facingAtTheLanding = this.cutFacing;
+                this.facingAtTheLanding = lifted.facing;
             }
         }
 
@@ -362,12 +361,8 @@ public final class DiagramTrainKeys
             return true;
         }
 
-        if (!keepHeading)
-        {
-            this.cutLocomotive = null;
-            this.cutFacing = null;
-            this.cutFrom = null;
-        }
+        // The clipboard's own train with Control+V; one that is still cut stays when Locomotive Settings places another
+        if (!keepHeading) forgetCut(placing);
 
         return remembered(point, aimed, keepHeading);
     }
@@ -382,16 +377,15 @@ public final class DiagramTrainKeys
 
         if (!byMenu)
         {
-            // Remembered before the move, which clears the square.
-            this.cutLocomotive = cut ? point.getCurrentLocomotive() : null;
-
-            // Control+X takes the train off the layout, so its facing is read from the railway, which alone knows
-            // where a run left the trains (MT-368); where it stood is kept so the paste can walk from there (OB-270).
-            this.cutFrom = cut ? point.getName() : null;
-
-            this.cutFacing = !cut || ui.getAutonomySession() == null ? null
-                : ui.getAutonomySession().facingOf(point.getCurrentLocomotive().getName(),
-                    ui.getModel() == null ? null : ui.getModel().getAutoLayout());
+            // Remembered before the move, which clears the square.  Its facing is read from the railway, which alone
+            // knows where a run left the trains (MT-368).
+            if (cut) this.held = new CutTrain(point.getCurrentLocomotive(), point.getName(),
+                ui.getAutonomySession() == null ? null
+                    : ui.getAutonomySession().facingOf(point.getCurrentLocomotive().getName(),
+                        ui.getModel() == null ? null : ui.getModel().getAutoLayout()));
+            // A Delete lets go of a cut train only where that one stands on the railway again (OB-842)
+            else if (this.held != null && ui.getModel().getAutoLayout().getLocomotiveLocation(this.held.train) != null)
+                this.held = null;
 
             // AND THE HEADING FROM THE LAST DRAG GOES WITH IT.  This branch clears a square rather than filling one, so
             // it leaves no heading behind, and a leftover value would be read as this placement's.
@@ -499,12 +493,8 @@ public final class DiagramTrainKeys
                 }
 
                 // Saved with an editor open, as a followed turn is: the railway's, not the editor's work to ask about
-                if (wrote && ui.isLayoutEditorOpen()) session.saveWithoutReconciling(unsaved);
+                if (wrote && ui.isLayoutEditorOpen()) session.saveOrLog(unsaved, ui.getModel());
             }
-        }
-        catch (java.io.IOException notSaved)
-        {
-            if (ui.getModel() != null) ui.getModel().log(notSaved);
         }
         finally
         {
@@ -619,17 +609,7 @@ public final class DiagramTrainKeys
 
         // Not a setup the window has let go: one replaced in the wait was written by the reset that replaced it, and
         // saving it now would reconcile against pages the editor changed in place.
-        if (!setupStands) return;
-
-        try
-        {
-            report.accept(session.save());
-        }
-        catch (java.io.IOException e)
-        {
-            // The placement stands either way; only the memory of it is at risk
-            ui.getModel().log(e);
-        }
+        if (setupStands) report.accept(session.saveOrLog(ui.getModel()));
     }
 
     /**

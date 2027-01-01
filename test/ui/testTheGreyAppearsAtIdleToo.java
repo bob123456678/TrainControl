@@ -27,7 +27,6 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
@@ -38,6 +37,7 @@ import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
+import support.Prefs;
 import support.Reflect;
 import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 import org.traincontrol.util.I18n;
@@ -297,15 +297,9 @@ public class testTheGreyAppearsAtIdleToo
         {
             if (railway != null) railway.close();
 
-            putBack(Preference.RESTRICTION_ARROWS, restrictionsWere);
-            putBack(Preference.ALLOWED_DIRECTIONS, allowedWere);
+            Prefs.putBack(Preference.RESTRICTION_ARROWS.key, restrictionsWere);
+            Prefs.putBack(Preference.ALLOWED_DIRECTIONS.key, allowedWere);
         }
-    }
-
-    private static void putBack(Preference setting, String was)
-    {
-        if (was == null) TrainControlUI.getPrefs().remove(setting.key);
-        else TrainControlUI.getPrefs().put(setting.key, was);
     }
 
     // ---------------------------------------------------------------- the gray while autonomy runs
@@ -717,7 +711,7 @@ public class testTheGreyAppearsAtIdleToo
     {
         Set<TileKey> out = new LinkedHashSet<>();
 
-        for (TileKey square : everySquare())
+        for (TileKey square : TileLengths.everyTile(session))
         {
             if (ui.isTrackBlocked(square)) out.add(square);
         }
@@ -735,7 +729,7 @@ public class testTheGreyAppearsAtIdleToo
         // ASKED, NOT RE-DERIVED (OB-207): a test that re-implements the thing it measures can only catch the window
         // drifting from the test.  The independent statement is `support.CoveredMarks.tilesOfTheCoveredEdges`, and
         // `testTheGreyIsTheWholeOfEveryCoveredEdge` compares them.
-        return session.covered().tilesBlockedByStandingTrains(layout);
+        return session.covered().routesBlockedByStandingTrains(layout).keySet();
     }
 
     /**
@@ -838,10 +832,10 @@ public class testTheGreyAppearsAtIdleToo
 
             Set<TileKey> onCoveredEdges = CoveredMarks.tilesOfTheCoveredEdges(session, layout);
 
-            TileKey covered = firstDrawable(testTheGreyAppearsAtIdleToo::isCovered);
+            TileKey covered = firstDrawable(square -> CoveredMarks.covers(ui, square));
             TileKey blocked = beyondTheTrain
-                ? firstDrawable(square -> !isCovered(square) && onCoveredEdges.contains(square)) : covered;
-            TileKey free = firstDrawable(square -> !isCovered(square) && !onCoveredEdges.contains(square));
+                ? firstDrawable(square -> !CoveredMarks.covers(ui, square) && onCoveredEdges.contains(square)) : covered;
+            TileKey free = firstDrawable(square -> !CoveredMarks.covers(ui, square) && !onCoveredEdges.contains(square));
 
             if (covered != null && blocked != null && free != null) return new Squares(length, covered, blocked, free);
         }
@@ -937,30 +931,6 @@ public class testTheGreyAppearsAtIdleToo
             "the tile never drew its image, so every picture below would be of an empty square");
 
         return tile;
-    }
-
-    /**
-     * Every square of the railway, the sensor squares at the ends of the edges included (OB-280).  The squares this
-     * class paints are still picked from `TileLengths.onTheEdges`: a sensor square carries the train's own icon, not
-     * the fade.
-     */
-    private static Set<TileKey> everySquare()
-    {
-        Set<TileKey> out = new LinkedHashSet<>();
-
-        for (GraphReducer.ReducedEdge edge : session.getReducer().getEdges())
-        {
-            if (edge.getStart() != null) out.add(edge.getStart());
-
-            for (GraphReducer.TileStep step : edge.getPath())
-            {
-                if (step.getTile() != null) out.add(step.getTile());
-            }
-
-            if (edge.getEnd() != null) out.add(edge.getEnd());
-        }
-
-        return out;
     }
 
     /**
@@ -1112,7 +1082,11 @@ public class testTheGreyAppearsAtIdleToo
             + " claim), so the claim below cannot tell");
 
         // LOADED THROUGH THE DOOR, and nobody asking after it
-        Components.run(() -> ui.autonomyLoadedFromDiagram(was, false));
+        Components.run(() ->
+        {
+            ui.autonomyLifecycle().run().setActiveConfiguration(was);
+            ui.autonomyLoadedFromDiagram(was, false);
+        });
 
         CoveredMarks.settle(ui);
 
@@ -1266,11 +1240,5 @@ public class testTheGreyAppearsAtIdleToo
 
             if (c instanceof Container) keysNamedIn((Container) c, named, texts);
         }
-    }
-
-    /** Whether the window draws a standing train across this square. */
-    private static boolean isCovered(TileKey square)
-    {
-        return MainWindow.<Boolean>call(ui, "isTrackCovered", square);
     }
 }

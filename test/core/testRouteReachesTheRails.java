@@ -48,8 +48,6 @@ public class testRouteReachesTheRails
     {
         // One flag for the whole process
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = wasSimulating;
-
-        if (model != null) model.stop();
     }
 
     /**

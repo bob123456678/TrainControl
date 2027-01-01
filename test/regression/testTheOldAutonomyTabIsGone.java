@@ -13,13 +13,13 @@ import javax.swing.JOptionPane;
 import javax.swing.JTabbedPane;
 import static org.testng.Assert.*;
 import org.testng.SkipException;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutFileActions;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.LayoutSandbox;
@@ -42,7 +42,7 @@ import support.TestStation;
  *
  * @author Adam
  */
-public class testTheOldAutonomyTabIsGone
+public class testTheOldAutonomyTabIsGone extends ClosingTest
 {
     /**
      * The old tab's title, in English: its bundle key went with it, so it is named here.  The battery runs in the
@@ -59,7 +59,7 @@ public class testTheOldAutonomyTabIsGone
     private static final SavedData FOUND = SavedData.take();
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the tab is part of the window, and the window needs a display");
 
@@ -69,8 +69,11 @@ public class testTheOldAutonomyTabIsGone
                 + " (one.sh, battery.sh)");
         }
 
+        // Closed last kept first: the data goes back once the window, which saves as it closes, is gone
+        closing(FOUND::putBack);
+
         // BEFORE the station, which opens whatever the layout preference names (OB-111).
-        WINDOW.hold(LayoutSandbox.open());
+        closing(WINDOW).hold(LayoutSandbox.open());
 
         ui = WINDOW.openWindow(TestStation.simulatedInDebug());
 
@@ -90,18 +93,6 @@ public class testTheOldAutonomyTabIsGone
         });
 
         Components.drain(8);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        WINDOW.close();
-    }
-
-    @AfterClass(alwaysRun = true, dependsOnMethods = "tearDownClass")
-    public static void putTheDataBack() throws Exception
-    {
-        FOUND.putBack();
     }
 
     /**

@@ -959,7 +959,6 @@ public class TileOverlay
             if (a == null || b == null) continue;
 
             g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, locked ? LOCKED_ALPHA : OUTLINE_ALPHA));
-
             g.setColor(colour);
 
             // Edge to edge in one stroke, along the rail: a curve or a switch's diverging leg is a chord between the

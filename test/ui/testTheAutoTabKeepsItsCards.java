@@ -136,6 +136,78 @@ public class testTheAutoTabKeepsItsCards extends WindowPerClaimTest
     }
 
     /**
+     * In a run, cards on a hidden tab are not drawn at each step but once as the tab opens, before it is painted; one
+     * whose run has ended meanwhile gets its routes too.  Standing by they are drawn as before (OB-819).
+     *
+     * MUTATION: in `TrainControlUI.repaintAutoLocListLite`, leave out `isShowing()`, and they are drawn hidden; leave
+     * out `isAutoRunning()`, and they are not standing by; leave out the call of `drawTheOldCards`, and the tab opens
+     * on old cards; in it, leave out `searchThenDraw`, and the routes stay away.
+     */
+    @Test(timeOut = 120000)
+    public void testHiddenCardsAreDrawnAsTheirTabOpens() throws Exception
+    {
+        final javax.swing.JTabbedPane tabs = MainWindow.keyboard(ui);
+        final AtomicInteger drawn = new AtomicInteger();
+
+        Components.run(() ->
+        {
+            tabs.setSelectedIndex(0);
+
+            for (AutonomyLocomotiveStatus card : cards())
+            {
+                routes(card).addPropertyChangeListener("model", change -> drawn.incrementAndGet());
+            }
+        });
+
+        ui.repaintAutoLocListLite();
+        Settle.theCards(ui);
+        assertEquals(drawn.getAndSet(0), 2, "hidden cards drawn while the railway stands by");
+
+        final String was = Components.onTheEventThread(() -> look(card(beta)));
+
+        autonomyRuns(true);
+
+        try
+        {
+            // What a card shows and no event tells: the station is taken out of use
+            layout().getLocomotiveLocation(beta).setActive(false);
+
+            for (int step = 0; step < 3; step++) ui.repaintAutoLocListLite();
+            Settle.theCards(ui);
+            assertEquals(drawn.get(), 0, "hidden cards drawn in a run");
+
+            // In the event that opens the tab, as the paint comes after it
+            Components.run(() ->
+            {
+                MainWindow.showTheCards(ui);
+                assertEquals(drawn.getAndSet(0), 2, "cards drawn as the tab opened");
+                assertNotEquals(look(card(beta)), was, "precondition: the card would not have changed");
+
+                for (AutonomyLocomotiveStatus card : cards())
+                {
+                    assertEquals(look(card), look(aNewCardFor(card.getLocomotive())), "the card the tab opens on");
+                }
+            });
+
+            ui.repaintAutoLocListLite();
+            Settle.theCards(ui);
+            assertEquals(drawn.get(), 2, "cards drawn on the open tab");
+
+            Components.run(() -> tabs.setSelectedIndex(0));
+            ui.repaintAutoLocListLite();
+            Settle.theCards(ui);
+        }
+        finally
+        {
+            autonomyRuns(false);
+        }
+
+        MainWindow.showTheCards(ui);
+        Settle.theCards(ui);
+        assertEveryCardIsAsNew();
+    }
+
+    /**
      * A search begun on the running layout before a rebuild that keeps the cards does not land on them afterwards: the
      * card goes on saying what a new card says, so a double-click cannot send the old layout's routes.  The landing is
      * driven directly, as the moment a search straddles the rebuild cannot be timed from a test.
@@ -757,13 +829,6 @@ public class testTheAutoTabKeepsItsCards extends WindowPerClaimTest
     @SuppressWarnings("unchecked")
     private static <T> T part(AutonomyLocomotiveStatus card, String name)
     {
-        try
-        {
-            return (T) Reflect.get(AutonomyLocomotiveStatus.class, card, name);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(name + " is not on the card: " + missing, missing);
-        }
+        return (T) Reflect.get(AutonomyLocomotiveStatus.class, card, name);
     }
 }

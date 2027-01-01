@@ -308,8 +308,8 @@ def report(now, base, packages):
                 print(f"  {p:<44}{nf:>5} {nl:>8,}")
 
 
-def scan_now(root_dir):
-    """(src groups, test copied tokens) the copy scan finds in the working tree, or None where it cannot run."""
+def copy_scan(root_dir, *runs):
+    """What root_dir's support.CopyScan prints for each list of arguments (dupcheck.py runs it too)."""
     javac = os.environ.get("TC_JAVAC", "C:/Program Files/Java/jdk1.8.0_361/bin/javac")
     out = os.path.join(tempfile.gettempdir(), "codesize-copyscan-%d" % os.getpid())
 
@@ -320,13 +320,19 @@ def scan_now(root_dir):
         os.makedirs(out)
         run(javac, "-nowarn", "-encoding", "UTF-8", "-d", out, "test/support/CopyScan.java")
 
-        scan = lambda *a: re.search(rb"(\d+) clusters, (\d+) duplicated", run("java", "-cp", out, "support.CopyScan", *a))
-
-        return int(scan("src").group(1)), int(scan("test", "all").group(2))
-    except (OSError, subprocess.CalledProcessError, AttributeError):
-        return None
+        return [run("java", "-cp", out, "support.CopyScan", *a).decode() for a in runs]
     finally:
         shutil.rmtree(out, ignore_errors=True)
+
+
+def scan_now(root_dir):
+    """(src groups, test copied tokens) the copy scan finds in the working tree, or None where it cannot run."""
+    try:
+        src, test = [re.match(r"(\d+) clusters, (\d+) duplicated", t) for t in copy_scan(root_dir, ["src"], ["test", "all"])]
+
+        return int(src.group(1)), int(test.group(2))
+    except (OSError, subprocess.CalledProcessError, AttributeError):
+        return None
 
 
 def selftest():

@@ -1,6 +1,7 @@
 package ui;
 
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.InputEvent;
@@ -39,8 +40,10 @@ import support.Answering;
 import support.Components;
 import support.Keys;
 import support.MainWindow;
+import support.Menus;
 import support.Mouse;
 import support.OwnClipboard;
+import support.Prefs;
 import support.Reflect;
 import support.Restart;
 import support.WireRecorder;
@@ -96,8 +99,7 @@ public class testMovingTheKeyboardPages
         {
             STORED.forEach((each, was) ->
             {
-                if (was == null) TrainControlUI.getPrefs().remove(each.key);
-                else TrainControlUI.getPrefs().put(each.key, was);
+                Prefs.putBack(each.key, was);
             });
             OwnClipboard.giveBack();
         }
@@ -236,11 +238,14 @@ public class testMovingTheKeyboardPages
 
     /**
      * A click, one with a small slip, a drag within the tab, a release outside the tabs and Escape all move nothing;
-     * Escape still turns the power off.  A bar and nothing else shows where the page would go, and goes with the drag.
+     * Escape still turns the power off.  A bar and nothing else shows where the page would go, and goes with the drag;
+     * the cursor says from the drag's first pixels to its end that a tab is being moved.
      *
      * MUTATION: in `KeyboardPageDrag.mouseDragged`, leave out the distance test, and the slip moves the page; in
      * `dispatchKeyEvent`, leave out `end()`, or answer true and the power stays on; in `placeAt`, leave out the
-     * `contains` test, and a release outside moves it; in `end`, leave out `layer.remove(mark)`, and the bar stays.
+     * `contains` test, and a release outside moves it; in `end`, leave out `layer.remove(mark)`, and the bar stays, or
+     * `setCursor(null)`, and the cursor does; in `showWhere`, set the cursor only where the page would move, and it
+     * comes late.
      */
     @Test
     public void testAClickASlipEscapeAndAReleaseOutsideMoveNothing() throws Exception
@@ -255,13 +260,14 @@ public class testMovingTheKeyboardPages
         Point edge = over(3, 0.98);
         press(edge);
         drag(new Point(edge.x + 4, edge.y));
-        assertEquals(marks().size(), 0, "a slip is a drag");
+        assertPutDown("a slip is a drag");
         release(over(4, 0.9));
         assertEquals(titles(), were, "a click with a slip moved the page");
 
         press(over(3, 0.3));
-        drag(over(3, 0.7));
+        drag(new Point(over(3, 0.3).x + 5, over(3, 0.3).y));
         assertEquals(marks().size(), 0, "a bar over the page's own place");
+        assertEquals(cursor(), Cursor.MOVE_CURSOR, "the cursor does not say that the tab is being dragged");
         release(over(3, 0.7));
         assertEquals(titles(), were, "a drag within the tab moved the page");
 
@@ -280,6 +286,7 @@ public class testMovingTheKeyboardPages
         Point outside = new Point(tabs.getWidth() + 40, over(1, 0.2).y);
         drag(outside);
         assertEquals(marks().size(), 0, "a bar with the pointer off the tabs");
+        assertEquals(cursor(), Cursor.MOVE_CURSOR, "the drag goes on off the tabs");
         release(outside);
         assertEquals(titles(), were, "a release outside the tabs moved the page");
 
@@ -287,7 +294,7 @@ public class testMovingTheKeyboardPages
         drag(over(5, 0.8));
         WireRecorder wire = WireRecorder.open();
         Keys.press(keyboard(), KeyEvent.VK_ESCAPE);
-        assertEquals(marks().size(), 0, "the bar is still there after Escape");
+        assertPutDown("after Escape");
         drag(over(6, 0.8));
         release(over(6, 0.8));
         assertEquals(titles(), were, "the page moved after Escape");
@@ -321,7 +328,7 @@ public class testMovingTheKeyboardPages
             });
             assertTrue(Components.waitFor(() -> !ui.isActive(), WAIT), "precondition: the new window is not the active one");
             Components.settle();
-            assertEquals(marks().size(), 0, "the bar is still there");
+            assertPutDown("the tab is still held");
         }
         finally
         {
@@ -347,7 +354,7 @@ public class testMovingTheKeyboardPages
 
         mouse(MouseEvent.MOUSE_PRESSED, over(5, 0.8), InputEvent.BUTTON1_DOWN_MASK | InputEvent.BUTTON3_DOWN_MASK,
             MouseEvent.BUTTON3);
-        assertEquals(marks().size(), 0, "the bar is still there");
+        assertPutDown("the tab is still held");
         release(over(5, 0.8));
         assertEquals(titles(), were, "the page moved");
     }
@@ -410,7 +417,8 @@ public class testMovingTheKeyboardPages
      * Move Page Left and Move Page Right move the page showing by one, and each is gray, saying why, at its end.
      *
      * MUTATION: in `KeyboardPageContextMenu.addMove`, take `- by` for `+ by`, and the items go the wrong way; leave out
-     * the `canMovePage` test, and the items are lit at the ends.
+     * the `canMovePage` test, and the items are lit at the ends; in `showPopup`, leave out `wrapTheTooltips`, and
+     * `Menus.assertTipsWrapped` fails.
      */
     @Test
     public void testTheMenuMovesThePageByOneAndIsGrayAtTheEnds() throws Exception
@@ -506,6 +514,19 @@ public class testMovingTheKeyboardPages
     private static void release(Point at)
     {
         mouse(MouseEvent.MOUSE_RELEASED, at, 0, MouseEvent.BUTTON1);
+        assertPutDown("after the release");
+    }
+
+    private static int cursor()
+    {
+        return Components.onTheEventThread(() -> tabs.getCursor().getType());
+    }
+
+    /** No tab is being dragged: no bar, and the usual cursor. */
+    private static void assertPutDown(String when)
+    {
+        assertEquals(marks().size(), 0, when + ", bars");
+        assertEquals(cursor(), Cursor.DEFAULT_CURSOR, when + ", cursor");
     }
 
     private static void mouse(int id, Point at, int held, int button)
@@ -608,6 +629,7 @@ public class testMovingTheKeyboardPages
     {
         JPopupMenu menu = Mouse.rightClickAt(tabs, over(ui.getLocMappingNumber(), 0.5), 3000);
         assertNotNull(menu, "the right-click opened no page menu");
+        Menus.assertTipsWrapped(menu);
         AbstractButton item = Components.withText(menu, I18n.t(key));
         assertNotNull(item, "the page menu has no " + key);
         return item;

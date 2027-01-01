@@ -941,7 +941,7 @@ public class Layout
      * later announcement on the same sensor: two consecutive path points can share one s88, and a stale clear landing
      * after the next announcement would stall the waiter for good.
      */
-    private final Map<String, AtomicLong> simFeedbackEpochs = new ConcurrentHashMap<>();
+    final Map<String, AtomicLong> simFeedbackEpochs = new ConcurrentHashMap<>();
 
     /** Announces a point's sensor in simulation and returns the epoch the clear must present. */
     long simAnnounce(String s88)
@@ -1698,12 +1698,15 @@ public class Layout
      */
     public void refreshUI()
     {
+        fireCallbacks(new LinkedList<>(this.getEdges()), null, false);
+    }
+
+    /** Fires every repaint callback. */
+    void fireCallbacks(List<Edge> edges, Locomotive loc, boolean flag)
+    {
         for (TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : this.callbacks.values())
         {
-            if (callback != null)
-            {
-                runControl.fireCallback(callback, new LinkedList<>(this.getEdges()), null, false);
-            }
+            runControl.fireCallback(callback, edges, loc, flag);
         }
     }
         
@@ -1713,7 +1716,7 @@ public class Layout
      */
     public boolean configureAndLockPath(List<Edge> path, Locomotive loc)
     {
-        return pathLocks.configureAndLockPath(new Trip(path, null), loc, null);
+        return pathLocks.configureAndLockPath(new Trip(path, null), loc, null, this.stopsOrdered.get());
     }
 
     /**
@@ -2169,17 +2172,13 @@ public class Layout
             this.barred = barred;
         }
 
-        /**
-         * @return point name to the reason it is unavailable, null where it is available
-         */
+        /** @return point name to the reason it is unavailable, null where it is available */
         public java.util.Map<String, String> getReasons()
         {
             return reasons;
         }
 
-        /**
-         * @return the point names autonomy will never choose, whatever is happening on the railway
-         */
+        /** @return the point names autonomy will never choose */
         public java.util.Set<String> getBarred()
         {
             return barred;
@@ -2217,9 +2216,7 @@ public class Layout
             }
         }
 
-        /**
-         * @return point name to the route the train would take there, for each point it may go to
-         */
+        /** @return point name to the route the train would take there, for each point it may go to */
         public java.util.Map<String, List<Edge>> getRoutes()
         {
             return routes;
@@ -2887,13 +2884,8 @@ public class Layout
         if (result)
         {
             // Fire callbacks to repaint UI
-            for (TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : this.callbacks.values())
-            {
-                if (callback != null)
-                {
-                    runControl.fireCallback(callback, new LinkedList<>(this.getEdges()), locomotive == null ? null : this.control.getLocByName(locomotive), false);
-                }
-            }
+            fireCallbacks(new LinkedList<>(this.getEdges()),
+                locomotive == null ? null : this.control.getLocByName(locomotive), false);
         }
         
         return result; 
@@ -2921,17 +2913,12 @@ public class Layout
     }
 
     /**
-     * Tells whoever is watching that the last locomotive thread has gone.
-     * Nothing reads isRunning() on a timer, so without this the buttons would stay grayed after a Stop.
-     *
-     * An empty edge list rather than null, because the registered callback walks it.
+     * Tells whoever is watching that the last locomotive thread has gone, or the buttons would stay grayed after a Stop.
+     * An empty edge list rather than null: the registered callback walks it.
      */
     void announceRunFinished()
     {
-        for (TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : this.callbacks.values())
-        {
-            runControl.fireCallback(callback, new LinkedList<Edge>(), null, false);
-        }
+        fireCallbacks(new LinkedList<Edge>(), null, false);
     }
 
     /**
@@ -3246,7 +3233,6 @@ public class Layout
 
             // No delay: held back only by the path being occupied
             entry.setSecondsToNext(0);
-
             entry.setReturnHome(true);
 
             staged.add(entry);
@@ -3367,14 +3353,14 @@ public class Layout
     
     /**
      * Applies a default set of callbacks for the given locomotive.  
-     * Will turn on preset functions on departure and disable them on arrival
+     * Will turn on preset functions on departure and disable them on arrival, if the railway loaded in the station says
+     * so: not on one built in code (D576)
      */
     public void applyDefaultLocCallbacks(Locomotive l)
     {        
         l.setCallback(Layout.CB_ROUTE_START, (lc) -> 
         {
-            // Optionally skip turning on the functions.  Asked, not built: this runs on the train's thread, after
-            // Unload too, and asking for the railway would build an empty one.
+            // After Unload, getAutoLayout() would build an empty railway.
             Layout layout = lc.getModel().getAutoLayoutIfLoaded();
             
             if (layout != null && layout.isTurnOnFunctionsOnDeparture())

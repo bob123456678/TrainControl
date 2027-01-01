@@ -123,7 +123,7 @@ public final class SessionEdits
             turned.forEach((copy, by) ->
             {
                 if (by % 4 != 0 && copy.getCopyFacing() != null && String.valueOf(square).equals(copy.getSquare()))
-                    copies.put(copy.getName(), sideNamed(copy.getCopyFacing()));
+                    copies.put(copy.getName(), AutonomySession.sideNamed(copy.getCopyFacing()));
             });
         }
 
@@ -241,7 +241,7 @@ public final class SessionEdits
             if (at.equals(squareOfNameNow.get(same))) return same;
         }
 
-        Side way = sideNamed(facing);
+        Side way = AutonomySession.sideNamed(facing);
 
         if (way == null) way = facingOfNameSeen.get(name);
 
@@ -270,16 +270,6 @@ public final class SessionEdits
         if (copies == 1 && facingOfNameNow.get(only) == null) return only;
 
         // No copy faces its way: none, since the copy is the direction; the check reports the train as an error
-        return null;
-    }
-
-    static Side sideNamed(String name)
-    {
-        for (Side side : Side.values())
-        {
-            if (side.name().equals(name)) return side;
-        }
-
         return null;
     }
 
@@ -784,15 +774,22 @@ public final class SessionEdits
         }
     }
 
-    /** A pause or going saved in Locomotive Settings: the train's, not the open editor's, whose Cancel keeps it (OB-655). */
+    /**
+     * A pause or going saved in Locomotive Settings: the train's, not the open editor's, whose Cancel (OB-655) and crash
+     * note keep it.
+     */
     public void keepAPressFromOutside(Locomotive train)
     {
         String inUse = owner.store.getActiveConfiguration();
 
         if (pausesTakenFromTheRailway == null || inUse == null) return;
 
-        pausesTakenFromTheRailway.computeIfAbsent(inUse, name -> new TreeMap<>())
-            .put(train.getName(), train.isAutonomyPaused());
+        boolean paused = train.isAutonomyPaused();
+        Set<String> name = Collections.singleton(train.getName()), none = Collections.emptySet();
+
+        pausesTakenFromTheRailway.computeIfAbsent(inUse, configuration -> new TreeMap<>()).put(train.getName(), paused);
+        owner.store.editNote().changeSettingsInTheUnfinishedEditNote(inUse,
+            globals -> applyPauses(globals, paused ? name : none, paused ? none : name));
     }
 
     /**
@@ -1020,7 +1017,6 @@ public final class SessionEdits
 
         // And what an edit of the page changes outside it (`Remembered`)
         snapshot.put(REMEMBERED, remembered());
-
         snapshot.put(TURNS, owner.trains().turnsSoFar());
         return snapshot;
     }
@@ -1082,14 +1078,7 @@ public final class SessionEdits
 
         if (pausesTakenFromTheRailway == null) return;
 
-        Map<String, Boolean> pauses = pausesTakenFromTheRailway.get(configurationName);
-
-        if (pauses == null)
-        {
-            pauses = new TreeMap<>();
-
-            pausesTakenFromTheRailway.put(configurationName, pauses);
-        }
+        Map<String, Boolean> pauses = pausesTakenFromTheRailway.computeIfAbsent(configurationName, k -> new TreeMap<>());
 
         for (String name : gained) pauses.put(name, Boolean.TRUE);
 
@@ -1120,16 +1109,7 @@ public final class SessionEdits
 
         value = copyOfSetting(value);
 
-        JSONObject taken = takenFromTheRailway.get(configurationName);
-
-        if (taken == null)
-        {
-            taken = new JSONObject();
-
-            takenFromTheRailway.put(configurationName, taken);
-        }
-
-        taken.put(key, value);
+        takenFromTheRailway.computeIfAbsent(configurationName, k -> new JSONObject()).put(key, value);
     }
 
     /** The names in a list of trains as the setup keeps it, sorted; none for anything else. */

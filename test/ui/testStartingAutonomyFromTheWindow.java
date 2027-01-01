@@ -64,6 +64,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.base.LayoutDiagram;
@@ -83,6 +84,7 @@ import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.DiskState;
 import support.Display;
 import support.EditorWindow;
 import support.FrozenEditor;
@@ -97,6 +99,7 @@ import support.Railway;
 import support.Reflect;
 import support.RouteListDoors;
 import support.Settle;
+import support.StandingTrain;
 import support.StationDoors;
 import support.Teardown;
 
@@ -341,7 +344,7 @@ public class testStartingAutonomyFromTheWindow
         awaitTheTriage();
         Components.settle();
 
-        List<String> log = logged(() -> control(KeyEvent.VK_H));
+        List<String> log = LogTap.during(() -> control(KeyEvent.VK_H));
         assertTrue(log.contains(why), "Control+H over a refused " + setting + " did not say so: " + log);
     }
 
@@ -435,6 +438,162 @@ public class testStartingAutonomyFromTheWindow
         assertTrue(Reflect.run(ui).stopRequested(), "Graceful Stop's press is not on the run's state");
 
         assertRestsWithNothingHeld(layout, "Graceful Stop");
+    }
+
+    @DataProvider
+    public Object[][] runs()
+    {
+        return new Object[][] {{"Start, then Graceful Stop"}, {"a train sent by hand"}};
+    }
+
+    /**
+     * Where a run left the trains is in the setup's file as soon as it is over, with no close, and not before: a train
+     * under way has no place to write yet (OB-795).
+     *
+     * MUTATION: in `refreshWhatWaitsForTheTrains`, post no save, and the file has the trains where they set off; save at
+     * every refresh (`captureRunningLayout(true)`), and it is written in the middle of the run.
+     */
+    @Test(dataProvider = "runs")
+    public void testWhereARunLeftTheTrainsIsSavedAtItsEnd(String run) throws Exception
+    {
+        Components.run(ui::captureRunningLayout);
+
+        final Layout layout = model.getAutoLayout();
+        final Map<String, String> before = trainsOnDisk();
+
+        assertEquals(before, trainsNow(), "precondition: the setup's file before the run");
+
+        if (run.startsWith("Start"))
+        {
+            final Locomotive train = startTheRun().getActiveLocomotives().keySet().iterator().next();
+
+            assertTrue(Settle.journeys(train, train.getNumPaths() + 1, Settle.PATIENCE_MS), "precondition: no train arrived");
+            Components.settle();
+            assertTrue(layout.isAutoRunning(), "precondition: the run is over");
+            assertEquals(trainsOnDisk(), before, "the setup's file in the middle of the run");
+            press(gracefulStop());
+        }
+        else
+        {
+            final List<Edge> path = StandingTrain.aPathThatAsksNothing(ui);
+
+            Components.run(() -> ui.sendATrainByHand(layout, path, path.get(0).getStart().getCurrentLocomotive()));
+        }
+
+        assertTrue(Settle.until(() -> !ui.aRunHoldsTheSetup(), Settle.PATIENCE_MS), "precondition: the run is not over: " + run);
+        Components.settle();
+
+        assertFalse(trainsNow().equals(before), "precondition: no train is anywhere else after " + run);
+        assertEquals(trainsOnDisk(), trainsNow(), "the setup's file after " + run);
+    }
+
+    /**
+     * A program's run that ends with the autonomy editor open writes none of the editor's unsaved work, which stays
+     * unsaved; the editor's Save writes both (OB-795).
+     *
+     * MUTATION: have `saveWhereTheTrainsStopped` fold without asking for an editor
+     * (`runningLayoutSync.captureRunningLayout(false)`), and the edit is in the file.
+     */
+    @Test
+    public void testARunsEndLeavesTheOpenEditorsWorkUnsaved() throws Exception
+    {
+        final Layout layout = model.getAutoLayout();
+        final TileKey station = aStationWithATrain();
+        final LayoutEditor editor = openTheAutonomyEditor();
+        final Map<String, String> files = DiskState.setup(sandbox.getFolder());
+
+        Components.run(() -> ui.getAutonomySession().stations().setPointNumber(station, "priority", 77, 0));
+
+        final List<Edge> path = StandingTrain.aPathThatAsksNothing(ui);
+        final Locomotive train = path.get(0).getStart().getCurrentLocomotive();
+
+        // Long enough for the window to see it run
+        layout.setMaxDelay(1);
+        layout.setMinDelay(1);
+        assertTrue(Settle.drive(layout, train, path, Settle.PATIENCE_MS), "precondition: the train was not sent");
+        assertTrue(Settle.idle(layout, Settle.PATIENCE_MS), "precondition: the run did not come to rest");
+        Components.settle();
+
+        assertEquals(DiskState.setup(sandbox.getFolder()), files, "the setup's files after a run under the editor");
+        assertTrue(ui.getAutonomySession().isDirty(), "the editor's work is no longer marked unsaved");
+
+        press(Components.withText(editor, I18n.t("layout.ui.saveChanges")));
+        assertTrue(Settle.until(() -> !editor.isDisplayable(), 30000), "precondition: Save left the editor open");
+        Components.settle();
+        assertEquals(trainsOnDisk(), trainsNow(), "the setup's file after the editor's Save");
+    }
+
+    /**
+     * A Java program that has not saved its setup writes yet sends one train after another on the railway it holds: the
+     * end of the first trip saves nothing and leaves that railway in place (OB-795).
+     *
+     * MUTATION: drop the question about a program's writes in `saveWhereTheTrainsStopped`, and the railway is another.
+     */
+    @Test
+    public void testARunsEndLeavesAProgramItsUnsavedWritesAndItsRailway() throws Exception
+    {
+        final Layout layout = model.getAutoLayout();
+        final List<Edge> path = StandingTrain.aPathThatAsksNothing(ui);
+        final Locomotive train = path.get(0).getStart().getCurrentLocomotive();
+        final Map<String, String> files = DiskState.setup(sandbox.getFolder());
+
+        // As the program's own start leaves it: the station knows its window
+        Reflect.set(MarklinControlStation.class, model, "view", ui);
+
+        try
+        {
+            final AutonomySetup.Station station = model.getAutonomySetup().station(path.get(0).getStart().getName());
+
+            station.setPriority(station.getPriority() + 6);
+            assertTrue(session.holdsAProgramsWrites(), "precondition: the write is not the window's to hold");
+
+            // Long enough for the window to see it run
+            layout.setMaxDelay(1);
+            layout.setMinDelay(1);
+            assertTrue(Settle.drive(layout, train, path, Settle.PATIENCE_MS), "precondition: the train was not sent");
+            assertTrue(Settle.idle(layout, Settle.PATIENCE_MS), "precondition: the run did not come to rest");
+            Components.settle();
+
+            assertSame(model.getAutoLayout(), layout, "the end of a program's trip replaced the railway it holds");
+            assertEquals(DiskState.setup(sandbox.getFolder()), files, "the setup's files before the program's save");
+        }
+        finally
+        {
+            Reflect.set(MarklinControlStation.class, model, "view", null);
+        }
+    }
+
+    /** Each train on the railway, with the square it stands on. */
+    private static Map<String, String> trainsNow()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            Map<String, String> trains = new TreeMap<>();
+
+            for (Point point : model.getAutoLayout().getPoints())
+            {
+                if (point.getCurrentLocomotive() != null) trains.put(point.getCurrentLocomotive().getName(), point.getSquare());
+            }
+
+            return trains;
+        });
+    }
+
+    /** The same, as the setup's file has them. */
+    private static Map<String, String> trainsOnDisk() throws Exception
+    {
+        JSONObject points = DiskState.json(new java.io.File(sandbox.getFolder(), "config/autonomy/configuration-"
+            + session.getStore().getActiveConfiguration() + ".json")).getJSONObject("points");
+        Map<String, String> trains = new TreeMap<>();
+
+        for (String square : points.keySet())
+        {
+            JSONObject point = points.getJSONObject(square);
+
+            if (point.has("loc")) trains.put(point.getJSONObject("loc").getString("name"), square);
+        }
+
+        return trains;
     }
 
     /**
@@ -560,14 +719,7 @@ public class testStartingAutonomyFromTheWindow
 
         SwingUtilities.invokeLater(() ->
         {
-            try
-            {
-                release.await(30, TimeUnit.SECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
+            Settle.await(release, 30, TimeUnit.SECONDS);
         });
 
         try
@@ -742,7 +894,7 @@ public class testStartingAutonomyFromTheWindow
                 assertTrue(Settle.until(() -> model.getPowerState(), 10000), "ON did not turn the power back on");
 
                 List<String> asked = new ArrayList<>();
-                List<String> log = logged(() ->
+                List<String> log = LogTap.during(() ->
                 {
                     asked.addAll(executeTimetable());
 
@@ -866,7 +1018,7 @@ public class testStartingAutonomyFromTheWindow
 
             List<Integer> sent = sentSystemCommands();
             List<String> asked = new ArrayList<>();
-            List<String> log = logged(() ->
+            List<String> log = LogTap.during(() ->
             {
                 asked.addAll(forceEndAnswering(pressing("ui.ok"), 1));
 
@@ -937,7 +1089,7 @@ public class testStartingAutonomyFromTheWindow
             assertTrue(item != null && item.isEnabled(), "Force End Autonomy is not live with the power off: "
                 + (item == null ? "absent" : item.getToolTipText()));
 
-            List<String> log = logged(() -> forceEndAnswering(pressing("ui.ok"), 1));
+            List<String> log = LogTap.during(() -> forceEndAnswering(pressing("ui.ok"), 1));
 
             assertTrue(log.contains(I18n.t("autolayout.log.runEndedNow")), "the log does not say the run was ended: "
                 + log);
@@ -1036,7 +1188,7 @@ public class testStartingAutonomyFromTheWindow
         try
         {
             List<String> asked = new ArrayList<>();
-            List<String> log = logged(() -> asked.addAll(forceEndAnswering(
+            List<String> log = LogTap.during(() -> asked.addAll(forceEndAnswering(
                 pressing("ui.cancel"), 1)));
 
             assertEquals(asked, Collections.singletonList(I18n.t("autosetup.ui.confirmForceEnd")),
@@ -1118,7 +1270,7 @@ public class testStartingAutonomyFromTheWindow
         {
             power(true);
 
-            List<String> log = logged(() ->
+            List<String> log = LogTap.during(() ->
             {
                 layout.runs().endTheRunNow();
             });
@@ -1155,10 +1307,9 @@ public class testStartingAutonomyFromTheWindow
 
     /**
      * A run the API stops while the question is open, and which comes to rest, is left as it ended when OK is pressed:
-     * nothing is asked or logged and Start is offered.
+     * nothing is asked or logged and Start is offered, though the power came back on meanwhile.
      *
-     * MUTATION: in `TrainControlUI.forceEndAutonomy` and `forceEndTheRun`, drop `|| !isAutonomyBusy()`, and a forced
-     * end is logged.
+     * MUTATION: in `TrainControlUI.forceEndAgreed`, drop `(powerOn || isAutonomyBusy())`, and OK asks once more.
      */
     @Test
     public void testForceEndAfterTheRunEndedLeavesItAlone() throws Exception
@@ -1170,18 +1321,20 @@ public class testStartingAutonomyFromTheWindow
         try
         {
             List<String> asked = new ArrayList<>();
-            List<String> log = logged(() -> asked.addAll(forceEndAnswering(message ->
+            List<String> log = LogTap.during(() -> asked.addAll(forceEndAnswering(message ->
             {
                 try
                 {
                     ui.requestStopAutonomy();
+
+                    assertTrue(Settle.idle(layout, Settle.PATIENCE_MS), "the run the API stopped did not come to rest");
+
+                    power(true);
                 }
                 catch (Exception e)
                 {
                     throw new AssertionError("the API could not stop the run", e);
                 }
-
-                assertTrue(Settle.idle(layout, Settle.PATIENCE_MS), "the run the API stopped did not come to rest");
 
                 return Answering.press(I18n.t("ui.ok"));
             }, 1)));
@@ -1215,7 +1368,7 @@ public class testStartingAutonomyFromTheWindow
         try
         {
             List<String> asked = new ArrayList<>();
-            List<String> log = logged(() ->
+            List<String> log = LogTap.during(() ->
             {
                 asked.addAll(powerOnAtThePlainQuestion(Answering.press(I18n.t("ui.ok")),
                     () -> !model.getPowerState() && !ui.isAutonomyBusy()));
@@ -1296,6 +1449,88 @@ public class testStartingAutonomyFromTheWindow
                 window instanceof JDialog && window.isShowing()), Settle.PATIENCE_MS);
             Components.settle();
             return new ArrayList<>(answering.asked());
+        }
+    }
+
+    /**
+     * The run over while the power-on question was open: its OK still stops a train driven by hand and turns the power off,
+     * as the question says (OB-855).
+     *
+     * MUTATION: in `TrainControlUI.forceEndAgreed`, leave out `powerOn ||`, and OK does nothing.
+     */
+    @Test
+    public void testForceEndWithThePowerOnStopsTheTrainsWhereTheRunHasEnded() throws Exception
+    {
+        startTheRun();
+
+        assertForceEndStopsATrainDrivenByHand(() ->
+        {
+            ui.requestStopAutonomy();
+
+            assertTrue(Settle.idle(model.getAutoLayout(), Settle.PATIENCE_MS), "the run did not come to rest");
+        });
+    }
+
+    /**
+     * The power gone while the power-on question was open: its OK still sends Stop All, or a train driven by hand would
+     * drive on once the power is back (OB-855).
+     *
+     * MUTATION: in `TrainControlUI.forceEndAutonomy`, read the power again in place of `stopping`, and no Stop All is sent.
+     */
+    @Test
+    public void testForceEndSendsStopAllWhereThePowerWentOffAtItsQuestion() throws Exception
+    {
+        aRunHeld();
+
+        assertForceEndStopsATrainDrivenByHand(() -> power(false));
+    }
+
+    /**
+     * Drives a train of no run by hand and presses Force End with the power on, runs `meanwhile` while the question is open
+     * and presses its OK: Stop All before the power off, that train at 0, the power off and nothing left running.
+     */
+    private static void assertForceEndStopsATrainDrivenByHand(Components.Action meanwhile) throws Exception
+    {
+        final Locomotive driven = model.getLocList().stream().map(model::getLocByName).filter(train ->
+            model.getAutoLayout().getLocomotiveLocation(train) == null).findFirst().get();
+
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+        driven.setSpeed(30);
+        List<Integer> sent = sentSystemCommands();
+
+        try
+        {
+            List<String> asked = forceEndAnswering(message ->
+            {
+                try
+                {
+                    meanwhile.run();
+                }
+                catch (Exception e)
+                {
+                    throw new AssertionError("what happens at the question failed", e);
+                }
+
+                return Answering.press(I18n.t("ui.ok"));
+            }, 1);
+
+            assertEquals(asked, Collections.singletonList(I18n.t("autosetup.ui.confirmForceEndPowerOn")),
+                "Force End Autonomy with the power on did not ask once");
+
+            Settle.until(() -> driven.getSpeed() == 0 && !model.getPowerState() && !ui.isAutonomyBusy(), 10000);
+
+            int halt = sent.indexOf(CS2Message.CMD_SYSSUB_HALT);
+
+            assertTrue(halt >= 0 && sent.indexOf(CS2Message.CMD_SYSSUB_STOP) > halt,
+                "Stop All was not sent before the power off: " + sent);
+            assertEquals(driven.getSpeed(), 0, "the train driven by hand drives on");
+            assertFalse(model.getPowerState() || ui.isAutonomyBusy(), "the power is on or the run goes on");
+        }
+        finally
+        {
+            model.setSentMessageObserver(null);
+            driven.setSpeed(0);
+            letTheHeldRunGo();
         }
     }
 
@@ -1949,7 +2184,7 @@ public class testStartingAutonomyFromTheWindow
 
             try (Answering answering = Answering.start(message -> null))
             {
-                List<String> said = logged(() -> pressControlAnd(KeyEvent.VK_G));
+                List<String> said = LogTap.during(() -> pressControlAnd(KeyEvent.VK_G));
 
                 // Start's worker says its refusals a moment later
                 answering.awaitAsked(1, 3000);
@@ -1996,7 +2231,7 @@ public class testStartingAutonomyFromTheWindow
 
         List<String> asked = new ArrayList<>();
 
-        List<String> said = logged(() -> asked.addAll(control(KeyEvent.VK_H)));
+        List<String> said = LogTap.during(() -> asked.addAll(control(KeyEvent.VK_H)));
 
         assertEquals(asked, new ArrayList<String>(), "Control+H, not offered, asked something");
 
@@ -2075,7 +2310,7 @@ public class testStartingAutonomyFromTheWindow
 
         List<String> asked = new ArrayList<>();
 
-        List<String> said = logged(() -> asked.addAll(control(KeyEvent.VK_H)));
+        List<String> said = LogTap.during(() -> asked.addAll(control(KeyEvent.VK_H)));
 
         assertEquals(asked, new ArrayList<String>(), "Control+H during the run asked something");
 
@@ -2189,29 +2424,6 @@ public class testStartingAutonomyFromTheWindow
     private static String running()
     {
         return whyNotHome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING);
-    }
-
-    /** What the window logs while this runs. */
-    private static List<String> logged(Components.Action doThis) throws Exception
-    {
-        List<String> said = Collections.synchronizedList(new ArrayList<>());
-
-        Handler tap = LogTap.messagesInto(said);
-
-        Logger at = Logger.getLogger(MarklinControlStation.class.getName());
-
-        at.addHandler(tap);
-
-        try
-        {
-            doThis.run();
-        }
-        finally
-        {
-            at.removeHandler(tap);
-        }
-
-        return said;
     }
 
     /**
@@ -2689,7 +2901,7 @@ public class testStartingAutonomyFromTheWindow
 
         try
         {
-            List<String> log = logged(() -> forceEndAnswering(rule, 1));
+            List<String> log = LogTap.during(() -> forceEndAnswering(rule, 1));
 
             assertTrue(Settle.idle(layout, 10000), "Force End Autonomy did not end the run at once: trains under way "
                 + layout.getActiveLocomotives().keySet());

@@ -17,6 +17,7 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.SourceOf;
@@ -38,7 +39,7 @@ import support.SourceOf;
  *
  * @author Adam
  */
-public class testNonAtomicRoutesNeedTheirLengths
+public class testNonAtomicRoutesNeedTheirLengths extends ClosingTest
 {
     private static support.LayoutSandbox sandbox;
 
@@ -57,12 +58,12 @@ public class testNonAtomicRoutesNeedTheirLengths
     private static boolean atomicWas;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the door is a checkbox on a window, and a window needs a display");
 
         // THE FROZEN COPY of the operator's railway, not the railway he is operating (OB-111).
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulatedWithWindowInDebug();
 
@@ -87,27 +88,20 @@ public class testNonAtomicRoutesNeedTheirLengths
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
+        // EVERYTHING BACK FIRST, before anything that can throw: the train lengths are Adam's own database.
+        for (java.util.Map.Entry<Locomotive, Integer> was : trainsWere.entrySet())
         {
-            // EVERYTHING BACK FIRST, before anything that can throw: the train lengths are Adam's own database.
-            for (java.util.Map.Entry<Locomotive, Integer> was : trainsWere.entrySet())
-            {
-                was.getKey().setTrainLength(was.getValue() == null ? 0 : was.getValue());
-            }
-
-            for (java.util.Map.Entry<Edge, Integer> was : lengthsWere.entrySet())
-            {
-                was.getKey().setLength(was.getValue());
-            }
-
-            if (layout != null) layout.setAtomicRoutes(atomicWas);
-
-            if (model != null) model.stop();
+            was.getKey().setTrainLength(was.getValue() == null ? 0 : was.getValue());
         }
-        finally
+
+        for (java.util.Map.Entry<Edge, Integer> was : lengthsWere.entrySet())
         {
-            if (sandbox != null) sandbox.close();
+            was.getKey().setLength(was.getValue());
         }
+
+        if (layout != null) layout.setAtomicRoutes(atomicWas);
+
+        if (model != null) model.stop();
     }
 
     /** Measured everywhere, the door is open; one rail short, it is refused and names the rail. */
@@ -337,14 +331,14 @@ public class testNonAtomicRoutesNeedTheirLengths
 
         // ONCE EACH, IN THE WHOLE METHOD: a sentence logged above the first branch sits in neither span and so in
         // neither check.
-        assertEquals(occurrences(body, trackKey), 1,
-            "the track sentence is logged " + occurrences(body, trackKey) + " times in this method."
+        assertEquals(SourceOf.count(body, trackKey), 1,
+            "the track sentence is logged " + SourceOf.count(body, trackKey) + " times in this method."
             + "  Once, from the branch that found unmeasured track - a second one is either a"
             + " duplicate or a line outside both branches, which reports a fault the door has not"
             + " found");
 
-        assertEquals(occurrences(body, trainKey), 1,
-            "the train sentence is logged " + occurrences(body, trainKey) + " times in this method,"
+        assertEquals(SourceOf.count(body, trainKey), 1,
+            "the train sentence is logged " + SourceOf.count(body, trainKey) + " times in this method,"
             + " and it belongs only to the branch that found a train with no length");
 
         // AND EACH SENTENCE IS GIVEN ITS OWN HALF TO NAME, count AND list: swapping just the lists leaves every span
@@ -497,16 +491,6 @@ public class testNonAtomicRoutesNeedTheirLengths
 
         assertTrue(asks > power && asks > none, "Start asks the Atomic Routes gate before it refuses - so a refused press"
             + " still switches the running railway's setting (TDU-C8, GUI-A1)");
-    }
-
-    /** How many times one string occurs in another. */
-    private static int occurrences(String text, String needle)
-    {
-        int count = 0;
-
-        for (int at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + 1)) count++;
-
-        return count;
     }
 
     // ---------------------------------------------------------------- the railway

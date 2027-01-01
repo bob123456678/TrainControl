@@ -62,6 +62,7 @@ import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.DiskState;
 import support.MainWindow;
 import support.OwnClipboard;
 import support.Questions;
@@ -444,7 +445,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
     {
         try
         {
-            return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            return DiskState.text(file);
         }
         catch (IOException e)
         {
@@ -602,23 +603,11 @@ public class testTheSyncAsksAboutRenamedLocomotives
             if ("/app/api/locos".equals(path) && holding.getAndSet(false))
             {
                 asked.countDown();
-                await(release, 60);
+                Settle.await(release, 60, TimeUnit.SECONDS);
             }
 
             return cs3.apply(path, n);
         };
-    }
-
-    private static void await(CountDownLatch latch, int seconds)
-    {
-        try
-        {
-            latch.await(seconds, TimeUnit.SECONDS);
-        }
-        catch (InterruptedException stop)
-        {
-            Thread.currentThread().interrupt();
-        }
     }
 
     /** The fixture, with the station's name for the locomotive at address 10 as `name` holds it now. */
@@ -1706,6 +1695,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
 
         inAWindow((rig, ui) ->
         {
+            // The start-up sync may have been too early for the stand-in
+            rig.model.syncWithCS2();
             renamedHere(rig, old);
 
             settingsSync(rig, ui, AT_3, null);
@@ -1760,7 +1751,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             if (slow.get() && path.startsWith("/app/api/lo"))
             {
                 listing.countDown();
-                await(measured, 5);
+                Settle.await(measured, 5, TimeUnit.SECONDS);
             }
 
             return station.apply(path, n);

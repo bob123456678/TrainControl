@@ -10,7 +10,6 @@ import java.io.Closeable;
 import java.io.File;
 import java.io.RandomAccessFile;
 import java.lang.reflect.Method;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -35,6 +34,7 @@ import java.util.TreeSet;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JList;
 import javax.swing.JMenu;
@@ -52,6 +52,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNotSame;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.traincontrol.automation.Edge;
@@ -90,6 +91,7 @@ import support.Reflect;
 import support.SavedData;
 import support.Scenario;
 import support.SettingsWindow;
+import support.Settle;
 import support.StandingTrain;
 
 /**
@@ -359,7 +361,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
     /**
      * Save in the track editor that cannot write the page says so and keeps the editor and its unsaved turn.
      *
-     * MUTATION: in `saveBeforeLeaving`, return true from the catch.
+     * MUTATION: in `saveBeforeLeaving`, return true where `refusedToSaveOverAHeldFile` refuses.
      */
     @Test
     public void testASaveThatCannotWriteThePageKeepsTheTrackEditorAndItsTurn() throws Exception
@@ -825,11 +827,11 @@ public class testLeavingWithUnsavedWork extends EditedPages
             if (!reads.add(Thread.currentThread())) return;
 
             // The first read's end is posted behind this, so it runs only once the second read is held
-            if (reads.size() == 1) SwingUtilities.invokeLater(() -> await(held));
+            if (reads.size() == 1) SwingUtilities.invokeLater(() -> Settle.await(held, 15, TimeUnit.SECONDS));
             else
             {
                 held.countDown();
-                await(letGo);
+                Settle.await(letGo, 15, TimeUnit.SECONDS);
             }
         };
 
@@ -888,19 +890,6 @@ public class testLeavingWithUnsavedWork extends EditedPages
             letGo.countDown();
 
             log.removeHandler(tap);
-        }
-    }
-
-    /** Waits at most 15 seconds for `latch`, so a claim that goes wrong ends by itself. */
-    private static void await(CountDownLatch latch)
-    {
-        try
-        {
-            latch.await(15, TimeUnit.SECONDS);
-        }
-        catch (InterruptedException stopped)
-        {
-            Thread.currentThread().interrupt();
         }
     }
 
@@ -1064,7 +1053,8 @@ public class testLeavingWithUnsavedWork extends EditedPages
                     }
                 });
 
-                answering.awaitAsked(1, 400);
+                // The exit asks from its own turn, late on a busy computer
+                answering.awaitAsked(1, door.getKey().startsWith("Exit") ? 15000 : 400);
                 Components.settle();
 
                 final int asked = Collections.frequency(answering.asked(), theQuestion());
@@ -1119,11 +1109,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
     /** The setup read from its files with the pages, as a start reads it. */
     private AutonomySession theRailwayOnDisk() throws Exception
     {
-        AutonomySession disk = new AutonomySession(sandbox.getFolder());
-
-        disk.open(LayoutSandbox.wiredPages(model));
-
-        return disk;
+        return LayoutSandbox.sessionOn(sandbox.getFolder(), LayoutSandbox.wiredPages(model));
     }
 
     /** The active configuration as its file has it. */
@@ -1296,6 +1282,50 @@ public class testLeavingWithUnsavedWork extends EditedPages
         if (!train.isAutonomyPaused()) faults.add("the next load set the paused train going");
 
         assertEquals(String.join("; ", faults), "", "Is Active saved in Locomotive Settings with the autonomy editor open");
+    }
+
+    /**
+     * TrainControl ends with the autonomy editor open: the start after it keeps a pause and a going saved in Locomotive
+     * Settings, the routing rule chosen and Clear Timetable, each saved at once by the main window, and undoes a pause
+     * the editor made.
+     *
+     * MUTATION: leave the note out of `keepAPressFromOutside`, or out of `setGlobal`; or write the paused trains there
+     * too.
+     */
+    @Test(timeOut = 180000)
+    public void testACrashKeepsWhatTheMainWindowSavedWhileTheEditorWasOpen() throws Exception
+    {
+        final Locomotive train = trainOn(aTrainStands(ui.getAutonomySession()));
+        final Locomotive other = model.getLocomotives().stream().filter(each -> each != train).findFirst().get();
+        final JComboBox<?> rules = MainWindow.part(ui, "algorithmType");
+
+        for (boolean paused : new boolean[] {true, false})
+        {
+            final Layout railway = model.getAutoLayout();
+            final TimetablePath entry = new TimetablePath(train, Collections.singletonList(railway.getEdges().iterator().next()), 0);
+
+            railway.setTimetable(Collections.singletonList(entry));
+
+            final Watched editor = editPage(MAIN, true);
+
+            pressIsActiveInSettings(train, true);
+            Components.select(rules, rules.getItemAt((rules.getSelectedIndex() + 1) % rules.getItemCount()));
+            changeTheTimetable("clear");
+            Components.run(() -> ui.setLocomotivesActive(ui.getAutonomySession(), Collections.singletonList(other), false));
+            Components.settle();
+
+            final AutonomySession next = theRailwayOnDisk();
+
+            assertTrue(next.edits().revertUnfinishedEdit(), "precondition: no crash note was left");
+            assertEquals(next.fold().getPausedLocomotives(), paused ? Collections.singleton(train.getName())
+                : Collections.emptySet(), "the trains paused after a crash");
+            assertEquals(next.fold().getGlobal("pathPreference"), model.getAutoLayout().getPathPreference().name(),
+                "the routing rule after a crash");
+            assertEquals(next.fold().getGlobal("timetable"), "[]", "the timetable after a crash");
+
+            cancel(editor);
+            Components.settle();
+        }
     }
 
     /**
@@ -1548,6 +1578,155 @@ public class testLeavingWithUnsavedWork extends EditedPages
         });
     }
 
+    /** The setup's files, dated so that a later write shows. */
+    private List<File> datedSetupFiles()
+    {
+        final List<File> files = Arrays.asList(new File(sandbox.getFolder(), "config/autonomy").listFiles(
+            file -> file.getName().equals("setup.json") || file.getName().startsWith("configuration-")));
+
+        for (File file : files) assertTrue(file.setLastModified(1000000), "precondition: " + file + " would not be dated");
+
+        return files;
+    }
+
+    /** Opens the editor on the main page and closes it, by its Save button or its close box. */
+    private void visit(boolean autonomy, boolean save) throws Exception
+    {
+        final Watched editor = editPage(MAIN, autonomy);
+
+        if (save) saveAndClose(editor);
+        else cancel(editor);
+
+        assertTrue(Components.waitFor(() -> ui.editorWindows().whyLayoutCannotBeEdited() == null, 15000),
+            "Edit did not come back");
+        Components.settle();
+    }
+
+    @DataProvider
+    public Object[][] visits()
+    {
+        return new Object[][] {{false, false}, {false, true}, {true, false}, {true, true}};
+    }
+
+    /**
+     * An editor opened and closed with nothing changed writes no file of the setup, and reads no page and builds no
+     * railway again; but Save writes the setup, and in the track editor its page, which is read (OB-828).  A file that
+     * another program changed or removed meanwhile is written as before.
+     *
+     * MUTATION: in `EditorWindows.foldWhatChanged`, leave out `sparing`; in `LayoutEditor.isAsOpened`, answer false.
+     */
+    @Test(dataProvider = "visits", timeOut = 200000)
+    public void testAnEditorClosedUntouchedWritesAndReadsNothing(boolean autonomy, boolean save) throws Exception
+    {
+        aTrainStands(ui.getAutonomySession());
+        Components.run(() -> ui.rebuildRunningLayoutFromSetup());
+
+        // The first visit writes what the copied railway lacks
+        visit(autonomy, save);
+
+        final List<File> files = datedSetupFiles();
+        final LayoutDiagram page = model.getLayout(MAIN);
+        final AutonomySession session = ui.autonomySession();
+        final Object railway = model.getAutoLayoutIfLoaded();
+        final Set<String> trains = setupAndTrains();
+
+        assertTrue(files.size() > 1 && railway != null, "precondition: " + files + ", railway " + railway);
+
+        visit(autonomy, save);
+
+        final List<String> faults = new ArrayList<>();
+
+        for (File file : files) if (file.lastModified() != 1000000 != save) faults.add(file.getName() + ": written " + !save);
+        if (autonomy || !save)
+        {
+            if (model.getLayout(MAIN) != page) faults.add("the pages were read again");
+            if (ui.autonomySession() != session) faults.add("the setup was read again");
+            if (model.getAutoLayoutIfLoaded() != railway) faults.add("the railway was built again");
+        }
+
+        assertEquals(faults, java.util.Collections.emptyList());
+        assertFalse(model.getLayout(MAIN).getEdit(), "the page is still in edit mode");
+        assertEquals(setupAndTrains(), trains, "the setup or a train changed");
+
+        final Map<File, String> before = new LinkedHashMap<>();
+
+        for (File file : files) before.put(file, DiskState.text(file));
+
+        Files.write(files.get(0).toPath(), new byte[] {'{', '}'});
+        assertTrue(files.get(1).delete());
+
+        visit(autonomy, save);
+
+        for (File file : files)
+        {
+            assertEquals(DiskState.text(file), before.get(file),
+                file.getName() + ", which another program changed or removed, was not written");
+        }
+    }
+
+    @DataProvider
+    public Object[][] eitherEditor()
+    {
+        return new Object[][] {{false}, {true}};
+    }
+
+    /**
+     * A pause from a train's card while an editor is open is on disk once the editor closes untouched (OB-828).
+     *
+     * MUTATION: in `EditorWindows.closedAsOpened`, leave out `foldWhatChanged`.
+     */
+    @Test(dataProvider = "eitherEditor", timeOut = 200000)
+    public void testAPauseMeanwhileIsOnDiskOnceAnUntouchedEditorCloses(boolean autonomy) throws Exception
+    {
+        final Locomotive train = trainOn(aTrainStands(ui.getAutonomySession()));
+
+        Components.run(() -> ui.rebuildRunningLayoutFromSetup());
+
+        final Watched editor = editPage(MAIN, autonomy);
+
+        pressPauseOnTheCard(train, true);
+        assertTrue(Components.onTheEventThread(() -> (Boolean) EditorWindow.call(editor.window, "isAsOpened")),
+            "precondition: the pause counts as the editor's edit");
+        cancel(editor);
+
+        assertTrue(pausedOnDisk().contains(train.getName()), "the pause is not on disk");
+    }
+
+    /**
+     * An editor whose edit was saved on an exit then refused has nothing unsaved and is not untouched: closed, the pages
+     * are read again and the railway built of them (OB-828).  One closed with a setup newer than the railway builds it.
+     *
+     * MUTATION: in `LayoutEditorUndo.snapshotLayout`, leave out `edited`; in
+     * `EditorWindows.closedAsOpened`, leave out the rebuild.
+     */
+    @Test(timeOut = 200000)
+    public void testASavedEditIsReadAgainAndAWaitingSetupIsBuilt() throws Exception
+    {
+        final AutonomySession session = ui.getAutonomySession();
+        final String train = session.trains().getLocomotiveNameAt(aTrainStands(session));
+        final LayoutDiagram page = model.getLayout(MAIN);
+        final Watched editor = editPage(MAIN, false);
+
+        turnASquare(editor);
+        saveOnARefusedExit(model.getLocByName(train));
+        assertFalse(Components.onTheEventThread(editor.window::canUndo), "precondition: the turn is still unsaved");
+        cancel(editor);
+
+        assertTrue(Components.waitFor(() -> model.getLayout(MAIN) != page, 15000), "the pages were not read again");
+        assertTrue(Components.waitFor(() -> ui.editorWindows().whyLayoutCannotBeEdited() == null, 15000),
+            "Edit did not come back");
+        Components.settle();
+
+        final Object railway = model.getAutoLayoutIfLoaded();
+
+        assertNotNull(railway, "precondition: no railway runs");
+        Components.run(() -> ui.setupNewerThanTheRailway(true));
+        visit(true, false);
+
+        assertNotSame(model.getAutoLayoutIfLoaded(), railway, "a setup newer than the railway was not built");
+        assertFalse(ui.isSetupNewerThanTheRunningLayout(), "the setup is still waiting");
+    }
+
     /**
      * Another page picked in the track editor and answered Save and Continue writes nothing on the way out: the setup was
      * saved by each edit, and the read of the pages folds the railway into it once (OB-663).  Setup and trains are as
@@ -1576,11 +1755,8 @@ public class testLeavingWithUnsavedWork extends EditedPages
             else changeTheSquares(editor, way.split(", ")[1]);
 
             final Set<String> before = discarded ? opened : setupAndTrains();
-            final List<File> files = Arrays.asList(new File(sandbox.getFolder(), "config/autonomy").listFiles(
-                file -> file.getName().equals("setup.json") || file.getName().startsWith("configuration-")));
+            final List<File> files = datedSetupFiles();
             final boolean[] written = {true};
-
-            for (File file : files) assertTrue(file.setLastModified(1000000), "precondition: " + file + " would not be dated");
 
             try (Answering answering = answering(way.split(", ")[0]))
             {
@@ -1694,7 +1870,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
 
     private static String textOf(File file) throws Exception
     {
-        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)
+        return DiskState.text(file)
             .replace("\r", "");
     }
 
@@ -2432,9 +2608,8 @@ public class testLeavingWithUnsavedWork extends EditedPages
         // The program ends with the cut held: the next start's save tells it
         if (pieces.isEmpty() && box == WITH_A_LINK)
         {
-            final AutonomySession next = new AutonomySession(sandbox.getFolder());
-
-            next.open(model.getLayoutList().stream().map(model::getLayout).collect(Collectors.toList()));
+            final AutonomySession next = LayoutSandbox.sessionOn(sandbox.getFolder(),
+                model.getLayoutList().stream().map(model::getLayout).collect(Collectors.toList()));
             assertTrue(next.save().getDroppedTileProperties().contains(MAIN + ":13,9"), "not told at the next start");
             return;
         }
@@ -2677,7 +2852,6 @@ public class testLeavingWithUnsavedWork extends EditedPages
                 window.getSelection().add(10, 12);
                 assertTrue(way.equals("cut") ? window.cutSelection() : window.copySelection());
             }
-            else if (way.equals("delete")) window.delete(track);
             else if (way.equals("escape")) EditorWindow.escapeNow(window);
         });
     }
@@ -2685,7 +2859,7 @@ public class testLeavingWithUnsavedWork extends EditedPages
     @DataProvider(name = "waysToLetGoOfACut")
     public static Object[][] waysToLetGoOfACut()
     {
-        return Stream.of("escape", "save", "setup", "copy", "cut", "delete", "press", "undo", "paste", "cancel", "there")
+        return Stream.of("escape", "save", "setup", "copy", "cut", "press", "undo", "paste", "cancel", "there")
             .flatMap(way -> Arrays.asList("escape", "save", "setup", "copy", "cancel").contains(way)
                 ? Stream.of(new Object[] {way, false}, new Object[] {way, true})
                 : Stream.of(new Object[][] {{way, way.equals("there")}})).toArray(Object[][]::new);

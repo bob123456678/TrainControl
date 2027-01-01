@@ -142,7 +142,7 @@ public final class CS2File
                 this.sanitizeURL(image) + ".png";
     }
     
-    /** The web app's rule for a CS3 icon path (OB-404). */
+    /** The web app's rule for a CS3 icon path (OB-404), but for a folder that is no whole path, which the station refuses (OB-861). */
     private String cs3IconURL(String iconPath)
     {
         int slash = iconPath.lastIndexOf('/');
@@ -151,7 +151,7 @@ public final class CS2File
         String url = getImageURLCS3(file.endsWith(".png") ? file.substring(0, file.length() - 4) : file);
 
         // The folder is unencoded, as the web app sends it ("?path=".concat(u)), but for its spaces
-        return folder.isEmpty() || "/home/cs3/cs3data/lokicons".equals(folder) || "/usr/local/cs3/lokicons".equals(folder)
+        return !folder.startsWith("/") || "/home/cs3/cs3data/lokicons".equals(folder) || "/usr/local/cs3/lokicons".equals(folder)
             ? url : url + "?path=" + folder.replace(" ", "%20");
     }
 
@@ -497,11 +497,13 @@ public final class CS2File
     {
         this.readThisSync.clear();
         this.syncing = Thread.currentThread();
+        StationPictures.hold();
     }
 
     /** Ends startSync: every fetch after this goes to the station. */
     public void endSync()
     {
+        StationPictures.release();
         this.syncing = null;
         this.readThisSync.clear();
     }
@@ -562,16 +564,18 @@ public final class CS2File
         }
     }
 
-    /** One fetch's body and the length its headers promised (-1 when none). */
-    private static final class Body
+    /** One fetch's body, the length its headers promised (-1 when none), and its ETag, "" for none. */
+    static final class Body
     {
         final byte[] bytes;
         final long promised;
+        final String tag;
 
-        Body(byte[] bytes, long promised)
+        Body(byte[] bytes, long promised, String tag)
         {
             this.bytes = bytes;
             this.promised = promised;
+            this.tag = tag == null ? "" : tag;
         }
 
         boolean isShort()
@@ -593,7 +597,12 @@ public final class CS2File
 
     private static Body readBody(String url) throws Exception
     {
-        URLConnection connection = openWithTimeouts(url);
+        StationPictures.dataAsked();
+        return bodyOf(openWithTimeouts(url));
+    }
+
+    static Body bodyOf(URLConnection connection) throws IOException
+    {
         final long promised = connection.getContentLengthLong();
         java.io.ByteArrayOutputStream whole = new java.io.ByteArrayOutputStream();
 
@@ -606,10 +615,10 @@ public final class CS2File
             while ((n = in.read(chunk)) >= 0) whole.write(chunk, 0, n);
         }
 
-        return new Body(whole.toByteArray(), promised);
+        return new Body(whole.toByteArray(), promised, connection.getHeaderField("ETag"));
     }
 
-    private static URLConnection openWithTimeouts(String url) throws IOException
+    static URLConnection openWithTimeouts(String url) throws IOException
     {
         URLConnection connection = new URL(url).openConnection();
 
@@ -621,10 +630,7 @@ public final class CS2File
         return connection;
     }
 
-    /**
-     * The picture at `url`, a station's or a local file, or null when no reader knows its format.  A station that
-     * stops answering throws once the timeouts run out, as an unreadable picture does (OB-492).
-     */
+    /** The picture at `url`, a file of this PC, or null when no reader knows its format: `StationPictures.read` is for all. */
     public static java.awt.image.BufferedImage readPicture(String url) throws IOException
     {
         try (InputStream in = openWithTimeouts(url).getInputStream())
@@ -1175,6 +1181,8 @@ public final class CS2File
     public List<MarklinRoute> parseRoutes(List<Map<String, String> > l, List<MarklinAccessory> accDB) throws Exception
     {        
         List<MarklinRoute> out = new ArrayList<>();
+        this.unreadableRouteIds.clear();
+        this.unreadableRouteWithoutId = false;
         
         // Easily map to ID
         Map<Integer, MarklinAccessory> addressMap = accDB.stream()
@@ -1197,6 +1205,8 @@ public final class CS2File
                         m.get("name") != null ? m.get("name") : "?",
                         m.get("id") != null ? m.get("id") : "?"
                     );
+                    // One that only has no commands was read: it is let go of, as one the station deleted
+                    if (m.get("id") == null || m.get("name") == null) routeWouldNotRead(new JSONObject(m));
                     continue;
                 }
 
@@ -1358,6 +1368,8 @@ public final class CS2File
                 }
                 catch (NumberFormatException | ArrayIndexOutOfBoundsException e)
                 {
+                    routeWouldNotRead(new JSONObject(m));
+
                     // Skip only the offending route, matching parseLocomotivesCS3.  Letting this
                     // propagate would reach syncWithCS2's outer catch and abandon the entire import
                     // - every route and locomotive - because one record was malformed.  A non-numeric
@@ -1512,15 +1524,23 @@ public final class CS2File
     // The ids of the routes of the last parse that would not read: the sync keeps those it holds locked
     private final List<Integer> unreadableRouteIds = new ArrayList<>();
 
-    /** The ids of the routes the last CS3 route parse had to skip, so that the routes held under them are left alone. */
+    /** The ids of the routes the last route parse had to skip, so that the routes held under them are left alone. */
     public List<Integer> getUnreadableRouteIds()
     {
         return new ArrayList<>(this.unreadableRouteIds);
     }
 
+    private final List<String> stepsLeftOut = new ArrayList<>();
+
+    /** A line for each route of the last CS3 parse that lacks steps: how many of each kind were left out (OB-831). */
+    public List<String> getStepsLeftOut()
+    {
+        return new ArrayList<>(this.stepsLeftOut);
+    }
+
     // Whether a route of the last parse that would not read has no id to keep it by, and how many skipped records of
     // routes and locomotives the start-up warns of
-    private boolean unreadableRouteWithoutId;
+    private volatile boolean unreadableRouteWithoutId;
 
     private int unreadableRecords;
 
@@ -1528,6 +1548,15 @@ public final class CS2File
     public boolean hasUnreadableRouteWithoutId()
     {
         return this.unreadableRouteWithoutId;
+    }
+
+    /** Notes a route that would not read: by its id, or that it has none. */
+    private void routeWouldNotRead(JSONObject record)
+    {
+        int id = record == null ? Integer.MIN_VALUE : record.optInt("id", Integer.MIN_VALUE);
+
+        if (id == Integer.MIN_VALUE) this.unreadableRouteWithoutId = true;
+        else this.unreadableRouteIds.add(id);
     }
 
     /** How many skipped route and locomotive records the start-up warns of (countUnreadable). */
@@ -1579,6 +1608,7 @@ public final class CS2File
     public List<MarklinRoute> parseRoutesCS3(JSONArray routeList, JSONArray mags, JSONArray locs)
     {
         this.cs3Mags = mags;
+        this.stepsLeftOut.clear();
         this.unreadableRouteIds.clear();
         this.unreadableRouteWithoutId = false;
 
@@ -1612,6 +1642,7 @@ public final class CS2File
                     MarklinRoute r = new MarklinRoute(control, route.getString("name"), route.getInt("id"));
 
                     JSONArray items = route.getJSONArray("items");
+                    int functions = 0, unlisted = 0, unknown = 0;
 
                     for (int j = 0; j < items.length(); j++)
                     {
@@ -1654,7 +1685,8 @@ public final class CS2File
 
                             if (accessory == null && magHeldBack != null) throw magHeldBack;
 
-                            if (accessory != null)
+                            if (accessory == null) unlisted++;
+                            else
                             {
                                 // System.out.println(accessory);
                                 int address = accessory.getInt("address");
@@ -1753,7 +1785,8 @@ public final class CS2File
                                     }
                                 }
 
-                                if (item.has("sekunde") && lastForItem != null)
+                                if (lastForItem == null) unknown++;
+                                else if (item.has("sekunde"))
                                 {
                                     lastForItem.setDelay(
                                         Float.valueOf(item.getFloat("sekunde") * 1000).intValue());
@@ -1796,6 +1829,8 @@ public final class CS2File
                                 logMessage(I18n.f("route.warningIgnoringExtraS88InRoute", item.toString(), r.getName()));
                             }
                         }
+                        else if ("func".equals(item.opt("typ"))) functions++;
+                        else unknown++;
 
                         // System.out.println("---");   
                     }
@@ -1805,20 +1840,17 @@ public final class CS2File
                     // System.out.println("======");
 
                     out.add(r);
+
+                    if (functions + unlisted + unknown > 0)
+                    {
+                        this.stepsLeftOut.add(I18n.f("route.warningCs3StepsLeftOut", r.getName(), String.valueOf(r.getId()),
+                            functions + unlisted + unknown, functions, unlisted, unknown));
+                    }
                 }
                 catch (NumberFormatException | JSONException | ClassCastException e)
                 {
-                    JSONObject skipped = routeList.optJSONObject(i);
                     countUnreadable(e);
-
-                    if (skipped != null && skipped.optInt("id", Integer.MIN_VALUE) != Integer.MIN_VALUE)
-                    {
-                        this.unreadableRouteIds.add(skipped.optInt("id"));
-                    }
-                    else
-                    {
-                        this.unreadableRouteWithoutId = true;
-                    }
+                    routeWouldNotRead(routeList.optJSONObject(i));
 
                     logMessage(
                         I18n.f("route.invalidCs3Route",
@@ -2188,6 +2220,37 @@ public final class CS2File
         return out;
     }
     
+    /** A line for each page of the layout in `folder` that is in one file with a page before it, as their names come to it. */
+    public static List<String> pagesInOneFile(File folder, List<String> names)
+    {
+        List<String> out = new ArrayList<>();
+
+        for (int i = 1; i < names.size(); i++)
+        {
+            for (String before : names.subList(0, i))
+            {
+                File one = new File(folder, "config/gleisbilder/" + sanitizeFilename(before) + ".cs2");
+                File other = new File(folder, "config/gleisbilder/" + sanitizeFilename(names.get(i)) + ".cs2");
+
+                try
+                {
+                    // Of the disk, which may tell upper from lower case or not
+                    if (!one.getName().equalsIgnoreCase(other.getName())
+                        || !Files.isSameFile(one.toPath(), other.toPath())) continue;
+                }
+                catch (IOException noFile)
+                {
+                    continue;
+                }
+
+                out.add(I18n.f("layout.warningPagesInOneFile", before, names.get(i)));
+                break;
+            }
+        }
+
+        return out;
+    }
+
     /** Download the remote CS2 layout to the filesystem */
     public void downloadCS2Layout(File localPath) throws Exception
     {
@@ -2289,6 +2352,9 @@ public final class CS2File
 
             org.traincontrol.base.LayoutDiagram.markLinksByPageId(localPath.getAbsolutePath());
         }
+
+        pagesInOneFile(localPath, index.stream().map(page -> page.get("name")).collect(Collectors.toList()))
+            .forEach(this::logMessage);
         
         // And the routes (FR-021): tolerated when absent, unlike the three above, since a station with no routes
         // defined is ordinary.

@@ -11,13 +11,13 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.marklin.MarklinControlStation;
+import support.DiskState;
+import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * A 2.7.4c import brings the settings across, and nothing else (MT-296).  The fixtures are Adam's own:
@@ -39,12 +39,8 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public class testALegacyImportMatchesTheFileItCameFrom
+public class testALegacyImportMatchesTheFileItCameFrom extends ScenarioTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
-
     /** The 2.7.4c file, as read off disk */
     private static org.json.JSONObject legacy;
 
@@ -73,17 +69,17 @@ public class testALegacyImportMatchesTheFileItCameFrom
     private static String unbuilt;
 
     /** Fails the claim when the set-up found no fixture: a skip or an assert in `setUpClass` reads as skipped tests. */
-    private static void assertBuilt()
+    private void assertBuilt()
     {
         if (unbuilt != null) throw new AssertionError(unbuilt);
     }
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        use(Scenario.open("live-snapshot"));
 
-        java.io.File file = new java.io.File(new java.io.File(sandbox.getFolder(),
+        java.io.File file = new java.io.File(new java.io.File(scenario.getFolder(),
             "config" + java.io.File.separator + "autonomy_legacy"), "autonomy.json");
 
         if (!file.exists())
@@ -92,14 +88,7 @@ public class testALegacyImportMatchesTheFileItCameFrom
             return;
         }
 
-        legacy = new org.json.JSONObject(new String(
-            java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8));
-
-        model = support.TestStation.simulated();
-
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        legacy = new org.json.JSONObject(DiskState.text(file));
 
         // A FRESH CONFIGURATION, as the entry's steps say: the import gap-fills, so importing over the setup this
         // snapshot already carries would skip every square that is already named and test nothing.
@@ -130,12 +119,6 @@ public class testALegacyImportMatchesTheFileItCameFrom
         session.rebuild();
 
         globals = session.getStore().getConfiguration("Imported").optJSONObject("globals");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**
@@ -281,7 +264,7 @@ public class testALegacyImportMatchesTheFileItCameFrom
     }
 
     /** The square the import gave this legacy name to, or null if it landed nowhere. */
-    private static TileKey squareNamed(String name)
+    private TileKey squareNamed(String name)
     {
         if (session.getStationIndex() == null) return null;
 

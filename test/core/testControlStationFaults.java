@@ -576,6 +576,55 @@ public class testControlStationFaults
     }
 
     /**
+     * A start after a save was killed between its two moves finds the locomotives, the window's state and the layout
+     * they were saved as, not an empty program that the next exit would save over them (OB-811).
+     *
+     * MUTATION: drop either `Util.sweepStaleStaging` call of `MarklinControlStation`.
+     */
+    @Test
+    public void testAStartFindsTheFilesAKilledSaveTookAway() throws Exception
+    {
+        File locomotives = runsOwnFile(MarklinControlStation.DATA_FILE_NAME), window = runsOwnFile(BackupAction.DATA_FILE_NAME);
+        SavedData found = SavedData.take();
+        support.LayoutSandbox sandbox = null;
+
+        try
+        {
+            // Inside the try (OB-111)
+            sandbox = support.LayoutSandbox.open();
+
+            final String name = "OB811 kept";
+            File config = new File(sandbox.getFolder(), "config");
+            File[] saved = {locomotives, window, new File(config, "gleisbild.cs2"), new File(config, "gleisbilder/1 - Main.cs2"),
+                new File(config, "autonomy/setup.json")};
+
+            model.newMM2Locomotive(name, 71);
+            assertNull(model.saveState(false), "precondition: the database was not saved");
+            model.deleteLoc(name);
+            if (!window.exists()) Files.write(window.toPath(), new byte[] {1});
+
+            for (File file : saved)
+            {
+                Files.copy(file.toPath(), new File(file.getPath() + ".tmp811.part").toPath());
+                Files.move(file.toPath(), new File(file.getPath() + ".tmp811.part.old").toPath());
+            }
+
+            MarklinControlStation started = TestStation.simulated();
+
+            for (File file : saved) assertTrue(file.isFile(), "the start did not find " + file);
+            assertNotNull(started.getLocByName(name), "the start lost the locomotives saved before");
+            assertEquals(started.getLayoutList().size(), 5, "the pages it reads: " + started.getLayoutList());
+            assertFalse(started.getLayout("1 - Main").isUnreadable(), "the page is blank");
+        }
+        finally
+        {
+            if (sandbox != null) sandbox.close();
+            found.putBack();
+            for (File file : new File[] {locomotives, window}) new File(file.getPath() + ".tmp811.part.old").delete();
+        }
+    }
+
+    /**
      * A backup taken while the locomotive database will not save does not call itself complete: it names the file and
      * says the archive holds it as last saved.  An update and a restore stop on an incomplete backup, so neither goes
      * ahead on an archive missing this session's database.
@@ -1417,8 +1466,7 @@ public class testControlStationFaults
      * A question a backup cannot put on screen (here the dialog cannot open) is answered no: the Central Station's
      * layout, a network fetch of every page, is never fetched unasked, and the reason is logged.
      *
-     * MUTATION: in `BackupAction.askOnEventThread`, set the answer to yes in the `InvocationTargetException` catch, and
-     * the unasked question counts as yes.
+     * MUTATION: in `BackupAction.askOnEventThread`, make the answer of an unasked question true, and it counts as yes.
      */
     @Test(timeOut = 60000)
     public void testAQuestionThatCannotBeAskedIsNo() throws Exception

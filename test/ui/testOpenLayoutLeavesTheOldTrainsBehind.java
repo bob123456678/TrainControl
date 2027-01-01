@@ -15,7 +15,6 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
@@ -23,6 +22,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.MainWindow;
 import support.Restart;
@@ -40,7 +40,7 @@ import support.Trees;
  *
  * @author Adam
  */
-public class testOpenLayoutLeavesTheOldTrainsBehind
+public class testOpenLayoutLeavesTheOldTrainsBehind extends ClosingTest
 {
     private static final long PATIENCE_MS = 30000;
 
@@ -58,11 +58,11 @@ public class testOpenLayoutLeavesTheOldTrainsBehind
     private static final Map<String, String> RECORDS = new LinkedHashMap<>();
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         if (GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        restart = Restart.open(Scenario.folderFor("live-snapshot"));
+        restart = closing(Restart.open(Scenario.folderFor("live-snapshot")));
 
         model = restart.getModel();
 
@@ -117,12 +117,6 @@ public class testOpenLayoutLeavesTheOldTrainsBehind
                 + StationRig.pagesListed(ui));
             Components.settle();
         }
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (restart != null) restart.close();
     }
 
     /**

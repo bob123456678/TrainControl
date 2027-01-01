@@ -1,6 +1,5 @@
 package org.traincontrol.marklin;
 
-import java.util.Iterator;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
@@ -117,18 +116,8 @@ public class MarklinAccessory extends Accessory
      */
     @Override
     public void updateTiles(boolean forceHighlight)
-    {        
-        Iterator<DeviceTile> i = this.tiles.iterator();
-        while (i.hasNext())
-        {
-            DeviceTile nxtTile = i.next();
-            nxtTile.updateImage(forceHighlight);
-
-            if (!nxtTile.isParentVisible())
-            {
-                i.remove();
-            }
-        }
+    {
+        DeviceTile.updateAll(this.tiles, forceHighlight);
     }
     
     /**

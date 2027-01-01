@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -15,6 +14,7 @@ import org.traincontrol.automation.TrainFit;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Reflect;
 
 /**
@@ -33,9 +33,8 @@ import support.Reflect;
  *
  * @author Adam
  */
-public class testTheOwnTailArithmetic
+public class testTheOwnTailArithmetic extends ClosingTest
 {
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static Layout layout;
     private static Locomotive train;
@@ -47,9 +46,9 @@ public class testTheOwnTailArithmetic
     private static final Map<String, Integer> BODY = new LinkedHashMap<>();
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
 
@@ -62,32 +61,6 @@ public class testTheOwnTailArithmetic
         BODY.put("OT:X", 0);
         BODY.put("OT:A", 1);
         BODY.put("OT:B", 3);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        try
-        {
-            if (model != null) model.deleteLoc(TRAIN);
-        }
-        catch (Exception alreadyGone)
-        {
-        }
-        finally
-        {
-            try
-            {
-                if (model != null) model.stop();
-            }
-            catch (Exception stopping)
-            {
-            }
-            finally
-            {
-                if (sandbox != null) sandbox.close();
-            }
-        }
     }
 
     /** The refusal's note about a stretch with no length, or null when the bundle has no such message. */

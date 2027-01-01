@@ -22,4 +22,15 @@ public interface DeviceTile
             if (existing != arriving && arriving.replaces(existing)) i.remove();
         }
     }
+
+    /** Redraws a device's tiles and drops those whose window is closed.  No thread of its own: it would widen races. */
+    static void updateAll(java.util.Collection<? extends DeviceTile> registered, boolean highlight)
+    {
+        for (java.util.Iterator<? extends DeviceTile> i = registered.iterator(); i.hasNext();)
+        {
+            DeviceTile tile = i.next();
+            tile.updateImage(highlight);
+            if (!tile.isParentVisible()) i.remove();
+        }
+    }
 }

@@ -17,6 +17,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.DiskState;
 import support.StandInStation;
 import support.Trees;
 
@@ -44,8 +45,7 @@ public class testALinkOnAStationGoesByPageId
         File config = new File("test/cs3_v261/config");
 
         // Startpackung is first in the file, then Main, Something, Main Layout; an arrow on it with the number 2
-        startpackung = new String(Files.readAllBytes(new File(config, "gleisbilder/Startpackung.cs2").toPath()),
-            StandardCharsets.UTF_8) + "\nelement\n .id=0x101\n .typ=pfeil\n .drehung=1\n .artikel=2\n";
+        startpackung = DiskState.text(new File(config, "gleisbilder/Startpackung.cs2")) + "\nelement\n .id=0x101\n .typ=pfeil\n .drehung=1\n .artikel=2\n";
 
         station = new StandInStation((path, n) ->
         {
@@ -258,7 +258,7 @@ public class testALinkOnAStationGoesByPageId
             // 3.0.8 re-aims it at 1 Goods, second by name
             File page = new File(copy, "config/gleisbilder/0 Stations.cs2");
 
-            String text = new String(Files.readAllBytes(page.toPath()), StandardCharsets.UTF_8);
+            String text = DiskState.text(page);
 
             String arrow = " .id=0x90a\n .typ=pfeil\n .drehung=2\n .artikel=2\n";
 

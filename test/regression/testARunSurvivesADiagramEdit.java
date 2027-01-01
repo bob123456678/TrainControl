@@ -2,7 +2,6 @@ package regression;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.json.JSONObject;
@@ -27,6 +26,7 @@ import support.LayoutSandbox;
 import support.MainWindow;
 import support.Reflect;
 import support.SourceOf;
+import support.StandingTrain;
 import support.Teardown;
 import support.TestStation;
 import support.Trees;
@@ -179,8 +179,8 @@ public class testARunSurvivesADiagramEdit
      * because an absent term's index is -1, which is less than every real one and would make a
      * reversed call pass silently - the vacuous-ordering-scan failure.
      *
-     * MUTATION this catches: move the `captureRunningLayout();` call below `new LayoutEditor(`. Both
-     * substrings are still present, so only the ordering assertion goes red. Deleting either line
+     * MUTATION this catches: move the `foldWhatChanged();` call, which calls `captureRunningLayout()`, below
+     * `new LayoutEditor(`. Both substrings are still present, so only the ordering assertion goes red. Deleting either line
      * instead is what the presence assertions catch.
      */
     @Test
@@ -192,10 +192,10 @@ public class testARunSurvivesADiagramEdit
         String body = SourceOf.declaration("private void openLayoutEditor(String page, Boolean autonomy,"
             + "\n        final TileGraph.TileKey reveal, boolean remember,");
 
-        int captured = body.indexOf("captureRunningLayout();");
+        int captured = body.indexOf("foldWhatChanged();");
         int opened = body.indexOf("new LayoutEditor(");
 
-        assertTrue(captured >= 0,
+        assertTrue(captured >= 0 && SourceOf.declaration("private void foldWhatChanged(").contains("captureRunningLayout();"),
             "captureRunningLayout() is no longer called from openLayoutEditor - OB-144 is back, "
             + "because nothing folds the run's placements into the setup before the editor snapshots "
             + "it, and Save then writes the pre-run placements back over them");
@@ -225,11 +225,10 @@ public class testARunSurvivesADiagramEdit
      */
     private void aRun(String prefix, String stoppedBefore) throws Exception
     {
-        folder = aWorkingCopy(prefix);
+        folder = Trees.sampleLayout(prefix);
         pages = pagesIn(model, folder);
 
-        session = new AutonomySession(folder);
-        session.open(pages);
+        session = LayoutSandbox.sessionOn(folder, pages);
 
         active = session.getStore().getActiveConfiguration();
 
@@ -323,12 +322,10 @@ public class testARunSurvivesADiagramEdit
         session.saveWithoutReconciling();
 
         // THE LOAD, as a restart would give.
-        AutonomySession after = new AutonomySession(folder);
-
-        after.open(pagesIn(model, folder));
+        AutonomySession after = LayoutSandbox.sessionOn(folder, pagesIn(model, folder));
 
         // Did the train end up where the run left it?
-        for (Map.Entry<String, String> placed : placements(after).entrySet())
+        for (Map.Entry<String, String> placed : StandingTrain.placements(after).entrySet())
         {
             if (!movedName.equals(placed.getValue())) continue;
 
@@ -492,39 +489,6 @@ public class testARunSurvivesADiagramEdit
 
     // the setup
 
-    private static Map<String, String> placements(AutonomySession session)
-    {
-        Map<String, String> out = new LinkedHashMap<>();
-
-        String active = session.getStore().getActiveConfiguration();
-
-        if (active == null) return out;
-
-        JSONObject configuration = session.getStore().getConfiguration(active);
-
-        if (configuration == null || !configuration.has("points")) return out;
-
-        JSONObject points = configuration.getJSONObject("points");
-
-        for (String key : points.keySet())
-        {
-            JSONObject extras = points.optJSONObject(key);
-
-            if (extras == null) continue;
-
-            JSONObject standing = extras.optJSONObject("loc");
-
-            if (standing == null) continue;
-
-            if (!standing.optString("name", "").trim().isEmpty())
-            {
-                out.put(key, standing.optString("name"));
-            }
-        }
-
-        return out;
-    }
-
     private static String aPageWithSettings(AutonomySession session, List<LayoutDiagram> pages)
     {
         String best = null;
@@ -534,7 +498,7 @@ public class testARunSurvivesADiagramEdit
         {
             int count = 0;
 
-            for (String key : placements(session).keySet())
+            for (String key : StandingTrain.placements(session).keySet())
             {
                 if (key.startsWith(diagram.getName() + ":")) count++;
             }
@@ -573,21 +537,4 @@ public class testARunSurvivesADiagramEdit
     }
 
     // the fixture
-
-    private static File aWorkingCopy(String prefix) throws Exception
-    {
-        File from = new File(System.getProperty("user.dir"), "test/test_layout");
-
-        assertTrue(from.isDirectory(), "sample layout not found");
-
-        File temp = File.createTempFile(prefix, "");
-
-        assertTrue(temp.delete(), "making room for a directory of the same name");
-
-        Trees.copyForTheRun(from, temp);
-
-        temp.deleteOnExit();
-
-        return temp;
-    }
 }

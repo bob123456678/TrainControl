@@ -249,7 +249,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack extends FrozenWindowTest
      * On a square nothing arrives at, with one way out, Change Direction ticks that way out, where the caption and icon
      * point, though the setup records the other way along the track, and offers nothing else to pick (OB-510).
      *
-     * MUTATION: drop the only way out from `EditorTileMenus.facingFacts`, and this fails.
+     * MUTATION: drop the only way out from `SetupTrains.facingFacts`, and this fails.
      */
     @Test
     public void testWithOneWayOutChangeDirectionTicksIt() throws Exception

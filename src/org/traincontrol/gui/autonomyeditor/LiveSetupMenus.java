@@ -8,6 +8,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.automationui.TilePorts;
 
 /** The live setup panel the track diagram's right-click borrows its autonomy items from (FR-129). */
 public final class LiveSetupMenus
@@ -18,7 +19,6 @@ public final class LiveSetupMenus
         boolean isLocalLayout();
         void noteIfTheSetupWasNotTidied(AutonomyCompanionStore.Reconciliation report);
         void refreshStaticAutonomyLayer();
-        void repaintLayout();
         void updateVisiblePoints();
     }
 
@@ -69,22 +69,14 @@ public final class LiveSetupMenus
             {
                 if (!listening[0]) return;
 
-                try
-                {
-                    // Logged rather than shown: this fires on every edit.
-                    ui.noteIfTheSetupWasNotTidied(session.save());
-                }
-                catch (java.io.IOException e)
-                {
-                    ui.getModel().log(e);
-                }
+                // Logged rather than shown: this fires on every edit.
+                ui.noteIfTheSetupWasNotTidied(session.saveOrLog(ui.getModel()));
 
                 ui.refreshStaticAutonomyLayer();
                 ui.updateVisiblePoints();
             });
 
             autonomyTileMenus.setMenuOnly(true);
-
             autonomyTileMenus.setDialogOwner(ui.frame());
 
             // Never added to a window, so it cannot find the main window itself.
@@ -92,7 +84,6 @@ public final class LiveSetupMenus
 
             // Items that want a second click, and a link's other end, open the editor instead.
             autonomyTileMenus.setOnJumpToPage(where -> ui.openAutonomyEditor(where, null));
-
             autonomyTileMenus.setOnJumpToLink(where -> ui.openAutonomyEditor(where, null));
 
             // Asked on every use: a load replaces the Layout.
@@ -123,6 +114,16 @@ public final class LiveSetupMenus
         wireTheRailwayIntoTheMenus();
 
         return autonomyTileMenus != null && autonomyTileMenus.addFacingItems(menu, tile);
+    }
+
+    /** Turns the train on a square as this menu's Change Direction does (FR-366); nothing while an editor holds the setup. */
+    public void faceTrain(java.awt.Component over, TileGraph.TileKey tile, TilePorts.Side facing)
+    {
+        if (liveSetupPanel() == null) return;
+
+        wireTheRailwayIntoTheMenus();
+
+        autonomyTileMenus.faceTrain(over, tile, facing);
     }
 
     /** Whether the diagram's menu offers Station Settings on this square. */

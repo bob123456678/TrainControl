@@ -9,19 +9,18 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.automation.TrainFit;
+import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * The station's size is an allowance; the squares a train stands on are track, its own square included (OB-278).
@@ -37,7 +36,7 @@ import org.traincontrol.automation.TrainFit;
  *
  * @author Adam
  */
-public class testAStationsSizeIsAnAllowance
+public class testAStationsSizeIsAnAllowance extends ScenarioTest
 {
     /** TunnelLongPark, measured 2 on its own square, and the square behind it, measured 1 - both his. */
     private static final TileKey PARK = new TileKey("1 - Main", 10, 9);
@@ -63,9 +62,6 @@ public class testAStationsSizeIsAnAllowance
 
     private static final String OUR_TRAIN = "allowance probe";
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
     private static Layout layout;
 
     private static MarklinLocomotive standing;
@@ -74,19 +70,13 @@ public class testAStationsSizeIsAnAllowance
      * Opens the frozen railway with his measurements, adds the few the second-hop and two-copy claims need, and builds.
      */
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-        model = support.TestStation.simulated();
+        use(Scenario.open("live-snapshot"));
 
         standing = model.newMM2Locomotive(OUR_TRAIN, 2393);
 
         assertNotNull(standing, "could not create this class's train");
-
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
 
         // NOT HIS: TopMainR1 and TopMainR1Pre, which he left unmeasured, so the walk has a second edge to reach.
         session.lengths().setTileLength(TWO_HOPS, 2);
@@ -108,23 +98,6 @@ public class testAStationsSizeIsAnAllowance
         for (Point point : layout.getPoints())
         {
             if (point.getCurrentLocomotive() != null) layout.moveLocomotive(null, point.getName(), true);
-        }
-    }
-
-    /** Takes this class's train away and puts the layout preference back. */
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        try
-        {
-            if (model != null) model.deleteLoc(OUR_TRAIN);
-        }
-        catch (Exception alreadyGone)
-        {
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
         }
     }
 
@@ -297,7 +270,7 @@ public class testAStationsSizeIsAnAllowance
     {
         standAtThePark(2);
 
-        java.util.Set<TileKey> drawn = session.tilesCoveredByStandingTrains(layout);
+        java.util.Set<TileKey> drawn = session.covered().routesCoveredByStandingTrains(layout).keySet();
 
         assertTrue(drawn.contains(PARK),
             "a two-unit train stands at TunnelLongPark and its own square is not drawn orange: " + drawn);
@@ -308,7 +281,7 @@ public class testAStationsSizeIsAnAllowance
 
         standAtThePark(3);
 
-        drawn = session.tilesCoveredByStandingTrains(layout);
+        drawn = session.covered().routesCoveredByStandingTrains(layout).keySet();
 
         assertTrue(drawn.contains(BEHIND_PARK),
             "a three-unit train at TunnelLongPark reaches " + BEHIND_PARK + " and it is not drawn: " + drawn);
@@ -460,7 +433,7 @@ public class testAStationsSizeIsAnAllowance
     }
 
     /** Stands this class's train at the park as a train that drove in would stand, and reads the claims. */
-    private static Map<String, Locomotive> standAtThePark(int units)
+    private Map<String, Locomotive> standAtThePark(int units)
     {
         Point park = park();
 
@@ -476,7 +449,7 @@ public class testAStationsSizeIsAnAllowance
     }
 
     /** The one Point on a square whose way in runs over another named square. */
-    private static Point onlyPointWithApproachThrough(TileKey square, TileKey via)
+    private Point onlyPointWithApproachThrough(TileKey square, TileKey via)
     {
         Point found = null;
 
@@ -507,7 +480,7 @@ public class testAStationsSizeIsAnAllowance
     }
 
     /** The run into a point that passes over a named square, or null. */
-    private static Edge edgeIntoVia(Point point, TileKey via)
+    private Edge edgeIntoVia(Point point, TileKey via)
     {
         for (Edge edge : layout.getEdges())
         {
@@ -522,7 +495,7 @@ public class testAStationsSizeIsAnAllowance
     }
 
     /** The park's running Point. */
-    private static Point park()
+    private Point park()
     {
         assertEquals(session.getStationIndex().nameOf(PARK), "TunnelLongPark",
             "the snapshot no longer calls " + PARK + " TunnelLongPark, so this class is about a railway that has moved");
@@ -538,7 +511,7 @@ public class testAStationsSizeIsAnAllowance
     }
 
     /** The run a train arrives at the park along - the one over the square behind it. */
-    private static Edge edgeInto(Point park)
+    private Edge edgeInto(Point park)
     {
         return edgeIntoVia(park, BEHIND_PARK);
     }

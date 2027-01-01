@@ -565,7 +565,7 @@ public class MarklinLocomotive extends Locomotive
     {
         if (this.type == MarklinLocomotive.decoderType.MM2)
         {
-            return this.switchDirection().switchDirection().stop();
+            return this.switchDirection().switchDirection().setSpeed(0).stop();
         }
         else
         {
@@ -745,6 +745,9 @@ public class MarklinLocomotive extends Locomotive
             this.lastStartTime = -1;
         }
           
+        // The station stops a locomotive it turns (D565)
+        if (direction != this.getDirection()) this._setSpeed(0);
+
         super._setDirection(direction);
         
         int newDirection = (direction == locDirection.DIR_FORWARD ? 1 : 2);

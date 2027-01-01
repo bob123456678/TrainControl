@@ -1,5 +1,6 @@
 package core;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -20,11 +21,6 @@ public class testLocomotive
     public static MarklinControlStation model;
     public static MarklinLocomotive l;
     public static MarklinLocomotive l2;
-
-    /** What the class files in the database, by the claims that need it. */
-    private static final String[] FILED = {"Test loc 3", "Test loc 4", "Test loc 5", "Test loc 6", "Test loc 7",
-        "Test loc 8", "Test loc 88", "Test loc 888", "Test loc 9", "Test loc MU", "Test loc child 1", "Test loc child 2",
-        "Test loc child 3"};
 
     /**
      * Test locomotive class functionality
@@ -391,6 +387,30 @@ public class testLocomotive
     }
     
     /**
+     * A locomotive turned while it drives stands still, as the station stops it, and so does each of its multi-unit;
+     * told the direction it has, it drives on (D565).
+     *
+     * MUTATION: leave the speed in `MarklinLocomotive.setDirection`, or set it to 0 whatever the direction was, and this
+     * fails.
+     */
+    @Test
+    public void testATurnStopsTheLocomotive()
+    {
+        MarklinLocomotive head = model.getLocByName("Test loc MU");
+        MarklinLocomotive member = model.getLocByName("Test loc child 1");
+
+        link(head, speeds(member, 1.0));
+        head.setSpeed(40);
+        head.setDirection(head.getDirection());
+
+        assertEquals(Arrays.asList(head.getSpeed(), member.getSpeed()), Arrays.asList(40, 40), "told the direction they have");
+
+        head.switchDirection();
+
+        assertEquals(Arrays.asList(head.getSpeed(), member.getSpeed()), Arrays.asList(0, 0), "turned");
+    }
+
+    /**
      * Test multi unit creation
      */
     @Test
@@ -672,11 +692,6 @@ public class testLocomotive
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        if (model != null)
-        {
-            for (String name : FILED) model.deleteLoc(name);
-        }
-
         // Two claims here set it.  Left true, testAutoLayoutRace.testWaitingForPowerGivesUp could have its GO echoed
         // back and waitForPowerState(true, 400) return true, in a class that never touched the flag itself.
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;

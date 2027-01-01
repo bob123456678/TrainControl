@@ -180,14 +180,7 @@ public class testASyncKeepsARoutesArming
 
     private static Thread ownWatch(MarklinRoute route)
     {
-        try
-        {
-            return (Thread) Reflect.get(MarklinRoute.class, route, "monitorThread");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("MarklinRoute has no monitorThread field to ask", e);
-        }
+        return (Thread) Reflect.get(MarklinRoute.class, route, "monitorThread");
     }
 
     private static boolean shows(StationRig rig, int contact, boolean occupied)

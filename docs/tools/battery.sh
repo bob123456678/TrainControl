@@ -27,10 +27,18 @@
 #
 # TC_SCRATCH holds cp.txt (the classpath, one line) and receives the TestNG output. See
 # docs/manual-tests/README.md for how it is built.
+#
+# It refuses to start in a folder without LocDB.data (docs/tools/env.sh makes one); TC_NO_LOCDB=1 runs without it.
 
 set -u
 
 . "$(dirname "$0")/wait-for-slot.sh"
+
+if [ ! -f LocDB.data ] && [ "${TC_NO_LOCDB:-}" != 1 ]
+then
+    echo "battery: this folder has no LocDB.data, so the claims about locomotives would fail; the battery did not start.  Run: sh docs/tools/env.sh .   (TC_NO_LOCDB=1 runs without it on purpose)" >&2
+    exit 2
+fi
 
 S="${TC_SCRATCH:-}"
 
@@ -266,11 +274,11 @@ on_the_way_out()
 
     if [ -n "${REAPER:-}" ]
     then
-        powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$REAPER"             -RunId "${RUN_ID:-}" >/dev/null 2>&1
+        powershell.exe -NoProfile -File "$REAPER"             -RunId "${RUN_ID:-}" >/dev/null 2>&1
 
         for id in ${LANE_IDS:-}
         do
-            powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$REAPER" -RunId "$id" >/dev/null 2>&1
+            powershell.exe -NoProfile -File "$REAPER" -RunId "$id" >/dev/null 2>&1
         done
     fi
 
@@ -429,8 +437,7 @@ MSYS_NO_PATHCONV=1 reg.exe delete "HKCU\\Software\\JavaSoft\\Prefs\\traincontrol
 
 for DATA in LocDB.data UIState.data
 do
-    if [ -f "$DATA" ]; then cp "$DATA" "$ISOLATED/"
-    elif [ "$DATA" = LocDB.data ]; then echo "warning: no LocDB.data here, so the run starts with no locomotives (docs/tools/env.sh sets one up)" >&2; fi
+    if [ -f "$DATA" ]; then cp "$DATA" "$ISOLATED/"; fi
 done
 
 JAVA_FLAGS="$JAVA_FLAGS -Dtraincontrol.dataDir=$(cygpath -ws "$ISOLATED") -Dtraincontrol.preferences=$RUN_ID"
@@ -565,7 +572,7 @@ start_the_reaper()
 {
     if [ -z "$REAPER" ]; then return; fi
 
-    coproc REAPD { powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$REAPER" -Serve 2>/dev/null; }
+    coproc REAPD { powershell.exe -NoProfile -File "$REAPER" -Serve 2>/dev/null; }
 
     # Kept apart from REAPD, which bash unsets with REAPD_PID.
     REAP_IN=${REAPD[1]}
@@ -597,7 +604,7 @@ reap_once()
 {
     if [ -n "$REAPER" ]
     then
-        powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$REAPER" \
+        powershell.exe -NoProfile -File "$REAPER" \
             -RunId "$1" >/dev/null 2>&1
     fi
 }

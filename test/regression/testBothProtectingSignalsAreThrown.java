@@ -7,7 +7,6 @@ import java.lang.management.ThreadMXBean;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -19,7 +18,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.json.JSONArray;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
@@ -80,12 +78,6 @@ public class testBothProtectingSignalsAreThrown
 
         assertNotNull(near, "could not get an accessory at " + NEAR);
         assertNotNull(far, "could not get an accessory at " + FAR);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (model != null) model.stop();
     }
 
     @BeforeMethod
@@ -1443,14 +1435,7 @@ public class testBothProtectingSignalsAreThrown
                 {
                     refreshIsReading.countDown();
 
-                    try
-                    {
-                        letTheRefreshGo.await(RACE_BOUND_MS, TimeUnit.MILLISECONDS);
-                    }
-                    catch (InterruptedException e)
-                    {
-                        Thread.currentThread().interrupt();
-                    }
+                    Settle.await(letTheRefreshGo, RACE_BOUND_MS, TimeUnit.MILLISECONDS);
                 }
 
                 return super.getConfigCommands();
@@ -1709,13 +1694,13 @@ public class testBothProtectingSignalsAreThrown
 
         final AtomicBoolean asked = new AtomicBoolean();
 
-        // Asked once its claim is taken - the configuration preview before it is let through
+        // Asked once its first track is taken - the configuration preview before it is let through
         Edge second = new Edge(layout.getPoint("TX M"), layout.getPoint("TX B"))
         {
             @Override
             public Map<String, Accessory.accessorySetting> getConfigCommands()
             {
-                if (layout.runs().isAlreadyUnderway(loc) && asked.compareAndSet(false, true))
+                if (layout.getEdge("TX T", "TX M").isLockHeld(loc) && asked.compareAndSet(false, true))
                 {
                     read[0] = aspect(near);
 
@@ -1798,16 +1783,6 @@ public class testBothProtectingSignalsAreThrown
     private static String aspects()
     {
         return "near " + aspect(near) + ", far " + aspect(far);
-    }
-
-    /** The layout's existing edges from each point to the next, in order. */
-    private static List<Edge> edgesAlong(Layout layout, String... points)
-    {
-        List<Edge> path = new LinkedList<>();
-
-        for (int i = 0; i + 1 < points.length; i++) path.add(layout.getEdge(points[i], points[i + 1]));
-
-        return path;
     }
 
     /** Runs `reading` when the locomotive's route starts, ahead of the start callback it had. */

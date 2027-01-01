@@ -1,20 +1,30 @@
 package org.traincontrol.gui;
 
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Graphics;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.awt.font.TextAttribute;
+import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JTextField;
+import javax.swing.border.LineBorder;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.BusyDialog;
+import org.traincontrol.gui.widgets.ChoiceTable;
+import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.model.StartUpScreen;
 import org.traincontrol.model.View;
 import org.traincontrol.model.ViewListener;
@@ -156,10 +166,13 @@ public final class Startup implements StartUpScreen
             I18n.t("ui.autoDetect")
         };
 
+        JLabel hint = whereTheAddressIs();
+        Box underTheField = Box.createHorizontalBox();
         Object[] message = {
             I18n.t("ui.enterCentralStationIp"),
-            whereTheAddressIs(),
-            ipField
+            hint,
+            ipField,
+            underTheField
         };
 
         JOptionPane optionPane = new JOptionPane(
@@ -170,6 +183,24 @@ public final class Startup implements StartUpScreen
             options,
             options[0]
         );
+
+        // About's color, the hint's size, and an outline while it has the focus; it closes the question as a button does
+        JButton simulate = ChoiceTable.link(I18n.t("ui.linkTrySimulation"), () -> optionPane.setValue(3));
+        simulate.setFont(hint.getFont().deriveFont(Collections.singletonMap(TextAttribute.UNDERLINE,
+            TextAttribute.UNDERLINE_ON)));
+        simulate.setForeground(new Color(0, 0, 115));
+        simulate.setBorder(new LineBorder(simulate.getForeground())
+        {
+            @Override
+            public void paintBorder(Component c, Graphics g, int x, int y, int width, int height)
+            {
+                if (c.hasFocus()) super.paintBorder(c, g, x, y, width, height);
+            }
+        });
+        underTheField.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        underTheField.add(simulate);
+        underTheField.add(Box.createHorizontalStrut(6));
+        underTheField.add(InfoMark.label(I18n.t("ui.infoTrySimulation")));
 
         JDialog dialog = optionPane.createDialog(I18n.t("ui.ipAddressInputTitle"));
         // On top, so it is never left behind another program's window (OB-480)
@@ -198,8 +229,8 @@ public final class Startup implements StartUpScreen
 
         dialog.setVisible(true);
 
-        int selectedOption = JOptionPane.CLOSED_OPTION;
         Object selectedValue = optionPane.getValue();
+        int selectedOption = selectedValue instanceof Integer ? (Integer) selectedValue : JOptionPane.CLOSED_OPTION;
         for (int i = 0; i < options.length; i++)
         {
             if (options[i].equals(selectedValue))

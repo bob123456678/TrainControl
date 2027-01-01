@@ -1,7 +1,6 @@
 package ui;
 
 import java.awt.GraphicsEnvironment;
-import java.util.ArrayList;
 import java.util.List;
 import javax.swing.AbstractButton;
 import javax.swing.SwingUtilities;
@@ -15,6 +14,7 @@ import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
 import support.PopupShape;
+import support.RouteEditing;
 
 /**
  * Save in the route editor, with the route not yet right, says so in one short sentence and lists every problem in a
@@ -42,9 +42,7 @@ public class testTheRouteEditorListsWhatStopsASave
 
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("route.ui.frameGoAndFixIt"))))
         {
-            List<String> problems = new ArrayList<>();
-
-            SwingUtilities.invokeAndWait(() -> problems.addAll(frame[0].problemsForTest()));
+            List<String> problems = RouteEditing.whatStopsASave(frame[0]);
 
             assertTrue(problems.size() >= 2, "precondition: a blank route has fewer than two problems: " + problems);
 

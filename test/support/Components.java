@@ -171,8 +171,30 @@ public final class Components
         if (!waitFor(() -> !(Boolean) onTheEventThread(() -> Reflect.get(TrainControlUI.class, ui, "locRenderInFlight")),
             10000)) throw new AssertionError("the window's locomotive render did not finish within ten seconds");
 
-        // Every loader thread at the barrier: each picture task queued before it is done
-        ThreadPoolExecutor loader = (ThreadPoolExecutor) Reflect.get(TrainControlUI.class, ui, "ImageLoaderLoc");
+        pastEveryPictureOf("HERE");
+        pastEveryPictureOf("STATION");
+
+        drain(2);
+    }
+
+    /** The threads that load this PC's pictures, "HERE", or the station's, "STATION" (FR-368). */
+    public static ThreadPoolExecutor pictures(String line) throws Exception
+    {
+        Object threads = Reflect.get(Class.forName("org.traincontrol.marklin.file.StationPictures"), null, line);
+
+        return (ThreadPoolExecutor) Reflect.get(threads.getClass(), threads, "threads");
+    }
+
+    /** Whether a pool neither runs anything nor has anything waiting; a thread that has just taken its work is missed. */
+    public static boolean idle(ThreadPoolExecutor pool)
+    {
+        return pool.getQueue().isEmpty() && pool.getActiveCount() == 0;
+    }
+
+    /** Until each picture asked of a line before is done: every thread of it at the barrier, which `idle` cannot tell. */
+    public static void pastEveryPictureOf(String line) throws Exception
+    {
+        ThreadPoolExecutor loader = pictures(line);
         CyclicBarrier all = new CyclicBarrier(loader.getMaximumPoolSize() + 1);
 
         for (int i = 0; i < loader.getMaximumPoolSize(); i++) loader.execute(() ->
@@ -188,8 +210,6 @@ public final class Components
         });
 
         all.await(10, TimeUnit.SECONDS);
-
-        drain(2);
     }
 
     /** Waits for a condition, asking it every 25 ms; whether it came true in time. */
@@ -237,16 +257,7 @@ public final class Components
             ran.countDown();
         });
 
-        try
-        {
-            return ran.await(millis, java.util.concurrent.TimeUnit.MILLISECONDS) ? says : null;
-        }
-        catch (InterruptedException e)
-        {
-            Thread.currentThread().interrupt();
-
-            return null;
-        }
+        return Settle.await(ran, millis, java.util.concurrent.TimeUnit.MILLISECONDS) ? says : null;
     }
 
     /** Waits until no live thread has this name, so work a click handed to a background thread has finished. */
@@ -270,16 +281,7 @@ public final class Components
 
         org.traincontrol.gui.layout.LayoutLabel.submitSwitching(reached::countDown);
 
-        try
-        {
-            return reached.await(millis, java.util.concurrent.TimeUnit.MILLISECONDS);
-        }
-        catch (InterruptedException e)
-        {
-            Thread.currentThread().interrupt();
-
-            return false;
-        }
+        return Settle.await(reached, millis, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
     /**
@@ -446,5 +448,12 @@ public final class Components
         {
             for (Component child : ((Container) c).getComponents()) walk(child, type, which, found);
         }
+    }
+
+    /** These, in the order given. */
+    @SafeVarargs
+    public static <T> java.util.Set<T> setOf(T... members)
+    {
+        return new java.util.LinkedHashSet<>(java.util.Arrays.asList(members));
     }
 }

@@ -17,12 +17,13 @@ import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Route;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.util.CoalescedWorker;
 import org.traincontrol.gui.util.RouteConflict;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.widgets.DetailsArea;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
@@ -38,17 +39,16 @@ import org.traincontrol.util.Util;
 public final class RouteListPanel
 {
     /** What the list asks of the main window (FR-259). */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
-        org.traincontrol.model.ViewListener getModel();
         javax.swing.JFileChooser getFileChooser(int type, String extension);
         void redrawRouteSquaresOrRebuild(LayoutDiagram before);
         void repaintLoc();
+        void routesStartHereFrom(java.awt.Window from);
         LayoutDiagram shownDiagram();
         int syncAfterAnEdit();
         void updateAutoRouteList();
         void windowAlwaysOnTopAsChosen();
-        java.awt.Frame frame();
         void setAlwaysOnTop(boolean alwaysOnTop);
         /** The route editor while it shows, else null. */
         RouteEditorWindow routeEditorOpen();
@@ -78,6 +78,8 @@ public final class RouteListPanel
     private final Controls controls;
     /** A new cell renderer for each column of the list. */
     private final java.util.function.Supplier<? extends javax.swing.table.TableCellRenderer> renderers;
+    /** Told, with each fill of the list, whether it holds a route. */
+    private final java.util.function.Consumer<Boolean> anyRoutes;
 
     /** Routes whose play button is a spinner (FR-043), by name as the table is rebuilt; route threads write, the EDT reads. */
     private final java.util.Set<String> routesExecuting =
@@ -100,11 +102,13 @@ public final class RouteListPanel
     public static final int ROUTE_PLAY_STRIP = 30;
 
     public RouteListPanel(Main ui, Controls controls,
-        java.util.function.Supplier<? extends javax.swing.table.TableCellRenderer> renderers)
+        java.util.function.Supplier<? extends javax.swing.table.TableCellRenderer> renderers,
+        java.util.function.Consumer<Boolean> anyRoutes)
     {
         this.ui = ui;
         this.controls = controls;
         this.renderers = renderers;
+        this.anyRoutes = anyRoutes;
     }
 
     /** Whether the route's play button is a spinner now. */
@@ -159,12 +163,16 @@ public final class RouteListPanel
         return found;
     }
 
-    /**
-     * Runs the named route, unless it is already running.
-     */
+    /** Runs the named route from the list, unless it is already running. */
     public void executeRoute(String route)
     {
-        // The same answer at all three doors (the OB-057/OB-090 shape).  A debounce, not a lock: `execRoute` returns
+        executeRoute(route, null);
+    }
+
+    /** The same for a door in another window: its questions open over `asked` while that shows, else over the main window. */
+    public void executeRoute(String route, java.awt.Window asked)
+    {
+        // The same answer at every door (the OB-057/OB-090 shape).  A debounce, not a lock: `execRoute` returns
         // once it has spawned the route thread, so the name is cleared 600 ms later.  Logged rather than silent: the
         // operator confirmed a dialog and is owed a reason.
         if (route != null && this.routesExecuting.contains(route))
@@ -181,6 +189,8 @@ public final class RouteListPanel
 
         new Thread(() ->
         {
+            this.ui.routesStartHereFrom(asked);
+
             runAndTimeTheRoute(route, () ->
             {
                 // Asked here rather than inside the model, which has no business showing a dialog, and before the run,
@@ -196,7 +206,7 @@ public final class RouteListPanel
                 // the operator's own yes overrides anything.
                 if (picked != null)
                 {
-                    RouteConflict answer = askAboutRouteConflict(picked, this.ui.frame(), null);
+                    RouteConflict answer = askAboutRouteConflict(picked, asked, null);
 
                     if (answer == RouteConflict.OVERRIDE)
                     {
@@ -214,10 +224,7 @@ public final class RouteListPanel
                     if (answer == RouteConflict.REFUSED)
                     {
                         this.ui.getModel().logf("route.cancelledByOperator", picked.getName());
-                    }
 
-                    if (answer == RouteConflict.REFUSED)
-                    {
                         refreshRouteList();
 
                         return;
@@ -229,7 +236,7 @@ public final class RouteListPanel
                 this.ui.getModel().execRoute(route);
                 refreshRouteList();
             });
-        }).start();
+        }, LayoutLabel.ROUTE_CONFLICT_THREAD).start();
     }
 
     /**
@@ -275,7 +282,6 @@ public final class RouteListPanel
         if (conflict == null) return RouteConflict.NOTHING_TO_CONFIRM;
 
         Object[] options = { I18n.t("ui.ok"), I18n.t("ui.cancel") };
-        final int[] choice = {JOptionPane.CLOSED_OPTION};
 
         // The reason the route gave: `heldReason` tells a turnout on a locked path from a signal protecting a platform
         // with a train PARKED at it, and the dialog must not ask about a moving train in both cases.
@@ -288,26 +294,13 @@ public final class RouteListPanel
             : "route.refusedSignalProtectingReservedPlatform".equals(reason)
                 ? "layout.ui.confirmRouteProtectingReservedSignal" : "layout.ui.confirmRouteActiveRoute";
 
-        Runnable ask = () -> choice[0] = JOptionPane.showOptionDialog(
-            over == null || !over.isShowing() ? this.ui.frame() : over,
+        // Only an explicit OK; Escape and the close box mean no.
+        return Dialogs.askAndWait(() -> JOptionPane.showOptionDialog(
+            Dialogs.owner(over, this.ui.frame()),
             I18n.f(question, route.getName(), conflict),
             I18n.t("layout.ui.dialogPleaseConfirm"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[1]);
-
-        try
-        {
-            if (SwingUtilities.isEventDispatchThread()) ask.run();
-            else SwingUtilities.invokeAndWait(ask);
-        }
-        catch (InterruptedException | java.lang.reflect.InvocationTargetException couldNotAsk)
-        {
-            this.ui.getModel().log(couldNotAsk);
-
-            return RouteConflict.REFUSED;
-        }
-
-        // Only an explicit OK; Escape and the close box mean no.
-        return choice[0] == 0 ? RouteConflict.OVERRIDE : RouteConflict.REFUSED;
+            JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[1]) == 0
+                ? RouteConflict.OVERRIDE : RouteConflict.REFUSED, e -> this.ui.getModel().log(e), RouteConflict.REFUSED);
     }
 
     /** Marks a route as running (`route` is its name) and starts the animation. */
@@ -571,21 +564,11 @@ public final class RouteListPanel
             // routes' commands that run it, and the question says how many routes call it.
             int calledBy = this.ui.getModel().routesCalling(route.getName()).size();
 
-            int dialogResult = JOptionPane.showOptionDialog(
-                this.controls.RoutePanel,
-                calledBy > 0
-                    ? I18n.f("route.ui.confirmDeleteRouteWithCallers", route.getName(), calledBy)
-                    : I18n.f("route.ui.confirmDeleteRoute", route.getName()),
-                I18n.t("route.ui.dialogDeleteRoute"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                // Default to No: Enter should not delete a route by accident.
-                WrappingOptionPaneUI.YES_NO_OPTS[1]
-            );
-            
-            if (dialogResult == JOptionPane.YES_OPTION)
+            // Default to No: Enter should not delete a route by accident.
+            if (Dialogs.yesNo(this.controls.RoutePanel, calledBy > 0
+                ? I18n.f("route.ui.confirmDeleteRouteWithCallers", route.getName(), calledBy)
+                : I18n.f("route.ui.confirmDeleteRoute", route.getName()),
+                I18n.t("route.ui.dialogDeleteRoute"), JOptionPane.PLAIN_MESSAGE, false))
             {
                 // Read before the delete, the only moment the lock exists (OB-155).  The lock, not the id, says whether
                 // the station carried the route; see enableOrDisableRoute.
@@ -771,19 +754,9 @@ public final class RouteListPanel
         // We need to set this in case there are popup windows
         this.ui.setAlwaysOnTop(true);
 
-        int dialogResult = JOptionPane.showOptionDialog(
-            this.controls.RoutePanel,
-            I18n.f("route.ui.confirmExecuteRouteWithId", route.getName(),
-                this.ui.getModel().getRouteId(route.getName())),
-            I18n.t("route.ui.dialogExecution"),
-            JOptionPane.YES_NO_OPTION,
-            JOptionPane.PLAIN_MESSAGE,
-            null,
-            WrappingOptionPaneUI.YES_NO_OPTS,
-            WrappingOptionPaneUI.YES_NO_OPTS[0] // default selection
-        );
-
-        if (dialogResult == JOptionPane.YES_OPTION) executeRoute(route.getName());
+        if (Dialogs.yesNo(this.controls.RoutePanel, I18n.f("route.ui.confirmExecuteRouteWithId", route.getName(),
+            this.ui.getModel().getRouteId(route.getName())), I18n.t("route.ui.dialogExecution"),
+            JOptionPane.PLAIN_MESSAGE, true)) executeRoute(route.getName());
 
         // Revert preference
         this.ui.windowAlwaysOnTopAsChosen();
@@ -953,6 +926,8 @@ public final class RouteListPanel
                 this.controls.RouteList.getColumnModel().getColumn(j).setCellRenderer(this.renderers.get());
             }
 
+            this.anyRoutes.accept(!names.isEmpty());
+
             // Update autonomy route list
             this.ui.updateAutoRouteList();
 
@@ -977,10 +952,8 @@ public final class RouteListPanel
         String replaces = existing == 1 ? I18n.t("route.ui.confirmReplaceTheOneRoute")
             : I18n.f("route.ui.confirmReplaceAllRoutes", existing);
 
-        if (existing > 0 && JOptionPane.showOptionDialog(this.ui.frame(), replaces,
-            I18n.t("route.ui.titleImportRoutes"), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1])
-            != JOptionPane.YES_OPTION) return;
+        if (existing > 0 && !Dialogs.yesNo(this.ui.frame(), replaces, I18n.t("route.ui.titleImportRoutes"),
+            JOptionPane.WARNING_MESSAGE, false)) return;
 
         // Held rather than thrown: the work half must not raise a dialog.
         final Exception[] failed = new Exception[1];
@@ -1007,12 +980,9 @@ public final class RouteListPanel
 
         // No is the default: an import that starts nothing cannot surprise anybody.  Routes by name (MT-496), in a
         // Details list under the question.
-        final boolean arm = !savedArmed.isEmpty() && JOptionPane.showOptionDialog(this.ui.frame(),
+        final boolean arm = !savedArmed.isEmpty() && Dialogs.yesNo(this.ui.frame(),
             DetailsArea.message(I18n.f("route.ui.confirmRearmImported", savedArmed.size()), savedArmed),
-            I18n.t("route.ui.confirmRearmImportedTitle"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, WrappingOptionPaneUI.YES_NO_OPTS,
-            WrappingOptionPaneUI.YES_NO_OPTS[1])
-            == JOptionPane.YES_OPTION;
+            I18n.t("route.ui.confirmRearmImportedTitle"), JOptionPane.QUESTION_MESSAGE, false);
 
         final LayoutDiagram before = this.ui.shownDiagram();
 

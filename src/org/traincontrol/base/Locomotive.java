@@ -1160,11 +1160,12 @@ public abstract class Locomotive
     }
     
     /**
-     * Sets a new callback function for a given name
+     * Sets a new callback function for a given name; null takes it off
      */
     public void setCallback(String callbackName, Consumer<Locomotive> callback)
     {
-        this.callbacks.put(callbackName, callback);
+        if (callback == null) this.callbacks.remove(callbackName);
+        else this.callbacks.put(callbackName, callback);
     }
     
     /**

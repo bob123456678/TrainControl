@@ -45,4 +45,20 @@ public final class Trees
             target.deleteOnExit();
         }
     }
+
+    /** A copy of the sample layout (diagram files, index and setup) that a test may write to, gone with the run. */
+    public static File sampleLayout(String prefix) throws Exception
+    {
+        File from = new File(System.getProperty("user.dir"), "test/test_layout");
+
+        assertTrue(from.isDirectory(), "sample layout not found at " + from.getAbsolutePath());
+
+        File temp = File.createTempFile(prefix, "");
+
+        assertTrue(temp.delete(), "making room for a directory of the same name");
+        copyForTheRun(from, temp);
+        temp.deleteOnExit();
+
+        return temp;
+    }
 }

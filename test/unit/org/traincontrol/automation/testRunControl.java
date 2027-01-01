@@ -1,6 +1,10 @@
 package org.traincontrol.automation;
 
 import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
@@ -66,6 +70,34 @@ public class testRunControl
     }
 
     /**
+     * A stop ordered as the train is given its speed leaves it standing.
+     *
+     * MUTATION: in `RunControl.drive`, answer true once the speed is set, and this fails.
+     */
+    @Test
+    public void testAStopAsTheSpeedIsSetLeavesTheTrainStanding() throws Exception
+    {
+        Layout railway = new Layout(null);
+        List<Integer> speeds = new CopyOnWriteArrayList<>();
+        Locomotive train = new MarklinLocomotive(null, 1, MarklinLocomotive.decoderType.MM2, "Stopped")
+        {
+            @Override
+            public synchronized Locomotive setSpeed(int speed)
+            {
+                speeds.add(speed);
+                if (speed > 0) railway.stopEveryTrainWhereItIs();
+                return this;
+            }
+        };
+
+        Trip trip = new Trip(null, null);
+        trip.forward = train.goingForward();
+
+        assertFalse(railway.runs().drive(trip, train, 30, railway.runs().stopsOrdered()), "the train counts as driven");
+        assertEquals(speeds.toString(), "[30, 0]", "the speeds it was given");
+    }
+
+    /**
      * A door whose press a Graceful Stop followed claims nothing, to run or to plan; one pressed after it does (OB-615).
      *
      * MUTATION: drop the `gracefulStops() != gracefulAtPress` refusal from RunControl.claimTheRun, and this fails.
@@ -103,23 +135,91 @@ public class testRunControl
         Layout railway = new Layout(model);
         Locomotive train = new MarklinLocomotive(null, 1, MarklinLocomotive.decoderType.MM2, "OB630");
 
-        railway.createPoint("From", false, null);
-        railway.createPoint("To", false, null);
-
-        Edge edge = railway.createEdge("From", "To");
+        Trip trip = claimed(railway, train);
+        Edge edge = trip.path.get(0);
 
         edge.addConfigCommand("Switch 1", Accessory.accessorySetting.TURN);
-
-        Trip trip = new Trip(Collections.singletonList(edge), null);
-
-        railway.trips.put(train, trip);
-        edge.setOccupied();
-        edge.getEnd().reserve(train);
 
         railway.runs().giveBackUnrun(trip, train, null, "autolayout.log.notSentAfterTheStop");
 
         assertFalse(edge.isLockHeld(train), "the track given back is still held");
         assertFalse(railway.runs().isAlreadyUnderway(train), "the train still counts as under way");
         assertSame(railway.getPoint("From").getCurrentLocomotive(), train, "the train is not where it stood");
+    }
+
+    /**
+     * A door about to replace the railway goes on once a route given back has its signals asked too (OB-849).
+     *
+     * MUTATION: in `Journeys.endTrip`, set `mine.ended` before the signals, and this fails.
+     */
+    @Test
+    public void testADoorWaitsForTheSignalsOfARouteGivenBack() throws Exception
+    {
+        CountDownLatch goneOn = new CountDownLatch(1);
+        List<Boolean> asked = new CopyOnWriteArrayList<>();
+        ViewListener model = (ViewListener) java.lang.reflect.Proxy.newProxyInstance(ViewListener.class.getClassLoader(),
+            new Class<?>[] {ViewListener.class}, (proxy, method, args) ->
+            {
+                if (!"getAccessoryByName".equals(method.getName())) return method.getReturnType() == boolean.class ? (Object) false : null;
+                asked.add(goneOn.await(150, TimeUnit.MILLISECONDS));
+                return null;
+            });
+        Layout railway = new Layout(model);
+        Locomotive train = new MarklinLocomotive(null, 1, MarklinLocomotive.decoderType.MM2, "OB849");
+        Trip trip = claimed(railway, train);
+
+        railway.getPoint("From").setProtectingSignals(Collections.singletonList("Signal 1"));
+        railway.runs().makeCurrent();
+        railway.locomotiveThreads.incrementAndGet();
+
+        Thread givesBack = new Thread(() -> railway.runs().giveBackUnrun(trip, train, null, null));
+        givesBack.start();
+        railway.runs().awaitTheGiveBack();
+        goneOn.countDown();
+        givesBack.join(5000);
+
+        assertFalse(asked.isEmpty(), "precondition: the exit signal was not asked for");
+        assertFalse(asked.contains(true), "the door went on before the exit signal was set");
+    }
+
+    /**
+     * It waits half a second at most, for a route never given back, and not at all for a train under way (OB-849).
+     *
+     * MUTATION: in `RunControl.awaitTheGiveBack`, drop the time limit, or `trip.claimed &&`, and this fails.
+     */
+    @Test(timeOut = 20000)
+    public void testADoorWaitsNoLongerThanItsLimit() throws Exception
+    {
+        Layout railway = Layout.forSettings();
+        Trip trip = claimed(railway, new MarklinLocomotive(null, 1, MarklinLocomotive.decoderType.MM2, "OB849"));
+
+        long waited = theDoorWaits(railway);
+        assertTrue(waited > 400 && waited < 3000, "for a route never given back the door waited " + waited + " ms");
+
+        trip.claimed = false;
+        waited = theDoorWaits(railway);
+        assertTrue(waited < 300, "for a train under way the door waited " + waited + " ms");
+    }
+
+    private static long theDoorWaits(Layout railway)
+    {
+        long from = System.currentTimeMillis();
+        railway.runs().awaitTheGiveBack();
+        return System.currentTimeMillis() - from;
+    }
+
+    /** The train's claim on a railway of one edge, From to To. */
+    private static Trip claimed(Layout railway, Locomotive train) throws Exception
+    {
+        railway.createPoint("From", false, null);
+        railway.createPoint("To", false, null);
+        Edge edge = railway.createEdge("From", "To");
+        Trip trip = new Trip(Collections.singletonList(edge), null);
+
+        railway.trips.put(train, trip);
+        edge.setOccupied();
+        edge.getEnd().reserve(train);
+
+        return trip;
     }
 }

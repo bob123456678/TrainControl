@@ -1,5 +1,6 @@
 package support;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.event.InputEvent;
@@ -15,6 +16,7 @@ import java.util.Arrays;
 import java.util.concurrent.Callable;
 import java.util.List;
 import javax.swing.AbstractButton;
+import javax.swing.DefaultCellEditor;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
@@ -24,6 +26,7 @@ import javax.swing.JTextField;
 import javax.swing.text.JTextComponent;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.CommandRow;
+import org.traincontrol.base.ConditionOutline;
 import org.traincontrol.base.NodeAnd;
 import org.traincontrol.base.NodeExpression;
 import org.traincontrol.base.NodeGroup;
@@ -49,6 +52,7 @@ public final class RouteEditing
     /** A command line's columns. */
     public static final int COMMAND_KIND = 2;
     public static final int COMMAND_TARGET = 3;
+    public static final int COMMAND_NUMBER = 4;
     public static final int COMMAND_SETTING = 5;
     public static final int COMMAND_DELAY = 7;
     public static final int COMMAND_TRASH = 8;
@@ -135,18 +139,99 @@ public final class RouteEditing
         append(frame, Arrays.stream(commands).map(c -> c.toLine(null).trim()).toArray(String[]::new));
     }
 
-    /** Clicks a mark of a command row, one of `RouteEditorWindow`'s: Move Up, Move Down, copy, delete. */
-    public static void clickMark(final RouteEditorWindow frame, final int row, final String mark)
+    /**
+     * The window's own ways to add, delete, copy and move down a command, past a button that is hidden or grayed, a mark
+     * that is not drawn and a table that is disabled.
+     */
+    public static void addACommandUnasked(RouteEditorWindow frame)
     {
-        Components.run(() -> frame.clickCommandMarkForTest(row, mark));
+        unasked(frame, "addTo", commandTable(frame));
     }
 
-    /** Adds a command row through the window's own method, past a button that is hidden or grayed. */
-    public static void addACommandUnasked(final RouteEditorWindow frame) throws Exception
+    public static void deleteUnasked(RouteEditorWindow frame, int row)
     {
-        final Method addTo = Reflect.method(RouteEditorWindow.class, "addTo", JTable.class);
+        unasked(frame, "deleteRow", commandTable(frame), row);
+    }
 
-        Components.run(() -> addTo.invoke(frame, commandTable(frame)));
+    public static void copyUnasked(RouteEditorWindow frame, int row)
+    {
+        unasked(frame, "duplicateRow", commandTable(frame), row);
+    }
+
+    public static void moveDownUnasked(RouteEditorWindow frame, int row)
+    {
+        Components.run(() ->
+        {
+            commandTable(frame).setRowSelectionInterval(row, row);
+            call(commandTable(frame), "shiftChosen", 1);
+        });
+    }
+
+    private static void unasked(RouteEditorWindow frame, String action, Object... on)
+    {
+        Components.run(() -> Reflect.call(RouteEditorWindow.class, frame, action, on));
+    }
+
+    /** What Save would refuse, as its Details list words it, without pressing Save. */
+    public static List<String> whatStopsASave(RouteEditorWindow frame)
+    {
+        return Components.onTheEventThread(() -> Reflect.call(RouteEditorWindow.class, frame, "everythingWrong"));
+    }
+
+    /** The outline the conditions' table holds: its conditions and joining words, as they stand now. */
+    @SuppressWarnings("unchecked")
+    public static List<ConditionOutline.Row> conditionRows(RouteEditorWindow frame)
+    {
+        JTable table = conditionTable(frame);
+
+        return (List<ConditionOutline.Row>) Reflect.get(table.getClass(), table, "rows");
+    }
+
+    /** Puts an outline into the conditions' table as loading a route does, also one no route could be written with. */
+    public static void setConditionRows(RouteEditorWindow frame, List<ConditionOutline.Row> rows)
+    {
+        Components.run(() ->
+        {
+            JTable table = conditionTable(frame);
+
+            conditionRows(frame).clear();
+            conditionRows(frame).addAll(rows);
+            Reflect.call(table.getClass().getSuperclass(), table, "forget");
+            Reflect.call(table.getClass(), table, "fireTableDataChanged");
+        });
+    }
+
+    /** A cell as the table paints it; one label paints every cell, so it is read on the event thread, at once. */
+    public static JLabel cell(JTable table, int line, int column)
+    {
+        return Components.onTheEventThread(() ->
+            (JLabel) table.prepareRenderer(table.getCellRenderer(line, column), line, column));
+    }
+
+    /** The color of a command's text that Save would refuse. */
+    public static Color refusedInk()
+    {
+        return (Color) Reflect.get(RouteEditorWindow.class, null, "WRONG");
+    }
+
+    /** What a cell's drop-down offers, in order; null for a cell that is typed into. */
+    public static List<String> choices(JTable table, int line, int column)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            Component control = ((DefaultCellEditor) table.getCellEditor(line, column)).getComponent();
+
+            if (!(control instanceof JComboBox)) return null;
+
+            List<String> out = new ArrayList<>();
+
+            for (int at = 0; at < ((JComboBox<?>) control).getItemCount(); at++)
+            {
+                out.add(String.valueOf(((JComboBox<?>) control).getItemAt(at)));
+            }
+
+            return out;
+        });
     }
 
     /** A private method of a route editor table that takes one int, called as the table calls it. */
@@ -322,32 +407,23 @@ public final class RouteEditing
         });
     }
 
-    public static String captionText(final JTable table, int caption)
+    /** A caption as painted, counted from the top; read as a `cell` is. */
+    public static JLabel caption(JTable table, int caption)
     {
-        final int line = captionLines(table).get(caption);
-
         return Components.onTheEventThread(() ->
-        {
-            Method label = table.getClass().getDeclaredMethod("captionFor", int.class);
+            (JLabel) call(table, "captionFor", captionLines(table).get(caption)));
+    }
 
-            label.setAccessible(true);
-
-            return ((JLabel) label.invoke(table, line)).getText();
-        });
+    public static String captionText(JTable table, int caption)
+    {
+        return Components.onTheEventThread(() -> caption(table, caption).getText());
     }
 
     /** Clicks the caption on a caption line and chooses one of its rules from the menu that opens. */
     public static void chooseRule(final JTable table, int caption, String key) throws Exception
     {
         final int line = captionLines(table).get(caption);
-        final Rectangle pill = Components.onTheEventThread(() ->
-        {
-            Method bounds = table.getClass().getDeclaredMethod("captionBounds", int.class);
-
-            bounds.setAccessible(true);
-
-            return (Rectangle) bounds.invoke(table, line);
-        });
+        final Rectangle pill = Components.onTheEventThread(() -> (Rectangle) call(table, "captionBounds", line));
 
         Components.run(() ->
         {
@@ -561,6 +637,23 @@ public final class RouteEditing
         return Components.withText(frame, I18n.t("route.ui.frameEnabled"));
     }
 
+    /** Ticks or unticks Fire Automatically with a click, unless it is so already. */
+    public static void automatic(RouteEditorWindow frame, boolean on)
+    {
+        AbstractButton box = automaticBox(frame);
+
+        Components.run(() ->
+        {
+            if (box.isSelected() != on) box.doClick();
+        });
+    }
+
+    /** Points Capture at the commands or the conditions, by the message key of the choice. */
+    public static void captureInto(RouteEditorWindow frame, String key)
+    {
+        Components.select(Components.find(commandSection(frame), JComboBox.class, null), I18n.t(key));
+    }
+
     /** The label under the conditions' heading that says how they read; hidden while there are none. */
     public static JLabel readingLabel(RouteEditorWindow frame)
     {
@@ -575,14 +668,7 @@ public final class RouteEditing
 
     private static Object field(RouteEditorWindow frame, String name)
     {
-        try
-        {
-            return Reflect.get(RouteEditorWindow.class, frame, name);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("precondition: the route editor has no " + name, e);
-        }
+        return Reflect.get(RouteEditorWindow.class, frame, name);
     }
 
     /** Puts the window on this screen with its taskbar there, as its constructor does with the real one. */

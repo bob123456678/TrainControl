@@ -9,7 +9,6 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
@@ -19,6 +18,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.SourceOf;
 import support.TrackPlan;
 
@@ -45,12 +45,10 @@ import support.TrackPlan;
  * The last two under-claim on purpose: the alternative is blocking track on a guess, which stops trains that could have
  * run.
  */
-public class testATrainCoversTheTrackBehindIt
+public class testATrainCoversTheTrackBehindIt extends ClosingTest
 {
     /** The first sensor of every railway here; each claim builds its own. */
     private static final int SENSORS = 700;
-
-    private static support.LayoutSandbox sandbox;
 
     private static MarklinControlStation model;
 
@@ -61,21 +59,15 @@ public class testATrainCoversTheTrackBehindIt
     private static Locomotive mover;
 
     @BeforeClass
-    public static void setUp() throws Exception
+    public void setUp() throws Exception
     {
         // BEFORE the model: `init` loads whatever the layout preference names (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulated();
 
         standing = model.getLocByName(model.getLocList().get(0));
         mover = model.getLocByName(model.getLocList().get(1));
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDown() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     // ---------------------------------------------------------------- how far the tail reaches

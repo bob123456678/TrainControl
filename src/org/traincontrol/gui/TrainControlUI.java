@@ -113,7 +113,6 @@ import javax.swing.ListModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.border.MatteBorder;
-import javax.swing.filechooser.FileFilter;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
@@ -249,7 +248,7 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
+import org.traincontrol.marklin.file.StationPictures;
 
 /**
  * UI for controlling trains and switches using the keyboard
@@ -289,12 +288,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /** This computer's last layout folder, kept when switching to the Central Station's layout (OB-308). */
     public static final String LAST_LOCAL_LAYOUT_PREF = Preference.LAST_LOCAL_LAYOUT.key;
-
     private static final String SLIDER_SETTING_PREF = Preference.SLIDERS_CHANGE_ACTIVE_LOC.key;
 
     /** Mapping pages in this installation, per FOLDER: the count must agree with that folder's UIState.data */
     private static final String LOC_MAPPING_PAGES_PREF = Preference.LOC_MAPPING_PAGES.key;
-
     private static final String ROUTE_SORT_PREF = Preference.ROUTES_BY_NAME.key;
     private static final String ONTOP_SETTING_PREF = Preference.ALWAYS_ON_TOP.key;
     private static final String MENUBAR_SETTING_PREF = Preference.MENU_BAR.key;
@@ -302,7 +299,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // Keys no longer read have no constant (AutoSave, ShowCoordinates, HideReversingEdges, ShowHomeLocomotives,
     // HideReversing, HideInactive, ShowStationLength); their stored values remain, so none may take another meaning.
     public static final String LAST_USED_FOLDER = Preference.LAST_USED_FOLDER.key;
-
     private static final String KEYBOARD_LAYOUT = Preference.KEYBOARD_LAYOUT.key;
     private static final String SHOW_KEYBOARD_HINTS_PREF = Preference.KEYBOARD_HINTS.key;
     private static final String ACTIVE_LOC_IN_TITLE = Preference.ACTIVE_LOC_IN_TITLE.key;
@@ -315,12 +311,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private static final String LAYOUT_SHOW_ADDRESSES = Preference.DIAGRAM_ADDRESSES.key;
     private static final String TABS_SETTING_PREF = Preference.PAGE_TABS.key;
 
-    /** FR-128: whether the page number precedes the page name over the locomotive's name.  Off by default. */
-    private static final String SHOW_PAGE_NUMBERS = Preference.PAGE_NUMBERS.key;
-
     // Keyboard layout constants
     private static final String KEYBOARD_QWERTY = "QWERTY", KEYBOARD_QWERTZ = "QWERTZ", KEYBOARD_AZERTY = "AZERTY";
-
     private static final String[] KEYBOARD_TYPES = {KEYBOARD_QWERTY, KEYBOARD_QWERTZ, KEYBOARD_AZERTY};
     
     // Adjustable constants /////////////
@@ -350,9 +342,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // Pages in THIS installation; a saved state with more grows it, never truncates it (see setViewListener).
     // Event thread only; a plain field, no lock.
     private int numLocMappings = (Integer) Preference.LOC_MAPPING_PAGES.fallback;
-    
     private JCheckBoxMenuItem showPageNumbersMenuItem;
-
     private JMenuItem importLocsFromCSVMenuItem;
 
     // Internal fields /////////////
@@ -362,7 +352,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     // From a Graceful Stop's press until its trains have stopped; the flag above outlives the stop.
     private volatile boolean stopUnderWay = false;
-
     private final UpdateFlow updateFlow;
     
     // Graph viewer instance
@@ -376,9 +365,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     
     // Page where the current button was selected
     private int currentButtonlocMappingNumber;
-
     private CurrentKeyRow currentKeyRow;
-    
     private final HashMap<Integer, JButton> buttonMapping;
     private final HashMap<JButton, JTextField> labelMapping;
     private final HashMap<JButton, JSlider> sliderMapping;
@@ -399,27 +386,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // Custom labels for mapping pages
     // Event thread only; a plain field, no lock.
     private Map<Integer, String> pageNames;
-
     private LayoutGrid trainGrid;
     private ExecutorService LayoutGridRenderer = Executors.newFixedThreadPool(1);
     private ExecutorService AutonomyRenderer = Executors.newFixedThreadPool(1);
     private ExecutorService MappingRenderer = Executors.newFixedThreadPool(1);
     private ExecutorService LocRenderer = Executors.newFixedThreadPool(1);
-    private ExecutorService ImageLoader = pictureLoader(4);
-    private ExecutorService ImageLoaderLoc = pictureLoader(2);
-
-    /** A pool for locomotive pictures: an error that ends a task is reported to the log window like the other pools'. */
-    private static ExecutorService pictureLoader(int threads)
-    {
-        return Executors.newFixedThreadPool(threads, runnable ->
-        {
-            Thread thread = Executors.defaultThreadFactory().newThread(runnable);
-
-            thread.setUncaughtExceptionHandler(MarklinControlStation.THREAD_ERRORS);
-
-            return thread;
-        });
-    }
     // Decodes/scales layout tile images off the EDT so the diagram can paint while tiles load
     private ExecutorService TileImageLoader = Executors.newFixedThreadPool(Math.max(2, Runtime.getRuntime().availableProcessors()));
     /**
@@ -438,7 +409,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     // A panel refresh is on its way (a burst repaints once); cleared in a finally, so a failure cannot freeze them.
     private final AtomicBoolean autoRefreshInFlight = new AtomicBoolean(false);
-
     private List<Future<?>> locFutures = new LinkedList<>();
 
     // The keyboard being displayed
@@ -463,7 +433,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     // Layout cache (speeds up rendering)
     private HashMap<String, JPanel> layoutCache = new HashMap<>();
-    
     private boolean conditionalRouteWarningShown = false;
     
     // Locomotive clipboard 
@@ -558,16 +527,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             session.getStore().editNote().updateRecordInTheUnfinishedEditNote(l.getName(), each.getKey(), each.getValue());
         }
 
-        if (!changed) return;
-
-        try
-        {
-            session.saveWithoutReconciling(unsaved);
-        }
-        catch (IOException e)
-        {
-            this.model.log(e);
-        }
+        if (changed) session.saveOrLog(unsaved, this.model);
     }
 
     /** Closes the Locomotive Settings window if it is showing this locomotive, which has left the database. */
@@ -616,18 +576,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             maximumLatency, minDelay, preArrivalSpeedReduction, simulate, toggleSpecifiedRoutes,
             turnOffFunctionsOnArrival, turnOnFunctionsOnDeparture));
         this.routeListPanel = new RouteListPanel(this, new RouteListPanel.Controls(RouteList, RoutePanel, KeyboardTab,
-            importRoutesMenuItem), CustomTableRenderer::new);
+            importRoutesMenuItem), CustomTableRenderer::new, this::grayTheBulkButtons);
         this.backupAction = new BackupAction(this, backupDataMenuItem);
         this.updateFlow = new UpdateFlow(this, downloadUpdateMenuItem);
 
         // Tooltips the form does not have, or holds as English text
         LayoutList.setToolTipText(I18n.t("ui.main.tooltip.pageMinusPlus"));
         locKeyTabs.setToolTipText(I18n.t("ui.main.tooltip.locPageKeys"));
-        BulkEnable.setToolTipText(I18n.t("ui.main.tooltip.bulkEnable"));
-        BulkDisable.setToolTipText(I18n.t("ui.main.tooltip.bulkDisable"));
         for (JComponent held : new JComponent[] {toggleMenuBar, quickFindMenuItem, viewDatabaseMenuItem, addLocomotiveMenuItem})
         {
-            held.setToolTipText(held.getToolTipText().replace("Control", "Ctrl"));
+            held.setToolTipText(held.getToolTipText().replace("Control", ControlHints.control()));
         }
 
         this.locMappingPages = new LocomotiveKeyboardPages(this, new LocomotiveKeyboardPages.Controls(
@@ -663,6 +621,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Sorted when opened (FR-126): active first, then inactive, then those on inactive stations; coming to the Auto
         // tab is `KeyboardTabStateChanged`.  A card's pause button sorts nothing, so the card stays under the pointer.
         this.locCommandPanels.addChangeListener(change -> sortTheCommandsTabIfShown());
+        this.autoLocPanel.addHierarchyListener(change -> drawTheOldCards());
 
         // The Log tab shows `logView` in the generated scroll pane's place (FR-190).
         ((javax.swing.GroupLayout) this.logPanel.getLayout()).replace(this.jScrollPane3, this.logView);
@@ -719,7 +678,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.rFunctionMapping.put(i, functions[i]);
 
             String keys = functions[i].getToolTipText();
-            if (keys != null) functions[i].setToolTipText(keys.replace("Control", "Ctrl").replace('-', '+'));
+            if (keys != null) functions[i].setToolTipText(keys.replace("Control", ControlHints.control()).replace('-', '+'));
         }
 
         // Each letter's key code, and its speed slider both ways
@@ -787,7 +746,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // shown as a Point).  Loading is not running: starting trains is a separate press.
         this.AutoLoadAutonomyMenuItem.setSelected(Preference.LOAD_AUTONOMY.flag());
         this.enhancedPathValidationMenuItemCheckbox.setSelected(Preference.PATH_VALIDATION.flag());
-        Layout.PATH_INTEGRITY_VALIDATION = this.enhancedPathValidationMenuItemCheckbox.isSelected();
+        applyRunSettings();
         this.menuItemShowLayoutAddresses.setSelected(Preference.DIAGRAM_ADDRESSES.flag());
         this.showPageTabsPreference.setSelected(Preference.PAGE_TABS.flag());
 
@@ -1287,23 +1246,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Shows a plain message from any thread: a modal dialog put up from a worker may never paint. */
     private void showOnTheEventThread(String message, Component over)
     {
-        Runnable say = () -> JOptionPane.showMessageDialog(over.isShowing() ? over : this, message);
-
-        if (SwingUtilities.isEventDispatchThread())
+        Dialogs.<Void>askAndWait(() ->
         {
-            say.run();
+            JOptionPane.showMessageDialog(over.isShowing() ? over : this, message);
 
-            return;
-        }
-
-        try
-        {
-            SwingUtilities.invokeAndWait(say);
-        }
-        catch (InterruptedException | java.lang.reflect.InvocationTargetException couldNotSay)
-        {
-            this.model.log(couldNotSay);
-        }
+            return null;
+        }, e -> this.model.log(e), null);
     }
 
     /**
@@ -1811,9 +1759,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /**
-     * The fold a backup takes first, answering what kept it from being written, or null.  Skipped while an editor holds
-     * the setup (it would commit the editor's unsaved edits; opening one folds, OB-144) or a rebuild from the setup is
-     * under way (it would fold the railway from before the edit over it; the rebuild folds after).
+     * The fold a backup and the end of a run take, answering what kept it from being written, or null.  Skipped while an
+     * editor holds the setup (it would commit the editor's unsaved edits; opening one folds, OB-144) or a rebuild from
+     * the setup is under way (it would fold the railway from before the edit over it; the rebuild folds after).
      */
     public Exception foldForABackup()
     {
@@ -2101,11 +2049,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public void installHoverTooltips()
     {
         HoverTooltips.install();
-    }
-
-    public boolean hoverTooltipsHidden()
-    {
-        return HoverTooltips.hidden();
     }
 
     public void refreshCaptionVisibility()
@@ -2455,10 +2398,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     public void autonomyLoadedFromDiagram(String name, boolean resumed)
     {
-        // Which configuration the running railway's state belongs to, for exit and the findings; first, as the railway
-        // already runs it whatever below throws (OB-510).
-        autonomyLifecycle.run().setActiveConfiguration(name);
-
         this.routeListPanel.refreshRouteList();
 
         // Interactive loads only: the stop is for choosing a different railway, not for an edit to the running setup,
@@ -2495,7 +2434,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             this.startAutonomy.addPropertyChangeListener("enabled", sync);
             this.startAutonomy.addPropertyChangeListener("text", sync);
-
             this.startAutonomy.addPropertyChangeListener("icon", sync);
             this.gracefulStop.addPropertyChangeListener("enabled", sync);
             this.gracefulStop.addPropertyChangeListener("text", sync);
@@ -2701,6 +2639,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return liveSetupMenus.addFacingItems(menu, tile);
     }
 
+    @Override
+    public void faceTrain(Component over, TileGraph.TileKey tile, TilePorts.Side facing)
+    {
+        liveSetupMenus.faceTrain(over, tile, facing);
+    }
+
     public JMenuItem stationSettingsItem(TileGraph.TileKey tile)
     {
         return liveSetupMenus.stationSettingsItem(tile);
@@ -2904,9 +2848,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.stationCaptions;
     }
 
-    public TileGraph.TileKey autonomyCaptionAt(TileGraph.TileKey where)
+    public java.util.function.UnaryOperator<TileGraph.TileKey> autonomyCaptions()
     {
-        return this.stationCaptions.autonomyCaptionAt(where);
+        return this.stationCaptions.autonomyCaptions();
     }
 
     public String autonomyStationNameAt(TileGraph.TileKey station)
@@ -3422,9 +3366,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     @Override
-    public void autonomyEditorClosedFromTheEditor(Runnable then)
+    public void autonomyEditorClosedFromTheEditor(boolean asOpened, Runnable then)
     {
-        editorWindows.autonomyEditorClosedFromTheEditor(then);
+        editorWindows.autonomyEditorClosedFromTheEditor(asOpened, then);
     }
     
     @Override
@@ -3464,6 +3408,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     @Override
+    public boolean refusedToSaveOverAHeldFile(Component over, String page)
+    {
+        return layoutFileActions.refusedToSaveOverAHeldFile(over, page);
+    }
+
+    @Override
     public void movePage(int by, DiagramEditing from)
     {
         layoutFileActions.movePage(by, from);
@@ -3475,6 +3425,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public DiagramTrainKeys diagramLocGestures()
     {
         return this.diagramLocGestures;
+    }
+
+    @Override
+    public void placeTrain(Locomotive train, TileGraph.TileKey to)
+    {
+        final Point from = this.model.getAutoLayout().getLocomotiveLocation(train);
+
+        if (to != null) this.diagramLocGestures.place(train, to, this.stationCaptions.getAutonomyPointForTile(to), false);
+        else if (from != null) this.diagramLocGestures.takeOff(from,
+            autonomySession().getStationIndex().squareOf(from), false, false);
     }
 
     /** For a key that acts: a menu left open would go on offering what the key has just changed (OB-706). */
@@ -3818,7 +3778,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /** Whether the strip's copy of the run buttons already follows the real ones, apart from the strip existing. */
     private boolean listeningToRunButtons;
-
     private final DiagramHighlights diagramHighlights = new DiagramHighlights(this);
 
     public DiagramHighlights diagramHighlights()
@@ -3855,9 +3814,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** "Export Log..." in the File menu (FR-051), built here because the menu belongs to the generated block. */
     private void installExportLogMenuItem()
     {
-        JMenuItem item = new JMenuItem(I18n.t("ui.main.toolbar.exportLog"));
-
-        item.addActionListener(event -> LogExport.save(this));
+        JMenuItem item = UiStyle.item(I18n.t("ui.main.toolbar.exportLog"), () -> LogExport.save(this));
 
         this.exportLogMenuItem = item;
 
@@ -3960,20 +3917,26 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.interfaceMenu.add(this.startupToolbarMenu,
             this.interfaceMenu.getPopupMenu().getComponentIndex(this.autonomyToolbarMenu) + 1);
 
-        // Under Path Integrity Validation, and like it applied to every run from here (FR-320).
+        // Under Path Integrity Validation (FR-320)
         JCheckBoxMenuItem countLater = new JCheckBoxMenuItem(I18n.t("autolayout.ui.tabAutonomyCountLaterSensors"),
             Preference.COUNT_LATER_SENSORS.flag());
         countLater.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.countLaterSensors")));
         countLater.addActionListener(e ->
         {
-            Layout.COUNT_LATER_SENSORS = countLater.isSelected();
             getPrefs().putBoolean(Preference.COUNT_LATER_SENSORS.key, countLater.isSelected());
+            applyRunSettings();
         });
-        Layout.COUNT_LATER_SENSORS = countLater.isSelected();
         this.autonomyToolbarMenu.insert(countLater,
             this.autonomyToolbarMenu.getPopupMenu().getComponentIndex(this.enhancedPathValidationMenuItemCheckbox) + 1);
 
         arrangeHelpMenu();
+    }
+
+    /** Hands every railway the stored run settings, at the start and when one is changed: a new one goes here (FR-365). */
+    private static void applyRunSettings()
+    {
+        Layout.PATH_INTEGRITY_VALIDATION = Preference.PATH_VALIDATION.flag();
+        Layout.COUNT_LATER_SENSORS = Preference.COUNT_LATER_SENSORS.flag();
     }
 
     /** Shows a shortcut table row's keys on a menu item without binding them: the table alone acts on keys. */
@@ -4029,17 +3992,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Help: the two guides; the update check, Download Update when found, and the releases; About. */
     private void arrangeHelpMenu()
     {
-        JMenuItem userGuide = new JMenuItem(I18n.t("ui.main.userGuide"));
-
-        userGuide.addActionListener(e -> openInBrowser(AboutPanel.USER_GUIDE_URL, "open the user guide"));
-
-        JMenuItem autonomyGuide = new JMenuItem(I18n.t("ui.menu.autonomyGuide"));
-
-        autonomyGuide.addActionListener(e -> openInBrowser(README_URL, "open the automation guide"));
-
-        JMenuItem checkNow = new JMenuItem(I18n.t("ui.main.checkForUpdatesNow"));
-
-        checkNow.addActionListener(e -> checkForUpdate(true));
+        JMenuItem userGuide = UiStyle.item(I18n.t("ui.main.userGuide"),
+            () -> openInBrowser(AboutPanel.USER_GUIDE_URL, "open the user guide"));
+        JMenuItem autonomyGuide = UiStyle.item(I18n.t("ui.menu.autonomyGuide"),
+            () -> openInBrowser(README_URL, "open the automation guide"));
+        JMenuItem checkNow = UiStyle.item(I18n.t("ui.main.checkForUpdatesNow"), () -> checkForUpdate(true));
 
         arrange(this.helpMenu, 2, new Component[] {userGuide, autonomyGuide},
             new Component[] {checkNow, this.downloadUpdateMenuItem, this.viewReleasesMenuItem},
@@ -4183,23 +4140,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
          
         if (this.numLocMappings > 1)
         {
-            if (this.locMappingNumber == 1)
-            {
-                this.PrevLocMapping.setEnabled(false);
-            }
-            else
-            {
-                this.PrevLocMapping.setEnabled(true);
-            }
-
-            if (this.locMappingNumber == this.numLocMappings)
-            {
-                this.NextLocMapping.setEnabled(false);
-            }
-            else
-            {
-                this.NextLocMapping.setEnabled(true);
-            }
+            this.PrevLocMapping.setEnabled(this.locMappingNumber != 1);
+            this.NextLocMapping.setEnabled(this.locMappingNumber != this.numLocMappings);
             
             this.LocMappingNumberLabel.setText(this.locMappingPages.getPageLabelText(this.locMappingNumber));
             
@@ -4244,9 +4186,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** "Import from CSV..." beside Export to CSV (FR-049), built here because the menu belongs to the generated block. */
     private void installImportLocsFromCSVMenuItem()
     {
-        this.importLocsFromCSVMenuItem = new JMenuItem(I18n.t("ui.main.toolbar.importFromCSV"));
-
-        this.importLocsFromCSVMenuItem.addActionListener(event -> LocomotiveCsvImport.open(this, this));
+        this.importLocsFromCSVMenuItem = UiStyle.item(I18n.t("ui.main.toolbar.importFromCSV"),
+            () -> LocomotiveCsvImport.open(this, this));
 
         this.locomotiveMenu.insert(this.importLocsFromCSVMenuItem,
             this.locomotiveMenu.getPopupMenu().getComponentIndex(this.exportLocsToCSVMenuItem) + 1);
@@ -4653,6 +4594,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         selector.init();
         
         selector.setLocationRelativeTo(this);
+        StationPictures.WINDOWS.put(this, this::showsPicture);
         
         // Add list of routes to tab
         this.routeListPanel.refreshRouteList();
@@ -4861,6 +4803,72 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Show window - this is now called externally once this call returns        
     }
     
+    /** Bulk Enable and Bulk Disable are gray with no routes, and say why. */
+    private void grayTheBulkButtons(boolean anyRoutes)
+    {
+        BulkEnable.setEnabled(anyRoutes);
+        BulkEnable.setToolTipText(I18n.t(anyRoutes ? "ui.main.tooltip.bulkEnable" : "route.ui.tooltipNoRoutes"));
+        BulkDisable.setEnabled(anyRoutes);
+        BulkDisable.setToolTipText(I18n.t(anyRoutes ? "ui.main.tooltip.bulkDisable" : "route.ui.tooltipNoRoutes"));
+    }
+
+    /** The size of all but the title bar and its menus where it does not scroll (OB-801). */
+    private Dimension wholeContent;
+
+    /** Puts the content behind scroll bars on a screen too small for the window, and back on a larger one (OB-801). */
+    private void fitTheScreen()
+    {
+        if (contentBehindTheNotice != null || !isShowing() || (getExtendedState() & ICONIFIED) != 0) return;
+
+        final Container shown = getContentPane();
+        if (wholeContent == null) wholeContent = shown.getSize();
+
+        final Rectangle screen = usableScreen();
+        final int width = getWidth() - shown.getWidth() + wholeContent.width;
+        final int height = getHeight() - shown.getHeight() + wholeContent.height;
+        // The frame's borders may lie off the screen: Windows shows nothing there
+        final boolean wide = width - getInsets().left - getInsets().right > screen.width;
+        final boolean high = height - getInsets().bottom > screen.height;
+        final boolean scrolls = shown instanceof JScrollPane;
+
+        // Each bar takes its width from the other direction
+        final int bar = new JScrollBar().getPreferredSize().width;
+        final Dimension size = !wide && !high ? new Dimension(width, height)
+            : new Dimension(Math.min(width + (high ? bar : 0), screen.width),
+                Math.min(height + (wide ? bar : 0), screen.height));
+        if (size.equals(getSize())) return;
+
+        final Component focused = getFocusOwner();
+
+        if (scrolls && !wide && !high) setContentPane((Container) ((JScrollPane) shown).getViewport().getView());
+        else if (!scrolls && (wide || high)) setContentPane(scrolling(shown));
+
+        setMinimumSize(size);
+        setPreferredSize(size);
+        setSize(size);
+        keepOnTheScreen();
+        validate();
+        if (focused != null) focused.requestFocusInWindow();
+    }
+
+    private JScrollPane scrolling(Container content)
+    {
+        content.setPreferredSize(wholeContent);
+
+        final JScrollPane scrolling = new JScrollPane(content);
+        scrolling.setBorder(null);
+        // No key and no focus for the bars: the arrows drive trains
+        scrolling.setInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, null);
+
+        for (JScrollBar bar : new JScrollBar[] {scrolling.getVerticalScrollBar(), scrolling.getHorizontalScrollBar()})
+        {
+            bar.setFocusable(false);
+            bar.setUnitIncrement(20);
+        }
+
+        return scrolling;
+    }
+
     /** Nowhere remembered, as on a first run, the window opens in the middle of the screen, not its corner. */
     @Override
     protected void loadWindowBounds()
@@ -4899,6 +4907,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Dynamically set this to prevent bug where the UI shrinks after computer sleeps
         setMinimumSize(new Dimension(this.getSize().width, this.getSize().height));
         setPreferredSize(new Dimension(this.getSize().width, this.getSize().height));
+        fitTheScreen();
         
         // What start-up did, not the preference as later changed: the picture's tools read it (powerIsOn)
         poweredOnAtStartUp = this.powerOnStartup.isSelected();
@@ -4930,6 +4939,82 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.connectingNotice.takeTheKeyboard();
 
         letTheWholeWindowDriveTrains();
+
+        saveIfTheSessionEnds(true);
+    }
+
+    /** The move may have ended on another screen. */
+    @Override
+    protected void moveHasRested()
+    {
+        super.moveHasRested();
+        fitTheScreen();
+    }
+
+    /** What saves if Windows ends the session, a shutdown hook, or null: a simulation's window, a closed one, a restore. */
+    private volatile Thread sessionEnd;
+
+    /** Whether the session's end saves what a close does (OB-843); not once a restore writes. */
+    @Override
+    public void saveIfTheSessionEnds(boolean saves)
+    {
+        final Thread was = this.sessionEnd;
+
+        this.sessionEnd = saves && !this.model.isSimulation() ? new Thread(this::saveAsTheSessionEnds) : null;
+
+        try
+        {
+            if (was != null) Runtime.getRuntime().removeShutdownHook(was);
+            if (this.sessionEnd != null) Runtime.getRuntime().addShutdownHook(this.sessionEnd);
+        }
+        catch (IllegalStateException theHookRuns)
+        {
+            // It asks `sessionEnd` itself
+        }
+    }
+
+    /** Saves what closing the window does, asking nothing, 3 seconds at most; a running railway as Unload folds it. */
+    private void saveAsTheSessionEnds()
+    {
+        final java.util.concurrent.FutureTask<Void> save = new java.util.concurrent.FutureTask<>(() ->
+        {
+            if (this.sessionEnd == null) return;
+
+            final boolean databaseSaved = this.model.saveState(false) == null;
+
+            saveState(false, false);
+
+            // The setup stays as it is on disk under an open editor, with its note, and as an import saved it
+            if (anEditorIsOpenOrOnItsWay() || refreshesUnderWay.get() > 0 || autonomyLifecycle.run().isImporting()) return;
+
+            autonomyLifecycle.run().setSavingOnTheWayOut(true);
+            captureRunningLayout(true);
+            autonomyLifecycle.writeRenamesBeforeExit(null, databaseSaved);
+        }, null);
+
+        SwingUtilities.invokeLater(save);
+
+        try
+        {
+            try
+            {
+                save.get(1, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            catch (java.util.concurrent.TimeoutException unanswered)
+            {
+                // Java takes its windows down meanwhile, and an event thread caught in a paint never comes back.  A task
+                // the event thread has begun is not run twice.
+                final Thread here = new Thread(save);
+
+                here.setDaemon(true);
+                here.start();
+                save.get(2, java.util.concurrent.TimeUnit.SECONDS);
+            }
+        }
+        catch (Exception e)
+        {
+            this.model.log(e);
+        }
     }
 
     /** The hourglass an empty diagram shows while the build waits for its pictures (OB-467).  Event thread only. */
@@ -4956,7 +5041,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     private KeyEvent theKeyTheMapAlreadySaw;
-
     private java.awt.KeyEventPostProcessor theMapForTheWholeWindow;
 
     /**
@@ -5046,7 +5130,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     final List<Runnable> afterTheNotice = new ArrayList<>();
-
     final List<JMenu> menusGreyedByTheNotice = new ArrayList<>();
 
     boolean theNoticeHoldsTheMenus;
@@ -5440,19 +5523,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         else
         {
             String into = new File(folderName).getAbsolutePath();
-            int dialogResult = JOptionPane.showOptionDialog(this, unread.isEmpty()
+            // Refused only to a Yes: with nobody asked, a layout already there is opened
+            proceed = Dialogs.yesNo(this, unread.isEmpty()
                 ? I18n.f("layout.ui.confirmInitializeTrackDiagram", into)
                 : I18n.f("layout.ui.confirmDemoLayoutFolderUnread", unread, into),
-                I18n.t("layout.ui.dialogCreateNewTrackDiagram"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                WrappingOptionPaneUI.YES_NO_OPTS[unread.isEmpty() ? 0 : 1]
-            );
-
-            // Refused only to a Yes: with nobody asked, a layout already there is opened
-            proceed = dialogResult == JOptionPane.YES_OPTION && !this.layoutFileActions.refuseOverALayout(folderName);
+                I18n.t("layout.ui.dialogCreateNewTrackDiagram"), JOptionPane.PLAIN_MESSAGE, unread.isEmpty())
+                && !this.layoutFileActions.refuseOverALayout(folderName);
         }
 
         if (proceed && refuseWhileASyncRuns()) proceed = false;
@@ -6183,7 +6259,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         String key = maxHeight == NO_HEIGHT_LIMIT ? url + size : url + size + 'x' + maxHeight;
         if (!LayoutLabel.imageCache().containsKey(key))
         {
-            Image img = CS2File.readPicture(url);
+            Image img = StationPictures.read(url);
             if (img != null)
             {
                 float aspect = (float) img.getHeight(null) / (float) img.getWidth(null);
@@ -6202,6 +6278,28 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             }
         }
         return LayoutLabel.imageCache().get(key);
+    }
+
+    /** Whether the picture at `url` is shown here; a `changed` one is drawn again, the old one staying until then (FR-369). */
+    private boolean showsPicture(String url, boolean changed)
+    {
+        List<Locomotive> trains = this.model.getLocomotives();
+
+        trains.removeIf(train -> !url.equals(train.getImageURL()));
+
+        if (changed) SwingUtilities.invokeLater(() ->
+        {
+            LayoutLabel.imageCache().keySet().removeIf(key -> key.startsWith(url));
+
+            // Without locomotives it is a function's icon
+            renderActiveLoc(true, trains.isEmpty() ? null : trains);
+            repaintMappings(trains, true);
+            for (Component item : this.selector.getMainLocList().getComponents()) ((LocomotiveSelectorItem) item).pictureChanged(url);
+            if (this.locomotiveSettings != null) this.locomotiveSettings.pictureChanged(url);
+        });
+
+        return !trains.isEmpty()
+            || this.rFunctionMapping.values().stream().anyMatch(b -> url.equals(b.getClientProperty(FUNCTION_ICON_REQUEST)));
     }
 
     /** The original kept for a screen at `scale` (D191): none at 1, else a copy within 3 x the largest picture's width. */
@@ -6236,8 +6334,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // The button shows the page showing: for a key of another page there is nothing to draw (OB-696)
         if (this.locMappingNumber != correspondingLocMappingNumber) return;
 
-        noImageButton(b); // makes icons appear consistent on slow networks
-        final Object asked = new Object();
+        // Blank until its picture comes, on slow networks too; the picture it shows stays while that is drawn again
+        final Object asked = Arrays.asList(l, l == null ? null : l.getImageURL());
+        if (!asked.equals(b.getClientProperty("pictureAsked"))) noImageButton(b);
         b.putClientProperty("pictureAsked", asked);
 
         if (l == null || !LocomotiveSelectorItem.LOAD_IMAGES || l.getImageURL() == null || l.getImageURL().isEmpty()) return;
@@ -6245,8 +6344,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         final String text = b.getText();
         final Font plain = b.getFont();
 
-        ImageLoader.execute(() -> 
+        StationPictures.load(StationPictures.Turn.PAGE, l.getImageURL(), () -> 
         {
+            // The page changed while it waited
+            if (b.getClientProperty("pictureAsked") != asked) return;
+
             ImageIcon ic = null;
             try 
             {
@@ -6267,8 +6369,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             } 
             catch (Exception e)
             {
-                this.model.logf("ui.errorFailedToLoadImage", l.getImageURL());
-                this.model.log(e);
+                StationPictures.failed(l.getImageURL(), e);
             }
 
             final ImageIcon shown = ic;
@@ -6293,11 +6394,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         });
     }
     
-    public ExecutorService getImageLoader()
-    {
-        return this.ImageLoader;
-    }
-
     private final CaptionVisibility captionVisibility = new CaptionVisibility(this, coveredTrackView);
 
     /** Puts the worker's answer on every caption the diagram holds, on the event thread. */
@@ -6626,18 +6722,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.model.logf("autosetup.infoFacingFollowedDirection", name, String.valueOf(moved));
 
         // The train's, not the open editor's work: its Cancel, its undo and the crash note keep it (`turnedSince`)
-        if (this.editorWindows.anEditorWindow() != null)
-        {
-            // Saved, as a preset speed is, or the open editor would ask about it at Cancel
-            try
-            {
-                session.saveWithoutReconciling(unsaved);
-            }
-            catch (IOException e)
-            {
-                this.model.log(e);
-            }
-        }
+        // Saved, as a preset speed is, or the open editor would ask about it at Cancel
+        if (this.editorWindows.anEditorWindow() != null) session.saveOrLog(unsaved, this.model);
 
         autonomySetupChanged();
 
@@ -6732,7 +6818,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     private boolean locRenderInFlight;
-
     private boolean locRenderPending;
     private boolean locRenderPendingForce;
     private boolean locRenderPendingEveryLoc;
@@ -6774,6 +6859,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 {
                   try
                   {
+                    // At the start: the key's own choice draws it
+                    if (this.currentButton == null) return;
+
                     if (this.activeLoc != null 
                             && this.model.getLocByName(this.activeLoc.getName()) != null // If this loc no longer exists, don't display it
                     )
@@ -6806,14 +6894,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                 // Do this outside of the queue b/c otherwise it would be delayed for the currently selected loc at app startup
                                 repaintIcon(this.currentButton, this.activeLoc, currentButtonlocMappingNumber);
 
-                                ImageLoaderLoc.execute(() ->
+                                final String url = this.activeLoc.getImageURL();
+
+                                // Another train's picture does not stay while this one's waits for the station
+                                if (!StationPictures.isHere(url) && !url.equals(locIcon.getClientProperty(FUNCTION_ICON_REQUEST)))
+                                    locIcon.setIcon(null);
+
+                                StationPictures.load(StationPictures.Turn.FIRST, url, () ->
                                 {
                                     // Read once: the event thread can deselect it at any moment, and nothing is shown then
                                     Locomotive shown = this.activeLoc;
 
-                                    if (shown == null) return;
+                                    if (shown == null || !java.util.Objects.equals(url, shown.getImageURL())) return;
 
-                                    String url = shown.getImageURL();
                                     // A placeholder (FR-054): a blank panel reads as an icon that failed to load.
                                     ImageIcon icon = LocomotivePlaceholder.icon(LocomotiveIconActions.LOC_ICON_WIDTH);
 
@@ -6827,7 +6920,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                         }
                                         catch (IOException e)
                                         {
-                                            this.model.logf("loc.ui.errorImageLoad", url);
+                                            StationPictures.failed(url, e);
                                             icon = null;
                                         }
                                     }
@@ -6841,6 +6934,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                         if (this.activeLoc == null || !java.util.Objects.equals(url, this.activeLoc.getImageURL())) return;
 
                                         locIcon.setIcon(picture);
+                                        locIcon.putClientProperty(FUNCTION_ICON_REQUEST, url);
                                         locIcon.setText("");
                                         locIcon.setVisible(picture != null);
                                         showIconWrench();
@@ -6876,11 +6970,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                                     if (!drawn) continue;
 
-                                    ImageLoaderLoc.execute(() ->
+                                    final int width = LocomotiveFunctionsTab.BUTTON_ICON_WIDTH;
+
+                                    StationPictures.load(StationPictures.Turn.FIRST, targetURL, () ->
                                     {
                                         try
                                         {
-                                            int width = LocomotiveFunctionsTab.BUTTON_ICON_WIDTH;
                                             if (getLocImage(targetURL, width) == null) return;
                                             final ImageIcon icon = getLocIcon(targetURL, width);
 
@@ -6948,12 +7043,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                 this.Forward.setSelected(false);
                             }
 
-                            for (int i = 0; i < this.activeLoc.getNumF(); i++)
-                            {
-                                this.rFunctionMapping.get(i).setSelected(this.activeLoc.getF(i));
-                            }
-
-                            for (int i = this.activeLoc.getNumF(); i < NUM_FN; i++)
+                            for (int i = 0; i < NUM_FN; i++)
                             {
                                 this.rFunctionMapping.get(i).setSelected(this.activeLoc.getF(i));
                             }
@@ -13482,15 +13572,21 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             System.exit(0);
         }
 
-        // A start still pending, or a Return Home still planned, sets no train off behind the questions below (FR-357)
-        if ((autonomyLifecycle.run().isStartPending() || autonomyLifecycle.run().isStaging())
-                && !this.model.getAutoLayout().isRunning())
-            this.model.getAutoLayout().runs().stopGracefully();
+        // A start still pending, or a Return Home still planned, sets no train off behind the questions below (FR-357);
+        // where TrainControl stays open after all, that is said (OB-844)
+        final boolean startDropped = (autonomyLifecycle.run().isStartPending() || autonomyLifecycle.run().isStaging())
+                && !this.model.getAutoLayout().isRunning();
+        if (startDropped) this.model.getAutoLayout().runs().stopGracefully();
 
         // The open editor first, because this is a door out of it (OB-070).  Asked once per window, in
         // `everyOpenWindowMaySettle`: asked here too, a dirty diagram editor is asked twice, and Discard then Save
         // writes the discarded work, as a Save does not clear `canUndo()`.  Cancel cancels the exit.
-        if (!editorWindows.everyOpenWindowMaySettle()) return;
+        if (!editorWindows.everyOpenWindowMaySettle())
+        {
+            if (startDropped) JOptionPane.showMessageDialog(this, I18n.t("autolayout.ui.infoStartDroppedAtExit"));
+
+            return;
+        }
 
         // Trains first, and not conditional on the autosave setting: a guard that stops a railway must not be one
         // hidden checkbox away from not running.
@@ -13502,19 +13598,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             {
                 // A warning and no train is touched: kept open, the run goes on; closed, the trains run on as they
                 // were.  Keeping it open is the default.
-                int dialogResult = JOptionPane.showOptionDialog(
-                    this,
-                    I18n.t("autolayout.ui.confirmExitAutonomyRunning"),
-                    I18n.t("autolayout.ui.dialogConfirmExit"),
-                    JOptionPane.YES_NO_OPTION,
-                    JOptionPane.WARNING_MESSAGE,
-                    null,
-                    WrappingOptionPaneUI.YES_NO_OPTS,
-                    WrappingOptionPaneUI.YES_NO_OPTS[1]
-                );
-                
-                // Anything but Yes (Escape, the close box) keeps the application open with trains at speed.
-                if (dialogResult != JOptionPane.YES_OPTION) return;
+                if (!Dialogs.yesNo(this, I18n.t("autolayout.ui.confirmExitAutonomyRunning"),
+                    I18n.t("autolayout.ui.dialogConfirmExit"), JOptionPane.WARNING_MESSAGE, false)) return;
             }
         }
         
@@ -13557,6 +13642,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 JOptionPane.showMessageDialog(this, I18n.f("ui.update.errorCannotStart",
                     String.valueOf(e.getMessage()), update.download.getName()));
+
+                if (startDropped) JOptionPane.showMessageDialog(this, I18n.t("autolayout.ui.infoStartDroppedAtExit"));
 
                 return;
             }
@@ -13640,10 +13727,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.model.logf("layout.ui.errorLayoutPageDoesNotExist", page);
     }
         
-    public RouteConflict askAboutRouteConflict(org.traincontrol.marklin.MarklinRoute route,
-        java.awt.Component over, String[] known)
+    public void executeRoute(String route, java.awt.Window asked)
     {
-        return this.routeListPanel.askAboutRouteConflict(route, over, known);
+        this.routeListPanel.executeRoute(route, asked);
     }
 
     public void childWindowKeyEvent(java.awt.event.KeyEvent evt)
@@ -14041,7 +14127,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
     
     /** Draws the page windows again, when asked, where their page changed (FR-216). */
-    private void updatePopups(boolean doRefresh)
+    void updatePopups(boolean doRefresh)
     {
         if (doRefresh) for (LayoutPopupWindow popup : this.popups) popup.refreshDiagram();
         if (this.model.isDebug()) this.model.logf("layout.ui.infoCurrentlyActivePopups", this.popups.size());
@@ -14089,19 +14175,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         javax.swing.SwingUtilities.invokeLater(() -> 
         {
-            int dialogResult = JOptionPane.showOptionDialog(
-                this,
-                I18n.t("loc.ui.confirmQueryCentralStationFunctions"),
-                I18n.t("ui.dialogSyncState"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                // Default to No: Enter must not start a read that takes minutes
-                WrappingOptionPaneUI.YES_NO_OPTS[1]
-            );
-
-            if (dialogResult != JOptionPane.YES_OPTION) return;
+            // Default to No: Enter must not start a read that takes minutes
+            if (!Dialogs.yesNo(this, I18n.t("loc.ui.confirmQueryCentralStationFunctions"), I18n.t("ui.dialogSyncState"),
+                JOptionPane.PLAIN_MESSAGE, false)) return;
 
             // Only reads, switching nothing off, and says how far it has got (FR-220).  Behind the modal spinner, which
             // shuts every door while it works (OB-140).
@@ -14252,6 +14328,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 setDiagramTabEnabled(false);
 
                 final Runnable putBack = this.layoutFileActions.switchPrefsPutBack();
+                final boolean folderOpen = isLocalLayout();
                 LayoutFileActions.layoutFolderIs("");
 
                 // A CS layout has no folder behind it, so there is nothing for Edit or Manage Pages to open (OB-126).
@@ -14262,7 +14339,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 this.editorWindows.updateLayoutLoaded();
 
-                fetchTheStationsPages(putBack, tabWas);
+                fetchTheStationsPages(putBack, folderOpen, tabWas);
             }
             catch (Exception e)
             {
@@ -14277,19 +14354,24 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Switch to Central Station Layout's tail, once the pages are cleared: the sync, then the page list.  A sync that
-     * did not run or failed runs `putBack` and reads the layout folder left again, its pages, page windows and the tab
-     * `tabWas` kept, as Open Layout does (FR-265); a failed one then offers Retry, which presses the switch again, so
-     * Close keeps the folder (OB-624).
+     * did not run or failed, or found no page while a folder was open (FR-348), runs `putBack` and reads the layout
+     * folder left again, its pages, page windows and the tab `tabWas` kept, as Open Layout does (FR-265); a failed one
+     * then offers Retry, which presses the switch again, so Close keeps the folder (OB-624).
      */
-    private void fetchTheStationsPages(Runnable putBack, int tabWas)
+    private void fetchTheStationsPages(Runnable putBack, boolean folderOpen, int tabWas)
     {
         final int synced = this.syncNow();
         final boolean turnedAway = syncTurnedAway(synced);
-        final Runnable say = () -> saidTheSyncDidNotRun(this, synced, () -> switchCSLayoutMenuItemActionPerformed(null));
+        final boolean none = synced >= 0 && folderOpen && this.model.getLayoutList().isEmpty();
+        final Runnable say = () ->
+        {
+            if (none) JOptionPane.showMessageDialog(this, I18n.t("layout.ui.errorNoLayoutFromCentralStation"));
+            else saidTheSyncDidNotRun(this, synced, () -> switchCSLayoutMenuItemActionPerformed(null));
+        };
 
-        if (synced < 0) putBack.run();
+        if (synced < 0 || none) putBack.run();
 
-        if (turnedAway || synced < 0 && !Preference.LAYOUT_FOLDER.text().isEmpty())
+        if (turnedAway || (synced < 0 || none) && !Preference.LAYOUT_FOLDER.text().isEmpty())
         {
             if (turnedAway) say.run();
             // Queued behind the repaint that turns the Track Diagram tab back on: LayoutGridRenderer is one thread.
@@ -14464,6 +14546,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         REFUSED
     }
 
+    /** Whether the last key clicked was asked about a protected platform, so its yes is not refused below; event thread. */
+    private boolean keyboardAskedAboutProtection;
+
     /** The two autonomy questions the diagram tile and the route door both ask; true lets the command through. */
     private boolean keyboardAutonomyAllows(int address, boolean red)
     {
@@ -14481,24 +14566,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         boolean onAPath = layout.getActiveAccs().contains(accessory);
 
         boolean protecting = layout.locks().clearsProtection(accessory, !red);
+        this.keyboardAskedAboutProtection = protecting;
 
-        if (!onAPath && !protecting) return true;
-
-        Object[] options = { I18n.t("ui.ok"), I18n.t("ui.cancel") };
-
-        int choice = javax.swing.JOptionPane.showOptionDialog(this,
-            protecting
-                ? I18n.t("layout.ui.confirmAccessoryProtecting")
-                : I18n.t("layout.ui.confirmAccessoryActiveRoute"),
-            I18n.t("layout.ui.dialogPleaseConfirm"),
-            javax.swing.JOptionPane.YES_NO_CANCEL_OPTION,
-            javax.swing.JOptionPane.QUESTION_MESSAGE,
-            null, options, options[0]);
-
-        if (choice == 0) return true;
-
-        // Anything but OK is a no, Escape and the close box included: -1 must not fall through to "proceed".
-        return false;
+        return !onAPath && !protecting || TrackPower.askDuringARun(this, this, protecting);
     }
 
     /** The name of the thread that sends a keyboard key's command, for tests that wait for it to finish. */
@@ -14513,7 +14583,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         final Accessory.accessoryDecoderType protocol = keyboardProtocolFor(address);
 
         // Asked before the key is repainted: a refusal has to leave it as it was (MT-261).
+        this.keyboardAskedAboutProtection = false;
         final KeyboardSwitch allowed = keyboardSwitchAllowed(address, red);
+        final boolean askedAboutProtection = this.keyboardAskedAboutProtection;
 
         if (allowed == KeyboardSwitch.REFUSED) return;
 
@@ -14532,6 +14604,17 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         new Thread(() ->
             {
                 if (allowed == KeyboardSwitch.POWER_ON_THEN_PROCEED) TrackPower.turnOnToSwitch(this.model, switchId);
+
+                // Asked again where the command goes, as on the diagram: a train may have come while the power did (OB-825)
+                org.traincontrol.automation.Layout running = this.model.getAutoLayoutIfLoaded();
+
+                if (!askedAboutProtection && running != null && this.model.isAutonomyRunning() && running.locks()
+                    .clearsProtection(this.model.getAccessoryByAddressIfPresent(switchId, protocol), !red))
+                {
+                    this.model.logf("layout.warnProtectionArrived", switchId);
+                    repaintSwitches();
+                    return;
+                }
 
                 this.model.setAccessoryState(switchId, protocol, red);
             }, KEYBOARD_SWITCH_THREAD).start();
@@ -15167,6 +15250,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         showSomethingRuns(busy);
 
+        if (somethingRan && !busy) SwingUtilities.invokeLater(this::saveWhereTheTrainsStopped);
+        somethingRan = busy;
+
         // The diagram's arrows follow the same gate as the spinner (MT-686).
         arrowsFollowTheRun();
 
@@ -15182,6 +15268,20 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
 
         ControlHints.greyWhileTheTrainsRun(this.executeTimetable, busy, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
+    }
+
+    /** Whether the trains ran when `refreshWhatWaitsForTheTrains` last asked.  Event thread. */
+    private boolean somethingRan;
+
+    /** Saves where a run left the trains (OB-795); what a held file keeps out waits for the next save, unasked. */
+    private void saveWhereTheTrainsStopped()
+    {
+        // A program's writes wait for its own save: saving them builds a new railway under the one it sends trains on
+        if (this.autonomySession() != null && this.autonomySession().holdsAProgramsWrites()) return;
+
+        final Exception failed = foldForABackup();
+
+        if (failed != null) this.model.log(failed);
     }
 
     /**
@@ -15363,9 +15463,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         askedByKey(() ->
         {
-            if (JOptionPane.showOptionDialog(dialogParent(), I18n.t("autolayout.ui.confirmReturnToHome"),
-                I18n.t("ui.dialogConfirm"), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-                WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == 0) requestReturnToHome();
+            if (Dialogs.yesNo(dialogParent(), I18n.t("autolayout.ui.confirmReturnToHome"), I18n.t("ui.dialogConfirm"),
+                JOptionPane.QUESTION_MESSAGE, false)) requestReturnToHome();
         });
     }
 
@@ -15523,15 +15622,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         throw new Exception(I18n.t(planStopped || this.stopUnderWay
             ? "autolayout.errorStopRequestAlreadyIssuedWaitForTrains" : "autolayout.ui.errorNoAutonomyToStop"));
     }
-    /** Force End Autonomy (FR-330): asks; with the power on at OK, sends Stop All, then the power off (OB-583). */
+    /** Force End Autonomy (FR-330): OK to the question for the power on sends Stop All, then the power off (OB-583). */
     public void forceEndAutonomy()
     {
-        final boolean poweredAtTheQuestion = this.model.getPowerState();
-        if (!forceEndAgreed(poweredAtTheQuestion)) return;
+        boolean stopping = this.model.getPowerState();
+        if (!forceEndAgreed(stopping)) return;
 
         // The power came on while the plain question was open: only the question that says what OK then does lets it
-        if (!poweredAtTheQuestion && this.model.getPowerState() && !forceEndAgreed(true)) return;
-        if (!this.model.getPowerState())
+        if (!stopping && this.model.getPowerState())
+        {
+            stopping = true;
+            if (!forceEndAgreed(true)) return;
+        }
+        if (!stopping)
         {
             forceEndTheRun();
             return;
@@ -15551,13 +15654,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             javax.swing.SwingUtilities.invokeLater(this::forceEndTheRun);
         }).start();
     }
-    /** Force End's question, the one for the power on or off, answered OK while a run is still on. */
+    /** Force End's question answered OK; with the power on it promises to stop every train, run or no run (OB-855). */
     private boolean forceEndAgreed(boolean powerOn)
     {
         return JOptionPane.showOptionDialog(this, I18n.t(powerOn ? "autosetup.ui.confirmForceEndPowerOn"
             : "autosetup.ui.confirmForceEnd"), I18n.t("ui.dialogConfirm"), JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.WARNING_MESSAGE, null, WrappingOptionPaneUI.OK_CANCEL_OPTS, WrappingOptionPaneUI.OK_CANCEL_OPTS[1]) == 0
-            && isAutonomyBusy();
+            && (powerOn || isAutonomyBusy());
     }
     /** Stops the run as Graceful Stop does and ends every journey at once; with the power still on, only says so. */
     private void forceEndTheRun()
@@ -15583,47 +15686,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     
     /**
      * Asks a yes/no question on the event thread and waits, for worker threads that cannot go on until it is answered.
-     * NO_OPTION when the dialog could not be shown: refusing is the safe reading.
+     * No when the dialog could not be shown: refusing is the safe reading.
      */
-    private int confirmOnEventThread(String message, java.awt.Window asked)
+    private boolean confirmOnEventThread(String message, java.awt.Window asked)
     {
-        final int[] answer = new int[]{JOptionPane.NO_OPTION};
-
-        try
-        {
-            Runnable ask = () -> answer[0] = JOptionPane.showOptionDialog(
-                stillShowing(asked),
-                message,
-                I18n.t("ui.dialogConfirm"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                WrappingOptionPaneUI.YES_NO_OPTS[0]
-            );
-
-            if (javax.swing.SwingUtilities.isEventDispatchThread())
-            {
-                ask.run();
-            }
-            else
-            {
-                javax.swing.SwingUtilities.invokeAndWait(ask);
-            }
-        }
-        catch (InterruptedException e)
-        {
-            // Passed on rather than swallowed: this thread's caller may want to know
-            Thread.currentThread().interrupt();
-
-            if (this.model != null) this.model.log(e);
-        }
-        catch (java.lang.reflect.InvocationTargetException e)
-        {
-            if (this.model != null) this.model.log(e);
-        }
-
-        return answer[0];
+        return Dialogs.askAndWait(() -> Dialogs.yesNo(stillShowing(asked), message, I18n.t("ui.dialogConfirm"),
+            JOptionPane.PLAIN_MESSAGE, true), e -> this.model.log(e), false);
     }
 
     /**
@@ -15642,10 +15710,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             if (conditionalRouteWarningShown) continue;
 
-            // Anything but the first option: with a custom option array Escape returns -1, neither yes nor no, and
-            // dismissing a warning is not agreeing with it.
-            if (confirmOnEventThread(I18n.t("route.ui.confirmConditionalRoutesActiveProceed"), asked)
-                != JOptionPane.YES_OPTION) return false;
+            if (!confirmOnEventThread(I18n.t("route.ui.confirmConditionalRoutesActiveProceed"), asked)) return false;
 
             conditionalRouteWarningShown = true;
             break;
@@ -16069,33 +16134,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Duplicate Current Page from the layout editor, on the main window's selected page (FR-146). */
     public void duplicatePageFromTheEditor(LayoutEditor editor)
     {
-        pressFromTheEditor(editor, this::duplicateLayoutMenuItemActionPerformed);
+        duplicateLayoutMenuItemActionPerformed(pressedIn(editor));
     }
 
     /** Combine Linked Pages from the layout editor, from the main window's selected page. */
     public void combinePagesFromTheEditor(LayoutEditor editor)
     {
-        pressFromTheEditor(editor, this::combineMenuPressed);
+        combineMenuPressed(pressedIn(editor));
     }
-
-    /** Presses a handler for the editor, which is `pageActionFrom` while it runs, for the calls that take no event. */
-    private void pressFromTheEditor(LayoutEditor editor,
-        java.util.function.Consumer<java.awt.event.ActionEvent> handler)
-    {
-        pageActionFrom = editor;
-
-        try
-        {
-            handler.accept(pressedIn(editor));
-        }
-        finally
-        {
-            pageActionFrom = null;
-        }
-    }
-
-    /** The layout editor a page action is pressed from while its handler runs (`pressFromTheEditor`), or null. */
-    private LayoutEditor pageActionFrom;
 
     /** The window whose door is being pressed (`pressFromWindow`), or null: read by a worker a door may start. */
     private volatile java.awt.Window askedFrom;
@@ -16171,13 +16217,15 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public void dispose()
     {
         this.disposed = true;
+        StationPictures.WINDOWS.remove(this);
+        saveIfTheSessionEnds(false);
         if (JOptionPane.getRootFrame() == this) JOptionPane.setRootFrame(null);
         super.dispose();
         if (selector != null) selector.dispose();
         if (diagramMonitorDriver != null) diagramMonitorDriver.stop();
         if (pinging != null) pinging.cancel();
         for (ExecutorService pool : Arrays.asList(LayoutGridRenderer, AutonomyRenderer, MappingRenderer, LocRenderer,
-            ImageLoader, ImageLoaderLoc, TileImageLoader, coveredTrackView.pool(), returnHomeController.pool()))
+            TileImageLoader, coveredTrackView.pool(), returnHomeController.pool()))
         {
             java.util.concurrent.ThreadPoolExecutor threads = (java.util.concurrent.ThreadPoolExecutor) pool;
             threads.setKeepAliveTime(1, java.util.concurrent.TimeUnit.SECONDS);
@@ -16190,16 +16238,17 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         String newName = this.LayoutList.getSelectedItem().toString() + " copy";
 
         // Check if the new name already exists in the layout list - or another page's file is its file
-        while (this.model.getLayoutList().contains(newName)
-            || org.traincontrol.automationui.LayoutPageEdit.pageUsingTheFileOf(this.model.getLayoutList(), newName, null)
-                != null)
+        while (org.traincontrol.automationui.LayoutPageEdit.pageUsingTheFileOf(this.model.getLayoutList(), newName, null)
+            != null)
         {
             newName += " " + I18n.t("layout.ui.copy");
         }
 
-        if (editorBehind(evt) == null) showLayoutTab();
+        final LayoutEditor from = editorBehind(evt);
 
-        this.layoutFileActions.duplicateOrRenameCurrentLayout(newName, false, true, false, pageActionFrom);
+        if (from == null) showLayoutTab();
+
+        this.layoutFileActions.duplicateOrRenameCurrentLayout(newName, false, true, false, from);
     }//GEN-LAST:event_duplicateLayoutMenuItemActionPerformed
 
     private void deleteLayoutMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_deleteLayoutMenuItemActionPerformed
@@ -16208,21 +16257,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         final Component over = from == null ? this : from;
 
-        // Refused while a run holds the setup: deleting a page rebuilds the autonomy session under moving trains
-        // (MT-141: "Never allow any modifications to a running layout.").
-        if (refuseWhileARunHoldsTheSetup(over)) return;
+        if (this.layoutFileActions.refusedAsAPageEdit(from)) return;
 
-        if (from == null && refuseWhileEditorOpen()) return;
-
-        if (!this.isLocalLayout())
-        {
-            JOptionPane.showMessageDialog(
-                over,
-                I18n.t("layout.ui.errorCannotManipulateRemoteLayouts")
-            );
-            return;
-        }
-        
         if (from == null) showLayoutTab();
         
         javax.swing.SwingUtilities.invokeLater(() -> 
@@ -16238,22 +16274,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             final String going = this.LayoutList.getSelectedItem().toString();
 
-            int dialogResult = JOptionPane.showOptionDialog(
-                over,
-                I18n.f(
-                    "layout.ui.confirmDeleteLayoutPageAreYouSure",
-                    going
-                ),
-                I18n.t("layout.ui.dialogConfirmDeletion"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                // Default to No - this deletes a whole track diagram page.
-                WrappingOptionPaneUI.YES_NO_OPTS[1]
-            );
-
-            if (dialogResult == JOptionPane.YES_OPTION && !this.layoutFileActions.refusedForAHeldFile(over, going))
+            // Default to No - this deletes a whole track diagram page.
+            if (Dialogs.yesNo(over, I18n.f("layout.ui.confirmDeleteLayoutPageAreYouSure", going),
+                I18n.t("layout.ui.dialogConfirmDeletion"), JOptionPane.PLAIN_MESSAGE, false)
+                && !this.layoutFileActions.refusedForAHeldFile(over, going))
             {
                 if (from == null) this.layoutFileActions.deleteConfirmedPage(going, null);
                 else from.stepOutFor(() -> this.layoutFileActions.deleteConfirmedPage(going, from));
@@ -16362,8 +16386,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_InnerLayoutPanelMouseClicked
 
     private void enhancedPathValidationMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_enhancedPathValidationMenuItemActionPerformed
-        Layout.PATH_INTEGRITY_VALIDATION = this.enhancedPathValidationMenuItemCheckbox.isSelected();
         getPrefs().putBoolean(ENHANCED_PATH_VALIDATION, this.enhancedPathValidationMenuItemCheckbox.isSelected());
+        applyRunSettings();
     }//GEN-LAST:event_enhancedPathValidationMenuItemActionPerformed
 
     private void locCommandPanelsMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_locCommandPanelsMouseClicked
@@ -16887,7 +16911,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_mediumButtonActionPerformed
 
     private void combineMenuPressed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_combineMenuPressed
-        this.layoutFileActions.combineLinkedPages(pageActionFrom);
+        this.layoutFileActions.combineLinkedPages(editorBehind(evt));
     }//GEN-LAST:event_combineMenuPressed
 
     private final void displayKeyboardHints(boolean visibility)
@@ -17179,21 +17203,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             Preference.LAST_USED_FOLDER.text()
         );
         
-        if ("json".equals(extension))
-        {
-            FileFilter filter = new FileNameExtensionFilter(I18n.t("ui.jsonFile"), "json");
-            fc.setFileFilter(filter);
-        }
-        else if ("csv".equals(extension))
-        {
-            FileFilter filter = new FileNameExtensionFilter(I18n.t("ui.csvFile"), "csv");
-            fc.setFileFilter(filter);
-        }
-        else if ("txt".equals(extension))
-        {
-            FileFilter filter = new FileNameExtensionFilter(I18n.t("ui.textFile"), "txt");
-            fc.setFileFilter(filter);
-        }
+        String kind = "json".equals(extension) ? "ui.jsonFile" : "csv".equals(extension) ? "ui.csvFile"
+            : "txt".equals(extension) ? "ui.textFile" : null;
+
+        if (kind != null) fc.setFileFilter(new FileNameExtensionFilter(I18n.t(kind), extension));
         
         return fc;        
     }
@@ -17405,19 +17418,49 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             // on the last arrival alone.
             refreshWhatWaitsForTheTrains();
 
-            // The panel list is read here, on the EDT, because the component list belongs to Swing.
-            final java.util.List<AutonomyLocomotiveStatus> panels = new java.util.ArrayList<>();
+            // Hidden in a run, the cards are only noted as old, and drawn as they come on screen (OB-819).  Standing by
+            // they wait for a search, which would fill their lists only after the tab shows.
+            final Layout railway = this.model.getAutoLayoutIfLoaded();
 
-            for (Object o : this.autoLocPanel.getComponents())
-            {
-                panels.add((AutonomyLocomotiveStatus) o);
-            }
+            this.cardsAreOld = railway != null && railway.isAutoRunning() && !this.autoLocPanel.isShowing();
+
+            if (this.cardsAreOld) return;
+
+            // The panel list is read here, on the EDT, because the component list belongs to Swing.
+            final java.util.List<AutonomyLocomotiveStatus> panels = theCards();
 
             // updateState must draw on the EDT, but the search is synchronized on the Layout and walks the whole graph
             // once per panel on every arrival; on the EDT it would stall the interface or block on a monitor a driving
             // thread holds.
             searchThenDraw(panels, false, true);
         });
+    }
+
+    /** Whether the Auto tab's cards were left as they were while hidden in a run. */
+    private boolean cardsAreOld;
+
+    /** Draws the cards left while hidden, before they are painted; one that would search now is searched. */
+    private void drawTheOldCards()
+    {
+        if (!this.cardsAreOld || !this.autoLocPanel.isShowing()) return;
+
+        this.cardsAreOld = false;
+
+        final java.util.List<AutonomyLocomotiveStatus> cards = theCards();
+
+        cards.removeIf(card -> !card.updateState(null, null, card.getRunningLayout()));
+
+        if (!cards.isEmpty()) searchThenDraw(cards, false, true);
+    }
+
+    /** The Auto tab's cards.  Event thread. */
+    private java.util.List<AutonomyLocomotiveStatus> theCards()
+    {
+        final java.util.List<AutonomyLocomotiveStatus> cards = new java.util.ArrayList<>();
+
+        for (Component card : this.autoLocPanel.getComponents()) cards.add((AutonomyLocomotiveStatus) card);
+
+        return cards;
     }
 
     /** Searches the cards off the event thread, then draws them; a search that throws ends the pass unless `full`. */
@@ -17654,8 +17697,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (!(r instanceof org.traincontrol.marklin.MarklinRoute)) return false;
 
         // known != null, so NOTHING_TO_CONFIRM cannot come back here.
-        return askAboutRouteConflict((org.traincontrol.marklin.MarklinRoute) r, stillShowing(routeStartedFrom.get()),
-            new String[] {accessory, reason}) == RouteConflict.OVERRIDE;
+        return this.routeListPanel.askAboutRouteConflict((org.traincontrol.marklin.MarklinRoute) r,
+            stillShowing(routeStartedFrom.get()), new String[] {accessory, reason}) == RouteConflict.OVERRIDE;
     }
 
     @Override
@@ -17692,37 +17735,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public boolean offerResync(String error)
     {
         // Asked from the start-up thread, which waits here (OB-338); there is no model yet, only the connecting notice.
-        final boolean[] resync = {false};
-
-        Runnable ask = () ->
-        {
-            Object[] options = { I18n.t("ui.startupSyncResync"), I18n.t("ui.main.toolbar.exit") };
-
-            // On top, since the application may not hold the foreground yet while it starts
-            resync[0] = choseFirst(this, I18n.f("ui.startupSyncFailed", error == null ? "" : error),
-                I18n.t("ui.startupSyncFailedTitle"), options, true);
-        };
-
-        try
-        {
-            if (javax.swing.SwingUtilities.isEventDispatchThread()) ask.run();
-            else javax.swing.SwingUtilities.invokeAndWait(ask);
-        }
-        catch (InterruptedException interrupted)
-        {
-            Thread.currentThread().interrupt();
-
-            return false;
-        }
-        catch (java.lang.reflect.InvocationTargetException couldNotAsk)
-        {
-            // A question nobody could be asked is not a Resync: asking again would spin, so the start-up leaves
-            couldNotAsk.printStackTrace();
-
-            return false;
-        }
-
-        return resync[0];
+        // On top, since the application may not hold the foreground yet while it starts.  A question nobody could be
+        // asked is not a Resync: asking again would spin, so the start-up leaves.
+        return Dialogs.askAndWait(() -> choseFirst(this, I18n.f("ui.startupSyncFailed", error == null ? "" : error),
+            I18n.t("ui.startupSyncFailedTitle"),
+            new Object[] { I18n.t("ui.startupSyncResync"), I18n.t("ui.main.toolbar.exit") }, true),
+            Exception::printStackTrace, false);
     }
 
     @Override

@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import javax.swing.JFileChooser;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
@@ -24,6 +25,7 @@ import org.traincontrol.automationui.ConfigurationFiles;
 import org.traincontrol.automationui.SetupTrains;
 import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.util.SystemClipboard;
 import org.traincontrol.gui.widgets.QuickFileChooser;
@@ -49,16 +51,12 @@ public class AutonomyConfigurationsPanel
         void captureRunningLayout();
         boolean carryTheTrainsAcross(Runnable load);
         DiagramTrainKeys diagramLocGestures();
-        AutonomySession getAutonomySession();
         String getConfigurationTheResetForgot();
-        org.traincontrol.model.ViewListener getModel();
-        boolean isAutonomyBusy();
         boolean isSetupNewerThanTheRunningLayout();
         void keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
         void noteIfTheSetupWasNotTidied(AutonomyCompanionStore.Reconciliation report);
         boolean refuseUntilTheTrainsStop(Component source);
         boolean refusedWhileSomethingElseRuns();
-        void repaintLayout();
         RunningLayoutSync runningLayoutSync();
         void setupNewerThanTheRailway(boolean newer);
         void showFileExplorer(File path);
@@ -310,7 +308,7 @@ public class AutonomyConfigurationsPanel
                     }
 
                     if (interactive) JOptionPane.showMessageDialog(ui.frame(), why);
-                    else if (ui.getModel() != null) ui.getModel().log(why);
+                    else log(why);
 
                     return;
                 }
@@ -412,6 +410,9 @@ public class AutonomyConfigurationsPanel
         {
             ui.getModel().parseAuto(session().buildConfiguration());
 
+            // For the folds: before the save's messages, under which Windows may end the session (OB-843, OB-510)
+            ui.autonomyLifecycle().run().setActiveConfiguration(name);
+
             // The program's writes are built now, and a save the fold was refused with is too
             session().programsWritesBuilt();
             if (folding && ui.isSetupNewerThanTheRunningLayout()) ui.setupNewerThanTheRailway(false);
@@ -426,14 +427,13 @@ public class AutonomyConfigurationsPanel
             // remembered for next start; while a page edit's save waits, the page edit says so (OB-777)
             save(saveFailureSaid || !interactive && session().getStore().repairs().hasUnsaved());
 
-            // everything that follows success - dependent tabs, the monitor, the overlay toggle, the
-            // jump to the diagram - in one place, shared with the startup resume
+            // everything that follows success, in one place, shared with the startup resume
             ui.autonomyLoadedFromDiagram(name, !interactive);
         }
         catch (RuntimeException e)
         {
             if (interactive) JOptionPane.showMessageDialog(ui.frame(), String.valueOf(e.getMessage()));
-            else if (ui.getModel() != null) ui.getModel().log(String.valueOf(e.getMessage()));
+            else log(String.valueOf(e.getMessage()));
 
             if (ui.getModel().getAutoLayoutIfLoaded() == railway) revert(previous);
         }
@@ -475,9 +475,10 @@ public class AutonomyConfigurationsPanel
         }
         catch (IOException e)
         {
-            // Only a name collision is reported as one: initialize() also SAVES, so a full disk is not a name in use.
+            // Only a name collision is reported as one: initialize() also SAVES.
+            ui.getModel().log(e);
             JOptionPane.showMessageDialog(ui.frame(),
-                ConfigurationFiles.nameRefused(e, name, String.valueOf(e.getMessage())));
+                ConfigurationFiles.nameRefused(e, name, I18n.t("layout.ui.infoSetupKeptUntilSaved")));
             return;
         }
 
@@ -620,14 +621,12 @@ public class AutonomyConfigurationsPanel
             String question = format != SessionImport.ImportFormat.LEGACY_GRAPH ? "autosetup.ui.confirmImportOverwrites"
                 : intoTheOneInUse ? "autosetup.ui.confirmImportFillsGapsInUse" : "autosetup.ui.confirmImportFillsGaps";
 
-            // What counts as not set (a default, a home taken off, an emptied list) is Automation.md's, not the question's.
-            int replace = JOptionPane.showOptionDialog(ui.frame(), I18n.f(question, name.trim()),
-                I18n.t("autosetup.ui.title"), JOptionPane.YES_NO_OPTION,
-                JOptionPane.QUESTION_MESSAGE, null,
-                WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]);
-
-            if (replace != 0) return;
+            // What counts as not set is Automation.md's, not the question's.
+            if (!Dialogs.yesNo(ui.frame(), I18n.f(question, name.trim()), I18n.t("autosetup.ui.title"),
+                JOptionPane.QUESTION_MESSAGE, false)) return;
         }
+
+        ui.autonomyLifecycle().run().importing = intoTheOneInUse;
 
         try
         {
@@ -677,15 +676,16 @@ public class AutonomyConfigurationsPanel
             JOptionPane.showMessageDialog(ui.frame(), ConfigurationFiles.nameRefused(e, name,
                 I18n.f("autosetup.ui.errorImportUnreadable", String.valueOf(e.getMessage()))));
         }
+        finally
+        {
+            ui.autonomyLifecycle().run().importing = false;
+        }
     }
 
     /** Logs the squares a door brought to their arrows since they were last said, once each (OB-351). */
     private void sayWhatWasBroughtToItsArrows()
     {
-        for (String line : session().migration().takeSquaresBroughtToTheirArrows())
-        {
-            if (ui.getModel() != null) ui.getModel().log(line);
-        }
+        for (String line : session().migration().takeSquaresBroughtToTheirArrows()) log(line);
     }
 
     /** A blank line between two paragraphs of a dialog: "\n", which a text area breaks at, not the system's ending. */
@@ -758,6 +758,18 @@ public class AutonomyConfigurationsPanel
     private static String leftBehindSentence(int things)
     {
         return I18n.f("autosetup.ui.leftBehind" + I18n.countForm(things), things);
+    }
+
+    /** Adds a sentence about these names, if any. */
+    private static void named(List<String> into, List<String> names, UnaryOperator<String> sentence)
+    {
+        if (!names.isEmpty()) into.add(sentence.apply(WrappingOptionPaneUI.names(names)));
+    }
+
+    /** Logs a line where there is a model. */
+    private void log(String line)
+    {
+        if (ui.getModel() != null) ui.getModel().log(line);
     }
 
     /**
@@ -882,88 +894,49 @@ public class AutonomyConfigurationsPanel
             if (!result.unmatched.isEmpty()) details.add(String.join(", ", result.unmatched));
 
             // The ones this database does not hold are not named here: they have a list of their own, below (OB-349)
-            if (!result.duplicateLocomotives.isEmpty())
-            {
-                details.add(I18n.f("autosetup.ui.infoLegacyDuplicateLocs",
-                    WrappingOptionPaneUI.names(result.duplicateLocomotives)));
-            }
+            named(details, result.duplicateLocomotives, names -> I18n.f("autosetup.ui.infoLegacyDuplicateLocs", names));
 
-            // And the ones this configuration already has standing somewhere, which stay there
-            if (!result.alreadyPlaced.isEmpty())
-            {
-                details.add(I18n.f("autosetup.ui.infoLegacyAlreadyPlaced",
-                    WrappingOptionPaneUI.names(result.alreadyPlaced)));
-            }
+            named(details, result.alreadyPlaced, names -> I18n.f("autosetup.ui.infoLegacyAlreadyPlaced", names));
 
-            // And the homes it already has, which stay too
-            if (!result.homesKept.isEmpty())
-            {
-                details.add(I18n.f("autosetup.ui.infoLegacyHomesKept", WrappingOptionPaneUI.names(result.homesKept)));
-            }
+            named(details, result.homesKept, names -> I18n.f("autosetup.ui.infoLegacyHomesKept", names));
 
-            // AND WHAT IT LEFT ON A SQUARE ALREADY TAKEN, and the homes it named twice (OB-304): each a choice the
-            // import made for the operator.
-            if (!result.squareTaken.isEmpty())
-            {
-                details.add(I18n.f("autosetup.ui.infoLegacySquareTaken",
-                    WrappingOptionPaneUI.names(result.squareTaken)));
-            }
+            // Each a choice the import made for the operator (OB-304)
+            named(details, result.squareTaken, names -> I18n.f("autosetup.ui.infoLegacySquareTaken", names));
 
-            if (!result.homeSquareTaken.isEmpty())
-            {
-                details.add(I18n.f("autosetup.ui.infoLegacyHomeSquareTaken",
-                    WrappingOptionPaneUI.names(result.homeSquareTaken)));
-            }
+            named(details, result.homeSquareTaken, names -> I18n.f("autosetup.ui.infoLegacyHomeSquareTaken", names));
 
             if (result.duplicateHomes > 0)
             {
                 details.add(I18n.f("autosetup.ui.infoLegacyDuplicateHomes", result.duplicateHomes));
             }
 
-            // And the trains it did not place, into the configuration running
-            if (!result.notPlacedInUse.isEmpty())
-            {
-                details.add(I18n.f("autosetup.ui.infoLegacyNotPlacedInUse",
-                    WrappingOptionPaneUI.names(result.notPlacedInUse), into,
-                    // THE DOOR THAT PUTS DOWN A TRAIN THE DIAGRAM DOES NOT HAVE: "Place <train>", for the train
-                    // chosen in the main window - "Place Locomotive..." lists only the trains already standing
-                    I18n.f("layout.ui.menuPlaceLocomotive", String.valueOf((char) 0x2026))));
-            }
+            // "Place <train>" puts down a train the diagram does not have; "Place Locomotive..." lists only those it has
+            named(details, result.notPlacedInUse, names -> I18n.f("autosetup.ui.infoLegacyNotPlacedInUse", names, into,
+                I18n.f("layout.ui.menuPlaceLocomotive", String.valueOf((char) 0x2026))));
 
-            // What it did not bring (MT-257): four things are dropped on purpose (`SessionImport.importLegacy`).  The
-            // list goes to the log because it is a list and this is a dialog, which says it is there.
-            if (!left.isEmpty() && ui.getModel() != null)
-            {
-                ui.getModel().log(SetupTrains.listForTheLog(I18n.t("autosetup.ui.leftBehindHeading"), left));
-            }
+            // What it did not bring (MT-257), dropped on purpose (`SessionImport.importLegacy`): the list goes to the
+            // log, and the dialog says it is there.
+            if (!left.isEmpty()) log(SetupTrains.listForTheLog(I18n.t("autosetup.ui.leftBehindHeading"), left));
 
-            // AND THE FACINGS THAT WERE GUESSED: the old format states which way a train faces only through its one-way
-            // edges, so where they cannot say, a placement landing on a split square has one chosen for it.  In the log
-            // rather than the dialog: something to read once and then check on the diagram.
-            if (result.facingsInvented > 0 && ui.getModel() != null)
+            // The old format says how a train faces only through its one-way edges: where they cannot say, one was chosen
+            if (result.facingsInvented > 0)
             {
-                ui.getModel().log(I18n.f("autosetup.ui.facingsGuessed" + I18n.countForm(result.facingsInvented),
+                log(I18n.f("autosetup.ui.facingsGuessed" + I18n.countForm(result.facingsInvented),
                     result.facingsInvented));
             }
 
-            // AND THE ONES THE FILE STATES AND THIS DIAGRAM CANNOT HOLD, by name: stood the only way their
-            // square allows, which is the other way round from how they drive.
-            if (!result.facingsNotHeld.isEmpty() && ui.getModel() != null)
+            // Stood the only way their square allows, the other way round from how they drive
+            if (!result.facingsNotHeld.isEmpty())
             {
-                ui.getModel().log(I18n.f("autosetup.ui.facingsNotHeld", String.join(", ", result.facingsNotHeld)));
+                log(I18n.f("autosetup.ui.facingsNotHeld", String.join(", ", result.facingsNotHeld)));
             }
 
-            // AND THE OLD FILE'S ONE-WAY RUNNING, carried onto the diagram - or, onto one whose directions are set,
-            // counted and left alone.
-            if (!result.directionsCarried.isEmpty() && ui.getModel() != null)
-            {
-                ui.getModel().log(I18n.f("autosetup.ui.directionsCarried", result.directionsCarried.size()));
-            }
+            // One-way running: carried onto the diagram, or counted and left alone where its directions are set
+            if (!result.directionsCarried.isEmpty())
+                log(I18n.f("autosetup.ui.directionsCarried", result.directionsCarried.size()));
 
-            if (result.directionsNotCarried > 0 && ui.getModel() != null)
-            {
-                ui.getModel().log(I18n.f("autosetup.ui.directionsNotCarried", result.directionsNotCarried));
-            }
+            if (result.directionsNotCarried > 0)
+                log(I18n.f("autosetup.ui.directionsNotCarried", result.directionsNotCarried));
 
             // AND WHERE IT WENT: into the configuration named, which is the one in use only where nothing else
             // was running - otherwise the dialog counted trains the diagram does not show, and named no configuration.
@@ -973,21 +946,18 @@ public class AutonomyConfigurationsPanel
                     I18n.t("autosetup.ui.menuAutonomy") + " > " + I18n.f("autosetup.ui.menuConfigurations", inUse));
 
             // AND THE OLD POINTS THAT SHARED A SQUARE, whose names were not kept - a list, so to the log
-            if (!result.namesNotKept.isEmpty() && ui.getModel() != null)
+            if (!result.namesNotKept.isEmpty())
             {
-                ui.getModel().log(SetupTrains.listForTheLog(I18n.t("autosetup.ui.importSharedSquaresHeading"),
-                    result.namesNotKept));
+                log(SetupTrains.listForTheLog(I18n.t("autosetup.ui.importSharedSquaresHeading"), result.namesNotKept));
+                details.add(sharedSquaresSentence(result.namesNotKept.size()));
             }
-
-            if (!result.namesNotKept.isEmpty()) details.add(sharedSquaresSentence(result.namesNotKept.size()));
 
             if (!left.isEmpty()) details.add(leftBehindSentence(left.size()));
 
             String counted = I18n.f("autosetup.ui.infoLegacyImported", result.matched, result.placed, result.reversing,
                 result.settings, result.skipped, result.unmatched.size()) + NEWLINES + where;
 
-            if (!details.isEmpty() && ui.getModel() != null)
-                ui.getModel().log(SetupTrains.listForTheLog(counted, details));
+            if (!details.isEmpty()) log(SetupTrains.listForTheLog(counted, details));
 
             if (written) JOptionPane.showMessageDialog(ui.frame(),
                 details.isEmpty() ? counted : DetailsArea.message(counted, details));
@@ -1096,10 +1066,9 @@ public class AutonomyConfigurationsPanel
             if (!withTrains || from == null || name.equals(from) || name.equals(ui.getActiveDiagramConfiguration())
                 || !session().getStore().getConfigurationNames().contains(name)) break;
 
-            // No is the default; it goes back to the name prompt with the name still typed
-            if (JOptionPane.showOptionDialog(ui.frame(), I18n.f("autosetup.ui.confirmReplaceConfiguration", name),
-                I18n.t(titleKey), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-                WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == 0)
+            // No goes back to the prompt, the name still typed
+            if (Dialogs.yesNo(ui.frame(), I18n.f("autosetup.ui.confirmReplaceConfiguration", name), I18n.t(titleKey),
+                JOptionPane.WARNING_MESSAGE, false))
             {
                 replacing = true;
                 break;
@@ -1198,28 +1167,21 @@ public class AutonomyConfigurationsPanel
 
         if (name == null) return;
 
-        // Named in the question, because the list and the running configuration can differ and deleting
-        // is not undoable.
-        if (JOptionPane.showOptionDialog(ui.frame(),
-            I18n.f("autosetup.ui.confirmDeleteConfiguration", name),
-            I18n.t("autosetup.ui.titleDeleteConfiguration"),
-            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) != 0) return;
+        // Named, as the list and what runs can differ
+        if (!Dialogs.yesNo(ui.frame(), I18n.f("autosetup.ui.confirmDeleteConfiguration", name),
+            I18n.t("autosetup.ui.titleDeleteConfiguration"), JOptionPane.WARNING_MESSAGE, false)) return;
 
         boolean wasRunning = name.equals(ui.getActiveDiagramConfiguration());
 
         try
         {
             session().getStore().configurationFiles().deleteConfiguration(name);
-            save();
 
             // A layout with none left cannot go on running the graph built from the one just deleted: nothing could
-            // save into it.
-            if (session().getStore().getConfigurationNames().isEmpty()
-                || (wasRunning && ui.getActiveDiagramConfiguration() != null))
-            {
-                ui.autonomySetupDeleted();
-            }
+            // save into it.  That reset saves again, and says so where it fails.
+            boolean reset = wasRunning || session().getStore().getConfigurationNames().isEmpty();
+            save(reset);
+            if (reset) ui.autonomySetupDeleted();
         }
         catch (IOException e)
         {
@@ -1260,7 +1222,9 @@ public class AutonomyConfigurationsPanel
         }
         catch (IOException e)
         {
-            if (!quietly) JOptionPane.showMessageDialog(ui.frame(), String.valueOf(e.getMessage()));
+            if (quietly) return false;
+            ui.getModel().log(e);
+            JOptionPane.showMessageDialog(ui.frame(), I18n.t("layout.ui.infoSetupKeptUntilSaved"));
             return false;
         }
     }

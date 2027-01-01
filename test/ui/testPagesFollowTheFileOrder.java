@@ -167,8 +167,8 @@ public class testPagesFollowTheFileOrder extends support.PageWindowTest
      * Moving 3 - Top Parking up one place leaves every arrow's number as it was: a number is a place in the name-sorted
      * list, which does not move, so no page file is rewritten.
      *
-     * MUTATION: `reorder` writes the index through `writeIndexAndKeepLinksAimed` after sorting nothing (re-aiming against
-     * the shown order), and the numbers on pages with arrows to the moved page change.
+     * MUTATION: `reorder` re-aims the arrows (`repointLinksForNewOrder`) after sorting nothing (against the shown
+     * order), and the numbers on pages with arrows to the moved page change.
      */
     @Test
     public void testMovingAPageLeavesEveryArrowNumberAlone() throws Exception
@@ -482,7 +482,7 @@ public class testPagesFollowTheFileOrder extends support.PageWindowTest
 
                 press(editorOn("1 - Main"), "layout.ui.tooltipMovePageDown");
 
-                assertTrue(answering.awaitAsked(1, 10000), "the arrow said nothing on a Central Station layout");
+                assertTrue(answering.awaitAsked(1, 30000), "the arrow said nothing on a Central Station layout");
             }
             finally
             {

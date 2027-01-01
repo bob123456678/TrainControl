@@ -142,7 +142,7 @@ public final class RailwayFold
                 if (lifted.contains(AutonomySession.nameOfPlacedLocomotive(extras.opt("loc"))))
                     for (String key : PLACEMENT_KEYS) extras.remove(key);
                 // The facing: the copy's own where the railway says, else the naming's.
-                TilePorts.Side facing = SessionEdits.sideNamed(point.optString(AutonomyBuilder.COPY_FACING, null));
+                TilePorts.Side facing = AutonomySession.sideNamed(point.optString(AutonomyBuilder.COPY_FACING, null));
 
                 if (facing == null && tile.equals(tilesByName.get(point.optString("name"))))
                 {
@@ -512,6 +512,9 @@ public final class RailwayFold
     public boolean setGlobal(String key, Object value) throws IOException
     {
         if (!putGlobal(key, value)) return false;
+        // Not a pause, which may be the open editor's own tick (`SessionEdits.keepAPressFromOutside`)
+        if (!Layout.PAUSED_LOCOMOTIVES.equals(key)) owner.store.editNote().changeSettingsInTheUnfinishedEditNote(
+            owner.store.getActiveConfiguration(), globals -> globals.put(key, value));
         owner.saveWithoutReconciling(owner.isDirty());
         return true;
     }

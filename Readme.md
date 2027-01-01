@@ -6,6 +6,8 @@
 
 **Run your Märklin (Marklin), Trix, or DCC model railroad from your computer: easily run large layouts yourself, or let your trains run fully automatically.** TrainControl is a free, open-source program for Windows, macOS, and Linux. It works together with your Central Station 2, 3, or 3 Plus. If your existing controller is taking the fun out of running your trains, consider trying TrainControl!
 
+**[Download TrainControl](https://github.com/bob123456678/TrainControl/releases/latest)**, then follow [Getting started](#download-and-run-traincontrol).
+
 Available in 🇬🇧 English · 🇩🇪 [Deutsch](docs/languages/de.md) · 🇩🇰 [Dansk](docs/languages/da.md) · 🇵🇱 [Polski](docs/languages/pl.md) · 🇫🇷 [Français](docs/languages/fr.md) · 🇮🇹 [Italiano](docs/languages/it.md) · 🇪🇸 [Español](docs/languages/es.md) · 🇳🇱 [Nederlands](docs/languages/nl.md) · 🇸🇪 [Svenska](docs/languages/sv.md) · 🇨🇿 [Čeština](docs/languages/cs.md)
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20TrainControl-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/traincontrol)
@@ -28,7 +30,7 @@ Available in 🇬🇧 English · 🇩🇪 [Deutsch](docs/languages/de.md) · �
 ## What you need
 
 * **Java 8 or newer**, from any vendor. We recommend Java 8. Java 21 works too, and looks sharper if Windows is set to a scale above 125%.
-* **A Märklin Central Station 2, 3, or 3 Plus**, connected to your network.
+* **A Märklin Central Station 2, 3, or 3 Plus**, connected to your network. You can also [try TrainControl without one](#try-without-a-central-station).
 * **A Windows, macOS, or Linux computer** on the same network, by cable or Wi-Fi.
 
 **Compatibility**
@@ -57,6 +59,8 @@ When asked for the Central Station's IP address, press `Auto-Detect`. It finds t
 We recommend that you set a fixed (static) IP address on the Central Station, and enter that one. You set it under `System` > `IP` on a Central Station 3, and under `Setup` > `IP` on a Central Station 2. Without a fixed address, your router can assign a new one. TrainControl then asks for it again when it starts, and you press `Auto-Detect` each time.
 
 TrainControl stays in front of your other windows, such as the browser with this page. To turn this off, untick `Preferences` > `Window Always on Top`.
+
+<a id="try-without-a-central-station"></a>**No Central Station at hand?** When asked for the address, click `Try a simulation` under it, and skip step 4. Nothing is sent to your trains or switches, so what you do shows only on the screen. The simulation ends when you close TrainControl.
 
 **4. Enable CAN broadcasting on the Central Station.** This is required. It is how TrainControl learns about changes on the layout, such as a switch that was thrown or a sensor that was triggered.
 
@@ -106,6 +110,8 @@ TrainControl uses your computer's language. You can [choose another one](#comman
 <a id="overview"></a>
 
 ## Overview
+
+The tabs at the left of the main window are pictures. From top to bottom, they are `Locomotive Control`, `Track Diagram`, `Autonomy`, `Routes`, `Signals & Switches`, `Statistics` and `Log`. Hold the mouse over one to see its name.
 
 ### Driving trains
 
@@ -370,11 +376,24 @@ Tab icons provided by Freepik.
 
 The two latest versions in short. The [full changelog](Changelog.md) lists every change, and all earlier versions.
 
+* v3.1.9 [01/01/2027]
+    - New Features
+        - The `Autonomy` tab of `Locomotive Settings` shows which way a train faces and where it stands. You can turn it with `Change Direction`, or choose another station under `Location`.
+        - `Skip Missed Sensors` is now on by default. To turn it off, for example if your sensors sometimes trip by mistake, untick it under `Preferences` > `Autonomy`.
+        - If a sensor is tripped while the track power is off, for example when you put a wagon back on the track, autonomy now stops gracefully.
+        - On a CS3, TrainControl asks for the state of a route's sensors before and after each trip, and connects over TCP by itself later if the first try fails.
+        - Locomotive pictures appear at once from the second start on.
+        - You can try TrainControl in a simulation, without a Central Station.
+    - Bug Fixes (mainly these)
+        - Saving: your changes are kept when Windows shuts down with TrainControl open, or when TrainControl is ended in the middle of a save.
+        - Autonomy: trains you drive by hand now also stop when you answer Yes to stopping every train, and `Why Not Moving?` says when a train is only paused.
+        - Central Station: commands given while a CS3 is still starting up are no longer lost.
+        - Track diagram editor: a piece you cut can still be pasted after you delete or edit another square.
 * v3.1.8 [12/26/2026]
     - New Features
         - TrainControl is now available in Czech.
         - You can rearrange the pages of the locomotive keyboard: right-click a page's name and choose `Move Page Left` or `Move Page Right`, or drag its tab if you show the pages as tabs.
-        - With `Skip Missed Sensors`, a train carries on when one sensor misses it and a later one sees it. It is off by default.
+        - With `Skip Missed Sensors`, a train carries on when one sensor misses it and a later one sees it. It was off by default, and is on since v3.1.9.
         - Messages are shorter and clearer in every language, and some options have clearer names. For example, `Whitelist` is now `Only`.
         - On an s88 double curve, only the curve with the sensor contact is now a station. If a train was placed on the other curve, place it again before you start autonomy.
     - Bug Fixes (more than 100, mainly these)
@@ -383,17 +402,6 @@ The two latest versions in short. The [full changelog](Changelog.md) lists every
         - Timetable: a train no longer loses its place, its home or its entries when an error ends its trip, and captured journeys get the right delay.
         - Track diagram editor: stations keep their names, settings and trains when you cut, paste, rotate or undo.
         - Locomotive keyboard: a locomotive you cut stays available until you paste it, and keys show the right pictures.
-* v3.1.7 [12/09/2026]
-    - New Features
-        - TrainControl is now available in Swedish.
-        - Lists of locomotives in the autonomy editor are easier to use, with check boxes and a `Find` box.
-        - For emergencies, `Force End Autonomy...` in the `Autonomy` menu stops the trains and turns the track power off.
-        - Right-click a route square on the track diagram and choose `Edit Route` to open its route.
-        - Programs can manage autonomy configurations, stations and links.
-    - Bug Fixes
-        - Route squares keep working when you change a route's ID.
-        - A program's changes to the autonomy setup are no longer undone by the autonomy windows.
-        - Smaller fixes in autonomy, the route editor and the track diagram editor.
 
 ## Troubleshooting
 
@@ -434,7 +442,7 @@ TrainControl received nothing from the Central Station for 15 seconds.
 
 #### The firewall blocks TrainControl
 
-* **Windows:** open `Allow an app through Windows Firewall`, press `Change settings`, and tick `Private` for Java or `OpenJDK Platform binary`.
+* **Windows:** open `Allow an app through Windows Firewall`, press `Change settings`, and tick `Private` for Java or `OpenJDK Platform binary`. If that isn't enough, Windows may treat your home network as a public one. Open `Settings` > `Network & internet`, choose your connection and its properties, and set the network to private.
 * **Other firewalls:** allow Java, or the ports TrainControl uses. It receives on UDP port 15730, sends to the Central Station on port 15731 (UDP, and TCP with a CS3), and reads its data over HTTP (port 80).
 
 ### Your data and trains

@@ -63,14 +63,14 @@ public class testTranslationsKeepTheirShape
      * caps, units, shared words.  A key is licensed only in the languages listed for it.
      */
     private static final Map<String, Set<String>> MEANT_AS_ENGLISH = meant(
-        "app.title = cs da de es fr it nl pl sv; autolayout.ui.reversible = es; "
+        "app.title = cs da de es fr it nl pl sv; autolayout.ui.menuDestinations = fr; autolayout.ui.reversible = es; "
         + "autolayout.ui.tailCrossedVia = da it nl sv; autolayout.ui.whyColumnStation = da nl sv; "
         + "autosetup.ui.compassE = es fr it pl; autosetup.ui.compassN = da de es fr it nl pl sv; "
         + "autosetup.ui.compassS = da de es fr it pl sv; autosetup.ui.compassW = de nl pl; "
         + "autosetup.ui.captionFilterFindings = da de nl sv; autosetup.ui.countErrorsOne = es; "
         + "autosetup.ui.findingOnPage = fr; "
         + "autosetup.ui.menuConfigurations = fr; autosetup.ui.presetStation = da nl sv; "
-        + "autosetup.ui.presetTerminus = fr; autosetup.ui.sideW = nl; "
+        + "autosetup.ui.presetTerminus = fr; autosetup.ui.facingWordW = nl; autosetup.ui.sideW = nl; "
         + "autosetup.ui.stationAnswerNo = es it; autosetup.ui.stationInfoGeneral = es; "
         + "autosetup.ui.stationInfoTrains = fr; autosetup.ui.stationName = de; "
         + "autosetup.ui.stationPriority = fr; autosetup.ui.stationsPicked = nl; "

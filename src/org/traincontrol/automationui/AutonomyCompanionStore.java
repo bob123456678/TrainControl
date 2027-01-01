@@ -490,10 +490,10 @@ public class AutonomyCompanionStore
         return layoutFolder != null && layoutFolder.isDirectory();
     }
 
-    /** Whether a setup has been created for this layout yet. */
+    /** Whether a setup has been created for this layout yet, also one that could not be written (OB-817). */
     public boolean exists()
     {
-        return isUsable() && setupFile().isFile();
+        return isUsable() && (setupFile().isFile() || lacking.unsaved.containsKey(setupFile()));
     }
 
     // loading and saving
@@ -536,10 +536,11 @@ public class AutonomyCompanionStore
 
         File[] there = folder().listFiles();
 
-        if (there != null)
+        // Null where the folder could not be made
+        if (there != null || repairs().hasUnsaved())
         {
             // With those kept that have no file yet
-            Set<File> files = new LinkedHashSet<>(Arrays.asList(there));
+            Set<File> files = new LinkedHashSet<>(Arrays.asList(there == null ? new File[0] : there));
             for (File kept : SetupRepairs.unsavedFiles(lacking)) if (folder().equals(kept.getParentFile())) files.add(kept);
 
             for (File file : files)
@@ -1946,7 +1947,7 @@ public class AutonomyCompanionStore
     {
         final byte[] bytes = json.toString(2).getBytes(StandardCharsets.UTF_8);
 
-        Util.writeAtomically(target, new Util.StreamWriter()
+        if (!sparing || !holds(target, bytes)) Util.writeAtomically(target, new Util.StreamWriter()
         {
             @Override
             public void write(java.io.OutputStream out) throws IOException
@@ -1956,6 +1957,25 @@ public class AutonomyCompanionStore
         });
         lacking.known.put(target, Arrays.hashCode(bytes));
         lacking.unsaved.remove(target);
+    }
+
+    /**
+     * Whether a save leaves a file that holds its bytes already (OB-828): only around an editor's own fold.  Any other
+     * save writes every file, which is how a door finds out whether the setup can be written (OB-537).
+     */
+    public boolean sparing;
+
+    /** Read, not remembered: another program may have changed or removed the file. */
+    private static boolean holds(File file, byte[] bytes)
+    {
+        try
+        {
+            return file.length() == bytes.length && Arrays.equals(Files.readAllBytes(file.toPath()), bytes);
+        }
+        catch (IOException unreadable)
+        {
+            return false;
+        }
     }
 
     // captions

@@ -7,6 +7,7 @@ import java.util.List;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
@@ -22,10 +23,8 @@ import org.traincontrol.util.Util;
 public final class BackupAction
 {
     /** What a backup asks of the main window. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
-        org.traincontrol.model.ViewListener getModel();
-        java.awt.Frame frame();
         BackupOutcome backupData();
         Exception foldForABackup();
         boolean isCentralStationConnected();
@@ -46,41 +45,17 @@ public final class BackupAction
     }
 
     /**
-     * Puts a yes/no question on screen from whatever thread is asking, and waits for the answer.  The backup runs on its own
-     * thread and can neither show a dialog directly nor carry on without the answer, so the worker blocks and the event thread
-     * asks.  Must not be called ON the event thread, where invokeAndWait deadlocks outright.
+     * A yes/no question from the backup's own thread, which waits for the answer.  One nobody could be asked is a no:
+     * the caller is about to do something optional and expensive, and doing it unasked is the worse of the two mistakes.
      * @return true only for an explicit yes
      */
     private boolean askOnEventThread(String question)
     {
-        final boolean[] yes = new boolean[1];
-
-        Runnable ask = () -> yes[0] = JOptionPane.showConfirmDialog(this.ui.frame(), question,
-            I18n.t("ui.main.titleBackupData"), JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
-
-        if (SwingUtilities.isEventDispatchThread())
+        return Dialogs.askAndWait(() -> JOptionPane.showConfirmDialog(this.ui.frame(), question,
+            I18n.t("ui.main.titleBackupData"), JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION, e ->
         {
-            ask.run();
-
-            return yes[0];
-        }
-
-        try
-        {
-            SwingUtilities.invokeAndWait(ask);
-        }
-        catch (InterruptedException e)
-        {
-            Thread.currentThread().interrupt();
-        }
-        catch (java.lang.reflect.InvocationTargetException e)
-        {
-            // A question nobody could be asked is a no: the caller is about to do something optional
-            // and expensive, and doing it unasked is the worse of the two mistakes.
             if (this.ui.getModel() != null) this.ui.getModel().log(e);
-        }
-
-        return yes[0];
+        }, false);
     }
 
     /**

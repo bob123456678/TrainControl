@@ -58,6 +58,7 @@ import org.traincontrol.base.RenameProposals;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.file.CS2File;
+import org.traincontrol.marklin.file.StationPictures;
 import org.traincontrol.marklin.file.UnreadableAnswerException;
 import org.traincontrol.base.udp.CANMessage;
 import org.traincontrol.marklin.udp.CS2Message;
@@ -85,7 +86,7 @@ import static org.traincontrol.util.Util.escapeCsv;
 public class MarklinControlStation implements ViewListener, ModelListener
 {
     // Version number
-    public static final String RAW_VERSION = "3.1.8";
+    public static final String RAW_VERSION = "3.1.9";
 
     /**
      * Whether this is a build on the way to a release; true puts the build ID in the log and the window title.
@@ -181,7 +182,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     
     // Do we parse mock packets when not connected to the central station and in debug mode?
     // This will update the UI when locomotive/function/switch commands get sent
-    public static boolean DEBUG_SIMULATE_PACKETS = false;
+    public static volatile boolean DEBUG_SIMULATE_PACKETS = false;
 
     /**
      * Where a sync reads from instead of the configured Central Station; a test seam like DEBUG_SIMULATE_PACKETS.
@@ -263,7 +264,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
     // route thread, the UI on the event thread); without a happens-before edge a route could run with the power off.
     private volatile boolean powerState = true; // default to true unless power is turned off
 
-    /** Whether this power cut has warned already; read and set on `locMessageProcessor` only. */
+    /** Whether this power cut has warned already; read and set on `feedbackMessageProcessor` only. */
     private boolean powerCutWarned;
         
     // Unique ID of the central station (0 for all stations)
@@ -361,6 +362,14 @@ public class MarklinControlStation implements ViewListener, ModelListener
         else log.warning(message);
     }
 
+    /** The same in debug mode, and nothing outside it. */
+    public static void logInDebug(String message)
+    {
+        MarklinControlStation station = reporter;
+
+        if (station != null && station.debug) station.log(message);
+    }
+
     private static ExecutorService messageProcessor(final String name)
     {
         return Executors.newFixedThreadPool(1, runnable ->
@@ -451,7 +460,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
         this.logf("app.uititle", I18n.f("app.title", MarklinControlStation.versionForDisplay()));
         this.logf("log.restoring");
 
-        // Restore state
+        // Restore state, the window's too, once a file a killed save took away is back
+        Util.sweepStaleStaging(new File(Util.dataPath("")).getAbsoluteFile());
+
         for (MarklinSimpleComponent c : this.restoreState(Util.dataPath(MarklinControlStation.DATA_FILE_NAME)))
         {            
             if (c.getLocType() != null)
@@ -600,6 +611,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
             
                 try
                 {
+                    for (String saved : new String[] {"config", "config/gleisbilder", "config/autonomy"})
+                    {
+                        Util.sweepStaleStaging(new File(overrideLayoutPath, saved));
+                    }
+
                     // syncLayouts replaces the pages in use itself, once it has read others
                     payTheRenumbersOwed(overrideLayoutPath);
                     syncLayouts();
@@ -669,6 +685,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
     {
         if (this.fileParser == null) return;
 
+        StationPictures.hold();
+
         // Serialization lives inside syncLayoutsFromConfiguredSource, so that syncWithCS2 - which
         // replaces the pages the same way - is covered by the same lock.
         try
@@ -678,6 +696,10 @@ public class MarklinControlStation implements ViewListener, ModelListener
         catch (Exception e)
         {
             this.log(e);
+        }
+        finally
+        {
+            StationPictures.release();
         }
     }
 
@@ -1567,6 +1589,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
     private final java.util.Set<String> sweepsHeldBackByARun =
         java.util.Collections.synchronizedSet(new java.util.LinkedHashSet<String>());
 
+    /** The lines of steps left out of a CS3's routes already in the log: each is said once a session, not at every sync. */
+    private final java.util.Set<String> stepsLeftOutSaid = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     /** How many of a railway's points hold a train, so a sweep can tell whether it took one off (OB-303). */
     private static int trainsStandingOn(Layout layout)
     {
@@ -1810,6 +1835,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         Thread reading = new Thread(task, "Central Station read");
         reading.setDaemon(true);
         reading.start();
+        StationPictures.hold();
         try
         {
             return task.get();
@@ -1824,6 +1850,10 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 if (failure instanceof Exception) throw (Exception) failure;
                 throw e;
             }).call();
+        }
+        finally
+        {
+            StationPictures.release();
         }
     }
 
@@ -1952,13 +1982,15 @@ public class MarklinControlStation implements ViewListener, ModelListener
             // Unlock all routes in case they have been deleted; one the Central Station has but that would not read stays
             // as it is
             // With a route that would not read and has no id to keep it by, none can be told from a deleted one
-            boolean canTellDeleted = !this.isCS3 || !fileParser.hasUnreadableRouteWithoutId();
+            boolean canTellDeleted = !fileParser.hasUnreadableRouteWithoutId();
 
             for (MarklinRoute r : parsedRoutes == null || !canTellDeleted ? Collections.<MarklinRoute>emptyList() : this.getRoutes())
             {
-                if (!this.isCS3 || !fileParser.getUnreadableRouteIds().contains(r.getId())) r.setLocked(false);
+                if (!fileParser.getUnreadableRouteIds().contains(r.getId())) r.setLocked(false);
             }
             
+            for (String line : fileParser.getStepsLeftOut()) if (this.stepsLeftOutSaid.add(line)) this.log(line);
+
             // Import routes, one step each - see adoptCentralStationRoute
             for (MarklinRoute r : parsedRoutes == null ? Collections.<MarklinRoute>emptyList() : parsedRoutes)
             {
@@ -3143,7 +3175,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         return this.NetworkInterface != null && this.NetworkInterface.isConfirming();
     }
 
-    /** Whether any pass of sensor queries to a CS3, a sync's included, is under way. */
+    /** Whether a sync or a reconnect is asking a CS3's sensors. */
     final boolean isAskingSensors()
     {
         return this.NetworkInterface != null && this.NetworkInterface.isAsking();
@@ -3248,6 +3280,13 @@ public class MarklinControlStation implements ViewListener, ModelListener
         {
             // Shut down, or stuck: waiting longer would hold new trips for ever
         }
+    }
+
+    @Override
+    public boolean isUnderWay()
+    {
+        final Layout layout = this.getAutoLayoutIfLoaded();
+        return ViewListener.aRouteIsExecuting(this) || (layout != null && layout.runs().isAnyTripOpen());
     }
 
     /** Logs the station's word; outside debug mode not one that changed nothing on a trip.  No railway lock (OB-780). */
@@ -3413,7 +3452,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
             || message.getSubCommand() == CS2Message.CMD_SYSSUB_STOP
             || message.getSubCommand() == CS2Message.CMD_SYSSUB_OVERLOAD))
         {
-            this.locMessageProcessor.submit(() ->
+            // With the sensors', so that a sensor and the power count in the order the station said them (FR-373)
+            this.feedbackMessageProcessor.submit(() ->
             {
                 boolean on = message.getSubCommand() == CS2Message.CMD_SYSSUB_GO;
 
@@ -3564,6 +3604,13 @@ public class MarklinControlStation implements ViewListener, ModelListener
     }
 
     @Override
+    public void askSensors(Set<Integer> s88, Function<Integer, Object> awaiting, long waitMs)
+    {
+        // Not while transmission is off, as in a sync
+        if (this.isCS3 && this.on && this.NetworkInterface != null) this.NetworkInterface.askSensors(s88, awaiting, waitMs);
+    }
+
+    @Override
     public int getReplacementEpoch()
     {
         return this.NetworkInterface != null ? this.NetworkInterface.replacements() : 0;
@@ -3593,6 +3640,13 @@ public class MarklinControlStation implements ViewListener, ModelListener
     public void feedbackChanged(String name, boolean state)
     {
         if (this.view != null) this.view.feedbackChanged(name, state);
+    }
+
+    /** Tells the railway a sensor went from clear to occupied, by a press or a click, never by an answer (FR-373). */
+    void sensorTripped(String name)
+    {
+        final Layout layout = this.autoLayout;
+        if (layout != null) layout.runs().stopForATrip(name, (System.nanoTime() - this.powerWentOffAt) / 1000000);
     }
 
     /**
@@ -4755,6 +4809,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
     /** The power's epoch: even while it is on, as it is at start-up - see `getPowerEpoch`. */
     private final java.util.concurrent.atomic.AtomicInteger powerEpoch = new java.util.concurrent.atomic.AtomicInteger();
 
+    /** When the power last went from on to off, by `System.nanoTime`: a second word on the same cut leaves it. */
+    private volatile long powerWentOffAt;
+
     @Override
     public int getPowerEpoch()
     {
@@ -4771,6 +4828,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
             // THE EPOCH MOVED AT EVERY CHANGE: odd from a STOP, even again from a GO, once however many
             // report it
             if (state != this.powerState) this.powerEpoch.incrementAndGet();
+            if (!state && this.powerState) this.powerWentOffAt = System.nanoTime();
 
             this.powerState = state;
             notifyAll();
@@ -5655,9 +5713,16 @@ public class MarklinControlStation implements ViewListener, ModelListener
                                     }
                                     
                                     break;
+                                case 3: // The link: a simulation for this session, saved nowhere (FR-348)
+                                    simulate = true;
+                                    debug = true;
+                                    DEBUG_SIMULATE_PACKETS = true;
+                                    break;
                                 default:
                                     break;
                             }
+
+                            if (simulate) break;
                         }
                         else
                         {
@@ -5739,7 +5804,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 initIP = null;
             }
         }
-        else
+
+        if (simulate)
         {
             initIP = null;
             showTheNotice.run();
@@ -5774,6 +5840,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // first frame (OB-098).  Set again below with the power.
         model.simulation = simulate;
         
+        // TCP for a CS3 the start-up sync found (FR-186): a CS2, or a station whose type is not known, runs on UDP
+        // exactly as before.  The window's pictures wait until that connection is made and the sensors asked (FR-368)
+        final boolean confirms = model.isCS3() && model.getNetworkCommState();
+        if (confirms) StationPictures.hold();
+
         // Set model
         if (showUI && theUI != null)
         {
@@ -5813,9 +5884,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
             }
         }
                         
-        // TCP for a CS3 the start-up sync found (FR-186): a CS2, or a station whose type is not known, runs on UDP
-        // exactly as before
-        final boolean confirms = model.isCS3() && model.getNetworkCommState();
         if (confirms) proxy.connectOverTcp(simulate ? NetworkProxy.simulationTcpPort() : NetworkProxy.TCP_PORT);
 
         // The start-up sync ran before the proxy had its model: its sensors are asked once it has (OB-418), and that
@@ -5824,7 +5892,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
         // Start execution
         proxy.setModel(model);
-        if (confirms) proxy.syncSensors();
+        if (confirms)
+        {
+            proxy.syncSensors();
+            StationPictures.release();
+        }
         
         // Connection failed - ask for IP on next run
         if (forgetsTheAddress(simulate, model.getNetworkCommState()))

@@ -8,7 +8,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
@@ -24,6 +23,7 @@ import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import support.Diagrams;
 import support.LayoutSandbox;
 import support.Reflect;
@@ -42,29 +42,16 @@ import static org.testng.Assert.*;
  * (see `Layout.isPathClear`), because on Adam's railway it removed 45% of the reachable station pairs.  The third test
  * pins the passage that is allowed and goes red if the two rules are merged.
  */
-public class testLocomotiveExclusions
+public class testLocomotiveExclusions extends ClosingTest
 {
     private static MarklinControlStation model;
 
-    /**
-     * The sandbox, opened BEFORE the model and held for the class: init() loads whatever layout the machine's
-     * preferences point at, which on Adam's machine is his real railway, and a sandbox opened after the model protects
-     * nothing.
-     */
-    private static LayoutSandbox sandbox;
-
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         model = TestStation.simulated();
-    }
-
-    @AfterClass
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /** A locomotive excluded from an intermediate point is not routed through it. */
@@ -528,9 +515,8 @@ public class testLocomotiveExclusions
         Diagrams.row(page, 1, 1, "FSFSFSF", first, first + 1, first + 2, first + 3);
         page.setPageId("1");
 
-        AutonomySession s = new AutonomySession(Files.createTempDirectory("rsa65-" + tag).toFile());
-
-        s.open(Arrays.asList(page));
+        AutonomySession s = LayoutSandbox.sessionOn(Files.createTempDirectory("rsa65-" + tag).toFile(),
+            Arrays.asList(page));
         s.initialize(tag);
 
         TileGraph.TileKey alpha = new TileGraph.TileKey("main", 1, 1),

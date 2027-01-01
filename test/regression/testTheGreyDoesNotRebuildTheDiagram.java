@@ -26,6 +26,7 @@ import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layout.StationCaption;
 import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.ClosingTest;
 import support.Components;
 import support.CoveredMarks;
 import support.Railway;
@@ -52,7 +53,7 @@ import support.TileLengths;
  *
  * @author Adam
  */
-public class testTheGreyDoesNotRebuildTheDiagram
+public class testTheGreyDoesNotRebuildTheDiagram extends ClosingTest
 {
     private static Railway railway;
     private static TrainControlUI ui;
@@ -94,9 +95,9 @@ public class testTheGreyDoesNotRebuildTheDiagram
     }
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        railway = Railway.open("live-snapshot");
+        railway = closing(Railway.open("live-snapshot"));
         ui = railway.ui;
         session = railway.session();
 
@@ -204,17 +205,10 @@ public class testTheGreyDoesNotRebuildTheDiagram
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (layout != null) layout.stopLocomotives();
+        if (layout != null) layout.stopLocomotives();
 
-            // PUT BACK: init() opens Adam's own locomotive database.
-            if (train != null) train.setTrainLength(trainLengthWas == null ? 0 : trainLengthWas);
-        }
-        finally
-        {
-            if (railway != null) railway.close();
-        }
+        // PUT BACK: init() opens Adam's own locomotive database.
+        if (train != null) train.setTrainLength(trainLengthWas == null ? 0 : trainLengthWas);
     }
 
     // ---------------------------------------------------------------- the claims
@@ -341,6 +335,9 @@ public class testTheGreyDoesNotRebuildTheDiagram
 
             assertFalse(dirty.isEmpty(), "precondition: the tile's update redrew nothing at all");
 
+            assertTrue(dirty.contains(changing.getParent()), "a tile whose picture changed did not redraw the squares around"
+                + " it, which its picture may reach (OB-172): " + dirty);
+
             assertFalse(dirty.contains(tab), "a tile whose picture changed redrew the whole panel the diagram sits in -"
                 + " the main window's tab, or the editor's window - on every switch, signal and sensor event: " + dirty);
         }
@@ -378,7 +375,7 @@ public class testTheGreyDoesNotRebuildTheDiagram
             // The captions the pass wrote to, asked of the window: an unchanged one is not repainted at all.
             Set<JComponent> captions = new LinkedHashSet<>();
 
-            for (TileKey square : everySquare())
+            for (TileKey square : TileLengths.everyTile(session))
             {
                 for (JLabel c : ui.getLayoutStations(square))
                 {
@@ -524,7 +521,7 @@ public class testTheGreyDoesNotRebuildTheDiagram
         {
             String where = "an unkeyed tile";
 
-            for (TileKey square : everySquare())
+            for (TileKey square : TileLengths.everyTile(session))
             {
                 if (ui.getDiagramTileRegistry().labelsFor(square).contains(tile))
                 {
@@ -538,29 +535,6 @@ public class testTheGreyDoesNotRebuildTheDiagram
         }
 
         return named.toString();
-    }
-
-    /** Every square the reduction knows, for `nameThem`. */
-    private static Set<TileKey> everySquare()
-    {
-        Set<TileKey> out = new LinkedHashSet<>();
-
-        for (TileKey tile : session.getReducer().getPoints().keySet()) out.add(tile);
-
-        for (GraphReducer.ReducedEdge edge : session.getReducer().getEdges())
-        {
-            out.add(edge.getStart());
-            out.add(edge.getEnd());
-
-            for (GraphReducer.TileStep step : edge.getPath())
-            {
-                if (step.getTile() != null) out.add(step.getTile());
-            }
-        }
-
-        out.remove(null);
-
-        return out;
     }
 
     /**

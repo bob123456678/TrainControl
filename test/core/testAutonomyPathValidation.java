@@ -1,17 +1,13 @@
 package core;
 
 import java.lang.reflect.Proxy;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
@@ -26,6 +22,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Components;
 import support.LayoutSandbox;
 import support.LogTap;
@@ -51,7 +48,7 @@ import static org.testng.Assert.*;
  * takes the error path.  The error path is observed via the return value and the released path locks (not
  * a shared field), since multiple locomotives validate concurrently.
  */
-public class testAutonomyPathValidation
+public class testAutonomyPathValidation extends ClosingTest
 {
     private static MarklinControlStation model;
 
@@ -59,15 +56,13 @@ public class testAutonomyPathValidation
 
     private static int locCounter = 0;
 
-    private static LayoutSandbox sandbox;
-
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // Before init(), not after: init() reads TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF as soon as showUI constructs
         // the real window, so a sandbox opened afterwards protects nothing: the window could write to Adam's own
         // railway (OB-111) or raise a modal prompt no test here clicks, stalling the battery.
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         // A window, so the failure popup renders and the operator can see the error.
         model = TestStation.simulatedWithWindowInDebug();
@@ -93,8 +88,6 @@ public class testAutonomyPathValidation
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
         Layout.PATH_VALIDATION_MS = 1000;
         Layout.PATH_INTEGRITY_VALIDATION = true;
-
-        if (sandbox != null) sandbox.close();
     }
 
     /** Every claim starts with the power on, the station answering and the short deadline. */
@@ -537,8 +530,13 @@ public class testAutonomyPathValidation
 
         assertEndedUncounted(tp, behindABusyStation(tp, 235, 200, tp.layout::stopEveryTrainWhereItIs));
 
-        // The next path: the same switch alone, the station answering nothing, then answering
-        tp.path.get(0).clearConfigCommand(tp.acc2.getName());
+        assertTheNextPathWaitsForItsOwnEcho(tp, tp.path.get(0));
+    }
+
+    /** The next path sets the first switch alone, the second taken off its edge: the station answers nothing, then answers. */
+    private void assertTheNextPathWaitsForItsOwnEcho(TestPath tp, Edge ofTheSecond) throws Exception
+    {
+        ofTheSecond.clearConfigCommand(tp.acc2.getName());
         silence();
         assertFalse(tp.layout.configureAndLockPath(tp.path, dummyLoc()),
             "The next path started on the switch's old echo while the given-back command could still be queued");
@@ -546,6 +544,28 @@ public class testAutonomyPathValidation
         answerAgain();
 
         assertTrue(tp.layout.configureAndLockPath(tp.path, dummyLoc()), "The next path must start on its own echo");
+    }
+
+    /**
+     * A path a stop cut short while its switches were being set (OB-805) leaves the one it commanded unconfirmed too.
+     * MUTATION: drop `forgetConfirmations` from `RunControl.giveBackUnrun`; the next path starts on the old echo.
+     */
+    @Test
+    public void testAPathAStopCutShortLeavesItsSwitchUnconfirmed() throws Exception
+    {
+        TestPath tp = buildThreePointPath(300, "_cutShort");
+        stationConfirms(true, "the old echo", tp.acc1);
+
+        try (BusyStation station = new BusyStation(305, 0))
+        {
+            // Within the first edge's CONFIGURE_SLEEP
+            station.at(50, tp.layout::stopEveryTrainWhereItIs);
+
+            assertEndedUncounted(tp, configured(tp));
+        }
+        assertFalse(tp.acc2.isSwitched(), "the switch past the stop was thrown");
+
+        assertTheNextPathWaitsForItsOwnEcho(tp, tp.path.get(1));
     }
 
     /**
@@ -562,7 +582,7 @@ public class testAutonomyPathValidation
 
         MarklinLocomotive loc = dummyLoc();
         silence();
-        List<String> said = saidWhile(() -> assertFalse(tp.layout.configureAndLockPath(tp.path, loc),
+        List<String> said = LogTap.during(() -> assertFalse(tp.layout.configureAndLockPath(tp.path, loc),
             "precondition: the path fails on its silent switch"));
 
         assertTrue(said.contains(I18n.f("autolayout.errorPathMisconfigured", loc.getName(),
@@ -643,7 +663,7 @@ public class testAutonomyPathValidation
         assertTrue(Settle.until(() -> tp.acc1.getUnanswered() == 0, 1500), "A later throw kept a lost echo counting");
 
         TestPath busy = oneSwitchTurned(262, false);
-        List<String> said = saidWhile(() -> assertEquals(behindABusyStation(busy, 265, 200, () -> {})[0], 0L,
+        List<String> said = LogTap.during(() -> assertEquals(behindABusyStation(busy, 265, 200, () -> {})[0], 0L,
             "The path started though the station was still busy and may yet throw its switch the other way"));
         assertTrue(said.toString().contains(busy.acc1.getName() + " (turn)"), "The failure must name the switch: " + said);
 
@@ -674,25 +694,6 @@ public class testAutonomyPathValidation
     private Future<Boolean> setting(TestPath tp)
     {
         return CompletableFuture.supplyAsync(() -> tp.layout.configureAndLockPath(tp.path, dummyLoc()));
-    }
-
-    /** What the log said while `step` ran. */
-    private static List<String> saidWhile(Components.Action step) throws Exception
-    {
-        List<String> said = Collections.synchronizedList(new ArrayList<>());
-        Handler tap = LogTap.messagesInto(said);
-        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
-
-        try
-        {
-            step.run();
-        }
-        finally
-        {
-            Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-        }
-
-        return said;
     }
 
     /** A path over one switch, confirmed turned as the path wants it and then `thrown`, the station answering nothing. */

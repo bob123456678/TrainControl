@@ -8,15 +8,18 @@ change (saved-unchanged/) and after the exit's capture (saved-captured/), every 
 audit, end position and direction.  It also needs some Return Home plans and timetable entries to have been compared at
 all.  Exit 0 only when the gate holds.
 
-Two things are printed as information and do not fail:
+Three things are printed as information and do not fail:
 
 - How many saved files equal the file as it came: a build may well tidy an old file, and the question is whether the two
   builds tidy it alike.
+- The sentences that say why a train cannot start or a station is refused (wording.txt): a release words them anew, and
+  the answers themselves are in paths.txt and offers.txt (OB-847).
 - Each Return Home plan's moves (home-plans.txt), when the older build's planner has a wall clock budget, as 3.0.8's and
   every build's before OB-413 does: it picks among plans by how fast it runs, so one setup gives 4 moves or 8 run to run.
   When both files say "planner budget: route work", the moves are compared like every other file and a difference fails.
 """
 import difflib
+import itertools
 import json
 import os
 import re
@@ -42,6 +45,7 @@ def total(counts_text, key):
 
 
 PLANS = "home-plans.txt"
+WORDING = "wording.txt"
 
 
 def plans_by_work(path):
@@ -73,6 +77,7 @@ def main():
     saved_same = saved_total = 0
     plans_same = plans_total = 0
     plans_apart = []
+    worded = []
     for rel in sorted(set(a) | set(b)):
         if rel.endswith("/" + PLANS) and rel in a and rel in b and not (plans_by_work(a[rel]) and plans_by_work(b[rel])):
             plans_total += 1
@@ -80,6 +85,12 @@ def main():
                 plans_same += 1
             else:
                 plans_apart.append("%s: older %s; this build %s" % (rel, plan_sizes(a[rel]), plan_sizes(b[rel])))
+            continue
+        if rel.endswith("/" + WORDING) and rel in a and rel in b:
+            apart = [(x, y) for x, y in itertools.zip_longest(read(a[rel]).splitlines(), read(b[rel]).splitlines(),
+                                                              fillvalue=b"") if x != y]
+            if apart:
+                worded.append((rel, len(apart), apart[0]))
             continue
         is_saved = "/saved-unchanged/" in rel
         if rel not in a or rel not in b:
@@ -136,6 +147,13 @@ def main():
           (saved_same, saved_total))
     print("information: %d of %d of those saved files equal the file as it came, CRLF aside; the others: %s" %
           (matches_input, compared_to_input, how))
+
+    if worded:
+        print("information, NOT compared: the reasons are worded differently on %d setups; the first line of each that is" %
+              len(worded))
+        for rel, count, (x, y) in worded:
+            print("  %s: %d lines\n    older: %s\n    new:   %s" %
+                  (rel, count, x.decode("utf-8", "replace")[:300], y.decode("utf-8", "replace")[:300]))
 
     if plans_total:
         print("information, NOT compared (OB-413): the moves of Return Home plans on %d setups, as a planner with a wall clock "

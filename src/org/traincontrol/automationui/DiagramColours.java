@@ -66,15 +66,9 @@ public final class DiagramColours
     public static final Color DESTINATION_RING = new Color(204, 82, 0);
 
     /**
-     * A train: its line along the track it lies on, the whole length of its tail, standing or running (MT-309,
-     * FR-106): a soft orange, rgb(245,140,60).  The X of a square nothing can pass keeps the loud orange.
-     */
-    public static final Color TRAIN = new Color(245, 140, 60);
-
-    /**
-     * A train's line, see-through: rgb(255,102,0) at 55%, so the track it lies on shows through (Adam: "can we change
-     * to the see through tail line").  What the line is drawn in unless `LayoutLabel.tailColour` is set to the soft
-     * orange.
+     * A train's line along the track it lies on, the whole length of its tail, see-through: rgb(255,102,0) at 55%, so the
+     * track shows through (Adam: "can we change to the see through tail line").  The X of a square nothing can pass keeps
+     * the loud orange.
      */
     public static final Color TRAIN_SEE_THROUGH = new Color(255, 102, 0, 140);
 

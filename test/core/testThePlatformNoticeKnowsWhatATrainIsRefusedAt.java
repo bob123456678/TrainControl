@@ -630,7 +630,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
      * A side trains may not arrive by is not an approach, and its run-in is not compared with the maximum (MT-552).
      * The control first: with both sides open the short side is reported, so the fixture can say it.
      *
-     * MUTATION: judge every arriving edge in `runInsShorterThanTheBerth` again, and this fails.
+     * MUTATION: judge every arriving edge in `runInFigures` again, and this fails.
      */
     @Test
     public void testABarredApproachIsNotJudgedForItsRunIn() throws Exception
@@ -647,6 +647,32 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
 
         assertNull(runInNotice(), "the platform takes no arrivals from the west, and the west side's run-in is still"
             + " compared with its maximum - Adam, MT-552: \"they only accept arrivals from one side\"");
+    }
+
+    /**
+     * With two ways in that are both too short, the notice quotes the shorter: two units past the switch in the west, and
+     * from where trains turn in the east first three, then one.
+     *
+     * MUTATION: quote the longer (`room > worst`) in `SetupLengths.runInFigures`, and this fails.
+     */
+    @Test
+    public void testTheNoticeQuotesTheShorterOfTwoWaysIn() throws Exception
+    {
+        initialized("TwoShort", platformWithTwoApproaches());
+
+        thePlatformWithTwoUnitsPastItsSwitch(4);
+        TileKey turns = stationAt(7, 1);
+        session.stations().setPointProperty(turns, "canReverse", Boolean.TRUE);
+
+        for (int east : new int[] {3, 1})
+        {
+            measured(6, east);
+            session.rebuild();
+
+            assertTrue(session.stations().isTurnAround(turns), "precondition: trains do not turn at the east end");
+            assertNotNull(runInNotice(), "two ways in too short for a train of 4, and no notice");
+            assertEquals(runInNotice().getDetail(), Math.min(2, east), "the room quoted, with " + east + " in the east");
+        }
     }
 
     /**

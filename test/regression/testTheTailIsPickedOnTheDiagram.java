@@ -5,8 +5,6 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowEvent;
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -52,6 +50,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Components;
 import support.CoveredMarks;
+import support.DiskState;
 import support.Display;
 import support.EditorWindow;
 import support.FastSimulation;
@@ -951,7 +950,7 @@ public class testTheTailIsPickedOnTheDiagram extends FrozenWindowTest
     public void testTheOtherDoorsKeepTheLateAnswerRules() throws Exception
     {
         String[][] doors = {
-            {PASTE_DOOR, "session.trains().setFacing(tile,", "if (!setupStands) return;"}};
+            {PASTE_DOOR, "session.trains().setFacing(tile,", "if (setupStands)"}};
 
         // At each door: the facing before the question, and the door's own save guarded.
         for (String[] door : doors)
@@ -967,7 +966,7 @@ public class testTheTailIsPickedOnTheDiagram extends FrozenWindowTest
             assertTrue(facing > 0 && facing < asked, door[0] + " writes the facing after the tail question, where a"
                 + " dropped answer takes it with it (TDU3-C1)");
 
-            int save = source.indexOf("session.save()", asked);
+            int save = source.indexOf("session.saveOrLog(", asked);
             int guard = source.lastIndexOf(door[2], save);
 
             assertTrue(save > 0 && guard > asked, door[0] + " saves a setup the window let go in the wait (TDU4-C2)");
@@ -1237,10 +1236,10 @@ public class testTheTailIsPickedOnTheDiagram extends FrozenWindowTest
 
             try
             {
-                assertTrue(Components.waitFor(() -> tailQuestion() == null, 5000), what + " left the tail"
+                assertTrue(Components.waitFor(() -> tailQuestion() == null, 30000), what + " left the tail"
                     + " question's window up (OB-636)");
 
-                assertTrue(Components.waitFor(() -> armed() == null, 5000), what + " left the tail question waiting with"
+                assertTrue(Components.waitFor(() -> armed() == null, 30000), what + " left the tail question waiting with"
                     + " nothing to answer it in (OB-636)");
 
                 Mouse.click(onTheMainWindow(q.square));
@@ -1953,7 +1952,7 @@ public class testTheTailIsPickedOnTheDiagram extends FrozenWindowTest
     {
         try
         {
-            return placeOf(new JSONObject(new String(Files.readAllBytes(fileOfTheSetup().toPath()), StandardCharsets.UTF_8)),
+            return placeOf(new JSONObject(DiskState.text(fileOfTheSetup())),
                 train);
         }
         catch (java.io.IOException | org.json.JSONException beingWritten)

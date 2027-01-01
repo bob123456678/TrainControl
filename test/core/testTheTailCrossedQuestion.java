@@ -14,6 +14,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.LayoutSandbox;
 
 /**
  * The farthest sensor the tail of a hand-placed train has crossed: which sensors are offered, when the question is
@@ -593,9 +594,8 @@ public class testTheTailCrossedQuestion
 
         page.setPageId("1");
 
-        org.traincontrol.automationui.AutonomySession session = new org.traincontrol.automationui.AutonomySession(folder);
-
-        session.open(java.util.Arrays.asList(page));
+        org.traincontrol.automationui.AutonomySession session = LayoutSandbox.sessionOn(folder,
+            java.util.Arrays.asList(page));
         session.initialize("Tail");
 
         org.traincontrol.automationui.TileGraph.TileKey r = new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1);

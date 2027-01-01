@@ -1,20 +1,16 @@
 package regression;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.marklin.MarklinControlStation;
+import support.Scenario;
+import support.ScenarioTest;
 import static org.traincontrol.marklin.MarklinControlStation.init;
-import org.traincontrol.marklin.file.CS2File;
 
 /**
  * Why the mid-journey turn is not narrowed by geometry: the measurement that stopped it.
@@ -34,43 +30,19 @@ import org.traincontrol.marklin.file.CS2File;
  *
  * @author Adam
  */
-public class testTheTurnRuleDoesNotChangeTheRealRailway
+public class testTheTurnRuleDoesNotChangeTheRealRailway extends ScenarioTest
 {
-    private static MarklinControlStation model;
-
-    private static support.LayoutSandbox sandbox;
-
-    private static AutonomySession session;
-
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // THE FROZEN SNAPSHOT of the real layout, opened before the model, because init reads the layout preference
         // (OB-111): a claim about what the builder does to his railway cannot change color because he edited the
         // railway.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        use(Scenario.open("live-snapshot"));
 
-        model = support.TestStation.simulated();
         model.stop();
 
-        String path = "file:///"
-            + sandbox.getFolder().getAbsolutePath().replace(File.separatorChar, '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
-
-        session = new AutonomySession(sandbox.getFolder());
-        session.open(pages);
-
         model.parseAuto(session.buildConfiguration());
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

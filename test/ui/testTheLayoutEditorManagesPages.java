@@ -42,6 +42,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import support.Answering;
 import support.Components;
 import support.DiskState;
@@ -345,6 +346,75 @@ public class testTheLayoutEditorManagesPages extends EditedPages
             assertEquals(theSetupInMemory(), setup, item + " with " + file.getName() + " held: the setup in memory");
             assertEquals(String.valueOf(pageList().getSelectedItem()), page, item + " moved the main window's page");
         }
+    }
+
+    /**
+     * Save Changes, and Save and Continue on the way to another page, are refused while another program holds the page's
+     * file or one of the setup's: a page edit's words, over the editor, which stays as it was with its unsaved work.
+     * Another page's held file, or a write-protected setup, stops neither (FR-361).
+     *
+     * MUTATION: leave `refusedToSaveOverAHeldFile` out of `saveButtonActionPerformed` or `saveBeforeLeaving`, or the page
+     * or the setup out of the files it asks about; or ask `refusedForAHeldFile` instead, and page 1's file stops the Save;
+     * or ask about a setup file that cannot be written, and the write-protected one does.
+     */
+    @Test
+    public void testAHeldFileStopsTheTrackEditorsSave() throws Exception
+    {
+        String page = "5 - Test", other = "1 - Main";
+        File setup = new File(sandbox.getFolder(), "config/autonomy");
+        Watched editor = editPage(page, false);
+        int[] turned = turnASquare(editor);
+        Map<String, String> before = fingerprint();
+
+        for (File file : new File[] {pageFile(page), new File(setup, "configuration-Main.json"), new File(setup, "setup.json")})
+        {
+            for (boolean leaving : new boolean[] {false, true})
+            {
+                String what = (leaving ? "Save and Continue" : "Save Changes") + " with " + file.getName() + " held";
+                int asks = leaving ? 2 : 1;
+
+                try (AutoCloseable held = held(file, true); Answering answering = Answering.start(m -> Answering.pressAt(0)))
+                {
+                    SwingUtilities.invokeLater(() ->
+                    {
+                        if (leaving) EditorWindow.call(editor.window, "leaveFor", other, false);
+                        else EditorWindow.saveButton(editor.window).doClick(0);
+                    });
+
+                    awaitQuestions(answering, asks, what);
+                    Components.settle();
+
+                    assertEquals(answering.asked().size(), asks, what + " asked " + answering.asked());
+                    assertEquals(answering.asked().get(asks - 1), I18n.f("layout.ui.errorFileInUse", file.getName()), what);
+                    assertSame(answering.questions().get(asks - 1).owner, editor.window, what);
+                }
+
+                assertNothingChanged(before, what);
+                editor.isAsItWas(page);
+            }
+        }
+
+        File setupFile = new File(setup, "setup.json");
+        assertTrue(setupFile.setWritable(false));
+
+        try (AutoCloseable held = held(pageFile(other), true); Answering answering = Answering.start(m -> Answering.pressAt(0)))
+        {
+            SwingUtilities.invokeLater(() -> EditorWindow.saveButton(editor.window).doClick(0));
+            assertTrue(Components.waitFor(() -> editors().isEmpty(), 15000), "Save did not close the editor, and asked "
+                + answering.asked());
+            Components.settle();
+            // The setup, if a claim before left something of it to save, is kept, and that is said
+            List<String> said = new ArrayList<>(answering.asked());
+            said.remove(I18n.t("layout.ui.infoSetupKeptUntilSaved"));
+            assertEquals(said, Collections.emptyList(), "what Save said with another page's file held: " + said);
+        }
+        finally
+        {
+            setupFile.setWritable(true);
+        }
+
+        assertEquals(model.getLayout(page).getComponent(turned[0], turned[1]).getOrientation(), turned[2], "the turn is not in"
+            + " the page as read back from its file");
     }
 
     /**
@@ -844,8 +914,8 @@ public class testTheLayoutEditorManagesPages extends EditedPages
      * Duplicate Current Page, with a square turned and unsaved, asks only about the unsaved work; answered Save, it
      * writes a copy of the saved page under the Layouts menu's name for it, and the same window shows the copy.
      *
-     * MUTATION: the duplicate hands the layout actions no editor (`pageActionFrom` as null in
-     * `duplicateOrRenameCurrentLayout`), so the editor is refused as an open one, and this fails.
+     * MUTATION: the duplicate hands the layout actions no editor (null for `from` in
+     * `duplicateLayoutMenuItemActionPerformed`), so the editor is refused as an open one, and this fails.
      */
     @Test
     public void testDuplicateShowsTheCopyInTheSameWindow() throws Exception
@@ -1031,6 +1101,39 @@ public class testTheLayoutEditorManagesPages extends EditedPages
         assertEquals(editors().size(), 1, "more than one editor is open: " + titles());
         assertNull(Components.popupShowing(), "a menu is showing");
         assertNotNull(iconOf(editorOn(page), ADD), "the editor Manage Pages... opened has no Add icon");
+    }
+
+    /**
+     * Edit/Add Pages... opens the track diagram editor though the autonomy editor was the last one used (FR-348), and
+     * leaves the Edit button's memory of that alone.
+     *
+     * MUTATION: in `LayoutMenus.openManagePages`, pass null for the mode as the Edit button does, and this fails.
+     */
+    @Test
+    public void testManagePagesOpensTheTrackEditorThoughAutonomyWasUsedLast() throws Exception
+    {
+        String page = "2 - Bottom";
+        String was = TrainControlUI.getPrefs().get(Preference.EDIT_OPENS_AUTONOMY.key, null);
+
+        TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, true);
+
+        try
+        {
+            showInTheMainWindow(page);
+            openTheLayoutsMenu();
+            Components.press(managePages());
+
+            assertTrue(Components.waitFor(() -> editorOn(page) != null, 15000), "no editor on " + page + ": " + titles());
+            Components.settle();
+
+            assertFalse(Components.onTheEventThread(editorOn(page)::isAutonomyMode), "the autonomy editor opened");
+            assertTrue(Preference.EDIT_OPENS_AUTONOMY.flag(), "the Edit button forgot the editor used last");
+        }
+        finally
+        {
+            if (was == null) TrainControlUI.getPrefs().remove(Preference.EDIT_OPENS_AUTONOMY.key);
+            else TrainControlUI.getPrefs().put(Preference.EDIT_OPENS_AUTONOMY.key, was);
+        }
     }
 
     /**

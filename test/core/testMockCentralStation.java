@@ -45,6 +45,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Components;
 import support.LayoutSandbox;
 import support.LogTap;
@@ -65,7 +66,7 @@ import support.TestStationAddress;
  * file; the locomotive one is a ratchet against a wipe that does not exist yet.  The port is chosen by the operating
  * system, so two of these can run at once.
  */
-public class testMockCentralStation
+public class testMockCentralStation extends ClosingTest
 {
     /** What becomes of one file on its way from the station: a real fault is ONE config file broken. */
     private enum Fault
@@ -129,13 +130,10 @@ public class testMockCentralStation
     /** Page requests past this count are not found, as from a station failing part way through its pages. */
     private static volatile int pagesAnswered;
 
-    /** Syncs read the diagrams from a copy of the fixture, as from a user's own folder, unless a test points them here. */
-    private static LayoutSandbox sandbox;
-
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
         theStationIsWell();
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> serve(exchange));
@@ -168,7 +166,6 @@ public class testMockCentralStation
     {
         if (address != null && model != null) TestStationAddress.set(addressWas);
         if (server != null) server.stop(0);
-        if (sandbox != null) sandbox.close();
     }
 
     /** Every file is served again as it is on disk. */
@@ -411,6 +408,51 @@ public class testMockCentralStation
         catch (Exception acceptable)
         {
             // Throwing is also a correct answer - what must not happen is a plausible-looking result
+        }
+    }
+
+    /**
+     * A sync that cannot read a route of a CS2 leaves the route held here locked, as one from a CS3 (OB-827); a route the
+     * station deleted, or left with no command, is let go of, but none is while some record has no ID to tell it by.
+     *
+     * MUTATION: drop either `routeWouldNotRead` from CS2File.parseRoutes.
+     */
+    @Test
+    public void testARouteOfACS2ThatWillNotReadKeepsItsLock() throws Exception
+    {
+        final String good = new String(StandInStation.file("test/fahrstrassen.cs2"), StandardCharsets.UTF_8).replace("\r", "");
+        final String start = "fahrstrasse\n .id=1\n .name=sk reset\n .item\n ..typ=mag\n ..magnetartikel=3\n";
+        final String second = good.substring(good.indexOf("fahrstrasse\n .id=2\n"), good.indexOf("fahrstrasse\n .id=3\n"));
+
+        assertTrue(good.contains(start), "precondition: route 1 of the file");
+
+        // What replaces the start of route 1, and whether route 1 and the deleted route 2 are locked after it
+        Object[][] cases =
+        {
+            {start.replace("artikel=3", "artikel=x"), true, false},
+            {start.replace(" .name=sk reset\n", ""), true, false},
+            {start.replace(" .id=1\n", ""), true, true},
+            {start.replace(" .id=1\n", " .id=x\n"), true, true},
+            {"fahrstrasse\n .id=1\n .name=sk reset\nfahrstrasse\n .id=999\n .name=rest\n .item\n ..magnetartikel=3\n",
+                false, false}
+        };
+
+        try (StationRig rig = new StationRig(Files.createTempDirectory("tc-ob827").toFile(), StandInStation.cs2()))
+        {
+            for (Object[] c : cases)
+            {
+                rig.station.instead.clear();
+                assertTrue(rig.model.syncWithCS2() >= 0, "the good sync failed: " + rig.model.getLastSyncError());
+                assertTrue(rig.model.getRoute(1).isLocked() && rig.model.getRoute(2).isLocked(),
+                    "precondition: a good sync locks the station's routes");
+
+                rig.station.instead.put("/config/fahrstrassen.cs2", good.replace(second, "").replace(start, (String) c[0])
+                    .getBytes(StandardCharsets.UTF_8));
+                assertTrue(rig.model.syncWithCS2() >= 0, "the sync failed: " + rig.model.getLastSyncError());
+
+                assertEquals(rig.model.getRoute(1).isLocked(), c[1], "route 1 locked, for " + c[0]);
+                assertEquals(rig.model.getRoute(2).isLocked(), c[2], "the deleted route locked, for " + c[0]);
+            }
         }
     }
 

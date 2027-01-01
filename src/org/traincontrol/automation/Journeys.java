@@ -14,6 +14,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /** How a train is driven along its route, and where it stands and faces once it has turned. */
 public final class Journeys
 {
+    /** The Link S88 answers in about 20 ms (FR-372). */
+    private static final long SENSORS_WAIT_MS = 300;
     private final Layout owner;
 
     Journeys(Layout owner)
@@ -42,17 +44,15 @@ public final class Journeys
         for (Point p : owner.getPoints()) p.listedLocRenamed(from, to);
     }
 
-    /** What the turned-on-arrival record holds for this train, for tests: the square it was turned at, or null. */
+    /** For tests: the square this train was turned at, or null. */
     public String turnedOnArrivalAt(String name)
     {
         return name == null ? null : owner.reversedOnArrival.get(name);
     }
     /**
      * The locomotives turned around at their destination since this was last asked, each against the Point it stood on;
-     * drained, so the caller puts back what it could not write.  Removed by key and value, so a turn recorded
-     * meanwhile survives.
-     *
-     * @return the names against the Points they turned at, possibly empty, never null
+     * drained, so the caller puts back what it could not write.  Removed by key and value: a turn made meanwhile
+     * survives.
      */
     public java.util.Map<String, String> takeReversalsOnArrival()
     {
@@ -418,7 +418,7 @@ public final class Journeys
     }
 
     /** Whether a journey could turn at this point, asked without asking the operator, who may not yet be asked. */
-    private boolean mayTurnHere(Point point, Layout.ReversalPolicy reversals)
+    boolean mayTurnHere(Point point, Layout.ReversalPolicy reversals)
     {
         return point.isReversing()
             || reversals != null && reversals != Layout.ALWAYS_REVERSE && (mayReverseAt(point) || reversals.asksAbout(point));
@@ -542,6 +542,7 @@ public final class Journeys
             // One it set may protect a station elsewhere (OB-662).
             owner.locks().refreshSignals(on.getConfigCommands().keySet(), true);
         }
+        mine.ended = true;
         return wasIts;
     }
 
@@ -776,7 +777,18 @@ public final class Journeys
 
             // In a finally, as in runLocomotive: otherwise the layout reads as running for the rest of the session.
             if (owner.locomotiveThreads.decrementAndGet() == 0) owner.announceRunFinished();
+            // It set off (FR-372)
+            if (mine.milestones != null) owner.runs().askTheSensors(path, 0);
         }
+    }
+
+    /** Given back unrun, the train where it stands, and only once, though the log of it fails: false, for the send. */
+    private boolean givenBack(Trip mine, Locomotive loc, String why)
+    {
+        final Point stands = mine.unrunAt;
+        mine.unrunAt = null;
+        owner.runs().giveBackUnrun(mine, loc, stands, why);
+        return false;
     }
 
     /**
@@ -852,13 +864,14 @@ public final class Journeys
 
         // No signal sweep here (OB-166): see runLocomotives.
 
+        owner.runs().askTheSensors(path, SENSORS_WAIT_MS);
         // No new route while the connection to the station is replaced; trains on their way carry on (FR-186).
         if (owner.control.isReplacingConnection())
         {
             return owner.routes().notSent(mine, "autolayout.log.notSentReconnecting", loc.getName());
         }
 
-        if (!owner.locks().configureAndLockPath(mine, loc, stood))
+        if (!owner.locks().configureAndLockPath(mine, loc, stood, stopsAtDispatch))
         {
             // Every refusal inside it dropped its own claim.
             return false;
@@ -868,19 +881,14 @@ public final class Journeys
             mine.unrunAt = stood;
             // While its route was set, a stop was ordered, the track power went off, even briefly (by epoch), or the
             // connection was replaced: a switch frame written into the lost one is not sent again (FR-186).
+            owner.control.awaitSensorsApplied(); // the power's word too, heard before the last switch's answer (FR-373)
             String why = owner.stopsOrdered.get() != stopsAtDispatch ? "autolayout.log.notSentAfterTheStop"
                 : !owner.control.getPowerState() || owner.control.getPowerEpoch() != powerAtDispatch
                     ? "autolayout.log.notSentPowerOff"
                 : owner.control.isReplacingConnection() || owner.control.getReplacementEpoch() != replacementsAtDispatch
                     ? "autolayout.log.notSentReconnecting" : null;
 
-            // Given back unrun, the train standing where it was, and only once, though the log of it fails.
-            if (why != null)
-            {
-                mine.unrunAt = null;
-                owner.runs().giveBackUnrun(mine, loc, stood, why);
-                return false;
-            }
+            if (why != null) return givenBack(mine, loc, why);
 
             // The turn it sets off by, settled before it drives as a turn part-way is.
             if (stood != start)
@@ -895,7 +903,7 @@ public final class Journeys
                     // Turned, though sending it may have failed: it stands on the copy facing the way it now drives.
                     if (loc.goingForward() != forward) mine.unrunAt = start;
                 }
-                loc.delay(owner.getMinDelay(), owner.getMaxDelay());
+                if (!owner.runs().pauseUnlessReplaced(mine)) return givenBack(mine, loc, "autolayout.log.notSentAfterTheStop");
             }
 
             final boolean gone;
@@ -917,10 +925,7 @@ public final class Journeys
                 else
                 {
                     mine.unrunAt = null;
-                    for (Layout.TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : owner.callbacks.values())
-                    {
-                        owner.runs().fireCallback(callback, path, loc, true);
-                    }
+                    owner.fireCallbacks(path, loc, true);
                 }
             }
 
@@ -952,8 +957,10 @@ public final class Journeys
             loc.getCallback(Layout.CB_ROUTE_START).accept(loc);
         }
 
+        mine.forward = loc.goingForward();
+
         // Fenced as every speed below is: a stop since dispatch, or a retired railway, keeps the train standing.
-        int setOffAt = owner.runs().drive(loc, speed, stopsAtDispatch) ? owner.control.getPowerEpoch() : -1;
+        int setOffAt = owner.runs().drive(mine, loc, speed, stopsAtDispatch) ? owner.control.getPowerEpoch() : -1;
         if (setOffAt >= 0) owner.logStep("autolayout.infoLocomotiveStarted", loc.getName());
 
         // When !this.atomicRoutes: track edges to unlock based on length of train
@@ -995,7 +1002,7 @@ public final class Journeys
                     calculatedSpeed = Math.min(calculatedSpeed, 100);
 
                     // Not after a stop since dispatch: a stopped train braking onto the next sensor gets no speed back.
-                    if (loc.getSpeed() != calculatedSpeed && owner.runs().drive(loc, calculatedSpeed, stopsAtDispatch))
+                    if (loc.getSpeed() != calculatedSpeed && owner.runs().drive(mine, loc, calculatedSpeed, stopsAtDispatch))
                     {
                         owner.logStep(
                             "autolayout.infoAdjustingSpeedForLocomotive",
@@ -1044,6 +1051,8 @@ public final class Journeys
 
                 recordedAlready = true;
 
+                mine.sees(loc);
+
                 // Reverse here if shouldReverseAt says so.  Asked before stopping, which is safe because the policy
                 // never blocks, so a train stops only to turn.  Not mayReverseAt, which would stop autonomy dead at
                 // every plain copy.
@@ -1059,10 +1068,7 @@ public final class Journeys
                     // ends.
                     synchronized (owner.activeLocomotives)
                     {
-                        for (Layout.TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : owner.callbacks.values())
-                        {
-                            owner.runs().fireCallback(callback, path, loc, true);
-                        }
+                        owner.fireCallbacks(path, loc, true);
                     }
 
                     owner.logStep(
@@ -1070,6 +1076,7 @@ public final class Journeys
                         loc.getName()
                     );
 
+                    mine.forward = !mine.forward;
                     loc.switchDirection()
                     .delay(owner.getMinDelay(), owner.getMaxDelay()); // a more realistic appearance
 
@@ -1082,7 +1089,7 @@ public final class Journeys
                         (double) speed * current.getSpeedMultiplier()), 100);
 
                     // Not after a stop since dispatch, and then not waited for either.
-                    if (owner.runs().drive(loc, resume, stopsAtDispatch))
+                    if (owner.runs().drive(mine, loc, resume, stopsAtDispatch))
                     {
                         setOffAt = owner.control.getPowerEpoch();
                         // Given up on a stop or a retired railway, or a Yes landing between the write and this wait
@@ -1192,7 +1199,7 @@ public final class Journeys
                 {        
                     // Destination is next - reduce speed and wait for occupied feedback
                     // Not after a stop ordered since dispatch
-                    if (owner.runs().drive(loc, (int) Math.ceil((double) speed * Math.min(owner.preArrivalSpeedReduction,
+                    if (owner.runs().drive(mine, loc, (int) Math.ceil((double) speed * Math.min(owner.preArrivalSpeedReduction,
                         current.getSpeedMultiplier())), stopsAtDispatch))
                     {
                         owner.logStep(

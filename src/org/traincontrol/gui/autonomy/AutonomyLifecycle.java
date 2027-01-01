@@ -7,6 +7,7 @@ import org.traincontrol.automationui.SetupRepairs;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.DetailsArea;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import java.awt.Component;
@@ -38,7 +39,7 @@ import org.json.JSONObject;
 public final class AutonomyLifecycle
 {
     /** What the lifecycle asks of the main window; each member is documented where `TrainControlUI` implements it. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain.WithSetup
     {
         void arrangeFileMenu();
         AutonomyMenu autonomyMenu();
@@ -48,7 +49,6 @@ public final class AutonomyLifecycle
         org.traincontrol.gui.layout.DiagramMonitorDriver diagramMonitorDriver();
         void findRoute();
         void forgetLiveSetupMenus();
-        java.awt.Frame frame();
         org.traincontrol.gui.layout.DiagramTileRegistry getDiagramTileRegistry();
         void layoutEditorFollowsRename(String from, String to);
         JMenu layoutMenu();
@@ -75,10 +75,7 @@ public final class AutonomyLifecycle
         DiagramTrainKeys diagramLocGestures();
         void disableReturnHome(String reason);
         void forgetTheRailway();
-        AutonomySession getAutonomySession();
-        org.traincontrol.model.ViewListener getModel();
         String heldLayoutFolder();
-        boolean isAutonomyBusy();
         boolean isPageExcludedFromAutonomy(String page);
         String localLayoutPath();
         void newRoute();
@@ -86,7 +83,6 @@ public final class AutonomyLifecycle
         void refreshConfigurationTitles();
         void refreshCoveredTrack();
         void refreshWhatWaitsForTheTrains();
-        boolean refuseWhileARunHoldsTheSetup(Component source);
         boolean refuseWhileEditorOpen();
         boolean refusedWhileSomethingElseRuns();
         void repaintAutoLocListLite();
@@ -342,7 +338,6 @@ public final class AutonomyLifecycle
         JPanel strip = autonomyDiagramStrip;
         strip.setOpaque(true);
         strip.setBackground(Color.WHITE);
-
         strip.add(autonomyDiagramBanner, BorderLayout.NORTH);
         strip.add(toggle, BorderLayout.CENTER);
 
@@ -463,7 +458,6 @@ public final class AutonomyLifecycle
         // The running railway from the moment the session is made: refusing a direction or a link asks where its trains
         // stand, which a session told only by the editor would judge against the setup alone.
         session.setRunningLayoutSource(() -> ui.getModel() == null ? null : ui.getModel().getAutoLayoutIfLoaded());
-
         session.setSquaresCutSource(ui::squaresCut);
 
         run.autonomySession = session;
@@ -480,9 +474,14 @@ public final class AutonomyLifecycle
 
         // What the last save could not write is tried once more, else kept as it is now, and said (OB-777): posted twice,
         // to come after what a page edit's refresh posts, its editor's return with it
-        if (run.autonomySession != null && run.autonomySession.getStore().repairs().keepUnsaved()
-            && !run.autonomySession.saveQuietly())
+        try
         {
+            if (run.autonomySession != null && run.autonomySession.getStore().repairs().keepUnsaved())
+                run.autonomySession.saveWithoutReconciling();
+        }
+        catch (java.io.IOException e)
+        {
+            ui.getModel().log(e);
             SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() -> warn(ui.openLayoutEditorWindow(),
                 I18n.t("layout.ui.infoSetupKeptUntilSaved"))));
         }
@@ -539,18 +538,9 @@ public final class AutonomyLifecycle
 
         if (ui.getModel().hasAutoLayout() && ui.isAutonomyBusy())
         {
-            int result = JOptionPane.showOptionDialog(
-                ui.frame(),
-                I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives"),
-                I18n.t("loc.ui.dialogConfirmReset"),
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.WARNING_MESSAGE,
-                null,
-                WrappingOptionPaneUI.YES_NO_OPTS,
-                WrappingOptionPaneUI.YES_NO_OPTS[1] // default to leaving the running layout alone
-            );
-
-            if (result != JOptionPane.YES_OPTION) return false;
+            // No leaves the running layout alone
+            if (!Dialogs.yesNo(ui.frame(), I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives"),
+                I18n.t("loc.ui.dialogConfirmReset"), JOptionPane.WARNING_MESSAGE, false)) return false;
 
             // The autonomy stop below does not stop a route (an s88 route can fire from an autonomy train).
             if (ViewListener.aRouteIsExecuting(ui.getModel()))
@@ -565,6 +555,7 @@ public final class AutonomyLifecycle
             // Counts a stop first (every dispatched journey obeys it), then autonomy stops choosing, then every train
             // stops.
             ui.getModel().getAutoLayout().stopEveryTrainWhereItIs();
+            ui.getModel().getAutoLayout().runs().awaitTheGiveBack();
         }
 
         ui.resetLayoutStationLabels();
@@ -858,7 +849,7 @@ public final class AutonomyLifecycle
         return I18n.f(quoted.size() == 1 ? "autosetup.ui.setupNamed" : "autosetup.ui.setupsNamed",
             I18n.andJoined(quoted));
     }
-    /** At exit, writes once more what is still unwritten of the setups; while some is, asks Retry or Exit Anyway. */
+    /** At exit, writes what the setups owe; while some is left, asks Retry or Exit Anyway, or logs it (c null). */
     public void writeRenamesBeforeExit(Component c, boolean databaseSaved)
     {
         String path = ui.localLayoutPath();
@@ -889,7 +880,7 @@ public final class AutonomyLifecycle
                     ui.getModel().log(e);
                 }
             }
-            sayWhoseFilesWon();
+            if (c != null) sayWhoseFilesWon();
             Map<File, String> left = SetupRepairs.renamesLacking(lacking, WrappingOptionPaneUI::names);
             // And the files that kept a route's old id (OB-579), in the same list
             List<String> routes = new ArrayList<>(ui.getModel().writeRouteRenumbersOwed());
@@ -897,6 +888,11 @@ public final class AutonomyLifecycle
             // And the files a save could not write (OB-777)
             List<File> pages = SetupRepairs.unsavedFiles(lacking);
             if (left.isEmpty() && routes.isEmpty() && pages.isEmpty()) return;
+            if (c == null)
+            {
+                logDroppedAtExit(routes);
+                return;
+            }
             // Each kind's advice, said once when they share it: gone only when none of its files is there
             boolean gone = left.keySet().stream().noneMatch(File::exists);
             List<String> files = new ArrayList<>(routes);
@@ -1139,13 +1135,7 @@ public final class AutonomyLifecycle
     {
         if (controls.fileMenu == null || ui.restoreDataMenuItem() != null) return;
 
-        JMenuItem restore = new JMenuItem(I18n.t("ui.main.toolbar.restoreData"));
-
-        ui.setRestoreDataMenuItem(restore);
-
-        restore.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.restoreData")));
-
-        restore.addActionListener(e ->
+        JMenuItem restore = UiStyle.item(I18n.t("ui.main.toolbar.restoreData"), () ->
         {
             // It replaces the layout folder, so it waits for a run and for the layout editor, as Open Layout does
             if (ui.refuseWhileARunHoldsTheSetup(ui.frame())) return;
@@ -1154,6 +1144,10 @@ public final class AutonomyLifecycle
 
             ui.restoreFromBackup();
         });
+
+        ui.setRestoreDataMenuItem(restore);
+
+        restore.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.restoreData")));
 
         controls.fileMenu.add(restore);
 
@@ -1168,16 +1162,10 @@ public final class AutonomyLifecycle
     {
         if (controls.routesMenu == null || findRouteMenuItem != null) return;
 
-        JMenuItem newRoute = new JMenuItem(I18n.t("route.ui.menuNewRoute"));
-
-        newRoute.addActionListener(e -> ui.newRoute());
-
-        findRouteMenuItem = new JMenuItem(I18n.t("route.ui.menuFindRoute"));
-
-        findRouteMenuItem.addActionListener(e -> ui.findRoute());
+        findRouteMenuItem = UiStyle.item(I18n.t("route.ui.menuFindRoute"), () -> ui.findRoute());
 
         // At the top, above Export and Import, which are about the route list as a file.
-        controls.routesMenu.add(newRoute, 0);
+        controls.routesMenu.add(UiStyle.item(I18n.t("route.ui.menuNewRoute"), () -> ui.newRoute()), 0);
         controls.routesMenu.add(findRouteMenuItem, 1);
         controls.routesMenu.add(new javax.swing.JPopupMenu.Separator(), 2);
     }

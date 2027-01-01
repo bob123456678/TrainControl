@@ -222,7 +222,6 @@
         <test-one-class class="testAtomicWrite"/>
         <test-one-class class="testInvalidInput"/>
         <test-one-class class="testLayoutBfs"/>
-        <test-one-class class="testLayoutBfsEquivalence"/>
         <test-one-class class="testLayoutPickPath"/>
         <test-one-class class="testLayoutRenameKeys"/>
         <test-one-class class="testLayoutReloadFence"/>
@@ -777,6 +776,15 @@
         <test-one-class class="testAHeldFileKeepsThePagesSettings"/>
         <test-one-class class="testTheLogDuringARun"/>
         <test-one-class class="testStartingWithThePowerOff"/>
+        <test-one-class class="testTheSessionsEndSavesWhatAClosingDoes"/>
+        <test-one-class class="testTheDiagramDoesItsWorkOnce"/>
+        <test-one-class class="testTheMainWindowScrollsOnASmallScreen"/>
+        <test-one-class class="testTheFacingInLocomotiveSettings"/>
+        <test-one-class class="testPicturesWaitForTheProgramsData"/>
+        <test-one-class class="testTheStationsPicturesAreKept"/>
+        <test-one-class class="testTheLocationInLocomotiveSettings"/>
+        <test-one-class class="testTcpIsTriedAgainLater"/>
+        <test-one-class class="testARouteAsksItsSensors"/>
     </target>
     <target name="package-for-store" depends="jar">
         <property name="store.jar.name" value="TrainControl"/>

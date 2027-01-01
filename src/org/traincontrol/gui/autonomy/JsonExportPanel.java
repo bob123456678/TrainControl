@@ -20,11 +20,9 @@ import org.traincontrol.util.Preference;
 public class JsonExportPanel extends javax.swing.JPanel
 {
     /** What the export asks of the main window; each member is documented where the window implements it. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
-        java.awt.Frame frame();
         JFileChooser getFileChooser(int type, String extension);
-        org.traincontrol.model.ViewListener getModel();
     }
 
     private final Main tcui;

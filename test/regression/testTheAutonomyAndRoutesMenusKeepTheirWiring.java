@@ -5,7 +5,7 @@ import java.awt.Window;
 import java.awt.datatransfer.Clipboard;
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.AbstractButton;
 import javax.swing.JFileChooser;
 import javax.swing.JMenu;
@@ -33,12 +34,14 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyMenu;
 import org.traincontrol.gui.autonomy.JsonExportPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.util.I18n;
 import support.Components;
 import support.DialogWatch;
+import support.DiskState;
 import support.EditorWindow;
 import support.MainWindow;
 import support.Menus;
@@ -173,6 +176,61 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
                 assertStopUnloads(ui, loaded);
             }
         });
+    }
+
+    /**
+     * Each item that may change the setup tells the window once it has acted, which shows the setup again: the five of
+     * the Manage list, and the two offered before anything is set up.  Export..., which changes nothing, does not.
+     *
+     * MUTATION: in `AutonomyMenu`, make one of these seven items by `UiStyle.item` instead of `acted`, or have `acted`
+     * leave out `autonomyMenuActed`, and this fails.
+     */
+    @Test
+    public void testAnItemThatMayChangeTheSetupTellsTheWindow() throws Exception
+    {
+        onItsOwnWindow(ui ->
+        {
+            AtomicInteger told = new AtomicInteger();
+            AutonomyMenu menu = new AutonomyMenu((AutonomyMenu.Main) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] {AutonomyMenu.Main.class}, (proxy, method, given) ->
+                {
+                    if (method.getName().equals("autonomyMenuActed")) told.incrementAndGet();
+
+                    return method.invoke(ui, given);
+                }));
+            List<String> silent = new ArrayList<>();
+
+            try (Doors doors = new Doors())
+            {
+                for (String key : Arrays.asList("menuNewConfiguration", "menuSaveAsConfiguration", "menuRenameConfiguration",
+                    "menuDeleteConfiguration", "btnImportConfiguration", "btnExportConfiguration"))
+                {
+                    if (!tells(menu, key, doors, told)) silent.add(key);
+                }
+
+                assertStopUnloads(ui, ui.getActiveDiagramConfiguration());
+
+                ui.getAutonomySession().getStore().configurationFiles().deleteEverything();
+
+                for (String key : Arrays.asList("menuInitialize", "btnImportConfiguration"))
+                {
+                    if (!tells(menu, key, doors, told)) silent.add("first " + key);
+                }
+            }
+
+            assertEquals(silent, Arrays.asList("btnExportConfiguration"), "the items that do not tell the window");
+        });
+    }
+
+    /** Clicks the item in the menu as it opens now, its question closed; whether the window was told, once. */
+    private static boolean tells(AutonomyMenu menu, String key, Doors doors, AtomicInteger told) throws Exception
+    {
+        int before = told.get();
+
+        Menus.open(menu);
+        doors.click(Menus.item(menu, t("autosetup.ui." + key)));
+
+        return told.get() == before + 1;
     }
 
     /** Stop Using Autonomy unloads the configuration, and Save As... is grayed from then on, saying why. */
@@ -755,7 +813,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
     {
         try
         {
-            return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            return DiskState.text(file);
         }
         catch (IOException notYet)
         {

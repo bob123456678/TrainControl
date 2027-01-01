@@ -4,13 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 
 /**
  * Change ONE thing on a normally-running railway, and it is still there afterwards.
@@ -39,7 +39,7 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public class testOneChangeSticks
+public class testOneChangeSticks extends ClosingTest
 {
     private static support.LayoutSandbox sandbox;
 
@@ -48,23 +48,15 @@ public class testOneChangeSticks
     private static AutonomySession session;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // THE FROZEN COPY, NOT THE LIVE RAILWAY (OB-111), opened BEFORE the model is built.  The shape is what this
         // class checks; trains, lengths and sides drift on the live copy, so they are not asserted.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulated();
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
     }
 
     /** One property at a time, through the whole round trip. */
@@ -193,11 +185,8 @@ public class testOneChangeSticks
      */
     private AutonomySession reopened() throws Exception
     {
-        AutonomySession fresh = new AutonomySession(sandbox.getFolder());
-
-        fresh.open(support.LayoutSandbox.wiredPages(model));
-
-        return fresh;
+        return support.LayoutSandbox.sessionOn(sandbox.getFolder(),
+            support.LayoutSandbox.wiredPages(model));
     }
 
     /** A station this railway actually has: its square, or null. */

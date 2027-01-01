@@ -174,7 +174,7 @@ reap()
 {
     if [ -n "$REAPER" ]
     then
-        powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$REAPER" \
+        powershell.exe -NoProfile -File "$REAPER" \
             -RunId "$RUN_ID" >/dev/null 2>&1
     fi
 }
@@ -238,7 +238,7 @@ on_the_way_out()
     # by arming order, and this body is meant to survive being moved.
     if [ -n "${REAPER:-}" ]
     then
-        powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$REAPER"             -RunId "${RUN_ID:-}" >/dev/null 2>&1
+        powershell.exe -NoProfile -File "$REAPER"             -RunId "${RUN_ID:-}" >/dev/null 2>&1
     fi
 
     if [ -z "${REPORTED:-}" ] && [ -n "${live_before:-}" ]

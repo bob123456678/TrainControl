@@ -1,7 +1,10 @@
 package regression;
 
+import java.io.IOException;
 import java.util.Arrays;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
@@ -13,8 +16,10 @@ import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import support.Components;
 import support.Diagrams;
 import support.Display;
+import support.LogTap;
 import support.Reflect;
 
 /**
@@ -44,10 +49,10 @@ public class testLayoutEditorBulkEdits
         store.setStation(was, true);
         store.setPointName(was, "BottomInner");
         store.setTileLength(was, 42);
-        store.setBarredArrivals(was, sides(TilePorts.Side.N));
+        store.setBarredArrivals(was, Components.setOf(TilePorts.Side.N));
         store.setTileDirection(was, new RouteId(0, 0), Direction.TOWARD_A);
 
-        apply(store, plan(true, 5, 9, 8, occupied(3), true));
+        apply(store, plan(true, 5, 9, 8, Components.setOf(3), true));
 
         TileKey now = at(9, 3);
 
@@ -59,7 +64,7 @@ public class testLayoutEditorBulkEdits
 
         assertEquals(store.getTileLength(now), 42, "the length stayed behind");
 
-        assertEquals(store.getBarredArrivals(now), sides(TilePorts.Side.N),
+        assertEquals(store.getBarredArrivals(now), Components.setOf(TilePorts.Side.N),
             "the arrival restriction stayed behind, so trains may now arrive from a side the "
             + "operator had shut");
 
@@ -87,7 +92,7 @@ public class testLayoutEditorBulkEdits
         store.setLinkName(was, "ToTheLowerLevel");
         store.setPortalDisabled(was, true);
 
-        apply(store, plan(true, 5, 9, 8, occupied(3), true));
+        apply(store, plan(true, 5, 9, 8, Components.setOf(3), true));
 
         TileKey now = at(9, 3);
 
@@ -121,7 +126,7 @@ public class testLayoutEditorBulkEdits
         store.setCaption(labelOnTheColumn, station);
         store.setCaption(labelElsewhere, station);
 
-        apply(store, plan(true, 5, 9, 8, occupied(3, 4), true));
+        apply(store, plan(true, 5, 9, 8, Components.setOf(3, 4), true));
 
         assertEquals(store.getCaptionTarget(at(9, 4)), at(9, 3),
             "the caption that moved with the column is naming the square the station used to be on");
@@ -147,7 +152,7 @@ public class testLayoutEditorBulkEdits
         store.setTileLength(doomed, 12);
         store.setPortalDisabled(doomed, true);
 
-        apply(store, plan(true, 5, 9, 8, occupied(3), true));
+        apply(store, plan(true, 5, 9, 8, Components.setOf(3), true));
 
         assertFalse(store.isStation(doomed),
             "a square that has been built over is still a station - it is now a different piece of "
@@ -175,7 +180,7 @@ public class testLayoutEditorBulkEdits
         store.setStation(doomed, true);
         store.setPointName(doomed, "SomethingElse");
 
-        apply(store, plan(true, 5, 9, 8, occupied(3), false));
+        apply(store, plan(true, 5, 9, 8, Components.setOf(3), false));
 
         assertTrue(store.isStation(source), "the copy took the station away from the square copied FROM");
 
@@ -199,7 +204,7 @@ public class testLayoutEditorBulkEdits
         store.setStation(was, true);
         store.setPointName(was, "BottomInner");
 
-        apply(store, plan(false, 5, 9, 8, occupied(3), true));
+        apply(store, plan(false, 5, 9, 8, Components.setOf(3), true));
 
         assertTrue(store.isStation(at(3, 9)),
             "the row moved along the wrong axis - x and y are swapped somewhere");
@@ -292,12 +297,12 @@ public class testLayoutEditorBulkEdits
             session.captions().setCaption(at(page, 3, 16), at(page, 5, 3));
 
             // THE CAPTION IS THERE BEFORE THE SHRINK, or the absence below means nothing
-            assertEquals(session.captions().captionsOnPage(page).get(at(page, 3, 16)), at(page, 5, 3),
+            assertEquals(session.getStore().getCaptions().get(at(page, 3, 16)), at(page, 5, 3),
                 "precondition: the caption was not set on the last row, so its absence after the undo shows nothing");
 
             editor.shrinkEdges();
 
-            assertFalse(session.captions().captionsOnPage(page).containsKey(at(page, 3, 16)),
+            assertFalse(session.getStore().getCaptions().containsKey(at(page, 3, 16)),
                 "the shrink left the station name on a square the page no longer has (LE-B1)");
 
             editor.undo();
@@ -306,7 +311,7 @@ public class testLayoutEditorBulkEdits
                 + " put back would stand off the page (RC-B1)");
         }, (session, page) ->
         {
-            assertEquals(session.captions().captionsOnPage(page).get(at(page, 3, 16)), at(page, 5, 3),
+            assertEquals(session.getStore().getCaptions().get(at(page, 3, 16)), at(page, 5, 3),
                 "undo did not put the station name back with its row");
         });
     }
@@ -327,7 +332,7 @@ public class testLayoutEditorBulkEdits
 
             editor.shrinkEdges();
 
-            assertEquals(session.captions().captionsOnPage(page).size(), 2, "names left at the smallest size");
+            assertEquals(session.getStore().getCaptions().size(), 2, "names left at the smallest size");
             assertFalse(editor.canUndo(), "an undo step for a page that got no smaller");
 
             editor.addRowsAndColumns(0, 1);
@@ -335,7 +340,7 @@ public class testLayoutEditorBulkEdits
             editor.shrinkEdges();
 
             assertEquals(editor.getMarklinLayout().getSx(), 21, "precondition: the page got no narrower");
-        }, (session, page) -> assertEquals(session.captions().captionsOnPage(page).keySet(),
+        }, (session, page) -> assertEquals(session.getStore().getCaptions().keySet(),
             new java.util.HashSet<>(Arrays.asList(at(page, 3, 15), at(page, 20, 3))), "names left after the last column went"));
     }
 
@@ -485,7 +490,7 @@ public class testLayoutEditorBulkEdits
     /** What the editor does between the cut and the paste. */
     private interface Gesture
     {
-        void run(LayoutEditor editor, AutonomySession session, String page);
+        void run(LayoutEditor editor, AutonomySession session, String page) throws Exception;
     }
 
     /** What has to be true of the setup afterwards. */
@@ -615,16 +620,6 @@ public class testLayoutEditorBulkEdits
         return support.TileLine.of(PAGE, column, from, to, span, occupied, move);
     }
 
-    private static Set<Integer> occupied(Integer... indices)
-    {
-        return new LinkedHashSet<>(Arrays.asList(indices));
-    }
-
-    private static Set<TilePorts.Side> sides(TilePorts.Side... sides)
-    {
-        return new LinkedHashSet<>(Arrays.asList(sides));
-    }
-
     private static TileKey at(int x, int y)
     {
         return new TileKey(PAGE, x, y);
@@ -633,6 +628,65 @@ public class testLayoutEditorBulkEdits
     private static TileKey at(String page, int x, int y)
     {
         return new TileKey(page, x, y);
+    }
+
+    /**
+     * An edit that fails is one entry in the log, not two.
+     *
+     * MUTATION: log the exception's message before the exception again, in `LayoutEditorReshape.growEdges` or
+     * `shiftAndCarry`, or in `LayoutEditor.toggleText` or `toggleAddresses`, and this names the edit.
+     */
+    @Test
+    public void testAFailedEditIsLoggedOnce() throws Exception
+    {
+        withEditor("tc-failed-edit", (editor, session, page) ->
+        {
+            final String said = "the edit failed";
+
+            LayoutDiagram failing = new LayoutDiagram(page, 21, 16, null, null)
+            {
+                @Override
+                public synchronized void addRowsAndColumns(int rows, int columns) throws IOException
+                {
+                    throw new IOException(said);
+                }
+
+                @Override
+                public void shiftDown(int startRow) throws IOException
+                {
+                    throw new IOException(said);
+                }
+
+                @Override
+                public void setEditHideText(boolean hidden)
+                {
+                    throw new IllegalStateException(said);
+                }
+
+                @Override
+                public void setShowAddress(boolean shown)
+                {
+                    throw new IllegalStateException(said);
+                }
+            };
+
+            Reflect.set(LayoutEditor.class, editor, "layout", failing);
+            Reflect.set(LayoutEditor.class, editor, "lastHoveredY", 3);
+
+            Map<String, Components.Action> edits = new LinkedHashMap<>();
+            edits.put("growEdges", editor::growEdges);
+            edits.put("shiftDown", editor::shiftDown);
+            edits.put("toggleText", editor::toggleText);
+            edits.put("toggleAddresses", editor::toggleAddresses);
+
+            for (Map.Entry<String, Components.Action> edit : edits.entrySet())
+            {
+                List<String> logged = LogTap.during(edit.getValue());
+
+                assertEquals(logged.stream().filter(line -> line.contains(said)).count(), 1L,
+                    "a failed " + edit.getKey() + " is not logged once: " + logged);
+            }
+        }, (session, page) -> { });
     }
 
     /**

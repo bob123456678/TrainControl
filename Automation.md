@@ -318,11 +318,11 @@ A warning triangle marks a setting on which the stations differ. Each keeps its 
 | `Tail lies` | The last sensor the tail has passed |
 | `Locomotive Settings...` | Opens the `Autonomy` tab of the locomotive's `Locomotive Settings`, shown below |
 
-![The Autonomy tab of BR 218's Locomotive Settings: Train Length, Reversible, Active, and the Departure Function and Arrival Function](assets/automation/16-locomotive-autonomy.png)
+![The Autonomy tab of BR 218's Locomotive Settings: Train Length, Reversible, Active, Facing with the Change Direction button, Location, and the Departure Function and Arrival Function](assets/automation/16-locomotive-autonomy.png)
 
 When you put a train on a station, TrainControl may ask which side it came in by. If you are not sure, take the suggestion.
 
-`Train Length` is the length of the whole train, in the same unit as your track. Tick `Can change direction` if the train can run in both directions. `Departure Function` and `Arrival Function` are switched as the train sets off and arrives.
+`Train Length` is the length of the whole train, in the same unit as your track. Tick `Can change direction` if the train can run in both directions. `Facing` shows which way the train points. If that is wrong, click `Change Direction`: it changes at once, without `Save`, and nothing is sent to the locomotive. The button is grayed, with the reason in its tooltip, where the track allows only one way, while trains are running, and while the editor is open. `Location` shows the station where the train stands. To move the train, choose another station there and click `Save`. The list holds only the free stations where a train may be placed, and `Not on the track diagram`, which takes the train off. `Departure Function` and `Arrival Function` are switched as the train sets off and arrives.
 
 ---
 
@@ -645,6 +645,8 @@ A route cannot throw a switch under a running train, or turn a signal green at a
 
 In simulation, trains move on the diagram and nothing is sent to a Central Station. It is a good way to check your setup before you power up the layout.
 
+If TrainControl asks for the Central Station's address when it starts, click `Try a simulation` under the address and go on with step 3. If it already knows an address, start it with a command:
+
 1. Open the folder where you keep `TrainControl.jar`. On Windows, click the address bar of the File Explorer window, type `cmd` and press Enter.
 2. Run `java -jar TrainControl.jar 0 debug simulate`. All 3 words at the end are needed. If `java` is not recognized, install Java first ([What you need](Readme.md#requirements)).
 3. Press `Simulate Autonomous Operation`, above the track diagram.
@@ -736,15 +738,20 @@ A few more are under `Preferences` > `Autonomy`. They are saved on this computer
 | Setting | What it does |
 | --- | --- |
 | `Path Integrity Validation` | A train waits until the Central Station has confirmed every switch and signal on its route. If one is not confirmed, the train does not leave, and a message names it. On by default, and best left on |
-| `Skip Missed Sensors` | If a sensor misses a train, one further along the route can count for it. Off by default (see below) |
+| `Skip Missed Sensors` | If a sensor misses a train, one further along the route counts for it. On by default (see below) |
 | `Show Travel Restrictions`, `Show Allowed Directions` | Draw the red and green arrows on the track diagram |
 | `Show Inactive Labels` | Shows the names of stations that autonomy never sends a train to |
 | `Gray Station Labels` | Draws the station captions in light gray. Unticked, they are blue |
 
-**Skip Missed Sensors.** Normally a train must trip every sensor on its route in order. If one fails, the train runs on, and TrainControl never sees it arrive. With this setting on, a sensor further along counts too: the ones before it are taken as passed, and the destination's sensor is the arrival. A sensor does not count if it lies past a place where the train may turn around, if it was already occupied, or if the train's own cars may be standing on it. **It has 2 risks:**
+**Skip Missed Sensors.** With this setting off, a train must trip every sensor on its route in order. If one fails, the train runs on, and TrainControl never sees it arrive. With it on, as it is by default, a sensor further along counts too: the ones before it are taken as passed, and the destination's sensor is the arrival. A sensor does not count if it lies past a place where the train may turn around, if it was already occupied, or if the train's own cars may be standing on it. **It has 2 risks. Untick it if your sensors sometimes trip by mistake:**
 
-- If something else trips a sensor on the route, such as a pushed wagon, TrainControl thinks the train has got that far, and may give the track behind it to another train. Set the length of every train and all track, so that TrainControl knows how far back each train reaches.
+- If something else trips a sensor on the route, such as a pushed wagon, TrainControl thinks the train has got that far, and may give the track behind it to another train. Without lengths, the train's own last cars, or those of the train ahead, can do the same. Set the length of every train and all track, so that TrainControl knows how far back each train reaches.
 - A train that missed the sensors before its station has not slowed down when it gets there. Leave it room to stop.
+
+**Sensors tripped while the track power is off.** When you put a wagon back on the track, your hand or the wagon can trip a sensor, and TrainControl may take that for a train. So if a sensor is tripped while the track power is off, autonomy, a timetable or `Return Home` stops gracefully: once the power is back, trains under way finish their routes, and no other train sets off. The log says why. A train that is still rolling does not stop the run: for 2 seconds after the cut, the last sensor it passed and the next one on its route do not end it. Any other sensor does, and so does any sensor later on. Check that every train stands where the diagram shows it, then start again. This does not depend on `Skip Missed Sensors`. It does not cover:
+
+- Trains stopped with the track power still on. Turn the power off before you touch the track.
+- A train you sent by hand while no run was going.
 
 ---
 
@@ -792,7 +799,7 @@ Look in these places first:
 | Cause | What to do |
 | --- | --- |
 | The setup has an error | Click the count above the track diagram, and fix what is under `Must be fixed` |
-| The track power is off, for example after a short circuit | Turn it on. A run that was interrupted carries on by itself |
+| The track power is off, for example after a short circuit | Turn it on. A run that was interrupted carries on by itself, unless a sensor was tripped meanwhile: then it usually [stops gracefully](#autonomy-settings) |
 | The autonomy editor is open | Press `Save Changes` or `Cancel`. `Go to the Open Editor` in the `Autonomy` menu brings it to the front. While it is open you also cannot sync, link multi-units, or change a locomotive's address or decoder |
 | `Station Settings` is open from the track diagram | Close it |
 | A route is running | Wait for it to finish. The message names it |
@@ -821,7 +828,7 @@ Look in these places first:
 
 ### A train does not arrive or does not leave
 
-**A sensor does not report.** TrainControl then never sees the train arrive, and its track stays reserved. After 5 minutes the log names the train. Click the sensor's square on the track diagram to report the train yourself, and the run carries on. Then push a train over the contact by hand and watch its square to find the fault. Until it is repaired, `Skip Missed Sensors` can help: read [its risks](#autonomy-settings) first.
+**A sensor does not report.** With `Skip Missed Sensors` ticked, as it is by default, the train is seen again at the next sensor of its route: read [its risks](#autonomy-settings). If that setting is off, or the sensor is the last one of the route, TrainControl never sees the train arrive, and its track stays reserved. After 5 minutes the log names the train. Click the sensor's square on the track diagram to report the train yourself, and the run carries on. Then push a train over the contact by hand and watch its square to find the fault.
 
 **The Central Station does not confirm a switch.** With `Path Integrity Validation` on, the train does not leave. Check the network connection.
 
@@ -834,6 +841,7 @@ While the Central Station does not answer, `Reconnecting...` is shown at the low
 - Trains already on their way carry on, and no new trips start.
 - A CS3 is connected over TCP. If the connection drops, TrainControl sends commands over UDP while it tries to get TCP back.
 - New trips, and routes set off by a sensor, start again once the state of every sensor has been read.
+- On a CS3, TrainControl also asks for the state of a route's sensors before each trip and after it, in case a message was lost. A sensor you clicked on the track diagram, to occupied or to clear, then goes back to what the station says. This is so for each sensor that the station has reported a change of, and has answered for, since you started TrainControl.
 - The log says how many commands may not have arrived. They are not sent again.
-- If TCP does not come back, TrainControl stays on UDP. The station line on the keyboard tab shows which one is in use. Restart TrainControl when you can, as over UDP it does not notice if the connection is lost a second time.
+- If the first try to connect over TCP fails, or TCP does not come back, TrainControl uses UDP and tries TCP again now and then. It changes to TCP only while no train is on a trip and no route is running. It stays on UDP after the third loss. The station line on the keyboard tab shows which one is in use. Over UDP TrainControl does not notice if the connection is lost again, so restart it when you can if it stays there.
 - If the Central Station does not answer at all, check the network cable, and that CAN broadcasting is on in its settings.

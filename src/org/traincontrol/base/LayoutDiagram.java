@@ -580,28 +580,10 @@ public class LayoutDiagram
     }
 
     /**
-     * Writes the page index and re-aims every arrow at the page it was aimed at, saving what changed.  The one place
-     * the rule lives: a link holds a POSITION in the name-sorted page list, so adding, renaming, duplicating, deleting
-     * or combining pages changes what every arrow means.  The OLD order comes from the pages this session holds.
-     *
-     * @param floor the id floor, as `writeLayoutIndex` takes it
-     * @param keepAbsent pages to hold in the index though they are not loaded (FR-018), or null
-     * @return the pages whose arrows changed, which the caller must save
-     * @throws IOException if the index could not be written, in which case nothing was re-aimed
-     */
-    public static List<LayoutDiagram> writeIndexAndKeepLinksAimed(String path, List<String> layoutList,
-        Map<String, String> renamed, int floor, java.util.Collection<String> keepAbsent,
-        java.util.Collection<LayoutDiagram> pages) throws IOException
-    {
-        writeLayoutIndex(path, layoutList, renamed, floor, keepAbsent);
-
-        // Both ends are the sorted list a link's number indexes into; `before` comes from the PAGES, not `layoutList`.
-        return repointLinksForNewOrder(pages, layoutList, renamed);
-    }
-
-    /**
-     * Re-aims every arrow for a new page order, in memory, and says which pages changed.  Separate from the index write
-     * so a caller that writes a page file in the same gesture (`LayoutPageEdit`) can re-aim first.
+     * Re-aims every arrow at the page it was aimed at, in memory, and says which pages changed: a link holds a
+     * POSITION in the name-sorted page list, so any change to the set of names changes what every arrow means.  The OLD
+     * order comes from the pages this session holds.  Apart from the index write, so that a caller writing a page file in
+     * the same gesture (`LayoutPageEdit`) re-aims first.
      *
      * @return the pages whose arrows changed, which the caller must save
      */
@@ -1526,7 +1508,6 @@ public class LayoutDiagram
         if (id != null)
         {
             out.add(at, " .zielseite=" + id + nl);
-
             out.add(at + 1, " .zielartikel=" + LayoutDiagramComponent.artikelNumber(keys.get("artikel")) + nl);
         }
 

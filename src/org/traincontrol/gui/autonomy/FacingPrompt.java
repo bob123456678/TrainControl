@@ -5,11 +5,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JOptionPane;
-import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.util.I18n;
 
 /**
@@ -52,10 +51,7 @@ public class FacingPrompt
     private static volatile String askedAboutByATest;
 
     /**
-     * What the last facing question answered by a test named the square as, the text the dialog would have shown; for
-     * tests only.
-     *
-     * @return the square's name as asked, or null when nothing has been asked
+     * What the last facing question answered by a test named the square as, or null; for tests only.
      */
     public static String lastAskedAboutForTests()
     {
@@ -109,9 +105,6 @@ public class FacingPrompt
     /**
      * Whether putting a train down here would really put a question to the operator: one heading is not a choice, and
      * none is a square that cannot hold a train facing anywhere; in both the paste carries on with the answer it had.
-     *
-     * @param canHold the headings this square can hold
-     * @return whether a dialog would be shown
      */
     public static boolean wouldAsk(Collection<Side> canHold)
     {
@@ -122,9 +115,6 @@ public class FacingPrompt
      * The headings to offer, in compass order so the buttons do not move between squares.  Deduplicated and ordered
      * here rather than at the caller, because `facingsFor` answers per COPY: three copies facing east would give three
      * identical buttons.
-     *
-     * @param canHold what the square can hold
-     * @return the distinct headings, north, east, south, west
      */
     public static List<Side> choicesFor(Collection<Side> canHold)
     {
@@ -144,9 +134,6 @@ public class FacingPrompt
      * What a heading is called on a button: "To the North (up)" (OB-215), the opposite end's words from
      * `ArrivalSidePrompt.labelFor`.  Whole keys, one per case, as `ArrivalSidePrompt.keyFor` explains: the bundle check
      * reads the source for the keys it must find.
-     *
-     * @param heading the way the train would face
-     * @return the button label, in the running language
      */
     public static String labelFor(TilePorts.Side heading)
     {
@@ -174,7 +161,7 @@ public class FacingPrompt
     }
 
     /**
-     * Puts a question on the event thread and waits, a button per choice and `preferred` the default (this prompt's and
+     * Asks through `Dialogs.askAndWait`, a button per choice and `preferred` the default (this prompt's and
      * `ArrivalSidePrompt`'s).  `showOptionDialog`, as every dialog here, because the input dialogs' buttons follow the
      * SYSTEM language.
      * @return the choice, or null when the dialog is dismissed or cannot be shown
@@ -182,32 +169,17 @@ public class FacingPrompt
     static <T> T askAmong(Component parent, String question, String title, List<T> choices,
         java.util.function.Function<T, String> label, int preferred)
     {
-        AtomicReference<T> answer = new AtomicReference<>();
-
-        try
+        return Dialogs.askAndWait(() ->
         {
-            Runnable prompt = () ->
-            {
-                Object[] options = new Object[choices.size()];
+            Object[] options = new Object[choices.size()];
 
-                for (int i = 0; i < choices.size(); i++) options[i] = label.apply(choices.get(i));
+            for (int i = 0; i < choices.size(); i++) options[i] = label.apply(choices.get(i));
 
-                int chose = JOptionPane.showOptionDialog(parent, question, title,
-                    JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
-                    options, options[preferred]);
+            int chose = JOptionPane.showOptionDialog(parent, question, title,
+                JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
+                options, options[preferred]);
 
-                if (chose >= 0 && chose < choices.size()) answer.set(choices.get(chose));
-            };
-
-            if (SwingUtilities.isEventDispatchThread()) prompt.run();
-            else SwingUtilities.invokeAndWait(prompt);
-        }
-        catch (Exception cannotAsk)
-        {
-            // Nothing, and null stands; an interrupt is kept for the caller's thread to see
-            if (cannotAsk instanceof InterruptedException) Thread.currentThread().interrupt();
-        }
-
-        return answer.get();
+            return chose >= 0 && chose < choices.size() ? choices.get(chose) : null;
+        }, cannotAsk -> { }, null);
     }
 }

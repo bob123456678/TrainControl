@@ -93,8 +93,8 @@ public final class DestinationTable
     }
 
     /**
-     * Autonomy's reason where only a hand send may go; else what stops a hand send, and autonomy's reason as well on a
-     * line of its own.
+     * Where only a hand send may go, what stops autonomy starting the train, then its reason against the station (OB-852);
+     * else what stops a hand send, then autonomy's reason.  Each on a line of its own.
      */
     private String reasonOf(String point, Status status)
     {
@@ -105,7 +105,10 @@ public final class DestinationTable
 
         if (status == Status.BY_HAND)
         {
-            String why = byAutonomy != null ? byAutonomy : I18n.t("autolayout.ui.whyNotStartedByAutonomy");
+            // The pause in full; the other refusals are long, and stand above the table
+            String paused = I18n.t("autolayout.why.paused");
+            String start = paused.equals(autonomyWillNotStart) ? paused : I18n.t("autolayout.ui.whyNotStartedByAutonomy");
+            String why = autonomyWillNotStart == null ? byAutonomy : byAutonomy == null ? start : start + "\n" + byAutonomy;
 
             // D177, Adam: "you can add a note of "return home only" if needed"
             return home.contains(point) ? why + "\n" + I18n.t("autolayout.ui.whyReturnHomeOnly") : why;
@@ -115,7 +118,7 @@ public final class DestinationTable
     }
 
     /**
-     * Files a copy under its station, which shows its best copy; among copies nothing reaches now, one autonomy could
+     * Files a copy under its station, which shows its best copy; among copies with the same answer, one autonomy could
      * choose.  Rows sort by answer, stations before berths (FR-080), then `group`, then `name` as read (MT-429).
      */
     public void file(String point, String station, String group, String name)
@@ -125,7 +128,7 @@ public final class DestinationTable
         boolean berth = auto.getBarred().contains(point);
 
         if (had == null || status.ordinal() < had.status.ordinal()
-            || (status == had.status && status == Status.NOT_NOW && had.berth && !berth))
+            || (status == had.status && had.berth && !berth))
         {
             rows.put(station, new Row(station, status, reasonOf(point, status), berth, group, name));
         }
@@ -159,7 +162,7 @@ public final class DestinationTable
         if (autonomyWillNotStart != null)
         {
             out.append("<table cellspacing=0 cellpadding=1><tr><td width=").append(TooltipText.TOOLTIP_WIDTH)
-                .append('>').append(escape(I18n.f("autolayout.ui.whyAutonomyWillNotStart", autonomyWillNotStart)))
+                .append('>').append(TooltipText.escaped(I18n.f("autolayout.ui.whyAutonomyWillNotStart", autonomyWillNotStart)))
                 .append("</td></tr></table>");
         }
 
@@ -168,7 +171,7 @@ public final class DestinationTable
         for (String heading : new String[] {"autolayout.ui.whyColumnStation", "autolayout.ui.whyColumnStatus",
             "autolayout.ui.whyColumnReason"})
         {
-            out.append("<th align=left").append(GAP).append('>').append(escape(I18n.t(heading))).append("</th>");
+            out.append("<th align=left").append(GAP).append('>').append(TooltipText.escaped(I18n.t(heading))).append("</th>");
         }
 
         out.append("</tr>");
@@ -185,9 +188,10 @@ public final class DestinationTable
 
             Row row = shown.get(i);
 
-            out.append("<tr><td valign=top").append(GAP).append('>').append(escape(row.station))
+            out.append("<tr><td valign=top").append(GAP).append('>').append(TooltipText.escaped(row.station))
                 .append("</td><td valign=top nowrap").append(GAP).append("><font color=").append(row.status.colour).append('>')
-                .append(escape(I18n.t(row.status.key))).append("</font></td><td valign=top>").append(escape(row.reason).replace("\n", "<br>"))
+                .append(TooltipText.escaped(I18n.t(row.status.key))).append("</font></td><td valign=top>")
+                .append(TooltipText.escaped(row.reason).replace("\n", "<br>"))
                 .append("</td></tr>");
         }
 
@@ -196,11 +200,6 @@ public final class DestinationTable
 
     /** The room right of a column, so its words do not run into the next one's. */
     private static final String GAP = " style=\"padding-right:12px\"";
-
-    private static String escape(String text)
-    {
-        return text.replace("&", "&amp;").replace("<", "&lt;");
-    }
 
     /** One station's line. */
     public static final class Row

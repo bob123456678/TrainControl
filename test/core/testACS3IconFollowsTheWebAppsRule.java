@@ -1,8 +1,6 @@
 package core;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -10,6 +8,7 @@ import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.file.CS2File;
+import support.DiskState;
 
 /**
  * A CS3 locomotive's picture is asked for as the station's own web app asks for it: the file name without a trailing
@@ -28,8 +27,7 @@ public class testACS3IconFollowsTheWebAppsRule
 
     private static String urlFor(String icon) throws Exception
     {
-        JSONArray all = new JSONArray(new String(Files.readAllBytes(new File("test/CS3_loks_v260.json").toPath()),
-            StandardCharsets.UTF_8));
+        JSONArray all = new JSONArray(DiskState.text(new File("test/CS3_loks_v260.json")));
 
         JSONObject one = null;
 
@@ -72,12 +70,23 @@ public class testACS3IconFollowsTheWebAppsRule
             "http://" + IP + "/app/assets/lok/BR%2050.png?path=/media/usb0/my%20icons");
     }
 
+    /**
+     * A picture given from a USB stick: Adam's CS3 2.6.1 names it without the folder's whole path, answers 404 with
+     * that folder as `?path=`, and sends the picture without (MT-1226).
+     *
+     * MUTATION: send every folder but the standard two in `cs3IconURL`, and this fails.
+     */
+    @Test
+    public void testAFolderWithoutItsWholePathIsLeftOut() throws Exception
+    {
+        assertEquals(urlFor("lokicons/et41_157"), "http://" + IP + "/app/assets/lok/et41_157.png");
+    }
+
     /** Every locomotive in the 2.6 fixture, all in the standard folders, keeps the URL the old rule gave it. */
     @Test
     public void testEveryFixtureLocomotiveKeepsItsURL() throws Exception
     {
-        JSONArray all = new JSONArray(new String(Files.readAllBytes(new File("test/CS3_loks_v260.json").toPath()),
-            StandardCharsets.UTF_8));
+        JSONArray all = new JSONArray(DiskState.text(new File("test/CS3_loks_v260.json")));
         CS2File parser = new CS2File(IP, null);
 
         for (MarklinLocomotive l : parser.parseLocomotivesCS3(all))

@@ -5,14 +5,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
+import support.ClosingTest;
 import support.Diagrams;
 
 /**
@@ -21,28 +20,18 @@ import support.Diagrams;
  * crossing, left alone.  These are BLOCKING errors, so `testTheOperatorsOwnRailwayIsNotRefused` runs the checks over
  * the frozen snapshot: a rule too strict is found here rather than by a railway that will not start.
  */
-public class testRouteTilePlacement
+public class testRouteTilePlacement extends ClosingTest
 {
     private static MarklinControlStation model;
-
-    private static support.LayoutSandbox sandbox;
 
     @BeforeClass
     public void connect() throws Exception
     {
         // Before the model: init reads the saved layout path, which on the operator's machine is his own railway
         // (OB-111).
-        sandbox = support.LayoutSandbox.open();
+        closing(support.LayoutSandbox.open());
 
         model = support.TestStation.simulatedInDebug();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public void disconnect() throws Exception
-    {
-        if (model != null) model.stop();
-
-        if (sandbox != null) sandbox.close();
     }
 
     /**
@@ -235,12 +224,7 @@ public class testRouteTilePlacement
             throw new AssertionError("no test/test_layout_snapshot to check");
         }
 
-        String path = "file:///" + folder.getAbsolutePath().replace(File.separatorChar, '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
+        List<LayoutDiagram> pages = support.LayoutSandbox.pagesIn(model, folder);
 
         assertFalse(pages.isEmpty(), "the snapshot did not parse, so this checks nothing");
 
@@ -274,7 +258,6 @@ public class testRouteTilePlacement
             + "would stop autonomy from starting on his layout - and anything missing means the known "
             + "square was redrawn and this list wants updating.  Found: " + refused);
     }
-
 
     /** What is drawn around a square, so a refusal says what to look at. */
     private static String neighbourhood(List<LayoutDiagram> pages, TileGraph.TileKey tile)

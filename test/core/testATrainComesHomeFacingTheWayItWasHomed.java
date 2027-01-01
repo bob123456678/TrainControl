@@ -19,6 +19,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 
 /**
  * Return Home brings a train back facing the way it was homed, not merely onto the square (MT-165): a copy of the home
@@ -29,7 +30,7 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public class testATrainComesHomeFacingTheWayItWasHomed
+public class testATrainComesHomeFacingTheWayItWasHomed extends ClosingTest
 {
     private static final String OUR_TRAIN = "facing home probe";
 
@@ -41,13 +42,13 @@ public class testATrainComesHomeFacingTheWayItWasHomed
     private static AutonomySession session;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         File frozen = new File("test/operator_layout");
 
         if (!frozen.isDirectory()) throw new AssertionError("test/operator_layout is not here");
 
-        sandbox = support.LayoutSandbox.open(frozen);
+        sandbox = closing(support.LayoutSandbox.open(frozen));
 
         model = support.TestStation.simulatedInDebug();
         model.stop();
@@ -56,9 +57,7 @@ public class testATrainComesHomeFacingTheWayItWasHomed
 
         for (String page : model.getLayoutList()) pages.add(model.getLayout(page));
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(pages);
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), pages);
 
         // Both plain copies of BottomMainA placeable - see the class comment.
         TileKey mainA = null;
@@ -109,14 +108,6 @@ public class testATrainComesHomeFacingTheWayItWasHomed
             if (layout != null) layout.stopLocomotives();
         }
         catch (Exception ignored) { }
-
-        try
-        {
-            if (model != null) model.deleteLoc(OUR_TRAIN);
-        }
-        catch (Exception ignored) { }
-
-        if (sandbox != null) sandbox.close();
     }
 
     /**

@@ -51,6 +51,7 @@ import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.HandPointer;
@@ -59,7 +60,7 @@ import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.QuickFileChooser;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
+import org.traincontrol.marklin.file.StationPictures;
 import org.traincontrol.util.I18n;
 
 /**
@@ -395,17 +396,6 @@ public final class LocomotiveFunctionsTab extends JPanel
             : I18n.f("loc.ui.copyIconsFromLocomotive", from.getName()));
     }
 
-    /** The standard icons are fetched on a thread of their own, so they do not hold up the main window's pictures. */
-    private static final java.util.concurrent.ExecutorService ICON_LOADER =
-        java.util.concurrent.Executors.newSingleThreadExecutor(r ->
-        {
-            Thread t = new Thread(r, "function-icons");
-
-            t.setDaemon(true);
-
-            return t;
-        });
-
     /** Shows each standard icon as it arrives. */
     private void loadStandardIcons()
     {
@@ -414,15 +404,15 @@ public final class LocomotiveFunctionsTab extends JPanel
         for (int i = 0; i < standardIcons.length; i++)
         {
             final int which = i;
+            final String url = loc.getFunctionIconUrl(which, active, true);
 
-            ICON_LOADER.submit(() ->
+            StationPictures.load(StationPictures.Turn.FUNCTIONS, url, () ->
             {
                 ImageIcon loaded = null;
 
                 try
                 {
-                    loaded = ui.getLocIcon(loc.getFunctionIconUrl(which, active, true),
-                        BUTTON_ICON_WIDTH);
+                    loaded = ui.getLocIcon(url, BUTTON_ICON_WIDTH);
                 }
                 catch (Exception e)
                 {
@@ -478,20 +468,10 @@ public final class LocomotiveFunctionsTab extends JPanel
     /** Asks, then marks every customization to go at Save and shows the table without them. */
     private void resetEverything()
     {
-        // NOT [0]: Yes here throws away every custom function and icon on this locomotive, so it is not the answer a
-        // reflexive Enter should give.
-        int answer = JOptionPane.showOptionDialog(
-            this,
-            I18n.t("loc.ui.confirmResetFunctionsToCentralStation"),
-            I18n.t("loc.ui.dialogConfirmReset"),
-            JOptionPane.YES_NO_OPTION,
-            JOptionPane.PLAIN_MESSAGE,
-            null,
-            WrappingOptionPaneUI.YES_NO_OPTS,
-            WrappingOptionPaneUI.YES_NO_OPTS[1]
-        );
-
-        if (answer != JOptionPane.YES_OPTION) return;
+        // Default to No: Yes here throws away every custom function and icon on this locomotive, so it is not the
+        // answer a reflexive Enter should give.
+        if (!Dialogs.yesNo(this, I18n.t("loc.ui.confirmResetFunctionsToCentralStation"),
+            I18n.t("loc.ui.dialogConfirmReset"), JOptionPane.PLAIN_MESSAGE, false)) return;
 
         reset = true;
         copied = false;
@@ -812,7 +792,7 @@ public final class LocomotiveFunctionsTab extends JPanel
     {
         if (customRequested.add(path))
         {
-            ui.getImageLoader().execute(() ->
+            StationPictures.load(StationPictures.Turn.FUNCTIONS, path, () ->
             {
                 ImageIcon loaded = null;
 
@@ -1016,9 +996,8 @@ public final class LocomotiveFunctionsTab extends JPanel
         icon.add(gridScroll);
         menu.add(icon);
 
-        JMenuItem own = new JMenuItem(I18n.t("loc.ui.settingsMenuCustomIcon"));
+        JMenuItem own = UiStyle.item(I18n.t("loc.ui.settingsMenuCustomIcon"), () -> chooseOwnImage(r));
         own.setName("functions.menuCustom");
-        own.addActionListener(e -> chooseOwnImage(r));
         menu.add(own);
 
         menu.addSeparator();

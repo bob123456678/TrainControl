@@ -171,14 +171,7 @@ public final class StationRig implements AutoCloseable
     /** Whether the model is a simulation, whose failed syncs are said nowhere, or a user's, connected to a station. */
     public static void simulating(MarklinControlStation model, boolean on)
     {
-        try
-        {
-            Reflect.set(MarklinControlStation.class, model, "simulation", on);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(missing);
-        }
+        Reflect.set(MarklinControlStation.class, model, "simulation", on);
     }
 
     /** Layouts &gt; Switch to Central Station Layout. */
@@ -314,15 +307,9 @@ public final class StationRig implements AutoCloseable
 
         return () ->
         {
-            putBack(Preference.RECENT_LAYOUTS.key, recent);
-            putBack(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, lastLocal);
+            Prefs.putBack(Preference.RECENT_LAYOUTS.key, recent);
+            Prefs.putBack(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, lastLocal);
         };
-    }
-
-    private static void putBack(String key, String was)
-    {
-        if (was == null) TrainControlUI.getPrefs().remove(key);
-        else TrainControlUI.getPrefs().put(key, was);
     }
 
     /** An empty page index, and one of text that names no page. */
@@ -487,7 +474,7 @@ public final class StationRig implements AutoCloseable
         TestStationAddress.set(this.addressWas);
 
         // Stopped while the data folder is still this rig's, so whatever the model saves stays there
-        StandInStation.tearDown(this.station, this.model, this.sandbox);
+        StandInStation.tearDown(this.station, this.model, null);
         this.layoutsWere.run();
 
         if (this.dataDir == null)
@@ -498,6 +485,9 @@ public final class StationRig implements AutoCloseable
         {
             System.setProperty(Util.DATA_DIR_PROPERTY, this.dataDir);
         }
+
+        // After that, so this rig's folder keeps its pictures for the next start on it
+        if (this.sandbox != null) this.sandbox.close();
     }
 
     /** What a claim does with a window on this station. */

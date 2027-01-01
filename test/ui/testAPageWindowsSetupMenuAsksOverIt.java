@@ -24,6 +24,7 @@ import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.MainWindow;
 import support.Menus;
@@ -40,14 +41,13 @@ import support.StationDoors;
  * presses the item in both and reads the two questions.  On the frozen copy of Adam's railway, in a sandbox.  Every
  * door shares one line, `AutonomyEditorPanel.owner`, so each MUTATION is that line.
  */
-public class testAPageWindowsSetupMenuAsksOverIt
+public class testAPageWindowsSetupMenuAsksOverIt extends ClosingTest
 {
     private static final long PATIENCE_MS = 20000;
 
     private static final String YES = Questions.YES;
     private static final String NO = Questions.NO;
 
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
@@ -57,11 +57,11 @@ public class testAPageWindowsSetupMenuAsksOverIt
     private static TileKey station;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Railway opened = Railway.open("live-snapshot");
 
-        sandbox = opened.sandbox;
+        closing(opened.sandbox);
         model = opened.model;
         ui = opened.ui;
 
@@ -81,14 +81,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            PageWindow.close(page);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        PageWindow.close(page);
     }
 
     /** A door can leave the main window on another tab or page. */

@@ -16,6 +16,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.util.Util;
 import support.Components;
+import support.DiskState;
 
 /**
  * Tests Util.writeAtomically - the guarantee that a failed write cannot destroy what was there before.
@@ -62,7 +63,7 @@ public class testAtomicWrite
 
     private String contents() throws Exception
     {
-        return new String(Files.readAllBytes(target.toPath()), StandardCharsets.UTF_8);
+        return DiskState.text(target);
     }
 
     /**
@@ -146,6 +147,26 @@ public class testAtomicWrite
         Util.writeAtomically(target, out -> out.write("new contents".getBytes(StandardCharsets.UTF_8)));
 
         assertEquals(contents(), "new contents", "a completed write must land");
+    }
+
+    /**
+     * Small writes are collected: a database written object by object goes to the disk in blocks (OB-843).
+     *
+     * MUTATION: in `Util.writeAtomically`, hand the body the file's own stream, and the first byte is on the disk at once.
+     */
+    @Test
+    public void testSmallWritesAreCollected() throws Exception
+    {
+        final long[] onDisk = {-1};
+
+        Util.writeAtomically(target, out ->
+        {
+            out.write('n');
+            onDisk[0] = dir.toFile().listFiles((folder, name) -> name.startsWith("state.dat.tmp"))[0].length();
+        });
+
+        assertEquals(onDisk[0], 0, "bytes on the disk after a write of one");
+        assertEquals(contents(), "n", "the file once written");
     }
 
     /**
@@ -240,7 +261,7 @@ public class testAtomicWrite
 
         Util.writeAtomically(fresh, out -> out.write("created".getBytes(StandardCharsets.UTF_8)));
 
-        assertEquals(new String(Files.readAllBytes(fresh.toPath()), StandardCharsets.UTF_8), "created");
+        assertEquals(DiskState.text(fresh), "created");
     }
 
     /**
@@ -651,7 +672,7 @@ public class testAtomicWrite
 
             Util.writeAtomically(target, inner -> inner.write("inner".getBytes(StandardCharsets.UTF_8)));
 
-            assertEquals(new String(Files.readAllBytes(target.toPath()), StandardCharsets.UTF_8), "inner",
+            assertEquals(DiskState.text(target), "inner",
                 "the overlapping write did not reach the file");
 
             out.write("whole".getBytes(StandardCharsets.UTF_8));
@@ -681,6 +702,158 @@ public class testAtomicWrite
         assertTrue(another.exists(), "another file's staging file was deleted");
         assertTrue(named.exists(), "a file not named as a staging file was deleted");
         assertEquals(contents(), "new", "the write itself did not reach the file");
+    }
+
+    /**
+     * What a kill between the two moves of a save leaves, at the next sweep (OB-811): the file is back with the newest
+     * contents there are; a file that is there is never touched; and what is not needed goes once a minute old.  Old
+     * contents alone are a finished save's that a scanner held: a file deleted on purpose since then stays deleted.
+     *
+     * MUTATION: in `Util.sweepStaleStaging`, go by each file's own time, or put every `.old` last; drop `putBack`, or its test that the target is gone, or either of
+     * its tests for the pair.
+     */
+    @Test
+    public void testAFileAKilledSaveTookAwayIsPutBack() throws Exception
+    {
+        // The old contents aside, the new ones not yet in place
+        leave(0, "state.dat.tmp1.part.old", "old", 50);
+        leave(0, "state.dat.tmp1.part", "new", 40);
+        assertSwept("new", "state.dat");
+
+        // The replaced file from a computer whose clock is ahead
+        leave(0, "state.dat.tmp1.part.old", "old", -50);
+        leave(0, "state.dat.tmp1.part", "new", 40);
+        Util.sweepStaleStaging(dir.toFile());
+        assertEquals(contents(), "new", "the file a killed save took away, stamped in the future");
+        assertTrue(new File(dir.toFile(), "state.dat.tmp1.part.old").delete(), "a file from the future is not a minute old");
+
+        // Replaced, then deleted on purpose
+        leave(0, "state.dat.tmp2.part.old", "old", 50);
+        // And a save killed before its moves, perhaps half written
+        leave(0, "state.dat.tmp4.part", "ha", 50);
+        Util.sweepStaleStaging(dir.toFile());
+        assertEquals(Arrays.asList(dir.toFile().list()), Arrays.asList("state.dat.tmp2.part.old"), "a file deleted on purpose");
+
+        // Two killed saves, the newest contents held open by another program: the ones they replaced are the newest left
+        leave(0, "state.dat.tmp7.part.old", "oldest", 60);
+        leave(0, "state.dat.tmp7.part", "older", 50);
+        leave(0, "state.dat.tmp8.part.old", "between", 50);
+        leave(0, "state.dat.tmp8.part", "newer", 40);
+        try (java.io.FileInputStream held = new java.io.FileInputStream(new File(dir.toFile(), "state.dat.tmp8.part")))
+        {
+            Util.sweepStaleStaging(dir.toFile());
+        }
+        assertSwept("between", "state.dat");
+
+        // Two killed saves
+        leave(0, "state.dat.tmp3.part.old", "oldest", 60);
+        leave(0, "state.dat.tmp3.part", "older", 50);
+        leave(0, "state.dat.tmp4.part.old", "older", 50);
+        leave(0, "state.dat.tmp4.part", "newer", 40);
+        assertSwept("newer", "state.dat");
+
+        // A save since then
+        leave(1, "state.dat.tmp5.part.old", "old", 50);
+        leave(1, "state.dat.tmp6.part.old", "left just now", 0);
+        assertSwept("newer", "state.dat", "state.dat.tmp6.part.old");
+
+        // The next save's own sweep: it fails, and the file is there all the same
+        leave(0, "state.dat.tmp6.part", "left just now", 0);
+        whyNotSavedBecause("no disk");
+        assertEquals(contents(), "left just now", "a save that failed over a killed one");
+    }
+
+    /**
+     * A save between its two moves, this program's or another TrainControl's, is not disturbed: its file is absent for an
+     * instant and is not put back under it, or the save would fail (OB-811).
+     *
+     * MUTATION: in `Util.sweepStaleStaging`, drop the `stagingInProgress` check; in `Util.putBack`, drop the wait.
+     */
+    @Test
+    public void testASaveBetweenItsTwoMovesIsNotDisturbed() throws Exception
+    {
+        Util.writeAtomically(target, out ->
+        {
+            File mine = dir.toFile().listFiles((at, name) -> name.endsWith(Util.PARTIAL_DOWNLOAD_SUFFIX))[0];
+            File aside = new File(mine.getPath() + ".old");
+
+            Files.move(target.toPath(), aside.toPath());
+            Util.sweepStaleStaging(dir.toFile());
+
+            assertFalse(target.exists(), "the save under way had its file put back under it");
+            assertTrue(aside.delete(), "the old contents are not where the save left them");
+            out.write("saved".getBytes(StandardCharsets.UTF_8));
+        });
+        assertEquals(contents(), "saved");
+
+        // Another program's: only its files say so.  Again where this machine was too slow to finish within the wait
+        boolean undisturbed = false;
+
+        for (int turn = 10; turn < 20 && !undisturbed; turn++)
+        {
+            leave(0, "state.dat.tmp" + turn + ".part.old", "saved", 0);
+            leave(1, "state.dat.tmp" + turn + ".part", "theirs", 0);
+
+            Thread sweeping = new Thread(() -> Util.sweepStaleStaging(dir.toFile()));
+
+            sweeping.start();
+            support.Components.waitFor(() -> sweeping.getState() == Thread.State.TIMED_WAITING || !sweeping.isAlive(), 5000);
+
+            try
+            {
+                Files.move(new File(dir.toFile(), "state.dat.tmp" + turn + ".part").toPath(), target.toPath());
+                undisturbed = true;
+            }
+            catch (IOException takenFirst)
+            {
+                // The sweep was faster
+            }
+
+            sweeping.join();
+            assertEquals(contents(), "theirs");
+        }
+
+        assertTrue(undisturbed, "the sweep took another program's file from under it every time");
+    }
+
+    /** Leaves a file with these contents, so old; `keep` 0 takes the target away first. */
+    private void leave(int keep, String name, String contents, int minutes) throws IOException
+    {
+        if (keep == 0) Files.deleteIfExists(target.toPath());
+
+        File left = new File(dir.toFile(), name);
+
+        Files.write(left.toPath(), contents.getBytes(StandardCharsets.UTF_8));
+        assertTrue(left.setLastModified(System.currentTimeMillis() - minutes * 60_000L), "cannot age " + left);
+    }
+
+    /** Sweeps twice, as a later one takes what this one leaves, and says what the file and the folder hold. */
+    private void assertSwept(String holds, String... files) throws Exception
+    {
+        Util.sweepStaleStaging(dir.toFile());
+        Util.sweepStaleStaging(dir.toFile());
+
+        assertTrue(target.exists(), "the file a killed save took away is still missing: " + Arrays.asList(dir.toFile().list()));
+        assertEquals(contents(), holds, "the file a killed save took away");
+        assertEquals(new java.util.TreeSet<>(Arrays.asList(dir.toFile().list())), new java.util.TreeSet<>(Arrays.asList(files)));
+    }
+
+    /** A save of the target that fails before it writes anything. */
+    private void whyNotSavedBecause(String reason)
+    {
+        try
+        {
+            Util.writeAtomically(target, out ->
+            {
+                throw new IOException(reason);
+            });
+
+            fail("the save went through");
+        }
+        catch (IOException expected)
+        {
+            assertEquals(expected.getMessage(), reason);
+        }
     }
 
     /**
@@ -842,11 +1015,10 @@ public class testAtomicWrite
 
         support.Reflect.method(archiveClass, "writeLayout", File.class).invoke(archive, yard);
 
-        assertEquals(new String(Files.readAllBytes(setup.toPath()), StandardCharsets.UTF_8), "{\"the setup\": \"now\"}",
+        assertEquals(DiskState.text(setup), "{\"the setup\": \"now\"}",
             "the restore wrote the backup's empty setup.json over the setup there now");
 
-        assertEquals(new String(Files.readAllBytes(new File(yard, "config/gleisbild.cs2").toPath()),
-            StandardCharsets.UTF_8), "index from the backup", "the rest of the layout was not restored");
+        assertEquals(DiskState.text(new File(yard, "config/gleisbild.cs2")), "index from the backup", "the rest of the layout was not restored");
 
         assertTrue(question.contains(org.traincontrol.util.I18n.f("ui.restoreKeptAsNow", "autonomy/setup.json")),
             "the question does not say the empty file is kept as it is now: " + question);
@@ -899,7 +1071,7 @@ public class testAtomicWrite
 
             support.Reflect.method(archiveClass, "writeData").invoke(archive);
 
-            assertEquals(new String(Files.readAllBytes(legacy.toPath()), StandardCharsets.UTF_8),
+            assertEquals(DiskState.text(legacy),
                 "{\"the legacy setup\": \"now\"}", "the restore wrote the backup's empty autonomy.json over the file");
 
             assertTrue(question.contains(org.traincontrol.util.I18n.f("ui.restoreKeptAsNow", "autonomy.json")),
@@ -1094,11 +1266,11 @@ public class testAtomicWrite
 
             support.Reflect.method(archiveClass, "writeData").invoke(archive);
 
-            assertEquals(new String(Files.readAllBytes(mine.toPath()), StandardCharsets.UTF_8), "kept", "an empty icon in"
+            assertEquals(DiskState.text(mine), "kept", "an empty icon in"
                 + " the backup emptied the icon there");
-            assertEquals(new String(Files.readAllBytes(other.toPath()), StandardCharsets.UTF_8), "other", "an icon the"
+            assertEquals(DiskState.text(other), "other", "an icon the"
                 + " backup lacks was changed");
-            assertEquals(new String(Files.readAllBytes(added.toPath()), StandardCharsets.UTF_8), "new", "an icon the"
+            assertEquals(DiskState.text(added), "new", "an icon the"
                 + " backup holds was not restored");
         }
         finally

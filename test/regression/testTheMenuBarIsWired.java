@@ -58,6 +58,7 @@ import support.Display;
 import support.LayoutSandbox;
 import support.MainWindow;
 import support.Menus;
+import support.Prefs;
 import support.ProgramConstants;
 import support.Questions;
 import support.Reflect;
@@ -127,9 +128,9 @@ public class testTheMenuBarIsWired
         }
         finally
         {
-            putBack(Preference.RECENT_LAYOUTS.key, recentWas);
+            Prefs.putBack(Preference.RECENT_LAYOUTS.key, recentWas);
 
-            settingsWere.forEach(testTheMenuBarIsWired::putBack);
+            settingsWere.forEach(Prefs::putBack);
         }
     }
 
@@ -353,7 +354,7 @@ public class testTheMenuBarIsWired
         }
         finally
         {
-            putBack(Preference.CENTRAL_STATION_IP.key, was);
+            Prefs.putBack(Preference.CENTRAL_STATION_IP.key, was);
         }
     }
 
@@ -603,7 +604,7 @@ public class testTheMenuBarIsWired
         }
         finally
         {
-            putBack(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, folder);
+            Prefs.putBack(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, folder);
 
             ui.repaintPathLabel();
 
@@ -667,7 +668,7 @@ public class testTheMenuBarIsWired
         }
         finally
         {
-            putBack(preference, before);
+            Prefs.putBack(preference, before);
         }
     }
 
@@ -712,8 +713,8 @@ public class testTheMenuBarIsWired
             tick(hints, hintsShown);
             tick(bar, barShown);
 
-            putBack(Preference.KEYBOARD_HINTS.key, hintsWere);
-            putBack(Preference.MENU_BAR.key, barWas);
+            Prefs.putBack(Preference.KEYBOARD_HINTS.key, hintsWere);
+            Prefs.putBack(Preference.MENU_BAR.key, barWas);
         }
     }
 
@@ -741,13 +742,13 @@ public class testTheMenuBarIsWired
             + " preferences>locControl>showKeyboardControlHints SHOW_KEYBOARD_HINTS_PREF true;"
             + " preferences>locControl>activeLocInPopupTitles ACTIVE_LOC_IN_TITLE true;"
             + " preferences>locControl>showPagesAsTabs TABS_SETTING_PREF false;"
-            + " preferences>locControl>showPageNumbers SHOW_PAGE_NUMBERS false;"
+            + " preferences>locControl>showPageNumbers Preference.PAGE_NUMBERS false;"
             + " preferences>locControl>qwertyKeyboard KEYBOARD_LAYOUT 0; preferences>locControl>qwertzKeyboard KEYBOARD_LAYOUT 1;"
             + " preferences>locControl>azertyKeyboard KEYBOARD_LAYOUT 2;"
             + " preferences>trackDiagramPreferences>showAddresses LAYOUT_SHOW_ADDRESSES false;"
             + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.tabAutonomyEnhancedValidation ENHANCED_PATH_VALIDATION true;"
             + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.tabAutonomyCountLaterSensors Preference.COUNT_LATER_SENSORS"
-            + " false;"
+            + " true;"
             + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.menuShowInactiveLabels Preference.INACTIVE_LABELS"
             + " true; preferences>autolayout.ui.tabAutonomy>greyStationLabels Preference.GRAY_STATION_LABELS true;"
             + " preferences>autolayout.ui.tabAutonomy>restrictionArrows Preference.RESTRICTION_ARROWS true;"
@@ -801,7 +802,7 @@ public class testTheMenuBarIsWired
         {
             try
             {
-                return Reflect.get(type, null, name);
+                return Reflect.field(type, name).get(null);
             }
             catch (ReflectiveOperationException notHere)
             {
@@ -1200,11 +1201,5 @@ public class testTheMenuBarIsWired
     private static Preferences prefs()
     {
         return TrainControlUI.getPrefs();
-    }
-
-    private static void putBack(String key, String value)
-    {
-        if (value == null) prefs().remove(key);
-        else prefs().put(key, value);
     }
 }

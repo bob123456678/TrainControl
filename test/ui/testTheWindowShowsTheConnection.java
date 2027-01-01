@@ -3,6 +3,7 @@ package ui;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
+import support.ClosingTest;
 import support.MainWindow;
 import support.ProgramConstants;
 import java.awt.Dimension;
@@ -28,7 +29,6 @@ import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -55,7 +55,7 @@ import support.TcpStation;
  * and "(UDP)" once a CS3's TCP connection has been given up for UDP; in the lower right a dot and the latency while it
  * answers, a red triangle with words while it is not answering or not connected, or a yellow one throughout a simulation.
  */
-public class testTheWindowShowsTheConnection
+public class testTheWindowShowsTheConnection extends ClosingTest
 {
     private static Railway railway;
     private static MarklinControlStation model;
@@ -73,9 +73,9 @@ public class testTheWindowShowsTheConnection
     private static String simulatedText;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        railway = Railway.open("single-switch");
+        railway = closing(Railway.open("single-switch"));
         model = railway.model;
         ui = railway.ui;
         proxy = (NetworkProxy) Reflect.get(MarklinControlStation.class, model, "NetworkInterface");
@@ -110,12 +110,6 @@ public class testTheWindowShowsTheConnection
         disconnect();
     }
 
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (railway != null) railway.close();
-    }
-
     // What the window asks of the model and its connection, set to the state a claim is about
 
     private static void ofTheStation(String what, Object value) throws Exception
@@ -130,14 +124,7 @@ public class testTheWindowShowsTheConnection
 
     private static Object read(Class<?> owner, Object target, String field)
     {
-        try
-        {
-            return Reflect.get(owner, target, field);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return Reflect.get(owner, target, field);
     }
 
     /** A simulation begun or ended, as the window shows it. */

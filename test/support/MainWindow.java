@@ -13,7 +13,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -86,27 +85,13 @@ public final class MainWindow
     @SuppressWarnings("unchecked")
     public static <T> T part(TrainControlUI ui, String name)
     {
-        try
-        {
-            return (T) Reflect.get(TrainControlUI.class, ui, name);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(name + " is not on the window: " + missing, missing);
-        }
+        return (T) Reflect.get(TrainControlUI.class, ui, name);
     }
 
     /** Sets a private field of the window. */
     public static void set(TrainControlUI ui, String name, Object value)
     {
-        try
-        {
-            Reflect.set(TrainControlUI.class, ui, name, value);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError(name + " is not on the window: " + missing, missing);
-        }
+        Reflect.set(TrainControlUI.class, ui, name, value);
     }
 
     /** Calls a private method of the window on this thread, as {@link Reflect#call}. */
@@ -259,22 +244,46 @@ public final class MainWindow
     /** Puts this train on the diagram's clipboard as Control+X leaves it, with the way it faced (null: not known). */
     public static void setCutTrain(TrainControlUI ui, Locomotive train, Side facing)
     {
-        Components.run(() -> Reflect.set(DiagramTrainKeys.class, ui.diagramLocGestures(), "cutLocomotive", train));
+        Components.run(() ->
+        {
+            Class<?> type = Reflect.field(DiagramTrainKeys.class, "held").getType();
+            Object held = Reflect.unconstructed(type);
 
-        setCutFacing(ui, facing);
+            Reflect.set(type, held, "train", train);
+            Reflect.set(type, held, "facing", facing);
+            Reflect.set(DiagramTrainKeys.class, ui.diagramLocGestures(), "held", held);
+        });
     }
 
     /** The way the train on the diagram's clipboard faced as it was cut, which a paste keeps where it can. */
     public static void setCutFacing(TrainControlUI ui, Side facing)
     {
-        Components.run(() -> Reflect.set(DiagramTrainKeys.class, ui.diagramLocGestures(), "cutFacing", facing));
+        Components.run(() ->
+        {
+            Object held = Reflect.get(DiagramTrainKeys.class, ui.diagramLocGestures(), "held");
+            Reflect.set(held.getClass(), held, "facing", facing);
+        });
     }
 
     /** The train on the diagram's clipboard, or null. */
     public static Locomotive cutTrain(TrainControlUI ui)
     {
-        return (Locomotive) Components.onTheEventThread(() -> Reflect.get(DiagramTrainKeys.class, ui.diagramLocGestures(),
-            "cutLocomotive"));
+        return (Locomotive) ofTheCut(ui, "train");
+    }
+
+    /** The way that train faced as it was cut, or null. */
+    public static Side cutFacing(TrainControlUI ui)
+    {
+        return (Side) ofTheCut(ui, "facing");
+    }
+
+    private static Object ofTheCut(TrainControlUI ui, String what)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            Object held = Reflect.get(DiagramTrainKeys.class, ui.diagramLocGestures(), "held");
+            return held == null ? null : Reflect.get(held.getClass(), held, what);
+        });
     }
 
     /**
@@ -419,6 +428,16 @@ public final class MainWindow
         }
 
         return null;
+    }
+
+    /** Shows the Auto tab's cards: in a run they are drawn only on screen. */
+    public static void showTheCards(TrainControlUI ui)
+    {
+        Components.run(() ->
+        {
+            MainWindow.<JTabbedPane>part(ui, "locCommandPanels").setSelectedComponent(part(ui, "locCommandTab"));
+            keyboard(ui).setSelectedComponent(part(ui, "autoPanel"));
+        });
     }
 
     /** The keyboard, whose key map a key pressed on it reaches. */
@@ -701,8 +720,8 @@ public final class MainWindow
         Assert.assertTrue(Components.waitFor(() -> !Components.<Boolean>onTheEventThread(() -> part(ui, "locRenderInFlight")),
             10000), "precondition: the render never ended");
 
-        MainWindow.<ExecutorService>part(ui, "ImageLoaderLoc").submit(() -> null).get(10, TimeUnit.SECONDS);
-
+        // Not the station's threads: the held picture, asked for by the throttle and by its key, may have both
+        Components.pastEveryPictureOf("HERE");
         Components.drain(2);
     }
 
@@ -721,13 +740,9 @@ public final class MainWindow
     /** Waits until no key's picture is loading and the event thread is past what the last one posted. */
     public static void awaitTheKeysPictures(TrainControlUI ui) throws Exception
     {
-        final ThreadPoolExecutor loader = part(ui, "ImageLoader");
-
         Components.drain(2);
-
-        Assert.assertTrue(Components.waitFor(() -> loader.getActiveCount() == 0 && loader.getQueue().isEmpty(), 10000),
-            "precondition: the keys' pictures never finished loading");
-
+        Components.pastEveryPictureOf("HERE");
+        Components.pastEveryPictureOf("STATION");
         Components.drain(2);
     }
 
@@ -872,5 +887,24 @@ public final class MainWindow
         open.removeIf(page -> !page.isVisible());
 
         return open;
+    }
+
+    /**
+     * Shows the window as with a station from now on, as a simulation's saves nothing when Windows ends the session
+     * (OB-843); the shutdown hook it then has.
+     */
+    public static Thread shownAsWithAStation(TrainControlUI ui) throws Exception
+    {
+        Reflect.set(org.traincontrol.marklin.MarklinControlStation.class, ui.getModel(), "simulation", false);
+        Components.run(ui::display);
+        Components.settle();
+
+        return sessionHook(ui);
+    }
+
+    /** What saves when Windows ends the session, or null. */
+    public static Thread sessionHook(TrainControlUI ui)
+    {
+        return part(ui, "sessionEnd");
     }
 }

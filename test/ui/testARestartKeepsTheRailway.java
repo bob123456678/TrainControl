@@ -459,14 +459,7 @@ public class testARestartKeepsTheRailway
 
     private static javax.swing.JComboBox<?> sizeList(MarklinControlStation model)
     {
-        try
-        {
-            return (javax.swing.JComboBox<?>) support.Reflect.get(TrainControlUI.class, model.getGUI(), "SizeList");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return (javax.swing.JComboBox<?>) support.Reflect.get(TrainControlUI.class, model.getGUI(), "SizeList");
     }
 
     private static String describe(Object value)

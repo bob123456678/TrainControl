@@ -234,7 +234,7 @@ public class testLocIconCrop
         String source = SourceOf.declarationIn(SourceOf.fileDeclaring("final class LocomotiveIconActions"),
             "void setLocIcon(Locomotive l, MouseEvent evt)");
 
-        int asks = source.indexOf("pictureCanBeRead(f, source)");
+        int asks = source.indexOf("if (readPicture(f, source) == null) return;");
         int ticked = source.indexOf("if (crop.isSelected())");
 
         // Both present before either is ordered: indexOf answers -1 for something absent, which would pass the ordering
@@ -765,9 +765,13 @@ public class testLocIconCrop
                         LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "the settings window did not open");
 
                     final LocomotiveSettingsWindow window = SettingsWindow.awaited();
-                    final Runnable press = () -> ui.locIconActions().recropLocIcon(loc, window);
+                    // Another picture each time: one that came is kept, also after a Cancel, and not fetched again (FR-369)
+                    final Runnable press = () ->
+                    {
+                        loc.setImageURL("http://127.0.0.1:" + station.getAddress().getPort() + "/ob812-" + asked.get() + ".png");
+                        ui.locIconActions().recropLocIcon(loc, window);
+                    };
 
-                    loc.setImageURL("http://127.0.0.1:" + station.getAddress().getPort() + "/ob812.png");
                     SwingUtilities.invokeLater(press);
 
                     final BusyDialog sign = await(() -> busySign(), 10000);
@@ -962,7 +966,7 @@ public class testLocIconCrop
      * A picture that cannot be read, picked with the wrench, is refused by name and leaves the locomotive's icon as it
      * was, in the locomotive and in the database once saved (FR-022). Crop is unticked, the case the guard once missed.
      *
-     * MUTATION: take `pictureCanBeRead` out of `setLocIcon`, and this fails.
+     * MUTATION: take `readPicture` out of `setLocIcon`, and this fails.
      */
     @Test
     public void testAnUnreadablePictureLeavesTheIconAsItWas() throws Exception

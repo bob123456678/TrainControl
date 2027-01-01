@@ -22,6 +22,7 @@ import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
 import support.Diagrams;
 import support.Reflect;
 
@@ -42,7 +43,7 @@ import support.Reflect;
  *
  * @author Adam
  */
-public class testATrainDoesNotRunIntoItsOwnTail
+public class testATrainDoesNotRunIntoItsOwnTail extends ClosingTest
 {
     private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
@@ -60,9 +61,9 @@ public class testATrainDoesNotRunIntoItsOwnTail
     private static final List<Integer> lowerFrontWas = new ArrayList<>();
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = closing(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulated();
 
@@ -71,9 +72,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
 
         assertNotNull(train, "could not create this class's train");
 
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        session = support.LayoutSandbox.sessionOn(sandbox.getFolder(), support.LayoutSandbox.wiredPages(model));
         session.rebuild();
 
         layout = support.LayoutSandbox.builtWithNoTrains(model, session);
@@ -114,26 +113,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            for (int i = 0; i < lowerFront.size(); i++) lowerFront.get(i).setMaxTrainLength(lowerFrontWas.get(i));
-
-            if (model != null) model.deleteLoc(OUR_TRAIN);
-        }
-        catch (Exception alreadyGone)
-        {
-        }
-        finally
-        {
-            try
-            {
-                if (model != null) model.stop();
-            }
-            finally
-            {
-                if (sandbox != null) sandbox.close();
-            }
-        }
+        for (int i = 0; i < lowerFront.size(); i++) lowerFront.get(i).setMaxTrainLength(lowerFrontWas.get(i));
     }
 
     @AfterMethod(alwaysRun = true)
@@ -716,6 +696,39 @@ public class testATrainDoesNotRunIntoItsOwnTail
         }
     }
 
+    /**
+     * Nor round a loop shorter than the train, where the route crosses its own track and not the train's cars: over the
+     * crossing twice in one stretch, and in two with a station on the loop.  It plans what the railway lets go.
+     *
+     * MUTATION: in `HomeStaging.firstClearRoute` leave an edge's places out of `been`, or do not count an edge's own
+     * `cardinality`, or never let it `comesBack`, and this fails.
+     */
+    @Test
+    public void testReturnHomePlansNoLoopShorterThanTheTrain() throws Exception
+    {
+        for (String onTheLoop : new String[] {"STRAIGHT 5 1 0", "D 5 1"})
+        {
+            Layout loop = drawn("S 2 3, STRAIGHT 3 3 0, CROSSING 4 3 0, STRAIGHT 5 3 0, CURVE 6 3 2, STRAIGHT 6 2 1, CURVE 6 1 3, "
+                + onTheLoop + ", CURVE 4 1 0, STRAIGHT 4 2 1, CURVE 4 4 1, E 5 4, STRAIGHT 6 4 0, CURVE 7 4 3, CURVE 7 5 2, "
+                + "STRAIGHT 6 5 0, STRAIGHT 5 5 0, R 4 5, STRAIGHT 3 5 0, STRAIGHT 2 5 0, CURVE 1 5 1, STRAIGHT 1 4 1, "
+                + "CURVE 1 3 0");
+            List<Edge> round = way(loop, null, onTheLoop.startsWith("D") ? "E,D,S" : "E,S");
+            assertNotNull(round, "precondition: no way from E round to S in " + loop.getEdges());
+            Point from = round.get(0).getStart();
+            from.setLocomotive(train);
+            // The other way to S, past no loop, is closed
+            for (Point p : loop.getPoints()) if (p.getName().startsWith("R")) p.setActive(false);
+
+            for (int length = 6; length <= 9; length++)
+            {
+                train.setTrainLength(length);
+                String which = "a train of " + length + " round a loop of 7 over " + onTheLoop;
+                assertEquals(loop.routes().whyItWouldMeetItsOwnTail(round, train) == null, length <= 7, which + ", asked of the railway");
+                assertEquals(plansAWay(loop, from, round.get(round.size() - 1).getEnd()), length <= 7, which + ", planned by Return Home");
+            }
+        }
+    }
+
     /** The same of its own move from ParkingTrack12 to LowerFront, turned there: on over the switch at 10,14 for a train of 1 only. */
     @Test
     @SuppressWarnings("unchecked")
@@ -833,16 +846,10 @@ public class testATrainDoesNotRunIntoItsOwnTail
     private static List<String> whatThePlanLogs()
     {
         List<String> logged = java.util.Collections.synchronizedList(new ArrayList<>());
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
-        log.addHandler(tap);
-        try
+
+        try (support.LogTap tap = support.LogTap.on(logged))
         {
             layout.planReturnToHome();
-        }
-        finally
-        {
-            log.removeHandler(tap);
         }
         return logged;
     }

@@ -5,8 +5,8 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.widgets.SaveFileChooser;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
 /**
@@ -16,10 +16,8 @@ import org.traincontrol.util.I18n;
 public final class AccessoryCountsExport
 {
     /** What the counts ask of the main window. */
-    public interface Main
+    public interface Main extends org.traincontrol.gui.util.FeatureMain
     {
-        org.traincontrol.model.ViewListener getModel();
-        java.awt.Frame frame();
         JFileChooser getFileChooser(int type, String extension);
         void repaintSwitches();
     }
@@ -41,9 +39,8 @@ public final class AccessoryCountsExport
     /** Asks, then sets every count back to 0 and repaints the keys. */
     public static void reset(Main ui)
     {
-        if (JOptionPane.showOptionDialog(ui.frame(), I18n.t("acc.ui.confirmResetActuations"),
-            I18n.t("ui.dialogConfirm"), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) != 0) return;
+        if (!Dialogs.yesNo(ui.frame(), I18n.t("acc.ui.confirmResetActuations"), I18n.t("ui.dialogConfirm"),
+            JOptionPane.WARNING_MESSAGE, false)) return;
         ui.getModel().resetAccessoryActuations();
         ui.repaintSwitches();
     }

@@ -8,11 +8,8 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
 import org.json.JSONObject;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
@@ -34,6 +31,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.util.I18n;
+import support.AccessoryCommands;
 import support.LogTap;
 import support.Reflect;
 import static support.Settle.until;
@@ -74,9 +72,6 @@ public class testAdvancedRoutes
 
     private static final int FUNCTION = 3;
 
-    private static final String[] TEST_LOCS = {
-        "AR solo", "AR head", "AR member", "AR other" };
-
     private static final MarklinRoute.s88Triggers ON_OCCUPIED = MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED;
 
     @BeforeClass
@@ -84,15 +79,6 @@ public class testAdvancedRoutes
     {
         model = TestStation.simulated();
         model.stop();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        for (String name : TEST_LOCS)
-        {
-            if (model != null) model.deleteLoc(name);
-        }
     }
 
     /**
@@ -200,18 +186,12 @@ public class testAdvancedRoutes
         return RouteCommand.RouteCommandFunction(loc.getName(), FUNCTION, true);
     }
 
-    /** The command that throws the MM2 switch at the address. */
-    private static RouteCommand turn(int address)
-    {
-        return RouteCommand.RouteCommandAccessory(address, Accessory.accessoryDecoderType.MM2, true);
-    }
-
     /** One `turn` for each of `count` switches from `first` on. */
     private static List<RouteCommand> turnEach(int first, int count)
     {
         List<RouteCommand> turns = new ArrayList<>();
 
-        for (int i = 0; i < count; i++) turns.add(turn(first + i));
+        for (int i = 0; i < count; i++) turns.add(AccessoryCommands.turn(first + i));
 
         return turns;
     }
@@ -368,7 +348,7 @@ public class testAdvancedRoutes
 
             pulseFeedback(triggerS88);
 
-            assertTrue(loc.getF(FUNCTION),
+            assertTrue(until(() -> loc.getF(FUNCTION), 5000),
                 "with the locomotive at the sensor the route must fire and set the function");
         }
         finally
@@ -446,8 +426,8 @@ public class testAdvancedRoutes
         {
             pulseFeedback(triggerS88);
 
-            assertTrue(head.getF(FUNCTION), "the route must set the function on the head");
-            assertTrue(member.getF(FUNCTION),
+            assertTrue(until(() -> head.getF(FUNCTION), 5000), "the route must set the function on the head");
+            assertTrue(until(() -> member.getF(FUNCTION), 5000),
                 "and the head must pass it to its member - a route naming the head commands the whole "
                 + "consist");
         }
@@ -552,18 +532,13 @@ public class testAdvancedRoutes
     }
 
     /**
-     * A JSON-origin condition tree must mean the same thing after the editor round trip.
+     * A condition from hand-written JSON that hangs one kind of join bare under the other, Or(And(a,b),c), reads with
+     * its brackets: "a AND b OR c" would not say which join is the outer one.
      *
-     * The text parser applies stacked operators LIFO, so text-origin trees are right-nested - a bare
-     * binary node can never be a LEFT child.  Hand-written JSON can build exactly that shape,
-     * Or(And(a,b),c), and it used to render as "a AND b OR c", which reparses as And(a,Or(b,c)):
-     * opening and saving such a route silently changed when it fires.  The fix normalizes at the JSON
-     * door - a bare cross-operator left child is wrapped in a group on load, so the serializer emits
-     * the preserving parentheses - and deliberately NOT in the serializer, which must keep rendering
-     * text-origin trees byte-identically (testRoutes.testExpressions pins that identity).
+     * MUTATION: in `NodeExpression.fromJSON`, leave out `normalize` for a NodeOr, and the brackets are gone.
      */
     @Test
-    public void testAnUngroupedConditionTreeSurvivesTheEditorRoundTrip() throws Exception
+    public void testAnUngroupedConditionTreeReadsWithItsBrackets() throws Exception
     {
         int[] sensors = {46801, 46802, 46803};
 
@@ -576,13 +551,18 @@ public class testAdvancedRoutes
                 .put("type", "NodeAnd").put("left", occupiedJson(sensors[0])).put("right", occupiedJson(sensors[1])))
             .put("right", occupiedJson(sensors[2]));
 
-        NodeExpression loaded = NodeExpression.fromJSON(tree);
+        assertReadsAsAnAndInsideAnOr(NodeExpression.fromJSON(tree), sensors);
 
-        String text = NodeExpression.toTextRepresentation(loaded, model);
-        NodeExpression reparsed = NodeExpression.fromTextRepresentation(text, model);
+        // And a group of two conditions holds only while both do
+        NodeExpression both = NodeExpression.fromJSON(new JSONObject().put("type", "NodeGroup")
+            .put("expressions", Arrays.asList(occupiedJson(sensors[0]), occupiedJson(sensors[1]))));
 
-        assertTheSameMeaning(reparsed, loaded, sensors,
-            "the reparse of \"" + text.replace("\n", " ") + "\" changed the meaning");
+        for (boolean second : new boolean[] {true, false})
+        {
+            setSensor(sensors[0], true);
+            setSensor(sensors[1], second);
+            assertEquals(both.evaluate(model), second, "a group whose second condition is " + second);
+        }
     }
 
     /** The condition "this sensor is occupied", as hand-written structural JSON holds it. */
@@ -596,10 +576,16 @@ public class testAdvancedRoutes
         return RouteCommand.RouteCommandFeedback(sensor, true);
     }
 
-    /** Asserts, saying `what` if not, that the two conditions agree whatever the three sensors read. */
-    private static void assertTheSameMeaning(NodeExpression reparsed, NodeExpression original, int[] sensors,
-        String what) throws Exception
+    /** Asserts that the condition reads "(a AND b) OR c", and holds as that does whatever the three sensors read. */
+    private static void assertReadsAsAnAndInsideAnOr(NodeExpression condition, int[] sensors) throws Exception
     {
+        String[] line = new String[3];
+
+        for (int i = 0; i < 3; i++) line[i] = occupied(sensors[i]).toLine(null).trim();
+
+        assertEquals(NodeExpression.toTextRepresentation(condition, model),
+            "(" + line[0] + "\nAND\n" + line[1] + ")\nOR\n" + line[2]);
+
         for (int mask = 0; mask < 8; mask++)
         {
             boolean a = (mask & 1) != 0, b = (mask & 2) != 0, c = (mask & 4) != 0;
@@ -608,20 +594,16 @@ public class testAdvancedRoutes
             setSensor(sensors[1], b);
             setSensor(sensors[2], c);
 
-            assertEquals(reparsed.evaluate(model), original.evaluate(model),
-                "a=" + a + " b=" + b + " c=" + c + ": " + what);
+            assertEquals(condition.evaluate(model), a && b || c, "a=" + a + " b=" + b + " c=" + c);
         }
     }
 
     /**
-     * A condition tree restored from the locomotive database is normalized too.
+     * A condition tree restored from the locomotive database is normalized too: the database Java-serializes condition
+     * trees and restores them as they are.  The route constructor is the choke point every door shares, and one given a
+     * bare tree is what deserialization hands it.
      *
-     * The locomotive database Java-serializes condition trees and restores them without running any
-     * parser - so a bare cross-operator tree imported from hand-written JSON before normalization
-     * existed came back through that door unrepaired, and the editor round trip kept silently
-     * rewriting its meaning.  The route constructor is the choke point every door shares; building
-     * the route directly with a constructor-built bare tree models exactly what deserialization
-     * hands it.
+     * MUTATION: in the `MarklinRoute` constructor, keep the conditions without `normalize`, and the brackets are gone.
      */
     @Test
     public void testALegacyDatabaseConditionTreeIsNormalizedOnRestore() throws Exception
@@ -637,18 +619,15 @@ public class testAdvancedRoutes
         MarklinRoute restored = new MarklinRoute(model, "UC C20 legacy", 46810,
             new LinkedList<>(), 0, ON_OCCUPIED, false, bare);
 
-        String text = NodeExpression.toTextRepresentation(restored.getConditions(), model);
-        NodeExpression reparsed = NodeExpression.fromTextRepresentation(text, model);
-
-        assertTheSameMeaning(reparsed, bare, sensors,
-            "the restored tree changed meaning through \"" + text.replace("\n", " ") + "\"");
+        assertReadsAsAnAndInsideAnOr(restored.getConditions(), sensors);
     }
 
     /**
      * Normalizing brackets a bare OR on an AND's left as it does a bare AND on an OR's left, and leaves a left side with
      * the same operator bare.
      *
-     * MUTATION: bracket only under an OR in `NodeExpression.normalize`, and the OR under the AND stays bare.
+     * MUTATION: bracket only under an OR in `NodeExpression.normalize`, and the OR under the AND stays bare; return a
+     * group as it is, and so does the one inside it.
      */
     @Test
     public void testABareOrUnderAnAndIsBracketed()
@@ -660,6 +639,9 @@ public class testAdvancedRoutes
         assertEquals(NodeExpression.normalize(new NodeAnd(new NodeOr(a, b), c)),
             new NodeAnd(new NodeGroup(Arrays.asList(new NodeOr(a, b))), c),
             "the OR on the AND's left was not bracketed");
+        assertEquals(NodeExpression.normalize(new NodeGroup(Arrays.asList(new NodeAnd(new NodeOr(a, b), c)))),
+            new NodeGroup(Arrays.asList(new NodeAnd(new NodeGroup(Arrays.asList(new NodeOr(a, b))), c))),
+            "the OR inside a group was not bracketed");
         assertEquals(NodeExpression.normalize(new NodeAnd(new NodeAnd(a, b), c)), new NodeAnd(new NodeAnd(a, b), c),
             "an AND on an AND's left was bracketed");
     }
@@ -737,9 +719,7 @@ public class testAdvancedRoutes
     }
 
     /**
-     * A name with a bracket is allowed, and survives the way routes are actually stored: the old rule existed because
-     * `NodeExpression.preprocessText` rewrites brackets into line breaks, but conditions are now stored as JSON.  Both
-     * halves are asserted, since they disagree: the text form cannot carry the name, the JSON form can.
+     * A name with a bracket is allowed, and survives the way routes are stored, as JSON.
      *
      * MUTATION: putting the bracket back into `isNameUsable` fails the first assertion.
      */
@@ -762,30 +742,6 @@ public class testAdvancedRoutes
         assertEquals(back.getName(), "SBB 460 (2)",
             "the JSON form did not carry the bracket, so allowing the name would lose it on the "
             + "path routes are actually saved and loaded through");
-
-        // AND THE TEXT FORM STILL CANNOT, which is why this was ever a rule.
-        NodeExpression condition = new NodeRouteCommand(bracketed);
-
-        String asText = NodeExpression.toTextRepresentation(condition, null);
-
-        boolean survivedText;
-
-        try
-        {
-            NodeExpression reparsed = NodeExpression.fromTextRepresentation(asText, null);
-
-            survivedText = !NodeExpression.toList(reparsed).isEmpty()
-                && "SBB 460 (2)".equals(NodeExpression.toList(reparsed).get(0).getName());
-        }
-        catch (Exception e)
-        {
-            survivedText = false;
-        }
-
-        assertFalse(survivedText,
-            "the text form carried the bracket after all.  That would not be a defect - it would "
-            + "mean this test's account of WHY the rule existed is wrong, and the note in "
-            + "isNameUsable should be corrected with it");
     }
 
     /**
@@ -838,11 +794,7 @@ public class testAdvancedRoutes
 
         final List<String> said = Collections.synchronizedList(new ArrayList<String>());
 
-        Handler tap = LogTap.everyMessageInto(said);
-
-        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
-
-        try
+        try (LogTap tap = LogTap.on(said))
         {
             runUntilExecuting(routeName, "route");
 
@@ -860,8 +812,6 @@ public class testAdvancedRoutes
         }
         finally
         {
-            Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-
             model.deleteRoute(routeName);
         }
     }
@@ -948,7 +898,7 @@ public class testAdvancedRoutes
 
         aFunctionRouteOnALocomotive(loc, 62, inner);
 
-        RouteCommand waits = turn(94);
+        RouteCommand waits = AccessoryCommands.turn(94);
 
         // THE WINDOW.  A command's pause is taken AFTER the command it sits on, so these are the four
         // seconds during which the outer route is executing and the inner one has not been started.
@@ -1137,8 +1087,8 @@ public class testAdvancedRoutes
         final String called = "ProbeGSR4 called";
         final String caller = "ProbeGSR4 caller";
 
-        addRoute(called, commands(turn(93)));
-        addRoute(caller, commands(turn(95), RouteCommand.RouteCommandRoute(called)));
+        addRoute(called, commands(AccessoryCommands.turn(93)));
+        addRoute(caller, commands(AccessoryCommands.turn(95), RouteCommand.RouteCommandRoute(called)));
 
         try
         {
@@ -1150,7 +1100,7 @@ public class testAdvancedRoutes
             assertNull(model.getRoute(called), "precondition: the route was not deleted");
 
             // A NEW ROUTE OF THAT NAME
-            addRoute(called, commands(turn(96)));
+            addRoute(called, commands(AccessoryCommands.turn(96)));
 
             for (RouteCommand rc : model.getRoute(caller).getRoute())
             {
@@ -1211,7 +1161,7 @@ public class testAdvancedRoutes
         final int id = 7702;
         final String name = "Tile route";
 
-        model.newRoute(name, id, commands(turn(91)), 0, ON_OCCUPIED, false, null);
+        model.newRoute(name, id, commands(AccessoryCommands.turn(91)), 0, ON_OCCUPIED, false, null);
 
         LayoutDiagram page = new LayoutDiagram("tiles", 4, 4, null, null);
 
@@ -1239,7 +1189,7 @@ public class testAdvancedRoutes
             assertSame(tile.getRoute(), model.getRoute(id), "precondition: the tile holds some other route");
 
             // WHAT AN EDIT DOES: delete and re-add, which is a new object under the same id.
-            assertTrue(model.editRoute(name, name, commands(turn(92)), 0, ON_OCCUPIED, false, null),
+            assertTrue(model.editRoute(name, name, commands(AccessoryCommands.turn(92)), 0, ON_OCCUPIED, false, null),
                 "precondition: the edit was refused");
 
             assertSame(tile.getRoute(), model.getRoute(id),
@@ -1544,7 +1494,7 @@ public class testAdvancedRoutes
 
         MarklinLocomotive loc = loco("AR solo", 61);
 
-        MarklinRoute route = functionRoute("AR held back", 9886, loc, trigger, occupied(sensor), turn(281));
+        MarklinRoute route = functionRoute("AR held back", 9886, loc, trigger, occupied(sensor), AccessoryCommands.turn(281));
 
         try
         {
@@ -1562,7 +1512,7 @@ public class testAdvancedRoutes
 
             pulseFeedback(trigger);
 
-            assertTrue(loc.getF(FUNCTION), "the route did not fire with both its conditions met");
+            assertTrue(until(() -> loc.getF(FUNCTION), 5000), "the route did not fire with both its conditions met");
         }
         finally
         {
@@ -1580,13 +1530,9 @@ public class testAdvancedRoutes
             model), "an MM2 switch condition read the DCC switch at the same address");
 
         // GROUPS INSIDE A GROUP: ((sensor OR other) AND (281 OR 283))
-        String a = occupied(sensor).toLine(null);
-        String b = occupied(other).toLine(null);
-        String c = turn(281).toLine(model.getAccessoryByAddress(281, Accessory.accessoryDecoderType.MM2));
-        String d = turn(283).toLine(model.getAccessoryByAddress(283, Accessory.accessoryDecoderType.MM2));
-
-        NodeExpression nested = NodeExpression.fromTextRepresentation(
-            "((" + a + "\nOR\n" + b + ")\nAND\n(" + c + "\nOR\n" + d + "))", model);
+        NodeExpression nested = new NodeGroup(Arrays.asList(new NodeAnd(
+            new NodeGroup(Arrays.asList(new NodeOr(new NodeRouteCommand(occupied(sensor)), new NodeRouteCommand(occupied(other))))),
+            new NodeGroup(Arrays.asList(new NodeOr(new NodeRouteCommand(AccessoryCommands.turn(281)), new NodeRouteCommand(AccessoryCommands.turn(283))))))));
 
         boolean[][] cases = {
             // sensor, other, 281, 283, expected

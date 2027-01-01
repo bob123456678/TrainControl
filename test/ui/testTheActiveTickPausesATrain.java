@@ -38,6 +38,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.AutonomyPanel;
+import support.ClosingTest;
 import support.Components;
 import support.Display;
 import support.EditorWindow;
@@ -61,7 +62,7 @@ import support.StationDoors;
  *
  * @author Adam
  */
-public class testTheActiveTickPausesATrain
+public class testTheActiveTickPausesATrain extends ClosingTest
 {
     private static final String HIS_TRAIN = "75 407 DB";
 
@@ -78,7 +79,7 @@ public class testTheActiveTickPausesATrain
     private static LayoutEditor editor;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the diagram's menus belong to a window, and a window needs a display");
 
@@ -88,7 +89,7 @@ public class testTheActiveTickPausesATrain
         databaseModified = databaseFile.lastModified();
         databaseLength = databaseFile.length();
 
-        opened = Railway.open("live-snapshot");
+        opened = closing(Railway.open("live-snapshot"));
 
         model = opened.model;
         ui = opened.ui;
@@ -127,14 +128,7 @@ public class testTheActiveTickPausesATrain
             }
             finally
             {
-                try
-                {
-                    assertTheDatabaseFileWasNotWritten();
-                }
-                finally
-                {
-                    if (opened != null) opened.close();
-                }
+                assertTheDatabaseFileWasNotWritten();
             }
         }
     }
@@ -1093,9 +1087,7 @@ public class testTheActiveTickPausesATrain
     /** The setup as a new session reads it off the disk, for what Cancel or Save left saved. */
     private static Set<String> pausedInTheSavedSetup() throws Exception
     {
-        AutonomySession reread = new AutonomySession(opened.sandbox.getFolder());
-
-        reread.open(LayoutSandbox.wiredPages(model));
+        AutonomySession reread = LayoutSandbox.sessionOn(opened.sandbox.getFolder(), LayoutSandbox.wiredPages(model));
 
         return reread.fold().getPausedLocomotives();
     }

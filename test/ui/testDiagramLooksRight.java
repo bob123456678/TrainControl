@@ -90,6 +90,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
+import support.ClosingTest;
 import support.Components;
 import support.Diagrams;
 import support.Display;
@@ -116,29 +117,22 @@ import support.TestStation;
  *
  * @author Adam
  */
-public class testDiagramLooksRight
+public class testDiagramLooksRight extends ClosingTest
 {
-
     private static MarklinControlStation model;
     private static TrainControlUI ui;
-
-    /**
-     * The operator's railway is not this test's to open (OB-111): the sandbox points the layout preference at a copy
-     * of the fixture and puts it back afterwards.
-     */
-    private static LayoutSandbox sandbox;
 
     /** Where the pictures land, for anybody who wants to look at them */
     private static final File OUT = new File(System.getProperty("java.io.tmpdir"), "tc-diagram-shots");
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("rendering a diagram needs a display");
 
         // BEFORE THE MODEL, not just before the window (OB-111): MarklinControlStation.init reads the layout
         // preference too, so the model would stay on the operator's real railway.
-        sandbox = LayoutSandbox.open();
+        closing(LayoutSandbox.open());
 
         model = TestStation.simulatedInDebug();
 
@@ -161,8 +155,6 @@ public class testDiagramLooksRight
         }
 
         if (model != null) model.stop();
-
-        if (sandbox != null) sandbox.close();
     }
 
     /**
@@ -849,7 +841,7 @@ public class testDiagramLooksRight
 
         page.addComponent(label, 0, 0);
 
-        assertNull(ui.stationCaptions().autonomyCaptionAt(new TileGraph.TileKey(page.getName(), 0, 0)),
+        assertNull(ui.stationCaptions().autonomyCaptions().apply(new TileGraph.TileKey(page.getName(), 0, 0)),
             "the square has an autonomy caption, so this is not the case the claim is about");
 
         Container box = laidOut(page, 30);
@@ -1118,7 +1110,7 @@ public class testDiagramLooksRight
     /**
      * Parked Locs labels only the stations a locomotive is parked at (OB-312).
      *
-     * MUTATION: put the placeholder back, and this fails.
+     * MUTATION: put the placeholder back, or in `LayoutGrid` name the station whatever the tools answer, and this fails.
      */
     @Test
     public void testParkedLocsLabelsOnlyWhereATrainIsParked() throws Exception
@@ -1163,6 +1155,11 @@ public class testDiagramLooksRight
             assertFalse(drawn.isEmpty(), "precondition: the editor drew no station labels at all");
             assertFalse(drawn.contains(LayoutGrid.LAYOUT_STATION_EMPTY), "Parked Locs labels a station"
                 + " with no locomotive parked at it (OB-312): " + drawn);
+
+            for (TileGraph.TileKey station : session.captions().getLabelledStationTiles())
+            {
+                assertFalse(drawn.contains(ui.autonomyStationNameAt(station)), "Parked Locs names a station: " + drawn);
+            }
         }
         finally
         {
@@ -3200,7 +3197,7 @@ public class testDiagramLooksRight
             BufferedImage square = paintedOnWhite(new TileAnnotation(null, 0, false,
                 new TileAnnotation.Badge(true, false, false, false, true,
                     TilePorts.Side.N, TilePorts.Side.S),
-                false, false, false, null), tile);
+                false, false, false, null, false, null), tile);
 
             // the badge's own ink across the middle of its square
             Rectangle badge = Pixels.bounds(square.getSubimage(0, tile / 2, tile, 1),

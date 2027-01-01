@@ -1,17 +1,14 @@
 package regression;
 
-import java.io.File;
 import java.util.List;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
+import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * Control+S names a sensor, and does nothing on plain track (MT-313): the panel owns the predicate and both doors ask
@@ -20,43 +17,21 @@ import org.traincontrol.marklin.file.CS2File;
  *
  * @author Adam
  */
-public class testControlSNamesOnlyASensor
+public class testControlSNamesOnlyASensor extends ScenarioTest
 {
-    private static MarklinControlStation model;
-
-    private static support.LayoutSandbox sandbox;
-
-    private static AutonomySession session;
-
     private static List<LayoutDiagram> pages;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // A COPY of the real layout, opened before the model (OB-111): THE FROZEN COPY, NOT THE RAILWAY HE IS
         // OPERATING.  The SHAPE is what this class is about; where his trains stand and how long they are is not.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        use(Scenario.open("live-snapshot"));
 
-        model = support.TestStation.simulated();
         model.stop();
 
-        String path = "file:///"
-            + sandbox.getFolder().getAbsolutePath().replace(File.separatorChar, '/') + "/";
+        pages = scenario.getPages();
 
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        pages = support.LayoutSandbox.wired(model, parser);
-
-        session = new AutonomySession(sandbox.getFolder());
-        session.open(pages);
-
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (sandbox != null) sandbox.close();
     }
 
     /**

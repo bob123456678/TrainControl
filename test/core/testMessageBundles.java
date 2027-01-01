@@ -17,6 +17,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.util.I18n;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
@@ -519,7 +520,10 @@ public class testMessageBundles
      * showConfirmDialog does not take button labels: Swing supplies them from the look-and-feel, which
      * follows the JVM's locale rather than the language the user picked in TrainControl.  So a German
      * user on an English Windows got German dialogs with English Yes/No buttons - in four places, and
-     * nowhere else, because every other confirmation passes YES_NO_OPTS.
+     * nowhere else, because every other confirmation goes through `Dialogs.yesNo`, which passes its own Yes and No;
+     * its message is a parameter, so in `Dialogs` any showConfirmDialog is a fault.
+     *
+     * MUTATION: ask with showConfirmDialog in `Dialogs.yesNo`, or in place of a call of it whose message names a key, and this names the file.
      *
      * What this allows is a confirmation whose MESSAGE is a component rather than a string.  Those are
      * input dialogs wearing a confirmation's clothes - a panel of controls with OK and Cancel - and
@@ -545,7 +549,7 @@ public class testMessageBundles
             {
                 String message = secondArgument(text, at + "showConfirmDialog(".length());
 
-                if (message != null && message.startsWith("I18n."))
+                if (message != null && (message.startsWith("I18n.") || source.getKey().endsWith("/gui/util/Dialogs.java")))
                 {
                     offenders.add(SourceOf.nameOf(source.getKey()) + ": " + message);
                 }
@@ -557,8 +561,7 @@ public class testMessageBundles
         assertTrue(offenders.isEmpty(),
             "these are plain yes/no confirmations built with showConfirmDialog, whose buttons come "
             + "from the look-and-feel and follow the SYSTEM language rather than the one the user "
-            + "chose.  Use showOptionDialog with WrappingOptionPaneUI.YES_NO_OPTS - and remember it returns "
-            + "an index, not YES_OPTION: " + offenders);
+            + "chose.  Use Dialogs.yesNo: " + offenders);
     }
 
     /**
@@ -1281,7 +1284,8 @@ public class testMessageBundles
             { "autolayout.ui.confirmCannotBeHomeHere", "autosetup.ui.stationWhich" },
             { "autosetup.api.errorConfigurationNotLoaded", "autosetup.ui.colWarnings" },
             { "app.ui.locomotiveSelector", "ui.main.toolbar.browseDatabase" },
-            { "loc.ui.syncWithCSDatabase", "ui.main.toolbar.syncDBWithCS" }
+            { "loc.ui.syncWithCSDatabase", "ui.main.toolbar.syncDBWithCS" },
+            { "ui.noIpEnteredShutdown", "ui.linkTrySimulation" }
         };
         List<String> wrong = new ArrayList<>();
 
@@ -1291,7 +1295,8 @@ public class testMessageBundles
 
             for (String[] sentence : named) for (String control : Arrays.copyOfRange(sentence, 1, sentence.length))
             {
-                String label = values.getProperty(control).replaceAll("([.\u2026]+|\\s*:? ?\\{0\\})$", "").trim();
+                // A link is named by what follows its question
+                String label = values.getProperty(control).replaceAll("^.*\\? |([.\u2026]+|\\s*:? ?\\{0\\})$", "").trim();
                 if (!values.getProperty(sentence[0]).toLowerCase(Locale.ROOT).contains(label.toLowerCase(Locale.ROOT)))
                 {
                     wrong.add(bundle.getName() + " " + sentence[0] + " does not name \"" + label + "\"");
@@ -1361,5 +1366,107 @@ public class testMessageBundles
         }
 
         assertTrue(wrong.isEmpty(), "a second name for one thing: " + wrong);
+    }
+
+    /** Each language's words for a station out of service, and for by hand. */
+    private static final String[][] WORDS =
+    {
+        { "messages.properties", "out of service", "by hand" },
+        { "messages_cs.properties", "mimo provoz", "ru\u010dn\u011b" },
+        { "messages_da.properties", "ude af drift", "manuelt" },
+        { "messages_de.properties", "au\u00dfer betrieb", "von hand" },
+        { "messages_es.properties", "fuera de servicio", "a mano" },
+        { "messages_fr.properties", "hors service", "\u00e0 la main" },
+        { "messages_it.properties", "fuori servizio", "a mano" },
+        { "messages_nl.properties", "buiten dienst", "met de hand" },
+        { "messages_pl.properties", "wy\u0142\u0105czon\\S+ z ruchu", "r\u0119cznie" },
+        { "messages_sv.properties", "ur drift", "manuellt" }
+    };
+
+    /**
+     * A station with both boxes unticked is out of service in every sentence, in every language (OB-794), and a locked
+     * locomotive window also says that a train sent by hand locks it (OB-803).
+     *
+     * MUTATION: put back "Switched off." in the English autolayout.why.inactive, or "Die Autonomie l\u00e4uft." alone in the
+     * German loc.ui.settingsAutonomyStrip, and this fails.
+     */
+    @Test
+    public void testAStationIsOutOfServiceInOneWord() throws Exception
+    {
+        String[] keys = { "autolayout.why.inactive", "autolayout.why.startInactive", "autolayout.whyHomeOutOfService",
+            "autolayout.whyHomeStartOutOfService", "autolayout.ui.confirmCannotBeHomeHere", "autolayout.ui.errorNothingStarted",
+            "autolayout.warningSkipAutonomousInactiveLoc", "autolayout.errorInactiveStation",
+            "autolayout.errorInactiveIntermediatePoint", "autolayout.errorInactivePointInAutoRun",
+            "autosetup.log.outOfServiceOffTheContact", "autosetup.ui.stationMatrixHomeHelp",
+            "autosetup.ui.stationNothingCanPass", "autosetup.ui.testSquareIsOutOfService" };
+        List<String> wrong = new ArrayList<>();
+
+        for (File bundle : SourceOf.bundles())
+        {
+            Properties values = SourceOf.messagesOf(bundle);
+            String[] words = Arrays.stream(WORDS).filter(row -> row[0].equals(bundle.getName())).findFirst().get();
+
+            for (String key : keys) if (!says(values, key, words[1])) wrong.add(bundle.getName() + " " + key + ": " + values.getProperty(key));
+
+            String strip = "loc.ui.settingsAutonomyStrip";
+            if (!says(values, strip, words[2])) wrong.add(bundle.getName() + " " + strip + ": " + values.getProperty(strip));
+        }
+
+        assertTrue(wrong.isEmpty(), "a sentence has another word for it: " + wrong);
+    }
+
+    private static boolean says(Properties values, String key, String words)
+    {
+        return Pattern.compile(words).matcher(values.getProperty(key).toLowerCase(Locale.ROOT).replace('-', ' ')).find();
+    }
+
+    /**
+     * The route editor's Help says of Test Condition what its tooltip says (OB-803): whether the conditions are met now.
+     *
+     * MUTATION: put back "says whether this route would fire" in the English route.ui.tooltipTestConditions, and this fails.
+     */
+    @Test
+    public void testTheHelpSaysWhatTestConditionsTooltipSays() throws Exception
+    {
+        for (File bundle : SourceOf.bundles())
+        {
+            Properties values = SourceOf.messagesOf(bundle);
+            String help = values.getProperty("route.ui.frameHelp").toLowerCase(Locale.ROOT);
+            String tip = values.getProperty("route.ui.tooltipTestConditions").toLowerCase(Locale.ROOT).replaceAll("\\.$", "");
+
+            assertTrue(help.substring(help.lastIndexOf("\n\n")).contains(tip), bundle.getName() + ": the Help does not say \"" + tip
+                + "\"");
+        }
+    }
+
+    /**
+     * A tooltip made in code names the Control key as the bundles' tooltips do, in every language (OB-803).
+     *
+     * MUTATION: return "Ctrl" alone from ControlHints.control, or set "Ctrl+L" on a check box in LayoutEditor, and this fails.
+     */
+    @Test
+    public void testATooltipMadeInCodeNamesControlAsTheBundlesDo() throws Exception
+    {
+        Locale before = I18n.getLocale();
+        try
+        {
+            for (File bundle : SourceOf.bundles())
+            {
+                String language = bundle.getName().equals(ENGLISH_BUNDLE) ? "en" : bundle.getName().substring(9, 11);
+                I18n.setLocale(new Locale(language));
+
+                assertEquals("(" + ControlHints.control() + "+B)", SourceOf.messagesOf(bundle)
+                    .getProperty("autosetup.ui.tooltipMaxTrainLengthKey"), bundle.getName());
+            }
+        }
+        finally
+        {
+            I18n.setLocale(before);
+        }
+
+        for (String literal : new String[] {"\"Ctrl+", "\"Control\", \"Ctrl\""})
+        {
+            assertFalse(SourceOf.allCode().contains(literal), "a tooltip in the code names the key in English: " + literal);
+        }
     }
 }

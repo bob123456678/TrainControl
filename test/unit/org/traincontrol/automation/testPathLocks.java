@@ -76,7 +76,8 @@ public class testPathLocks
      * A preview of a route that turns a switch and then sets it straight notes the conflict, and commands nothing.
      *
      * MUTATION: drop `preConfigure.configIsValid = false;` under "An opposite configuration" in PathLocks.configureEdge
-     * and this fails: the route looks settable.
+     * and this fails: the route looks settable.  Or drop `preConfigure == null &&` from its stop check: so it does after a
+     * stop (OB-805).
      */
     @Test
     public void testAPreviewNotesTwoSettingsOfOneSwitch() throws Exception
@@ -97,6 +98,11 @@ public class testPathLocks
         assertFalse(preview.configIsValid, "the second edge asks the switch the other way");
         assertEquals(preview.invalidConfigs.size(), 1, "the conflicting command is noted once: " + preview.invalidConfigs);
         assertFalse(accessories.get("Switch 1").isSwitched(), "a preview commands no accessory");
+
+        layout.stopEveryTrainWhereItIs();
+        PathLocks.EdgeConfigurationState later = layout.locks().new EdgeConfigurationState();
+        for (Edge e : layout.getEdges()) layout.locks().configureEdge(e, later);
+        assertFalse(later.configIsValid, "after a stop the conflict is no longer seen");
     }
 
     /**
@@ -145,12 +151,38 @@ public class testPathLocks
 
         try
         {
-            layout.locks().configureAndLockPath(trip, train, stood);
+            layout.locks().configureAndLockPath(trip, train, stood, 0);
             fail("precondition: the lock did not fail");
         }
         catch (IllegalStateException thrown)
         {
             assertSame(thrown, failure, "precondition: the lock failed for another reason");
+        }
+
+        assertFalse(layout.runs().isAlreadyUnderway(train), "the train is still out on a trip that never began");
+    }
+
+    /**
+     * The same when the look at the track fails, as for a program whose route names track that is not there: the train is
+     * claimed by then (FR-372).
+     *
+     * MUTATION: in `PathLocks.configureAndLockPath`, start the `try` below the look again.
+     */
+    @Test
+    public void testALookThatFailsEndsTheTrip() throws Exception
+    {
+        Layout layout = aLineAcrossOneSwitch(new HashMap<>());
+        Locomotive train = new MarklinLocomotive(null, 3, MarklinLocomotive.decoderType.MM2, "Train");
+        Trip trip = new Trip(java.util.Collections.singletonList(null), null);
+
+        try
+        {
+            layout.locks().configureAndLockPath(trip, train, null, 0);
+            fail("precondition: the look did not fail");
+        }
+        catch (NullPointerException thrown)
+        {
+            assertNotNull(thrown, "the program is told");
         }
 
         assertFalse(layout.runs().isAlreadyUnderway(train), "the train is still out on a trip that never began");

@@ -1,9 +1,13 @@
 package ui;
 
+import java.awt.event.KeyEvent;
+import java.awt.event.WindowEvent;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
+import java.util.function.Consumer;
+import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
@@ -20,12 +24,16 @@ import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layout.LayoutPopupWindow;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
+import support.Keys;
+import support.LogTap;
 import support.MainWindow;
 import support.Mouse;
 import support.PageWindow;
@@ -38,7 +46,7 @@ import support.Railway;
  * main window minimized (the original symptom) the question still shows, and a window that has closed or gone to the
  * taskbar gives way to the main window.
  */
-public class testAPageWindowsSquaresAskOverIt
+public class testAPageWindowsSquaresAskOverIt extends ClosingTest
 {
     private static final long PATIENCE_MS = 15000;
 
@@ -69,10 +77,9 @@ public class testAPageWindowsSquaresAskOverIt
     private static boolean echoWas;
     private static TrainControlUI ui;
     private static MarklinControlStation model;
-    private static support.LayoutSandbox sandbox;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // A signal past the branch's buffer stop and a route tile, in the sandbox's copy only: the scenario has neither
         Railway railway = Railway.open("single-switch", folder ->
@@ -91,7 +98,7 @@ public class testAPageWindowsSquaresAskOverIt
             }
         });
 
-        sandbox = railway.sandbox;
+        closing(railway.sandbox);
         model = railway.model;
         ui = railway.ui;
 
@@ -106,18 +113,11 @@ public class testAPageWindowsSquaresAskOverIt
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
 
-            if (model != null && model.getRoute(ROUTE) != null) model.deleteRoute(ROUTE);
+        if (model != null && model.getRoute(ROUTE) != null) model.deleteRoute(ROUTE);
 
-            if (model != null) model.clearAutoLayout();
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (model != null) model.clearAutoLayout();
     }
 
     @BeforeMethod
@@ -127,6 +127,10 @@ public class testAPageWindowsSquaresAskOverIt
 
         MainWindow.awaitTileIn(ui, page, TURNOUT);
         MainWindow.awaitTileIn(ui, page, SIGNAL);
+
+        // The claim before may have run the route: a second start within 0.6 s is refused
+        assertTrue(Components.waitFor(() -> !ui.routeListPanel().isRouteExecuting(ROUTE), PATIENCE_MS),
+            "precondition: the route is still held");
     }
 
     /** Power on, autonomy stopped, no train at the platform, nothing left open, the main window back up. */
@@ -328,6 +332,45 @@ public class testAPageWindowsSquaresAskOverIt
 
         assertEquals(thrown, java.util.Collections.emptyList(), "closing the window threw");
         assertEquals(turnout.isSwitched(), was, "the closed question threw the turnout");
+    }
+
+    /**
+     * `Dialogs.yesNo`, the Yes/No question of every other door: its words, title, icon and window as given, Yes before
+     * No, starting on No unless told to start on Yes; and only Yes is Yes, whichever it starts on: No, Escape and the
+     * close box are No.
+     *
+     * MUTATION: in `Dialogs.yesNo`, swap the `YES : NO`; or a fixed title or message type; or `!= JOptionPane.NO_OPTION`
+     * for `== JOptionPane.YES_OPTION`; and this fails.
+     */
+    @Test
+    public void testOnlyYesIsYes()
+    {
+        for (boolean startsOnYes : new boolean[] {false, true})
+        {
+            assertTrue(answered(startsOnYes, Questions.YES, dialog -> { }), "Yes was not taken");
+            assertFalse(answered(startsOnYes, Questions.NO, dialog -> { }), "No was taken for Yes");
+
+            // Yes is pressed on a question that is still up after these
+            assertFalse(answered(startsOnYes, Questions.YES, dialog -> Keys.press(Questions.pane(dialog),
+                KeyEvent.VK_ESCAPE)), "Escape was taken for Yes");
+            assertFalse(answered(startsOnYes, Questions.YES, dialog -> dialog.dispatchEvent(
+                new WindowEvent(dialog, WindowEvent.WINDOW_CLOSING))), "the close box was taken for Yes");
+        }
+    }
+
+    /** What the question gives when `first` has its dialog before this button is pressed; it is read on the way. */
+    private static boolean answered(boolean startsOnYes, String button, Consumer<JDialog> first)
+    {
+        try (Answering answering = Answering.start(message -> Answering.press(button)).looking(first))
+        {
+            boolean yes = Components.onTheEventThread(() -> Dialogs.yesNo(page, "Clear it?", "Clearing",
+                JOptionPane.WARNING_MESSAGE, startsOnYes));
+
+            Questions.assertAsked(Questions.onlyQuestion(answering, "nothing was asked"), page, "Clearing", "Clear it?",
+                JOptionPane.WARNING_MESSAGE, startsOnYes ? Questions.YES : Questions.NO, Questions.YES, Questions.NO);
+
+            return yes;
+        }
     }
 
     /**
@@ -679,7 +722,7 @@ public class testAPageWindowsSquaresAskOverIt
     /**
      * A route tile's conflict question hangs off the page's window, and OK runs the route over the conflict.
      *
-     * MUTATION: `tcUI` for `tcUI.stillShowing(asked)` at `askAboutRouteConflict` in `LayoutLabel`, and it hangs off the
+     * MUTATION: `null` for `asked` at `executeRoute` in `LayoutLabel`, and it hangs off the
      * main window.
      */
     @Test
@@ -690,6 +733,49 @@ public class testAPageWindowsSquaresAskOverIt
         assertTheRouteQuestion(page, signal, I18n.t("ui.ok"));
 
         assertTrue(Components.waitFor(() -> !signal.isSwitched(), PATIENCE_MS), "OK did not run the route");
+    }
+
+    /**
+     * A click on a route's tile runs the route as the Routes tab does: its button there is held at once, and a second click
+     * within the 0.6 s it is held is refused, with a line in the log.  Both clicks come from one event, so the button is
+     * still held at the second however slow the computer: what gives it back runs on the event thread too.
+     *
+     * MUTATION: in `LayoutLabel`, run the tile's own route (`component.getRoute().execRoute(false)`) for `executeRoute`; or
+     * in `RouteListPanel.executeRoute`, leave out the refusal or its log line, and this fails.
+     */
+    @Test
+    public void testASecondClickOnARouteTileIsRefused() throws Exception
+    {
+        theRouteDoes(commandFor(MainWindow.tileIn(ui, page, TURNOUT).getComponent().getAccessory()));
+
+        final LayoutLabel tile = MainWindow.awaitTileIn(ui, page, ROUTE_TILE);
+        final String ran = I18n.f("route.executing", ROUTE), refused = I18n.f("route.ui.infoAlreadyRunning", ROUTE);
+        final java.util.List<String> logged = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final boolean[] held = new boolean[1];
+
+        try (LogTap tap = LogTap.on(logged))
+        {
+            clickThen(tile, () -> SwingUtilities.invokeLater(() ->
+            {
+                long until = System.currentTimeMillis() + PATIENCE_MS;
+
+                while (!(logged.contains(ran) && !model.getRoute(ROUTE).isExecuting())
+                    && System.currentTimeMillis() < until) Thread.yield();
+
+                held[0] = ui.routeListPanel().isRouteExecuting(ROUTE);
+
+                clickThen(tile, () -> { });
+            }));
+
+            Components.waitFor(() -> logged.contains(refused), PATIENCE_MS);
+
+            switchingHasFinished();
+        }
+
+        assertEquals(java.util.Collections.frequency(logged, ran), 1, "the second click ran the route again: " + logged);
+        assertEquals(java.util.Collections.frequency(logged, refused), 1, "the second click was not refused in the log: "
+            + logged);
+        assertTrue(held[0], "the Routes tab's button is not held for a route started from its tile");
     }
 
     /**

@@ -18,6 +18,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -29,29 +30,24 @@ public final class LayoutMenus
     private final Main ui;
     private final Controls controls;
     /** What the Layouts menu asks of the main window (FR-259); it draws the picture export through it too. */
-    public interface Main extends DiagramHost
+    public interface Main extends DiagramHost, org.traincontrol.gui.util.FeatureMain.WithSetup
     {
-        boolean aRunHoldsTheSetup();
         boolean anEditorIsOpenOrOnItsWay();
         void applyLayoutEditingAvailability();
         JMenuItem goToOpenEditorItem();
-        boolean hoverTooltipsHidden();
         void installHoverTooltips();
         boolean isLayoutLoaded();
         java.util.Map<String, Integer> layoutSizes();
         void refreshCaptionVisibility();
         Object shownPage();
         boolean unattended();
-        boolean isAutonomyBusy();
         boolean isLocalLayout();
         String localLayoutPath();
         void log(String message);
         void openLayoutEditor(String page, Boolean autonomy,
             org.traincontrol.automationui.TileGraph.TileKey reveal);
         boolean openLayoutFolder(File folder);
-        boolean refuseWhileARunHoldsTheSetup(Component source);
         boolean refuseWhileEditorOpen();
-        void repaintLayout();
         void repaintPathLabel();
         void showFileExplorer(File path);
         void showStaticAutonomyLayer(boolean show);
@@ -105,8 +101,6 @@ public final class LayoutMenus
     {
         return managePagesItem;
     }
-
-    private JCheckBoxMenuItem allowedDirectionsMenuItem;
 
     /**
      * Grays the Layout menu while an editor has the diagram and offers the way back (OB-033): saving or rebuilding then
@@ -226,7 +220,6 @@ public final class LayoutMenus
             JMenuItem item = (JMenuItem) child;
 
             item.putClientProperty(SAID_BEFORE_THE_EDITOR, new String[] {item.getToolTipText()});
-
             item.setToolTipText(why);
         }
     }
@@ -273,7 +266,6 @@ public final class LayoutMenus
             }
 
             item.setEnabled(false);
-
             item.setToolTipText(TooltipText.wrapped(why));
 
             return false;
@@ -306,7 +298,8 @@ public final class LayoutMenus
         if (controls.interfaceMenu == null) return;
 
         // On in every simulation: otherwise it answers nothing it sends and autonomy cannot run; the item stays grayed.
-        if (!ui.unattended())
+        // The address question's link has turned it on, to say and save nothing (FR-348).
+        if (!ui.unattended() && !MarklinControlStation.DEBUG_SIMULATE_PACKETS)
         {
             boolean wasOn = Preference.ECHO_COMMANDS.flag();
 
@@ -326,7 +319,6 @@ public final class LayoutMenus
         final JCheckBoxMenuItem echo = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.echoCommands"));
 
         echo.setToolTipText(TooltipText.wrapped(I18n.t("ui.main.toolbar.tooltip.echoCommands")));
-
         echo.setSelected(MarklinControlStation.DEBUG_SIMULATE_PACKETS);
         echo.setEnabled(false);
 
@@ -347,18 +339,15 @@ public final class LayoutMenus
     }
 
     /**
-     * Layouts &gt; Edit/Add Pages...: opens the layout editor as Edit does, or brings the open one forward (FR-146);
+     * Layouts &gt; Edit/Add Pages...: opens the track diagram editor, or brings the open editor forward (FR-146);
      * the page actions are the icons down its left side.  It stands in for the hidden Manage Pages menu.
      */
     public void mountManagePages()
     {
         if (controls.layoutMenu == null || controls.modifyLocalLayoutMenu == null || this.managePagesItem != null) return;
 
-        this.managePagesItem = new JMenuItem(I18n.t("ui.main.toolbar.managePages"));
-
+        this.managePagesItem = UiStyle.item(I18n.t("ui.main.toolbar.managePages"), this::openManagePages);
         this.managePagesItem.setToolTipText(I18n.t("ui.main.toolbar.tooltip.modifyLayout"));
-
-        this.managePagesItem.addActionListener(e -> openManagePages());
 
         int at = indexOnLayoutMenu(controls.modifyLocalLayoutMenu);
 
@@ -368,10 +357,10 @@ public final class LayoutMenus
         controls.modifyLocalLayoutMenu.setVisible(false);
     }
 
-    /** Edit's way in. */
+    /** Edit's way in, but never the autonomy editor for having been the last one used. */
     private void openManagePages()
     {
-        ui.openLayoutEditor(null, null, null);
+        ui.openLayoutEditor(null, Boolean.FALSE, null);
     }
 
     /**
@@ -504,83 +493,41 @@ public final class LayoutMenus
     {
         final JMenu autonomyToolbarMenu = controls.autonomyToolbarMenu;
 
-        final java.util.prefs.Preferences prefs = Preference.node();
-
         if (autonomyToolbarMenu == null) return;
 
         autonomyToolbarMenu.addSeparator();
 
-        // Built here (generated blocks drop hand-written items).  On by default: a vanishing caption surprises more.
-        final JCheckBoxMenuItem show = new JCheckBoxMenuItem(
-            I18n.t("autolayout.ui.menuShowInactiveLabels"),
-            Preference.INACTIVE_LABELS.flag(prefs));
+        // Applied to what is already drawn; the grid rebuilds only for other reasons.
+        autonomyToolbarMenu.add(preferenceBox(Preference.INACTIVE_LABELS, I18n.t("autolayout.ui.menuShowInactiveLabels"),
+            I18n.t("autolayout.ui.tooltip.menuShowInactiveLabels"), ui::refreshCaptionVisibility));
 
-        show.setToolTipText(TooltipText.wrappedIfLong(I18n.t("autolayout.ui.tooltip.menuShowInactiveLabels")));
+        // The grid, not a repaint: a caption's color is chosen when it is built.
+        autonomyToolbarMenu.add(preferenceBox(Preference.GRAY_STATION_LABELS, I18n.t("ui.main.toolbar.greyStationLabels"),
+            I18n.t("ui.main.toolbar.tooltip.greyStationLabels"), ui::repaintLayout));
 
-        show.addActionListener(event ->
+        // The annotation layer, not the grid; handed the overlay's own state, which is safe with no setup loaded.
+        final Runnable redrawArrows = () -> ui.showStaticAutonomyLayer(ui.overlayShown());
+
+        // The red and the green (FR-110) are chosen apart: either, or both.
+        autonomyToolbarMenu.add(preferenceBox(Preference.RESTRICTION_ARROWS, I18n.t("ui.main.toolbar.restrictionArrows"),
+            I18n.t("ui.main.toolbar.tooltip.restrictionArrows"), redrawArrows));
+        autonomyToolbarMenu.add(preferenceBox(Preference.ALLOWED_DIRECTIONS, I18n.t("ui.main.toolbar.allowedDirections"),
+            I18n.t("ui.main.toolbar.tooltip.allowedDirections"), redrawArrows));
+    }
+
+    /** A box ticked while the preference is on, which stores each tick and then does `after`. */
+    private static JCheckBoxMenuItem preferenceBox(Preference held, String label, String tooltip, Runnable after)
+    {
+        final JCheckBoxMenuItem box = new JCheckBoxMenuItem(label, held.flag());
+
+        box.setToolTipText(TooltipText.wrappedIfLong(tooltip));
+        box.addActionListener(event ->
         {
-            prefs.putBoolean(Preference.INACTIVE_LABELS.key, show.isSelected());
-
-            // Applied to what is already drawn; the grid rebuilds only for other reasons.
-            ui.refreshCaptionVisibility();
+            Preference.node().putBoolean(held.key, box.isSelected());
+            after.run();
         });
 
-        autonomyToolbarMenu.add(show);
-
-        JCheckBoxMenuItem greyStationLabelsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.greyStationLabels"));
-
-        greyStationLabelsMenuItem.setToolTipText(
-            TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.greyStationLabels")));
-
-        greyStationLabelsMenuItem.setSelected(Preference.GRAY_STATION_LABELS.flag());
-
-        greyStationLabelsMenuItem.addActionListener(event ->
-        {
-            prefs.putBoolean(Preference.GRAY_STATION_LABELS.key,
-                greyStationLabelsMenuItem.isSelected());
-
-            // The grid, not a repaint: a caption's color is chosen when it is built.
-            ui.repaintLayout();
-        });
-
-        autonomyToolbarMenu.add(greyStationLabelsMenuItem);
-
-        JCheckBoxMenuItem restrictionArrowsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.restrictionArrows"));
-
-        restrictionArrowsMenuItem.setToolTipText(
-            TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.restrictionArrows")));
-
-        restrictionArrowsMenuItem.setSelected(
-            Preference.RESTRICTION_ARROWS.flag(prefs));
-
-        restrictionArrowsMenuItem.addActionListener(event ->
-        {
-            prefs.putBoolean(Preference.RESTRICTION_ARROWS.key,
-                restrictionArrowsMenuItem.isSelected());
-
-            // The annotation layer, not the grid; handed the overlay's own state, which is safe with no setup loaded.
-            ui.showStaticAutonomyLayer(ui.overlayShown());
-        });
-
-        autonomyToolbarMenu.add(restrictionArrowsMenuItem);
-
-        // And the green (FR-110), chosen apart from the red: either, or both.
-        this.allowedDirectionsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.allowedDirections"));
-
-        this.allowedDirectionsMenuItem.setToolTipText(
-            TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.allowedDirections")));
-
-        this.allowedDirectionsMenuItem.setSelected(Preference.ALLOWED_DIRECTIONS.flag());
-
-        this.allowedDirectionsMenuItem.addActionListener(event ->
-        {
-            prefs.putBoolean(Preference.ALLOWED_DIRECTIONS.key,
-                this.allowedDirectionsMenuItem.isSelected());
-
-            ui.showStaticAutonomyLayer(ui.overlayShown());
-        });
-
-        autonomyToolbarMenu.add(this.allowedDirectionsMenuItem);
+        return box;
     }
 
     /** Preferences &gt; Hide Hover Tooltips (FR-168); read when a menu opens, so it needs no refresh. */
@@ -590,14 +537,8 @@ public final class LayoutMenus
 
         if (controls.interfaceMenu == null) return;
 
-        final JCheckBoxMenuItem hide = new JCheckBoxMenuItem(
-            I18n.t("ui.main.toolbar.hideRightClickTips"),
-            ui.hoverTooltipsHidden());
-
-        hide.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.hideRightClickTips")));
-
-        hide.addActionListener(event ->
-            Preference.node().putBoolean(Preference.HIDE_HOVER_TOOLTIPS.key, hide.isSelected()));
+        final JCheckBoxMenuItem hide = preferenceBox(Preference.HIDE_HOVER_TOOLTIPS,
+            I18n.t("ui.main.toolbar.hideRightClickTips"), I18n.t("ui.main.toolbar.tooltip.hideRightClickTips"), () -> { });
 
         // Under Remember Window Locations, above the divider (MT-910).
         int under = controls.interfaceMenu.getPopupMenu().getComponentIndex(controls.rememberLocationMenuItem);
@@ -612,11 +553,9 @@ public final class LayoutMenus
         if (controls.layoutMenu == null) return;
 
         // One item, for the page on screen: a second one asking which page was rarely worth a menu line.
-        JMenuItem active = new JMenuItem(I18n.t("layout.ui.menuExportActiveDiagram"));
-
+        JMenuItem active = UiStyle.item(I18n.t("layout.ui.menuExportActiveDiagram"),
+            () -> exportDiagram(activeLayoutPage()));
         active.setToolTipText(TooltipText.wrappedIfLong(I18n.t("layout.ui.tooltipExportActiveDiagram")));
-
-        active.addActionListener(event -> exportDiagram(activeLayoutPage()));
 
         // At the foot; mountLayoutHeadings puts it below the Central Station section.
         controls.layoutMenu.add(active);
@@ -801,11 +740,8 @@ public final class LayoutMenus
 
         for (final String path : shown)
         {
-            JMenuItem item = new JMenuItem(++number + ". " + recentLabel(path, shown));
-
+            JMenuItem item = UiStyle.item(++number + ". " + recentLabel(path, shown), () -> openRecentLayout(path));
             item.setToolTipText(TooltipText.wrappedIfLong(path));
-
-            item.addActionListener(e -> openRecentLayout(path));
 
             recentLayoutsMenu.add(item);
 

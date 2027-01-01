@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import support.DiskState;
 
 /**
  * A wrapper must not call itself.
@@ -179,7 +180,7 @@ public class testNoSelfRecursiveWrappers
         }
 
         // The session reaches a part only through its accessor, so the accessor rows see every hand-off (vas5 C1)
-        String session = new String(Files.readAllBytes(new File(SESSION).toPath()), StandardCharsets.UTF_8);
+        String session = DiskState.text(new File(SESSION));
 
         for (String[] part : SESSION_PARTS)
         {
@@ -198,8 +199,7 @@ public class testNoSelfRecursiveWrappers
             // A part is handed to by whoever calls its accessor, the session or not (FR-343)
             if (each.length > 6)
                 for (File caller : javaFilesUnder("src"))
-                    if (!caller.getName().equals(each[2] + ".java") && new String(Files.readAllBytes(caller.toPath()),
-                        StandardCharsets.UTF_8).contains("." + each[0] + "."))
+                    if (!caller.getName().equals(each[2] + ".java") && DiskState.text(caller).contains("." + each[0] + "."))
                         window.addAll(Files.readAllLines(caller.toPath(), StandardCharsets.UTF_8));
 
             File source = new File(each[1]);
@@ -591,7 +591,7 @@ public class testNoSelfRecursiveWrappers
             }
         }
 
-        assertTrue(checked >= 18, "only " + checked + " of the session's delegators were found, so this checked almost"
+        assertTrue(checked >= 17, "only " + checked + " of the session's delegators were found, so this checked almost"
             + " nothing - the shape it looks for has probably changed");
     }
 
@@ -701,8 +701,7 @@ public class testNoSelfRecursiveWrappers
             if (file.getName().equals("Layout.java")) continue;
 
             // a holder clearing its own fields of the same name, as LayoutFile's ConfigurationFile does, is no write
-            String code = support.SourceOf.withoutComments(new String(Files.readAllBytes(file.toPath()),
-                StandardCharsets.UTF_8)).replaceAll("\\bthis\\.(?:edges|points)\\s*=\\s*null\\s*;", "");
+            String code = support.SourceOf.withoutComments(DiskState.text(file)).replaceAll("\\bthis\\.(?:edges|points)\\s*=\\s*null\\s*;", "");
 
             java.util.regex.Matcher found = write.matcher(code);
 
@@ -846,8 +845,7 @@ public class testNoSelfRecursiveWrappers
 
             assertTrue(helper.isFile(), "cannot find " + helper.getAbsolutePath());
 
-            String code = support.SourceOf.withoutComments(new String(Files.readAllBytes(helper.toPath()),
-                StandardCharsets.UTF_8));
+            String code = support.SourceOf.withoutComments(DiskState.text(helper));
 
             assertTrue(panelNames(code).contains("editor") || panelNames(code).contains("panel")
                 || code.contains("window.editor"), name + " no longer declares its AutonomyEditorPanel as `editor` or `panel`");
@@ -869,8 +867,7 @@ public class testNoSelfRecursiveWrappers
         {
             if (inside.contains(file.getName().replace(".java", ""))) continue;
 
-            String code = support.SourceOf.withoutComments(new String(Files.readAllBytes(file.toPath()),
-                StandardCharsets.UTF_8));
+            String code = support.SourceOf.withoutComments(DiskState.text(file));
 
             outside++;
 

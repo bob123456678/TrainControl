@@ -264,7 +264,7 @@ public class testThePlaceDoorsKeepTheHeading
     /**
      * A train facing west at BottomMainA is still facing west there after Control+X and Control+V (MT-498).
      *
-     * MUTATION: have the paste choose among the copies trains may arrive at only, and this fails.
+     * MUTATION: have the paste choose among the copies trains may arrive at only, and this fails; so when `takeOff` keeps no facing.
      */
     @Test
     public void testACutAndPasteAtBottomMainAKeepsWest() throws Exception
@@ -278,6 +278,7 @@ public class testThePlaceDoorsKeepTheHeading
         assertEquals(gesture(mainA, KeyEvent.VK_X), Boolean.TRUE, "Control+X over BottomMainA was not taken");
 
         assertNull(railway().getLocomotiveLocation(train), "Control+X left the train on the railway, so this is not a cut");
+        assertEquals(MainWindow.cutFacing(ui), Side.W, "the way it faced as it was cut was not kept (MT-368)");
 
         // STEP 3: Control+V over BottomMainA.
         assertEquals(gesture(mainA, KeyEvent.VK_V), Boolean.TRUE, "Control+V over BottomMainA was not taken");
@@ -710,14 +711,15 @@ public class testThePlaceDoorsKeepTheHeading
 
     /**
      * Remove on the right-click menu, Delete and Control+X take the train off the railway and the setup, and save it
-     * (FR-331); Control+X keeps it for Control+V, which puts it back facing the way it was cut.
+     * (FR-331); Control+X keeps it for Control+V, which puts it back facing the way it was cut, and Delete keeps none.
      *
-     * MUTATION: drop the save from the shared take-off, or let Control+X forget the train, and this fails.
+     * MUTATION: drop the save from the shared take-off, or let Control+X forget the train, and this fails; so when Delete
+     * leaves the one cut before it held.
      */
     @Test
     public void testEveryDiagramTakeOffDoorEmptiesTheSquareAndSaves() throws Exception
     {
-        for (String door : new String[] {"Remove", "Delete", "Control+X"})
+        for (String door : new String[] {"Remove", "Control+X", "Delete", "Control+X"})
         {
             standOnMainBInTheSetupToo();
 
@@ -731,6 +733,8 @@ public class testThePlaceDoorsKeepTheHeading
                     !"Delete".equals(door)), Boolean.TRUE, door + " over BottomMainB was not taken");
 
                 Components.drain(1);
+
+                assertSame(MainWindow.cutTrain(ui), "Delete".equals(door) ? null : train, "on the clipboard after " + door);
             }
 
             assertTakenOffMainB(door);
@@ -853,10 +857,13 @@ public class testThePlaceDoorsKeepTheHeading
     }
 
     /**
-     * The right-click Place and Remove of another train leave the train Control+X took on the clipboard, so Control+V
-     * puts the cut train back rather than the active one (FR-331).
+     * The right-click Place and Remove of another train, its drop in the autonomy editor and its Delete leave the train
+     * Control+X took on the clipboard, so Control+V puts the cut train back rather than the active one (FR-331), and
+     * empties it.  A cut train put elsewhere since is let go of by a Delete (OB-842).
      *
-     * MUTATION: have the menu's Place clear the clipboard, or its Remove fill it as Delete does, and this fails.
+     * MUTATION: have the menu's Place clear the clipboard, or its Remove fill it as Delete does, and this fails; so when
+     * `dropByPaste` does not put back what was held, `place` leaves it held, or `takeOff` empties it for a Delete whatever
+     * train it holds, or never.
      */
     @Test
     public void testTheMenuLeavesTheCutTrainOnTheClipboard() throws Exception
@@ -878,11 +885,34 @@ public class testThePlaceDoorsKeepTheHeading
 
         choose(mainA, I18n.f("layout.ui.menuRemoveLocomotive", other));
 
+        assertTrue(Components.onTheEventThread(() -> ui.diagramLocGestures().dropByPaste(model.getLocByName(other), mainA)),
+            "precondition: " + other + " was not dropped on BottomMainA");
+        deleteFromMainA(other);
+
         assertEquals(gesture(mainB, KeyEvent.VK_V), Boolean.TRUE, "Control+V over BottomMainB was not taken");
 
         assertTrue(standsOn(mainB), "Control+V put " + railway().getPoint("BottomMainB (eastbound)")
             .getCurrentLocomotive() + " on BottomMainB, not the train Control+X took, after the right-click menu"
-            + " placed and removed " + other);
+            + " placed and removed " + other + " and Delete took it off");
+        assertNull(MainWindow.cutTrain(ui), "the train pasted is still on the clipboard, so the next Control+V would move it");
+
+        // Cut again, but put back by the menu
+        assertEquals(gesture(mainB, KeyEvent.VK_X), Boolean.TRUE, "the second Control+X over BottomMainB was not taken");
+        choose(mainA, I18n.f("layout.ui.menuPlaceLocomotive", other));
+        makeActive(HIS_TRAIN);
+        choose(mainB, I18n.f("layout.ui.menuPlaceLocomotive", HIS_TRAIN));
+        assertTrue(standsOn(mainB), "precondition: the cut train was not placed on BottomMainB");
+        deleteFromMainA(other);
+
+        assertNull(MainWindow.cutTrain(ui), "a cut train that stands on the railway again is still on the clipboard");
+    }
+
+    /** Delete with the pointer over BottomMainA, which takes this train off the railway. */
+    private static void deleteFromMainA(String name) throws Exception
+    {
+        assertEquals(MainWindow.keyOver(ui, mainA, KeyEvent.VK_DELETE, false), Boolean.TRUE, "Delete was not taken");
+        Components.drain(1);
+        assertNull(railway().getLocomotiveLocation(model.getLocByName(name)), "precondition: Delete left " + name);
     }
 
     /**

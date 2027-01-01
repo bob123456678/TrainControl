@@ -9,6 +9,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.PopupMenuTrigger;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**
@@ -18,9 +19,8 @@ import org.traincontrol.util.I18n;
 public class LocomotiveButtonContextMenu extends PopupMenuTrigger
 {    
     /** What the keyboard's buttons, their menu and their drag and drop reach of the main window. */
-    public interface Main extends LocomotiveMenuItems.Main
+    public interface Main extends LocomotiveMenuItems.Main, org.traincontrol.gui.util.FeatureMain
     {
-        org.traincontrol.model.ViewListener getModel();
         int getLocMappingNumber();
         void selectLocomotiveActivated(JButton button);
         boolean offersTheIconTools();
@@ -88,29 +88,24 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
     /** The top both locomotive menus share, in one order (FR-281); the locomotive menu adds its own two items. */
     private void addTop(JPopupMenu menu, Locomotive loc, Integer function, boolean ownItems)
     {
-        JMenuItem item = new JMenuItem(I18n.t("loc.ui.menuChangeLocomotive"));
-        item.addActionListener(event -> ui.selectLocomotiveActivated(source));
-        keyed(item, "choose a locomotive");
-        menu.add(item);
+        keyed(menu.add(UiStyle.item(I18n.t("loc.ui.menuChangeLocomotive"),
+            () -> ui.selectLocomotiveActivated(source))), "choose a locomotive");
         if (loc == null) return;
 
         menu.addSeparator();
-        item = LocomotiveMenuItems.settings(ui, loc, I18n.t("loc.ui.menuEditLocomotive"));
+        JMenuItem item = LocomotiveMenuItems.settings(ui, loc, I18n.t("loc.ui.menuEditLocomotive"));
         keyed(item, "locomotive settings");
         menu.add(item);
         if (!ownItems) return;
 
-        item = new JMenuItem(I18n.t("loc.ui.menuEditFunctions"));
-        item.addActionListener(event -> ui.openLocomotiveSettings(loc, LocomotiveSettingsWindow.Tab.FUNCTIONS,
-            function == null ? Integer.valueOf(0) : function));
-        menu.add(item);
+        menu.add(UiStyle.item(I18n.t("loc.ui.menuEditFunctions"), () -> ui.openLocomotiveSettings(loc,
+            LocomotiveSettingsWindow.Tab.FUNCTIONS, function == null ? Integer.valueOf(0) : function)));
         menu.addSeparator();
         // With the power off only (OB-392), also when chosen, and the grayed item says why
-        item = new JMenuItem(I18n.t("loc.ui.menuChangeIcon"));
-        item.addActionListener(event -> { if (ui.offersTheIconTools()) ui.locIconActions().setLocIcon(loc, null); });
+        item = menu.add(UiStyle.item(I18n.t("loc.ui.menuChangeIcon"),
+            () -> { if (ui.offersTheIconTools()) ui.locIconActions().setLocIcon(loc, null); }));
         item.setEnabled(ui.offersTheIconTools());
         if (!item.isEnabled()) item.setToolTipText(I18n.t("loc.ui.tooltip.powerOffToManageIcon"));
-        menu.add(item);
     }
 
     /** Shows on the item the key the window's shortcut table gives this row, display only. */
@@ -131,11 +126,8 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
             // Option to copy
             if (ui.buttonHasLocomotive(source))
             {
-                menuItem = new JMenuItem(
-                    I18n.f("loc.ui.menuCopyLocomotiveNamed", ui.getButtonLocomotive(source).getName())
-                );
-                menuItem.addActionListener(event -> ui.setCopyTarget(source, false));
-                keyed(menuItem, "copy the button");
+                keyed(add(UiStyle.item(I18n.f("loc.ui.menuCopyLocomotiveNamed", ui.getButtonLocomotive(source).getName()),
+                    () -> ui.setCopyTarget(source, false))), "copy the button");
             }
             else
             {
@@ -143,34 +135,22 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
                     I18n.t("loc.ui.menuCopyLocomotive")
                 );
                 menuItem.setEnabled(false);
+                add(menuItem);
             }
-            add(menuItem);
 
             // Option to paste
             if (ui.hasCopyTarget())
             {
-                menuItem = new JMenuItem(
-                    I18n.f("loc.ui.menuPasteLocomotiveNamed", ui.getCopyTarget().getName())
-                );
-                menuItem.addActionListener(event -> ui.doPaste(source, false, false));
-                keyed(menuItem, "paste onto the button");
-                add(menuItem);
+                keyed(add(UiStyle.item(I18n.f("loc.ui.menuPasteLocomotiveNamed", ui.getCopyTarget().getName()),
+                    () -> ui.doPaste(source, false, false))), "paste onto the button");
 
-                menuItem = new JMenuItem(
-                    I18n.f("loc.ui.menuMoveLocomotive", ui.getCopyTarget().getName())
-                );
-                menuItem.addActionListener(event -> ui.doPaste(source, false, true));
-                keyed(menuItem, "move onto the button");
-                add(menuItem);
+                keyed(add(UiStyle.item(I18n.f("loc.ui.menuMoveLocomotive", ui.getCopyTarget().getName()),
+                    () -> ui.doPaste(source, false, true))), "move onto the button");
 
                 if (canSwap(ui, source))
                 {
-                    menuItem = new JMenuItem(
-                        I18n.f("loc.ui.menuSwapLocomotive", ui.getSwapTarget().getName())
-                    );
-                    menuItem.addActionListener(event -> ui.doPaste(source, true, false));
-                    keyed(menuItem, "swap with the button");
-                    add(menuItem);
+                    keyed(add(UiStyle.item(I18n.f("loc.ui.menuSwapLocomotive", ui.getSwapTarget().getName()),
+                        () -> ui.doPaste(source, true, false))), "swap with the button");
                 }
             }
             else
@@ -186,17 +166,12 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
             {
                 addSeparator();
 
-                menuItem = new JMenuItem(
-                    I18n.t("loc.ui.menuApplySavedFunctionPreset")
-                );
-                menuItem.addActionListener(event -> ui.applyPreferredFunctions(ui.getButtonLocomotive(source)));
-                keyed(menuItem, "apply preferred functions");
-                add(menuItem);
+                keyed(add(UiStyle.item(I18n.t("loc.ui.menuApplySavedFunctionPreset"),
+                    () -> ui.applyPreferredFunctions(ui.getButtonLocomotive(source)))), "apply preferred functions");
 
-                menuItem = new JMenuItem(
-                    I18n.f("loc.ui.menuApplySavedSpeedPreset", ui.getButtonLocomotive(source).getPreferredSpeed())
-                );
-                menuItem.addActionListener(event -> ui.applyPreferredSpeed(ui.getButtonLocomotive(source)));
+                menuItem = add(UiStyle.item(
+                    I18n.f("loc.ui.menuApplySavedSpeedPreset", ui.getButtonLocomotive(source).getPreferredSpeed()),
+                    () -> ui.applyPreferredSpeed(ui.getButtonLocomotive(source))));
                 keyed(menuItem, "apply preferred speed");
 
                 if (!hasSpeedPreset(ui.getButtonLocomotive(source)))
@@ -205,30 +180,16 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
                     menuItem.setToolTipText(I18n.t("loc.ui.tooltip.noSpeedPreset"));
                 }
 
-                add(menuItem);
-
                 addSeparator();
 
-                menuItem = new JMenuItem(
-                    I18n.t("loc.ui.menuSaveFunctionsAsPreset")
-                );
-                menuItem.addActionListener(event -> ui.savePreferredFunctions(ui.getButtonLocomotive(source)));
-                keyed(menuItem, "save preferred functions");
-                add(menuItem);
+                keyed(add(UiStyle.item(I18n.t("loc.ui.menuSaveFunctionsAsPreset"),
+                    () -> ui.savePreferredFunctions(ui.getButtonLocomotive(source)))), "save preferred functions");
 
-                menuItem = new JMenuItem(
-                    I18n.t("loc.ui.menuSaveSpeedAsPreset")
-                );
-                menuItem.addActionListener(event -> ui.savePreferredSpeed(ui.getButtonLocomotive(source)));
-                keyed(menuItem, "save preferred speed");
-                add(menuItem);
+                keyed(add(UiStyle.item(I18n.t("loc.ui.menuSaveSpeedAsPreset"),
+                    () -> ui.savePreferredSpeed(ui.getButtonLocomotive(source)))), "save preferred speed");
 
-                menuItem = new JMenuItem(
-                    I18n.t("loc.ui.menuTurnOffFunctions")
-                );
-                menuItem.addActionListener(event -> ui.locFunctionsOff(ui.getButtonLocomotive(source)));
-                keyed(menuItem, "functions off");
-                add(menuItem);
+                keyed(add(UiStyle.item(I18n.t("loc.ui.menuTurnOffFunctions"),
+                    () -> ui.locFunctionsOff(ui.getButtonLocomotive(source)))), "functions off");
 
                 addSeparator();
 
@@ -241,23 +202,15 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
 
                 addSeparator();
 
-                menuItem = new JMenuItem(
-                    I18n.t("loc.ui.menuClearButtonCut")
-                );
-                menuItem.addActionListener(event -> ui.setCopyTarget(source, true));
-                keyed(menuItem, "cut the button");
-                add(menuItem);
+                keyed(add(UiStyle.item(I18n.t("loc.ui.menuClearButtonCut"),
+                    () -> ui.setCopyTarget(source, true))), "cut the button");
                 
-                menuItem = new JMenuItem(
-                    I18n.t("loc.ui.menuClearButton")
-                );
-                keyed(menuItem, "clear the button");
                 // Doing this twice effectively clears the clipboard
-                menuItem.addActionListener(event -> { 
-                    ui.setCopyTarget(source, true); 
-                    ui.setCopyTarget(source, true); 
-                });
-                add(menuItem);
+                keyed(add(UiStyle.item(I18n.t("loc.ui.menuClearButton"), () ->
+                {
+                    ui.setCopyTarget(source, true);
+                    ui.setCopyTarget(source, true);
+                })), "clear the button");
             }
         }
     }

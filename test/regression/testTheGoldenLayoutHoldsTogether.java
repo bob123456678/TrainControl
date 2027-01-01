@@ -19,8 +19,8 @@ import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.marklin.MarklinControlStation;
+import support.ClosingTest;
 import static org.traincontrol.marklin.MarklinControlStation.init;
-import org.traincontrol.marklin.file.CS2File;
 
 /**
  * Adam's own railway, read and checked, and never written to.  Every other test runs against a frozen copy, so this is
@@ -32,7 +32,7 @@ import org.traincontrol.marklin.file.CS2File;
  *
  * @author Adam
  */
-public class testTheGoldenLayoutHoldsTogether
+public class testTheGoldenLayoutHoldsTogether extends ClosingTest
 {
     /** Adam's live layout, as distinct from the frozen fixture every other test uses. */
     private static final File GOLDEN = new File("cs2_sample_layout");
@@ -56,7 +56,7 @@ public class testTheGoldenLayoutHoldsTogether
     private static File working;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         if (!GOLDEN.isDirectory())
         {
@@ -68,7 +68,7 @@ public class testTheGoldenLayoutHoldsTogether
         assertFalse(before.isEmpty(), "the golden layout folder is empty, so nothing below is a check");
 
         // COPIED FIRST, AND BEFORE THE MODEL (OB-111): see the sandbox field.
-        sandbox = support.LayoutSandbox.open(GOLDEN);
+        sandbox = closing(support.LayoutSandbox.open(GOLDEN));
 
         working = sandbox.getFolder();
 
@@ -77,27 +77,12 @@ public class testTheGoldenLayoutHoldsTogether
 
         model = support.TestStation.simulatedInDebug();
 
-        String path = "file:///" + working.getAbsolutePath().replace('\\', '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        pages = support.LayoutSandbox.wired(model, parser);
+        pages = support.LayoutSandbox.pagesIn(model, working);
 
         store = new AutonomyCompanionStore(working);
 
         store.pages().setPageIds(pageIds());
         store.load();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (model != null) model.stop();
-
-        // alwaysRun: the sandbox goes back whatever happened above, because a preference left pointing at a temporary
-        // folder changes which layout the application opens next time.
-        if (sandbox != null) sandbox.close();
     }
 
     /**

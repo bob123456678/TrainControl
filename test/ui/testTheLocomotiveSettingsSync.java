@@ -6,7 +6,6 @@ import java.awt.Rectangle;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.logging.Logger;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -225,10 +224,7 @@ public class testTheLocomotiveSettingsSync extends SettingsClass
     {
         JButton button = syncWithAStation();
         List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        java.util.logging.Handler tap = LogTap.messagesInto(logged);
-        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
-
-        try
+        try (LogTap tap = LogTap.on(logged))
         {
             JTable before = SettingsWindow.part("functions.table", JTable.class);
 
@@ -246,10 +242,6 @@ public class testTheLocomotiveSettingsSync extends SettingsClass
             assertNotSame(SettingsWindow.part("functions.table", JTable.class), before,
                 "the Functions tab was not rebuilt from the locomotive");
             assertFalse(SettingsWindow.saveIsLit(), "a sync left Save lit: the refresh counts as typing");
-        }
-        finally
-        {
-            Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
         }
     }
 

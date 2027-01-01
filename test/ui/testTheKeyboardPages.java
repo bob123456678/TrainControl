@@ -65,6 +65,7 @@ import support.MainWindow;
 import support.Mouse;
 import support.OwnClipboard;
 import support.Pixels;
+import support.Prefs;
 import support.Questions;
 import support.Reflect;
 import support.SandboxedWindow;
@@ -131,8 +132,7 @@ public class testTheKeyboardPages
     {
         try
         {
-            if (pagesPrefWas == null) TrainControlUI.getPrefs().remove(Preference.LOC_MAPPING_PAGES.key);
-            else TrainControlUI.getPrefs().put(Preference.LOC_MAPPING_PAGES.key, pagesPrefWas);
+            Prefs.putBack(Preference.LOC_MAPPING_PAGES.key, pagesPrefWas);
 
             if (model != null) deleteOurLocomotives();
 
@@ -255,7 +255,8 @@ public class testTheKeyboardPages
      * names that page (OB-646).  The deleted page's own mappings are let go; a locomotive copied there is still pasted.
      *
      * MUTATION: in `LocomotiveKeyboardPages.renumber`, take out the line on `pageToCopy`; in
-     * `TrainControlUI.removePage`, call `clearCopyTarget()` where the page is the copied locomotive's.
+     * `TrainControlUI.removePage`, call `clearCopyTarget()` where the page is the copied locomotive's; in
+     * `KeyboardPageContextMenu`, leave out `setEnabled` on Paste Mappings.
      */
     @Test
     public void testCopiedMappingsFollowTheirPageAndGoWithIt() throws Exception
@@ -287,6 +288,9 @@ public class testTheKeyboardPages
         deleteThroughTheMenu(3);
 
         assertFalse(ui.locMappingPages().pageCopied(), "the deleted page's mappings can still be pasted");
+        assertFalse(Components.onTheEventThread(pageMenuItem(I18n.t("page.ui.menuPasteMappings"))::isEnabled),
+            "Paste Mappings is lit with nothing copied");
+        Mouse.closeMenus();
 
         turnTo(1);
         choose(KeyEvent.VK_W);
@@ -461,7 +465,7 @@ public class testTheKeyboardPages
     @Test
     public void testAPictureNotReadIsAskedForAgainAtTheNextSync() throws Exception
     {
-        ThreadPoolExecutor loader = MainWindow.part(ui, "ImageLoader");
+        ThreadPoolExecutor loader = Components.pictures("HERE");
         File picture = pictureFile();
         byte[] readable = java.nio.file.Files.readAllBytes(picture.toPath());
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton"))))

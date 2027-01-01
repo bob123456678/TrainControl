@@ -24,7 +24,7 @@ public enum Preference
     KEYBOARD_COUNTS("KeyboardShowCounts", false, "Adam's ruling: the keys show only their addresses (FR-289)"),
     DIAGRAM_ADDRESSES("LayoutShowAddresses", false, "a clean diagram first"),
     PATH_VALIDATION(perFolder("EnhancedPathValidation"), true, "a safety check"),
-    COUNT_LATER_SENSORS(perFolder("CountLaterSensors"), false, "Adam's ruling: off, each sensor trips in order (FR-320)"),
+    COUNT_LATER_SENSORS(perFolder("CountLaterSensors"), true, "Adam's ruling 2026-12-27: on (FR-320 had it off)"),
     INACTIVE_LABELS("ShowInactiveLabels", true, "a caption that vanishes surprises more"),
     GRAY_STATION_LABELS("StationLabelsGrey", true, "gray captions stay behind the track"),
     RESTRICTION_ARROWS("DiagramRestrictionArrows", true, "one-way track is shown (FR-037)"),

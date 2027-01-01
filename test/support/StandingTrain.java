@@ -183,6 +183,30 @@ public final class StandingTrain
         return null;
     }
 
+    /** A clear path a standing train may be sent along by hand with nothing asked: its end turns no train round. */
+    public static List<org.traincontrol.automation.Edge> aPathThatAsksNothing(TrainControlUI ui)
+    {
+        final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+        final AutonomySession session = ui.getAutonomySession();
+
+        for (org.traincontrol.automation.Point from : railway.getPoints())
+        {
+            final org.traincontrol.base.Locomotive train = from.getCurrentLocomotive();
+
+            if (train == null) continue;
+
+            for (List<org.traincontrol.automation.Edge> path : railway.getPossiblePaths(train, false))
+            {
+                org.traincontrol.automation.Point end = path.get(path.size() - 1).getEnd();
+
+                if (!end.isTerminus() && !end.isReversing() && railway.isPathClear(path, train, false)
+                    && !session.stations().isMayTurn(session.stations().tileForPointName(end.getName()))) return path;
+            }
+        }
+
+        throw new AssertionError("precondition: no train can be sent anywhere without a question");
+    }
+
     /** How many points of the railway hold this train. */
     public static int pointsHeldBy(org.traincontrol.automation.Layout railway, org.traincontrol.base.Locomotive train)
     {
@@ -278,5 +302,27 @@ public final class StandingTrain
         });
 
         model.deleteLoc(train);
+    }
+
+    /** Every square the active configuration stands a train on, with the train's name. */
+    public static java.util.Map<String, String> placements(AutonomySession session)
+    {
+        java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
+        String active = session.getStore().getActiveConfiguration();
+        org.json.JSONObject configuration = active == null ? null : session.getStore().getConfiguration(active);
+        org.json.JSONObject points = configuration == null ? null : configuration.optJSONObject("points");
+
+        if (points == null) return out;
+
+        for (String key : points.keySet())
+        {
+            org.json.JSONObject extras = points.optJSONObject(key);
+            org.json.JSONObject standing = extras == null ? null : extras.optJSONObject("loc");
+            String name = standing == null ? "" : standing.optString("name", "");
+
+            if (!name.trim().isEmpty()) out.put(key, name);
+        }
+
+        return out;
     }
 }

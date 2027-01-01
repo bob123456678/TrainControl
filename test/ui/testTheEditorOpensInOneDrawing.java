@@ -14,15 +14,16 @@ import javax.swing.JPanel;
 import javax.swing.RepaintManager;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import support.ClosingTest;
 import support.Components;
 import support.FrozenEditor;
+import support.Prefs;
 import support.Reflect;
 
 /**
@@ -30,20 +31,14 @@ import support.Reflect;
  * autonomy editor already in its mode and annotated, and a page grown to the editor's floor drawn by the call that grew
  * it.  On the frozen railway.
  */
-public class testTheEditorOpensInOneDrawing
+public class testTheEditorOpensInOneDrawing extends ClosingTest
 {
     private static FrozenEditor rig;
 
     @BeforeClass
-    public static void open() throws Exception
+    public void open() throws Exception
     {
-        rig = FrozenEditor.open();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void close() throws Exception
-    {
-        if (rig != null) rig.close();
+        rig = closing(FrozenEditor.open());
     }
 
     /**
@@ -120,8 +115,7 @@ public class testTheEditorOpensInOneDrawing
         {
             if (editor[0] != null) FrozenEditor.dispose(editor[0]);
 
-            if (lengthsWere == null) prefs.remove("autonomyEditorLengths");
-            else prefs.put("autonomyEditorLengths", lengthsWere);
+            Prefs.putBack("autonomyEditorLengths", lengthsWere);
 
             Components.run(() -> diagram.setShowAddress(addressesWere));
         }
@@ -372,14 +366,7 @@ public class testTheEditorOpensInOneDrawing
         for (LayoutLabel square : Components.all(diagram, LayoutLabel.class, each -> each.getComponent() != null
             && !each.getComponent().isText()))
         {
-            try
-            {
-                if (Reflect.get(LayoutLabel.class, square, "imageName") == null) blank++;
-            }
-            catch (Exception e)
-            {
-                throw new IllegalStateException(e);
-            }
+            if (Reflect.get(LayoutLabel.class, square, "imageName") == null) blank++;
         }
 
         return blank;
@@ -404,14 +391,7 @@ public class testTheEditorOpensInOneDrawing
     /** An editor field, from the event thread. */
     private static Object get(LayoutEditor editor, String field)
     {
-        try
-        {
-            return Reflect.get(LayoutEditor.class, editor, field);
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return Reflect.get(LayoutEditor.class, editor, field);
     }
 
     /** A page of the frozen railway below the editor's floor, or at it; skipped where there is none. */
@@ -486,13 +466,6 @@ public class testTheEditorOpensInOneDrawing
 
     private static Object annotation(LayoutLabel label)
     {
-        try
-        {
-            return Reflect.get(LayoutLabel.class, label, "autonomyAnnotation");
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return Reflect.get(LayoutLabel.class, label, "autonomyAnnotation");
     }
 }

@@ -913,7 +913,6 @@ public final class LayoutFile
                     if (whole)
                     {
                         e.setPlaces(ids, spans);
-
                         e.setAnsweredPlaces(answered);
 
                         if (edge.optBoolean("lengthsAsked", false)) e.setPiecesToMeasure(asked);

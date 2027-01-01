@@ -55,6 +55,7 @@ import support.LayoutSandbox;
 import support.MainWindow;
 import support.Menus;
 import support.Pixels;
+import support.Prefs;
 import support.SandboxedWindow;
 import support.SourceOf;
 import support.Teardown;
@@ -401,12 +402,10 @@ public class testLocMappingPages
                 }
                 finally
                 {
-                    Preferences prefs = TrainControlUI.getPrefs();
 
                     for (Map.Entry<String, String> was : prefsWas.entrySet())
                     {
-                        if (was.getValue() == null) prefs.remove(was.getKey());
-                        else prefs.put(was.getKey(), was.getValue());
+                        Prefs.putBack(was.getKey(), was.getValue());
                     }
                 }
             }

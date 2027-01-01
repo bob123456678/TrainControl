@@ -107,7 +107,6 @@ final class LayoutEditorSelection
         }
         catch (IOException ex)
         {
-            this.editor.parent.getModel().log(ex.getMessage());
             this.editor.parent.getModel().log(ex);
         }
                         
@@ -311,11 +310,7 @@ final class LayoutEditorSelection
         // Where each cut square is landing: none for a copy, nor for a square pasted back where it was
         Map<TileGraph.TileKey, TileGraph.TileKey> moves = new LinkedHashMap<>();
 
-        boolean was = this.editor.pauseRepaint;
-
-        this.editor.pauseRepaint = true;
-
-        try
+        this.editor.withDrawingHeld(() ->
         {
             for (LayoutEditor.CarriedTile tile : held.tiles)
             {
@@ -355,15 +350,7 @@ final class LayoutEditorSelection
             {
                 this.editor.selection.add(atX + tile.dx, atY + tile.dy);
             }
-        }
-        catch (IOException ex)
-        {
-            this.editor.parent.getModel().log(ex);
-        }
-        finally
-        {
-            this.editor.pauseRepaint = was;
-        }
+        });
 
         this.editor.refreshGrid();
 
@@ -391,11 +378,7 @@ final class LayoutEditorSelection
 
         this.editor.snapshotLayout();
 
-        boolean was = this.editor.pauseRepaint;
-
-        this.editor.pauseRepaint = true;
-
-        try
+        this.editor.withDrawingHeld(() ->
         {
             // Read
             List<TileSelection.At> from = this.editor.selection.all();
@@ -455,15 +438,7 @@ final class LayoutEditorSelection
             // The move is finished, so the selection is finished with: one left armed aims the next Delete or Control+X
             // at squares the user has stopped thinking about.
             this.editor.selection.clear();
-        }
-        catch (IOException ex)
-        {
-            this.editor.parent.getModel().log(ex);
-        }
-        finally
-        {
-            this.editor.pauseRepaint = was;
-        }
+        });
 
         this.editor.refreshGrid();
 
@@ -551,11 +526,7 @@ final class LayoutEditorSelection
         // Every square this writes over, told to the setup once when the gesture is done (see forgetBuiltOver).
         Set<TileGraph.TileKey> builtOver = new LinkedHashSet<>();
 
-        boolean was = this.editor.pauseRepaint;
-
-        this.editor.pauseRepaint = true;
-
-        try
+        this.editor.withDrawingHeld(() ->
         {
             for (TileSelection.At at : this.editor.selection.all())
             {
@@ -577,15 +548,7 @@ final class LayoutEditorSelection
 
             forgetBuiltOver(builtOver);
             this.editor.undoOps.turnTiles();
-        }
-        catch (IOException ex)
-        {
-            this.editor.parent.getModel().log(ex);
-        }
-        finally
-        {
-            this.editor.pauseRepaint = was;
-        }
+        });
 
         this.editor.refreshGrid();
 
@@ -615,17 +578,16 @@ final class LayoutEditorSelection
 
         this.editor.snapshotLayout();
 
-        // Suppressed so the per-tile delete does not take a snapshot of its own inside the group one
-        boolean was = this.editor.pauseRepaint;
-
-        this.editor.pauseRepaint = true;
-
         // Autonomy is told once, about the whole selection: every per-square delete rebuilds the tile graph over every
         // page.  The keys come from the SELECTION, not the labels: the grid is rebuilt on every repaint, so a label
         // held across the loop reports -1,-1 and the edit lands on the wrong square or none.
         List<TileGraph.TileKey> emptied = new ArrayList<>();
 
-        try
+        // What the setup says of a cut's empty squares is its paste's; asked first, as the delete empties others (OB-829)
+        Set<TileGraph.TileKey> cut = emptyCutOrigins().keySet();
+
+        // Held so the per-tile delete does not take a snapshot of its own inside the group one
+        this.editor.withDrawingHeld(() ->
         {
             for (TileSelection.At at : this.editor.selection.all())
             {
@@ -633,15 +595,12 @@ final class LayoutEditorSelection
 
                 if (label == null) continue;
 
-                emptied.add(new TileGraph.TileKey(this.editor.layout.getName(), at.getX(), at.getY()));
+                TileGraph.TileKey square = square(at.getX(), at.getY());
+                if (!cut.contains(square)) emptied.add(square);
 
                 this.editor.delete(label, false);
             }
-        }
-        finally
-        {
-            this.editor.pauseRepaint = was;
-        }
+        });
 
         // ASKED ONLY WHEN IT WILL BE TOLD (OB-236): a cut is not, and asking builds the session where there is none
         if (tellAutonomy && this.editor.parent.getAutonomySession() != null) forgetBuiltOver(emptied);
@@ -663,11 +622,7 @@ final class LayoutEditorSelection
 
         this.editor.snapshotLayout();
 
-        boolean was = this.editor.pauseRepaint;
-
-        this.editor.pauseRepaint = true;
-
-        try
+        this.editor.withDrawingHeld(() ->
         {
             for (TileSelection.At at : this.editor.selection.all())
             {
@@ -688,11 +643,7 @@ final class LayoutEditorSelection
             }
 
             this.editor.undoOps.turnTiles();
-        }
-        finally
-        {
-            this.editor.pauseRepaint = was;
-        }
+        });
 
         this.editor.refreshGrid();
 
@@ -723,6 +674,8 @@ final class LayoutEditorSelection
             {
                 if (!this.editor.pauseRepaint) this.editor.snapshotLayout();
 
+                // Once pasted it is a copy, and let go of as one
+                boolean waits = !emptyCutOrigins().isEmpty();
                 this.editor.layout.addComponent(null, this.editor.getX(label), this.editor.getY(label));
 
                 // What autonomy had written about the square goes with it, and so does any caption elsewhere naming it:
@@ -737,7 +690,7 @@ final class LayoutEditorSelection
                     forgetBuiltOver(Collections.singletonList(square(this.editor.getX(label), this.editor.getY(label))));
                 }
 
-                this.editor.resetClipboard();
+                letGoUnlessCut(label, waits);
             }
             catch (IOException ex)
             {
@@ -747,6 +700,14 @@ final class LayoutEditorSelection
 
             this.editor.refreshGrid();
         }
+    }
+
+    /** After an edit of this square: what is cut (`waits`: a group not yet pasted) stays held, but not this piece (OB-829). */
+    void letGoUnlessCut(LayoutLabel label, boolean waits)
+    {
+        if (this.editor.groupClipboard != null ? !waits : this.editor.toolFlag != LayoutEditor.tool.MOVE
+            || this.editor.getX(label) == this.editor.lastX && this.editor.getY(label) == this.editor.lastY)
+            this.editor.resetClipboard();
     }
 
     /** Rotates the specified label. */

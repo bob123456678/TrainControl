@@ -245,6 +245,23 @@ public class testTheSyncAsksTheSensorsTheirState
     }
 
     /**
+     * The same for the sensors a journey asks for as it starts and ends (FR-372).
+     *
+     * MUTATION: in `NetworkProxy.askSensors`, `askOnce` alone for `beginAsk` and `ask`.
+     */
+    @Test(timeOut = 120000)
+    public void testASensorAJourneyPutsRightFiresNoRoute() throws Exception
+    {
+        connected((rig, station) ->
+        {
+            // Asked by a journey only once it has answered
+            station.send(TcpStation.answer(2, 2805, false));
+            aCorrectionFiresNoRoute(rig, station, 2805, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+                () -> rig.model.askSensors(java.util.Collections.singleton(2805), s88 -> null, WAIT_MS));
+        });
+    }
+
+    /**
      * The same after a reconnect: a route watching for its sensor to be made, then clear, does not fire on the new
      * connection's answer that says it is clear; the next real made, then clear, fires it once.
      *
@@ -365,11 +382,11 @@ public class testTheSyncAsksTheSensorsTheirState
     }
 
     /**
-     * Once the confirmation is in, every frame is a real event, compared with the state held: a frame whose old state
-     * equals its new, as a station's own s88 bus may report one, or a late or another client's answer, is an edge when
-     * it changes the state (D133): a route armed clear then occupied fires on it.
+     * A frame whose old state equals its new, from a sensor that has not changed since TrainControl started, is a real event
+     * once the confirmation is in, as a station's own s88 bus may report one (D133): a route armed clear then occupied fires
+     * on it.
      *
-     * MUTATION: in `NetworkProxy.isConfirming`, `this.holds > 0` to `true`.
+     * MUTATION: in `NetworkProxy.learn`, take out `sensorDevice.containsKey(contact)`.
      */
     @Test(timeOut = 120000)
     public void testAnEventOfNoChangeFiresARouteWhenNoQueryIsUnderWay() throws Exception
@@ -377,15 +394,29 @@ public class testTheSyncAsksTheSensorsTheirState
         connected((rig, station) ->
         {
             int contact = 2901;
-            String name = "Sync claim " + contact;
             List<String> log = new ArrayList<>();
-            armedRoute(rig, station, contact, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED);
+            station.send(TcpStation.answer(2, contact, false));
+            assertTrue(shows(rig, contact, false), "precondition: the frame did not arrive");
+            armedOn(rig, contact, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED);
 
             station.send(TcpStation.answer(2, contact, true));
 
-            assertTrue(Components.waitFor(() -> fired(rig, log, name) == 1, WAIT_MS),
+            assertTrue(Components.waitFor(() -> fired(rig, log, "Sync claim " + contact) == 1, WAIT_MS),
                 "a real event of old state = new state fired no route: " + log);
         });
+    }
+
+    /**
+     * The same frame from a sensor that has changed before is an answer, a late one or to another computer: its presses are
+     * changes.  It puts the state right and fires no route, which stays armed and fires once on the next press (FR-372).
+     *
+     * MUTATION: in `NetworkProxy.learn`, take `state` out of the `heardDuring` call.
+     */
+    @Test(timeOut = 120000)
+    public void testAStateOfASensorThatHasChangedFiresNoRoute() throws Exception
+    {
+        connected((rig, station) -> aCorrectionFiresNoRoute(rig, station, 2902, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            () -> station.send(TcpStation.answer(2, 2902, true))));
     }
 
     /**
@@ -467,9 +498,16 @@ public class testTheSyncAsksTheSensorsTheirState
         MarklinRoute.s88Triggers trigger) throws Exception
     {
         boolean first = trigger == MarklinRoute.s88Triggers.OCCUPIED_THEN_CLEAR;
-        String name = "Sync claim " + contact;
         station.sensor(contact, first);
         assertTrue(shows(rig, contact, first), "precondition: the event did not arrive");
+        return armedOn(rig, contact, trigger);
+    }
+
+    /** The same on a contact that already shows the state before the trigger. */
+    private static MarklinRoute armedOn(StationRig rig, int contact, MarklinRoute.s88Triggers trigger) throws Exception
+    {
+        boolean first = trigger == MarklinRoute.s88Triggers.OCCUPIED_THEN_CLEAR;
+        String name = "Sync claim " + contact;
         int turnout = 10 + contact % 100;
         rig.model.newSwitch(turnout, Accessory.accessoryDecoderType.MM2, false);
         List<RouteCommand> commands = new ArrayList<>();
@@ -683,7 +721,7 @@ public class testTheSyncAsksTheSensorsTheirState
                         port));
                 }
             }
-            catch (java.io.IOException | ReflectiveOperationException e)
+            catch (java.io.IOException e)
             {
                 throw new IllegalStateException(e);
             }
@@ -741,17 +779,10 @@ public class testTheSyncAsksTheSensorsTheirState
     /** Whether this route's own monitor, not an earlier model's of the same name, waits for its sensor to be made. */
     private static boolean waitsForTheMade(MarklinRoute route)
     {
-        try
-        {
-            Thread monitor = (Thread) Reflect.get(MarklinRoute.class, route, "monitorThread");
+        Thread monitor = (Thread) Reflect.get(MarklinRoute.class, route, "monitorThread");
 
-            return monitor.getState() == Thread.State.WAITING && Arrays.stream(monitor.getStackTrace())
-                .anyMatch(f -> "waitForOccupiedFeedback".equals(f.getMethodName()));
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return monitor.getState() == Thread.State.WAITING && Arrays.stream(monitor.getStackTrace())
+            .anyMatch(f -> "waitForOccupiedFeedback".equals(f.getMethodName()));
     }
 
     /**

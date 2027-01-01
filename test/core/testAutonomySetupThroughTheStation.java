@@ -16,7 +16,6 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
@@ -28,6 +27,8 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.ClosingTest;
+import support.DiskState;
 
 /**
  * `MarklinControlStation.getAutonomySetup()` without a window (FR-327): the setup is read from the layout folder the
@@ -36,37 +37,23 @@ import org.traincontrol.util.I18n;
  * an explicit list of what waits.  The window door is `ui.testAutonomySetupInTheApp`; the facade alone is
  * `org.traincontrol.automationui.testAutonomySetup`.
  */
-public class testAutonomySetupThroughTheStation
+public class testAutonomySetupThroughTheStation extends ClosingTest
 {
     private static final String TRAIN = "FR327 train";
 
-    private static support.LayoutSandbox sandbox;
     private static MarklinControlStation station;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = null;
+        closing(support.LayoutSandbox.open());
 
-        try
-        {
-            sandbox = support.LayoutSandbox.open();
-            station = support.TestStationAddress.withNoStation(() -> SimulatedStation.open());
-            station.newMM2Locomotive(TRAIN, 61);
-        }
-        catch (Exception | Error e)
-        {
-            if (sandbox != null) sandbox.close();
-            sandbox = null;
-            throw e;
-        }
-    }
+        // One flag for the whole JVM, which the example sets
+        closing(() -> MarklinControlStation.DEBUG_SIMULATE_PACKETS = false);
 
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (station != null) station.deleteLoc(TRAIN);
-        if (sandbox != null) sandbox.close();
+        station = support.TestStationAddress.withNoStation(() -> SimulatedStation.open());
+
+        station.newMM2Locomotive(TRAIN, 61);
     }
 
     /**
@@ -361,29 +348,10 @@ public class testAutonomySetupThroughTheStation
         String label = new GuardSignal(turnout.getAddress(), turnout.getProtocol(), null).label();
         AutonomySetup.Station b = station.getAutonomySetup().station("BottomMainB");
         final LayoutDiagramComponent drawn = turnout;
-        List<String> logged = loggedWhile(() -> b.addExitGuard(drawn.getAddress(), drawn.getProtocol()));
+        List<String> logged = support.LogTap.during(() -> b.addExitGuard(drawn.getAddress(), drawn.getProtocol()));
 
         assertTrue(b.getExitGuards().contains(label), "the guard on the switch was not kept: " + b.getExitGuards());
         assertTrue(logged.contains(I18n.f("autosetup.ui.warnGuardIsASwitch", label)), "no warning in " + logged);
-    }
-
-    /** What the station logs while this runs. */
-    private static List<String> loggedWhile(Runnable action)
-    {
-        List<String> logged = new ArrayList<>();
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
-
-        try
-        {
-            action.run();
-        }
-        finally
-        {
-            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-        }
-
-        return logged;
     }
 
     /**
@@ -403,7 +371,7 @@ public class testAutonomySetupThroughTheStation
 
         AutonomySetup.Station b = station.getAutonomySetup().station("BottomMainB");
         String label = new GuardSignal(address, mm2, null).label();
-        List<String> logged = loggedWhile(() -> b.addExitGuard(address, mm2));
+        List<String> logged = support.LogTap.during(() -> b.addExitGuard(address, mm2));
 
         assertTrue(b.getExitGuards().contains(label), "the guard was not kept");
         assertFalse(logged.contains(I18n.f("autosetup.ui.warnGuardIsASwitch", label)), "a switch drawn nowhere was warned about: " + logged);
@@ -667,14 +635,13 @@ public class testAutonomySetupThroughTheStation
         File file = File.createTempFile("fr327", ".json");
         file.deleteOnExit();
         setup.exportConfiguration(inUse, file);
-        org.json.JSONObject bundle = new org.json.JSONObject(new String(Files.readAllBytes(file.toPath()),
-            StandardCharsets.UTF_8));
+        org.json.JSONObject bundle = new org.json.JSONObject(DiskState.text(file));
         bundle.getJSONObject("shared").getJSONObject("pages").put("99", "Nowhere Yard");
         Files.write(file.toPath(), bundle.toString().getBytes(StandardCharsets.UTF_8));
 
         try
         {
-            List<String> logged = loggedWhile(() ->
+            List<String> logged = support.LogTap.during(() ->
             {
                 try
                 {
@@ -936,7 +903,7 @@ public class testAutonomySetupThroughTheStation
 
     private static String source(String path) throws Exception
     {
-        return new String(Files.readAllBytes(new File(path).toPath()), StandardCharsets.UTF_8);
+        return DiskState.text(new File(path));
     }
 
     /**

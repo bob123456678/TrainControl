@@ -24,6 +24,7 @@ import org.traincontrol.automationui.TilePorts.Side;
 import support.AutonomySessionFixture;
 import support.Diagrams;
 import support.DiskState;
+import support.LayoutSandbox;
 import support.SetupPages;
 import support.SourceOf;
 import support.Trees;
@@ -376,8 +377,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         try
         {
-            AutonomySession fresh = new AutonomySession(second);
-            fresh.open(Arrays.asList(page));
+            AutonomySession fresh = LayoutSandbox.sessionOn(second, Arrays.asList(page));
 
             fresh.imports().importBundle("Adam 1", new JSONObject(bundle.toString()));
             fresh.getStore().setActiveConfiguration("Adam 1");
@@ -665,9 +665,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         try
         {
-            AutonomySession source = new AutonomySession(folder);
-
-            source.open(Arrays.asList(page));
+            AutonomySession source = LayoutSandbox.sessionOn(folder, Arrays.asList(page));
             making.accept(source);
             source.getStore().configurationFiles().createConfiguration("Adam 1", null);
 
@@ -941,9 +939,10 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
     /**
      * The import's message names every skip it counts or lists (OB-304): the trains and homes left on a taken square,
-     * and the homes the file named twice, each through its own sentence in the English bundle.
+     * and the trains and homes the file named twice, each through its own sentence in the English bundle; the log
+     * counts the facings chosen and the one-way running carried over, and names the trains stood the other way round.
      *
-     * MUTATION: leave any of the three out of the message, and this fails naming it.
+     * MUTATION: leave any of the seven out of the message or the log, and this fails naming it.
      */
     @Test
     public void testTheImportMessageNamesEverySkip() throws Exception
@@ -959,6 +958,10 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         }
 
         for (String[] skip : new String[][] {
+            {"result.duplicateLocomotives", "autosetup.ui.infoLegacyDuplicateLocs"},
+            {"result.facingsInvented", "autosetup.ui.facingsGuessed"},
+            {"result.facingsNotHeld", "autosetup.ui.facingsNotHeld"},
+            {"result.directionsCarried", "autosetup.ui.directionsCarried"},
             {"result.squareTaken", "autosetup.ui.infoLegacySquareTaken"},
             {"result.homeSquareTaken", "autosetup.ui.infoLegacyHomeSquareTaken"},
             {"result.duplicateHomes", "autosetup.ui.infoLegacyDuplicateHomes"}})

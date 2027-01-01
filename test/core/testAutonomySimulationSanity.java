@@ -441,8 +441,6 @@ public class testAutonomySimulationSanity
         if (model == null) return;
 
         if (model.hasAutoLayout()) model.getAutoLayout().stopLocomotives();
-
-        for (String name : LOCO_NAMES) model.deleteLoc(name);
     }
 
     @Test

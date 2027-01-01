@@ -18,12 +18,14 @@ import javax.swing.table.TableModel;
 import javax.swing.text.JTextComponent;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
-import org.traincontrol.base.Accessory;
+import org.traincontrol.base.NodeExpression;
+import org.traincontrol.base.NodeRouteCommand;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
+import support.AccessoryCommands;
 import support.Components;
 import support.Contrast;
 import support.Display;
@@ -46,11 +48,11 @@ public class testRouteEditorLocked
         {
             assertFalse(frame.isEditable(), "a route the station owns is not this window's to change");
 
-            assertFalse(frame.offersToAddCommands(),
+            assertFalse(offers(frame, RouteEditing.commandButton(frame, "route.ui.menuAddCommand")),
                 "the command list is still showing its plus, so the route can be added to - which is "
                 + "exactly what a locked route must not allow");
 
-            assertFalse(frame.offersToAddConditions(),
+            assertFalse(offers(frame, RouteEditing.notOnTheCommands(frame, "route.ui.menuAddCondition")),
                 "and the condition list is showing its own");
         });
     }
@@ -63,7 +65,9 @@ public class testRouteEditorLocked
     @Test
     public void testALockedRouteWithNoConditionsSaysWhoseItIs() throws Exception
     {
-        onARoute(true, frame ->
+        needsADisplay();
+
+        RouteEditing.with(() -> editorOf(aRoute(true, 80)), frame ->
         {
             RouteEditing.show(frame);
 
@@ -85,9 +89,17 @@ public class testRouteEditorLocked
         {
             assertTrue(frame.isEditable(), "a local route is editable");
 
-            assertTrue(frame.offersToAddCommands(),
+            assertTrue(offers(frame, RouteEditing.commandButton(frame, "route.ui.menuAddCommand")),
                 "a local route lost its plus, which would make the editor useless rather than safe");
         });
+    }
+
+    /** Whether the window, shown, has this button on it to be pressed. */
+    private static boolean offers(RouteEditorWindow frame, AbstractButton button)
+    {
+        RouteEditing.show(frame);
+
+        return Components.onTheEventThread(() -> button.isShowing() && button.isEnabled());
     }
 
     /**
@@ -97,7 +109,7 @@ public class testRouteEditorLocked
     @Test
     public void testALockedRouteRefusesACapturedCommand() throws Exception
     {
-        final RouteCommand captured = turned(90);
+        final RouteCommand captured = AccessoryCommands.turn(90);
 
         changesOnlyAnOrdinaryRoute(frame -> RouteEditing.append(frame, captured), +1,
             "the line did not append to an ordinary route either, so this test proves nothing about "
@@ -201,21 +213,22 @@ public class testRouteEditorLocked
     }
 
     /**
-     * A locked route draws none of the row marks, and an ordinary one draws them: `offersToAddCommands` asks about Add
-     * Command, this about the marks, by looking for the mark strings in the tables.
+     * A locked route draws none of the row marks, and an ordinary one draws them, by looking for the marks'
+     * values in the tables.
      *
      * MUTATION: drop the lock from the drawing branch (`if (column == DELETE) return DELETE_ROW; if (column ==
-     * DUPLICATE) return COPY_ROW;`); the editability gate is a different branch and does not move these.
+     * DUPLICATE) return COPY_ROW;`), or from `ConditionTable`'s TRASH or COPY; the editability gate is a different
+     * branch and does not move these.
      */
     @Test
     public void testALockedRouteDrawsNoRowMarks() throws Exception
     {
-        final List<String> marks = Arrays.asList(RouteEditorWindow.markMoveUp(), RouteEditorWindow.markMoveDown(),
-            RouteEditorWindow.markDelete(), RouteEditorWindow.markCopy());
+        final List<String> marks = Arrays.asList("delete", "copy");
 
         // The control first: unless an ordinary route draws them, finding none on a locked one says nothing
-        onARoute(false, ordinary -> assertTrue(marksFound(ordinary, marks) > 0,
-            "an ordinary route draws none of " + marks + ", so their absence on a locked one means "
+        onARoute(false, ordinary -> assertEquals(marksFound(ordinary, marks), 4,
+            "an ordinary route does not draw " + marks + " on its command and its condition, so their absence on a locked"
+            + " one means "
             + "nothing.  Either the marks were renamed or the table stopped drawing them"));
 
         onARoute(true, owned -> assertEquals(marksFound(owned, marks), 0,
@@ -226,7 +239,7 @@ public class testRouteEditorLocked
 
     /**
      * Move Down's own guard refuses a move, not just the menu item that is grayed: `CommandTable.shiftChosen`, which the
-     * menu and Alt+Down call, reached through clickCommandMarkForTest, with the ordinary-route half first as the control.
+     * menu and Alt+Down call, called past both, with the ordinary-route half first as the control.
      *
      * MUTATION: delete "if (!canShiftChosen(by)) return;" from `CommandTable.shiftChosen`.
      */
@@ -239,7 +252,7 @@ public class testRouteEditorLocked
         {
             int movableFirst = firstAddress(ordinary);
 
-            RouteEditing.clickMark(ordinary, 0, RouteEditorWindow.markMoveDown());
+            RouteEditing.moveDownUnasked(ordinary, 0);
 
             assertNotEquals(firstAddress(ordinary), movableFirst,
                 "moving the top row down on an ordinary route left it where it was, so the locked "
@@ -250,7 +263,7 @@ public class testRouteEditorLocked
         {
             int lockedFirst = firstAddress(owned);
 
-            RouteEditing.clickMark(owned, 0, RouteEditorWindow.markMoveDown());
+            RouteEditing.moveDownUnasked(owned, 0);
 
             assertEquals(firstAddress(owned), lockedFirst,
                 "shiftChosen moved a row on a route belonging to the Central Station - the drawing guard "
@@ -266,7 +279,7 @@ public class testRouteEditorLocked
     @Test
     public void testALockedRouteRefusesToDeleteARow() throws Exception
     {
-        changesOnlyAnOrdinaryRoute(frame -> RouteEditing.clickMark(frame, 0, RouteEditorWindow.markDelete()), -1,
+        changesOnlyAnOrdinaryRoute(frame -> RouteEditing.deleteUnasked(frame, 0), -1,
             "deleting a row on an ordinary route did nothing, so the locked half below would "
             + "prove nothing about deleteRow's own guard",
             "deleteRow removed a row from a route belonging to the Central Station - the drawing "
@@ -276,12 +289,12 @@ public class testRouteEditorLocked
     /**
      * duplicateRow's own guard refuses, not just the copy mark that is never drawn.
      *
-     * MUTATION: delete "if (locked || table != commands) return;" from duplicateRow.
+     * MUTATION: delete "if (locked) return;" from duplicateRow and "window.locked ||" from `CommandTable.duplicateRows`.
      */
     @Test
     public void testALockedRouteRefusesToDuplicateARow() throws Exception
     {
-        changesOnlyAnOrdinaryRoute(frame -> RouteEditing.clickMark(frame, 0, RouteEditorWindow.markCopy()), +1,
+        changesOnlyAnOrdinaryRoute(frame -> RouteEditing.copyUnasked(frame, 0), +1,
             "duplicating a row on an ordinary route did nothing, so the locked half below would "
             + "prove nothing about duplicateRow's own guard",
             "duplicateRow copied a row on a route belonging to the Central Station - the drawing "
@@ -313,11 +326,11 @@ public class testRouteEditorLocked
         {
             onARoute(owned, frame ->
             {
-                int before = frame.commandCount();
+                int before = RouteEditing.commandTable(frame).getRowCount();
 
                 doing.run(frame);
 
-                assertEquals(frame.commandCount(), owned ? before : before + change,
+                assertEquals(RouteEditing.commandTable(frame).getRowCount(), owned ? before : before + change,
                     owned ? lockedActed : ordinaryDidNothing);
             });
         }
@@ -395,7 +408,7 @@ public class testRouteEditorLocked
         onBothRoutes(RouteEditing::commandTable, new int[] {80, 81}, (frame, commands, owned) ->
         {
             final boolean grip = Components.onTheEventThread(() ->
-                ((JLabel) frame.commandCellForTest(0, 0)).getIcon() != null);
+                RouteEditing.cell(commands, 0, RouteEditing.HANDLE).getIcon() != null);
 
             assertEquals(grip, !owned, owned ? "a locked route's command draws a grip to drag it by"
                 : "an ordinary route's command draws no grip, so the locked half proves nothing");
@@ -513,7 +526,7 @@ public class testRouteEditorLocked
                     table.setSelectionBackground(selection);
                     table.setRowSelectionInterval(0, 0);
 
-                    Component cell = frame.commandCellForTest(0, 3);
+                    Component cell = RouteEditing.cell(table, 0, RouteEditing.COMMAND_TARGET);
 
                     return new Color[] {cell.getForeground(), cell.getBackground()};
                 });
@@ -524,32 +537,33 @@ public class testRouteEditorLocked
         });
     }
 
-    /** A claim on the editor of a route with one command, the Central Station's own (locked) or not. */
+    /** A claim on the editor of a route with one command and one condition, the Central Station's own (locked) or not. */
     private static void onARoute(boolean owned, RouteEditing.OnTheEditor claim) throws Exception
     {
         needsADisplay();
 
-        RouteEditing.with(() -> editorOf(aRoute(owned, 80)), claim);
+        RouteEditing.with(() -> editorOf(aRoute(owned, new NodeRouteCommand(RouteCommand.RouteCommandFeedback(46821, true)),
+            80)), claim);
     }
 
     /** A route that turns these accessories, one command each, locked or not. */
     private static Route aRoute(boolean owned, int... addresses)
     {
+        return aRoute(owned, null, addresses);
+    }
+
+    private static Route aRoute(boolean owned, NodeExpression conditions, int... addresses)
+    {
         List<RouteCommand> commands = new ArrayList<>();
 
-        for (int address : addresses) commands.add(turned(address));
+        for (int address : addresses) commands.add(AccessoryCommands.turn(address));
 
         MarklinRoute route = new MarklinRoute(null, "Imported", 4242, commands, 0,
-            Route.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+            Route.s88Triggers.CLEAR_THEN_OCCUPIED, false, conditions);
 
         route.setLocked(owned);
 
         return route;
-    }
-
-    private static RouteCommand turned(int address)
-    {
-        return RouteCommand.RouteCommandAccessory(address, Accessory.accessoryDecoderType.MM2, true);
     }
 
     private static RouteEditorWindow editorOf(Route route)
@@ -594,7 +608,7 @@ public class testRouteEditorLocked
 
         for (int row = 0; row < table.getRowCount(); row++)
         {
-            javax.swing.JLabel cell = (javax.swing.JLabel) table.prepareRenderer(table.getCellRenderer(row, column), row, column);
+            JLabel cell = RouteEditing.cell(table, row, column);
 
             if (cell.getText().contains("<html>Big")) named++;
             assertNull(cell.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey), "drawn as HTML");

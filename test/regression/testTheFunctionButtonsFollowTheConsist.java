@@ -47,6 +47,7 @@ import support.Pixels;
 import support.Reflect;
 import support.Rendered;
 import support.SandboxedWindow;
+import support.Settle;
 import support.Teardown;
 import support.TestStation;
 
@@ -248,6 +249,33 @@ public class testTheFunctionButtonsFollowTheConsist
             "the mixed consist was asked for while a render was in flight, and the window still shows the"
             + " all-MM2 consist's buttons - f6 greyed for a consist that can drive it. The request was not kept"
             + " and run when that render finished (TDR-B5, FTN-B1)");
+    }
+
+    /**
+     * A drawing asked for before the start has chosen a key draws nothing and throws nothing (OB-850): a throw on the
+     * event thread fails the claim (`support.FaultWatch`).  The key's own choice draws the locomotive.
+     *
+     * MUTATION: drop the `currentButton` check in `renderActiveLoc` and this goes red.
+     */
+    @Test(timeOut = 60000)
+    public void testADrawingBeforeAnyKeyIsChosenThrowsNothing() throws Exception
+    {
+        // The start's own choice of a key first
+        Components.waitForTheLocRender(ui);
+
+        final Object chosen = Reflect.get(TrainControlUI.class, ui, "currentButton");
+
+        MainWindow.set(ui, "currentButton", null);
+
+        try
+        {
+            Components.run(() -> ui.repaintLoc(true, null));
+            Components.waitForTheLocRender(ui);
+        }
+        finally
+        {
+            MainWindow.set(ui, "currentButton", chosen);
+        }
     }
 
     /**
@@ -649,6 +677,27 @@ public class testTheFunctionButtonsFollowTheConsist
     }
 
     /**
+     * A function button left pressed by one locomotive is released for the next, which has no such function.
+     *
+     * MUTATION: in `repaintLoc`, press or release only the buttons below `getNumF()`, and this fails.
+     */
+    @Test
+    public void testAButtonPastTheNextOnesFunctionsIsReleased() throws Exception
+    {
+        MarklinLocomotive many = made(model.newMFXLocomotive("F10 on", 93));
+        MarklinLocomotive few = newMM2("F10 none", 94);
+
+        assertTrue(many.getNumF() > 10 && few.getNumF() <= 10, "precondition: F10 is not the first one's alone");
+        many.setF(10, true);
+        MainWindow.show(ui, many);
+        assertTrue(Components.onTheEventThread(MainWindow.functionButton(ui, 10)::isSelected), "precondition: F10 is not on");
+
+        MainWindow.show(ui, few);
+        assertFalse(Components.onTheEventThread(MainWindow.functionButton(ui, 10)::isSelected),
+            "F10 is still pressed for a locomotive without it");
+    }
+
+    /**
      * A button the consist can drive past its head's own range carries no text (OB-213).  Asserted on the same consist
      * the first claim lights, because the button is offered AND looks like every other iconless one; a claim about
      * enablement alone passed while the label said "F6".
@@ -715,14 +764,7 @@ public class testTheFunctionButtonsFollowTheConsist
     /** Holds this thread until `release` opens, ten seconds at most. */
     private static void awaitRelease()
     {
-        try
-        {
-            release.await(10, TimeUnit.SECONDS);
-        }
-        catch (InterruptedException e)
-        {
-            Thread.currentThread().interrupt();
-        }
+        Settle.await(release, 10, TimeUnit.SECONDS);
     }
 
     /** Shows a locomotive whose f0 has an icon, for the one shown next to take off its button. */

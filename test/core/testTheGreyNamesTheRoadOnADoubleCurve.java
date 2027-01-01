@@ -10,11 +10,11 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
+import support.Scenario;
+import support.ScenarioTest;
 
 /**
  * A tail across a double curve grays the road it lies on, not the whole square (OB-280, MT-475 step 4).
@@ -30,7 +30,7 @@ import org.traincontrol.marklin.MarklinControlStation;
  *
  * @author Adam
  */
-public class testTheGreyNamesTheRoadOnADoubleCurve
+public class testTheGreyNamesTheRoadOnADoubleCurve extends ScenarioTest
 {
     private static final String PAGE = "2 - Bottom";
 
@@ -38,23 +38,14 @@ public class testTheGreyNamesTheRoadOnADoubleCurve
     private static final TileKey CURVE = new TileKey(PAGE, 15, 5);
     private static final TileKey BELOW = new TileKey(PAGE, 15, 6);
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static AutonomySession session;
     private static Layout layout;
     private static Locomotive train;
     private static Integer lengthWas;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-        model = support.TestStation.simulated();
-
-        session = new AutonomySession(sandbox.getFolder());
-
-        session.open(support.LayoutSandbox.wiredPages(model));
+        use(Scenario.open("live-snapshot"));
 
         for (TileKey tile : new TileKey[] {BERTH, CURVE, BELOW}) session.lengths().setTileLength(tile, 1);
 
@@ -74,14 +65,7 @@ public class testTheGreyNamesTheRoadOnADoubleCurve
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (train != null) train.setTrainLength(lengthWas);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (train != null) train.setTrainLength(lengthWas);
     }
 
     /**

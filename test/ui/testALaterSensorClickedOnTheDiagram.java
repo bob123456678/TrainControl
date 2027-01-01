@@ -16,15 +16,17 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
 import support.Components;
 import support.Menus;
+import support.Prefs;
 import support.Reflect;
 
 /**
  * Preferences &gt; Autonomy &gt; Skip Missed Sensors (FR-320), asked of the real window on the frozen
- * railway: off at first, and with it on a click on a later sensor of a run's route on the diagram (the s88 click a user
+ * railway: on at first (FR-373), and with it on a click on a later sensor of a run's route on the diagram (the s88 click a user
  * makes) moves the train up to it and a click on its destination's sensor brings it in; with it off the click does not.
  */
 public class testALaterSensorClickedOnTheDiagram
@@ -33,14 +35,15 @@ public class testALaterSensorClickedOnTheDiagram
     private static final String MOVER = "2-8-4 3505 SP";
 
     /**
-     * The item sits under Path Integrity Validation, unticked on a first start, and its tick reaches the railway.
+     * The item sits under Path Integrity Validation, ticked on a first start, and its tick reaches the railway, as a
+     * tick of Path Integrity Validation does, each leaving the other as it was (FR-365).
      *
-     * MUTATION: build the item ticked, or leave `Layout.COUNT_LATER_SENSORS` unset by its click, and this fails.
+     * MUTATION: have `Preference.COUNT_LATER_SENSORS` fall back to false, build the item unticked, or leave either setting out of `TrainControlUI.applyRunSettings`, and this fails.
      */
     @Test
-    public void testTheItemIsOffAtFirstAndReachesTheRailway() throws Exception
+    public void testTheItemIsOnAtFirstAndReachesTheRailway() throws Exception
     {
-        try (Staged staged = new Staged(false))
+        try (Staged staged = new Staged(null))
         {
             JMenu menu = (JMenu) Reflect.get(TrainControlUI.class, staged.ui, "autonomyToolbarMenu");
             JCheckBoxMenuItem item = staged.item();
@@ -49,41 +52,62 @@ public class testALaterSensorClickedOnTheDiagram
                 Components.onTheEventThread(() -> menu.getPopupMenu().getComponentIndex(
                     (java.awt.Component) Reflect.get(TrainControlUI.class, staged.ui,
                         "enhancedPathValidationMenuItemCheckbox")) + 1), "the item is not under Path Integrity Validation");
-            assertFalse(item.isSelected(), "the item is ticked on a first start");
-            assertFalse(Layout.COUNT_LATER_SENSORS, "the railway counts later sensors on a first start");
-
-            staged.tick(true);
-
-            assertTrue(Layout.COUNT_LATER_SENSORS, "ticked, the item did not reach the railway");
-            assertTrue(Preference.node().getBoolean(Preference.COUNT_LATER_SENSORS.key, false), "ticked, it was not stored");
+            assertTrue(item.isSelected(), "the item is not ticked on a first start");
+            assertTrue(Layout.COUNT_LATER_SENSORS, "the railway does not count later sensors on a first start");
 
             staged.tick(false);
 
             assertFalse(Layout.COUNT_LATER_SENSORS, "unticked, the railway still counts later sensors");
+            assertFalse(Preference.COUNT_LATER_SENSORS.flag(), "unticked, it was not stored");
+
+            JCheckBoxMenuItem validation = staged.validation();
+
+            staged.tick(validation, false);
+
+            assertFalse(Layout.PATH_INTEGRITY_VALIDATION, "unticked, the railway still checks its switches");
+            assertFalse(Preference.PATH_VALIDATION.flag(), "unticked, Path Integrity Validation was not stored");
+            assertFalse(Layout.COUNT_LATER_SENSORS, "Path Integrity Validation's click changed the other setting");
+
+            staged.tick(true);
+
+            assertTrue(Layout.COUNT_LATER_SENSORS, "ticked, the item did not reach the railway");
+            assertFalse(Layout.PATH_INTEGRITY_VALIDATION, "Skip Missed Sensors' click changed the other setting");
+
+            staged.tick(validation, true);
+
+            assertTrue(Layout.PATH_INTEGRITY_VALIDATION, "ticked, the railway does not check its switches");
         }
     }
 
     /**
-     * Ticked in an earlier session, the item is ticked in a new window and the railway counts later sensors from the start.
+     * A choice stored by 3.1.8, off or on, is kept: the item shows it and the railway follows it from the start, as it does
+     * Path Integrity Validation's (FR-373).
      *
-     * MUTATION: leave out the line of `TrainControlUI` that hands the railway the stored answer, and this fails.
+     * MUTATION: change the key, or leave either setting out of `TrainControlUI.applyRunSettings`, and this fails.
      */
     @Test
-    public void testATickSurvivesARestart() throws Exception
+    public void testAChoiceStoredBefore319IsKept() throws Exception
     {
-        String storedWas = Preference.node().get(Preference.COUNT_LATER_SENSORS.key, null);
+        String validationWas = Preference.node().get(Preference.PATH_VALIDATION.key, null);
 
-        Preference.node().putBoolean(Preference.COUNT_LATER_SENSORS.key, true);
-
-        try (Staged staged = new Staged(false))
+        try
         {
-            assertTrue(staged.item().isSelected(), "ticked in an earlier session, the item came back unticked");
-            assertTrue(Layout.COUNT_LATER_SENSORS, "ticked in an earlier session, the option did not reach the railway");
+            for (boolean chosen : new boolean[] {false, true})
+            {
+                Preference.node().putBoolean(Preference.PATH_VALIDATION.key, !chosen);
+
+                try (Staged staged = new Staged(chosen))
+                {
+                    assertEquals(staged.item().isSelected(), chosen, "the item does not show the choice stored");
+                    assertEquals(Layout.COUNT_LATER_SENSORS, chosen, "the choice stored did not reach the railway");
+                    assertEquals(staged.validation().isSelected(), !chosen, "Path Integrity Validation does not show its choice");
+                    assertEquals(Layout.PATH_INTEGRITY_VALIDATION, !chosen, "Path Integrity Validation's did not reach the railway");
+                }
+            }
         }
         finally
         {
-            if (storedWas == null) Preference.node().remove(Preference.COUNT_LATER_SENSORS.key);
-            else Preference.node().put(Preference.COUNT_LATER_SENSORS.key, storedWas);
+            Prefs.putBack(Preference.PATH_VALIDATION.key, validationWas);
         }
     }
 
@@ -166,7 +190,7 @@ public class testALaterSensorClickedOnTheDiagram
 
     /**
      * The frozen railway's window with MOVER sent from TopMainR2Inter to TopMainR1, simulated until it waits for its
-     * second sensor, then held there; the option ticked through its item or left as a first start has it.
+     * second sensor, then held there; the option as 3.1.8 stored it, or, null, never chosen.
      */
     private static final class Staged implements AutoCloseable
     {
@@ -180,11 +204,14 @@ public class testALaterSensorClickedOnTheDiagram
         Thread run;
         final AtomicReference<Boolean> arrived = new AtomicReference<>();
         Integer lengthWas;
-        final boolean countingWas = Layout.COUNT_LATER_SENSORS;
+        final boolean countingWas = Layout.COUNT_LATER_SENSORS, validatingWas = Layout.PATH_INTEGRITY_VALIDATION;
         final String storedWas = Preference.node().get(Preference.COUNT_LATER_SENSORS.key, null);
+        final String validationWas = Preference.node().get(Preference.PATH_VALIDATION.key, null);
 
-        Staged(boolean on) throws Exception
+        Staged(Boolean chosen) throws Exception
         {
+            Prefs.putBack("CountLaterSensors" + Conversion.getFolderHash(10), chosen == null ? null : chosen.toString());
+
             try
             {
                 support.LayoutSandbox railway = window.hold(
@@ -207,8 +234,6 @@ public class testALaterSensorClickedOnTheDiagram
                 model.parseAuto(session.buildConfiguration());
 
                 layout = model.getAutoLayout();
-
-                if (on) tick(true);
 
                 mover = model.getLocByName(MOVER);
                 lengthWas = mover.getTrainLength();
@@ -267,11 +292,19 @@ public class testALaterSensorClickedOnTheDiagram
                 Menus.find(menu, I18n.t("autolayout.ui.tabAutonomyCountLaterSensors")));
         }
 
-        /** Ticks or unticks the item as a click does. */
+        JCheckBoxMenuItem validation() throws Exception
+        {
+            return (JCheckBoxMenuItem) Reflect.get(TrainControlUI.class, ui, "enhancedPathValidationMenuItemCheckbox");
+        }
+
         void tick(boolean on) throws Exception
         {
-            JCheckBoxMenuItem item = item();
+            tick(item(), on);
+        }
 
+        /** Ticks or unticks an item as a click does. */
+        void tick(JCheckBoxMenuItem item, boolean on) throws Exception
+        {
             Components.run(() ->
             {
                 item.setSelected(!on);
@@ -330,9 +363,11 @@ public class testALaterSensorClickedOnTheDiagram
         public void close() throws Exception
         {
             Layout.COUNT_LATER_SENSORS = countingWas;
+            Layout.PATH_INTEGRITY_VALIDATION = validatingWas;
 
-            if (storedWas == null) Preference.node().remove(Preference.COUNT_LATER_SENSORS.key);
-            else Preference.node().put(Preference.COUNT_LATER_SENSORS.key, storedWas);
+            Prefs.putBack(Preference.COUNT_LATER_SENSORS.key, storedWas);
+
+            Prefs.putBack(Preference.PATH_VALIDATION.key, validationWas);
 
             if (run != null) run.interrupt();
 

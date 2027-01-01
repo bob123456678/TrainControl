@@ -12,6 +12,7 @@ import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import javax.swing.AbstractSpinnerModel;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.plaf.basic.BasicHTML;
@@ -24,6 +25,9 @@ public final class UiStyle
 
     /** Black: item text, such as a field's or a row's label. */
     public static final Color TEXT = Color.BLACK;
+
+    /** Behind the row or link that has the keyboard. */
+    public static final Color KEYBOARD_HERE = new Color(220, 232, 247);
 
     /** Segoe UI Semibold 13. */
     public static final Font LABEL_FONT = new Font("Segoe UI Semibold", Font.PLAIN, 13);
@@ -84,6 +88,14 @@ public final class UiStyle
         return b;
     }
 
+    /** A menu item that does this when it is chosen; the caller adds it to its menu. */
+    public static JMenuItem item(String text, Runnable does)
+    {
+        JMenuItem item = new JMenuItem(text);
+        item.addActionListener(e -> does.run());
+        return item;
+    }
+
     /** Puts a label in the item style. */
     public static void style(JLabel l)
     {
@@ -96,6 +108,15 @@ public final class UiStyle
     {
         l.setFont(LABEL_FONT);
         l.setForeground(BLUE);
+    }
+
+    /** A color moved part of the way towards another: howFar 0 is `from` unchanged, 1 is `towards`. */
+    public static Color blend(Color from, Color towards, double howFar)
+    {
+        return new Color(
+            (int) Math.round(from.getRed() + (towards.getRed() - from.getRed()) * howFar),
+            (int) Math.round(from.getGreen() + (towards.getGreen() - from.getGreen()) * howFar),
+            (int) Math.round(from.getBlue() + (towards.getBlue() - from.getBlue()) * howFar));
     }
 
     /**

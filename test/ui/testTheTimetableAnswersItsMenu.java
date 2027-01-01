@@ -47,6 +47,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ClosingTest;
 import support.Components;
 import support.DiskState;
 import support.Display;
@@ -59,6 +60,7 @@ import support.Questions;
 import support.Reflect;
 import support.RouteListDoors;
 import support.Scenario;
+import support.Settle;
 import support.TestStation;
 
 /**
@@ -73,7 +75,7 @@ import support.TestStation;
  *
  * @author Adam
  */
-public class testTheTimetableAnswersItsMenu
+public class testTheTimetableAnswersItsMenu extends ClosingTest
 {
     private static final String TRAIN = "TT menu train";
 
@@ -88,11 +90,11 @@ public class testTheTimetableAnswersItsMenu
     private static TrainControlUI ui;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         Display.needed("the timetable tab needs a display");
 
-        sandbox = LayoutSandbox.open(Scenario.folderFor("live-snapshot"));
+        sandbox = closing(LayoutSandbox.open(Scenario.folderFor("live-snapshot")));
 
         model = TestStation.simulatedWithWindowInDebug();
 
@@ -123,26 +125,21 @@ public class testTheTimetableAnswersItsMenu
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            if (ui != null) Components.run(() -> ui.dispose());
+        if (ui != null) Components.run(() -> ui.dispose());
 
-            if (model != null)
-            {
-                model.deleteLoc(TRAIN);
-                model.stop();
-            }
-        }
-        finally
+        if (model != null)
         {
-            if (sandbox != null) sandbox.close();
+            model.deleteLoc(TRAIN);
+            model.stop();
         }
     }
 
     /**
-     * Change Delay on an entry, answered with a number of seconds, sets that entry's delay and no other.
+     * Change Delay on an entry, answered with a number of seconds, sets that entry's delay and no other; the menu's
+     * tooltips are wrapped (`Menus.assertTipsWrapped`, as every claim here that opens it).
      *
-     * MUTATION: in `TimetableTab.updateTimetableDelay`, `Long.parseLong(input) * 1000` to `Long.parseLong(input) * 100`.
+     * MUTATION: in `TimetableTab.updateTimetableDelay`, `Long.parseLong(input) * 1000` to `Long.parseLong(input) * 100`;
+     * in `TimetableContextMenu.showPopup`, leave out `wrapTheTooltips`.
      */
     @Test
     public void testChangeDelaySetsTheTypedDelayOnThatEntry() throws Exception
@@ -261,8 +258,7 @@ public class testTheTimetableAnswersItsMenu
     /**
      * Delete Entry, answered No, removes nothing.
      *
-     * MUTATION: in `TimetableTab.deleteTimetableEntry`, the `if (dialogResult != JOptionPane.YES_OPTION) return;`
-     * after the question to `if (false) return;`.
+     * MUTATION: in `TimetableTab.deleteTimetableEntry`, go on whatever the question gives.
      */
     @Test
     public void testDeleteEntryAnsweredNoRemovesNothing() throws Exception
@@ -427,8 +423,7 @@ public class testTheTimetableAnswersItsMenu
     /**
      * Clear Timetable, answered No, changes nothing.
      *
-     * MUTATION: in `TimetableTab.clearTimetable`, the `if (dialogResult != JOptionPane.YES_OPTION) return;` after the
-     * question to `if (false) return;`.
+     * MUTATION: in `TimetableTab.clearTimetable`, go on whatever the question gives.
      */
     @Test
     public void testClearTimetableAnsweredNoChangesNothing() throws Exception
@@ -993,14 +988,7 @@ public class testTheTimetableAnswersItsMenu
     {
         return () ->
         {
-            try
-            {
-                held.await(PATIENCE_MS, TimeUnit.MILLISECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
+            Settle.await(held, PATIENCE_MS, TimeUnit.MILLISECONDS);
         };
     }
 
@@ -1446,6 +1434,7 @@ public class testTheTimetableAnswersItsMenu
         final JPopupMenu menu = Mouse.rightClickAt(table, new java.awt.Point(cell.x + 4, (int) cell.getCenterY()), PATIENCE_MS);
 
         assertTrue(menu != null, "a right-click on row " + row + " of the timetable opened no menu");
+        Menus.assertTipsWrapped(menu);
 
         return menu;
     }

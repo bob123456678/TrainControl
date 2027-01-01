@@ -80,6 +80,18 @@ public class testTooltipText
     }
 
     /**
+     * Text put into markup is shown as it was typed, tags and ampersands included; no text is nothing.
+     *
+     * MUTATION: in `escaped`, drop the replacement of `&`, `<` or `>`, or the answer for null.
+     */
+    @Test
+    public void testTextIsEscapedForMarkup()
+    {
+        assertEquals(TooltipText.escaped("<b>R&D</b> &lt;"), "&lt;b&gt;R&amp;D&lt;/b&gt; &amp;lt;");
+        assertEquals(TooltipText.escaped(null), "");
+    }
+
+    /**
      * Text that is already markup is left as it is, in any case and after spaces, short or long.
      *
      * MUTATION: in `wrapped`, drop the `<html` check, and markup is escaped into tags shown as text.

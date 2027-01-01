@@ -438,7 +438,7 @@ public final class RouteSearch
     {
         if (!byHand && !owner.sentByHand.contains(loc)
             && owner.maxActiveTrains > 0 && owner.isAutoRunning()
-            && owner.runs().trainsUnderway() >= owner.maxActiveTrains)
+            && owner.runs().trainsUnderway() + (owner.runs().isAlreadyUnderway(loc) ? 0 : 1) > owner.maxActiveTrains)
         {
             return refuse(loc, path, logFailures, I18n.f("autolayout.errorMaxActiveTrainsExceeded",
                 owner.maxActiveTrains));
@@ -720,8 +720,9 @@ public final class RouteSearch
     /** bfs by square and the switch settings on the way; see the note in bfs. */
     private List<Edge> bfsBySettings(Point start, Point end, List<List<Edge>> excludePaths, boolean throughStopOnly)
     {
-        // Marked when taken off the queue, as in bfs, so excluded routes of equal length still lead on.
+        // Marked once all steps of a length are taken, so what is found is not left to the shuffle (OB-802).
         Map<String, List<Map<String, Accessory.accessorySetting>>> seen = new HashMap<>();
+        List<SettingsStep> taken = new ArrayList<>();
         Set<Point> left = new HashSet<>();
         Queue<SettingsStep> queue = new LinkedList<>();
 
@@ -733,10 +734,16 @@ public final class RouteSearch
 
             left.add(current.at);
 
-            if (current.commands != null && !HomeStaging.alreadyReached(seen, current.at.getUniqueId(), current.commands))
+            if (!taken.isEmpty() && taken.get(0).path.size() < current.path.size())
             {
-                seen.computeIfAbsent(current.at.getUniqueId(), k -> new ArrayList<>()).add(current.commands);
+                for (SettingsStep step : taken)
+                {
+                    if (!HomeStaging.alreadyReached(seen, step.at.getUniqueId(), step.commands))
+                        seen.computeIfAbsent(step.at.getUniqueId(), k -> new ArrayList<>()).add(step.commands);
+                }
+                taken.clear();
             }
+            if (current.commands != null) taken.add(current);
 
             for (Edge next : owner.getNeighbors(current.at))
             {
@@ -753,8 +760,8 @@ public final class RouteSearch
                     continue;
                 }
 
-                // Never through a terminus that is not the end (OB-229), nor round onto another copy of either end
-                if (next.getEnd().isTerminus() || next.getEnd().isSamePlaceAs(start)
+                // Never through a terminus that is not the end (OB-229), nor round onto a copy of either end or itself
+                if (next.getEnd().isTerminus() || next.getEnd() == current.at || next.getEnd().isSamePlaceAs(start)
                     || next.getEnd().isSamePlaceAs(end)) continue;
 
                 // Nor through a stop-only station (FR-111), the rule of stopOnlyStationRunThrough, step by step

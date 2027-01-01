@@ -384,8 +384,8 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends PageWindowTest
      * Moving a page changes the index and nothing else in the folder, and the graph built before and after is the
      * same.
      *
-     * MUTATION: `reorder` re-aims the arrows (`writeIndexAndKeepLinksAimed` in place of `writeLayoutIndex`) after
-     * sorting its lists, or rewrites a page, and a page file differs.
+     * MUTATION: `reorder` re-aims the arrows (`repointLinksForNewOrder` before `writeLayoutIndex`) after sorting its
+     * lists, or rewrites a page, and a page file differs.
      */
     @Test
     public void testMovingAPageChangesOnlyTheIndexAndNotTheGraph() throws Exception

@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -28,6 +27,8 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.base.Locomotive;
 import support.Diagrams;
+import support.Scenario;
+import support.ScenarioTest;
 import support.TileLengths;
 
 /**
@@ -41,22 +42,19 @@ import support.TileLengths;
  *
  * @author Adam
  */
-public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
+public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch extends ScenarioTest
 {
     /** BottomMainA's square. */
     private static final TileKey PLATFORM = new TileKey("1 - Main", 20, 12);
 
-    private static support.Scenario scenario;
-    private static AutonomySession session;
     private static Layout layout;
 
     private static Locomotive train;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
-        scenario = support.Scenario.open("live-snapshot");
-        session = scenario.getSession();
+        use(Scenario.open("live-snapshot"));
 
         layout = support.LayoutSandbox.builtWithNoTrains(scenario.getModel(), session);
 
@@ -70,16 +68,10 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
         platform.setArrivedFrom("W");
     }
 
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
-    }
-
     /**
      * The copy of BottomMainA that rails from the west arrive at, more than one of them, over different squares.
      */
-    private static Point theCopyWhereTheRailsFromTheWestPart()
+    private Point theCopyWhereTheRailsFromTheWestPart()
     {
         assertEquals(session.getStationIndex().nameOf(PLATFORM), "BottomMainA",
             "the snapshot no longer calls " + PLATFORM + " BottomMainA, so this class is about a railway that has moved");
@@ -190,9 +182,7 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
 
         try
         {
-            AutonomySession loop = new AutonomySession(folder);
-
-            loop.open(Arrays.asList(passingLoop()));
+            AutonomySession loop = support.LayoutSandbox.sessionOn(folder, Arrays.asList(passingLoop()));
             loop.initialize("OB-239");
 
             // The upper road east only and the lower west only, set by the two switches' arms (OB-351): the west switch
@@ -221,7 +211,7 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
     }
 
     /** A four-unit train come over this rail is drawn on its road, and on no square of the other between the same sensors. */
-    private static void assertDrawnOn(AutonomySession loop, Layout built, Edge rail, String road, Set<TileKey> its,
+    private void assertDrawnOn(AutonomySession loop, Layout built, Edge rail, String road, Set<TileKey> its,
         Set<TileKey> other)
     {
         Locomotive probe = scenario.newTrain("OB-239 probe on the " + road + " road", 2319);

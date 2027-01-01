@@ -30,7 +30,7 @@ import org.traincontrol.marklin.MarklinControlStation;
  *         sandboxed.close();
  *     }
  */
-public final class SandboxedWindow
+public final class SandboxedWindow implements AutoCloseable
 {
     private final String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
 
@@ -255,7 +255,6 @@ public final class SandboxedWindow
     /** The chooser remembers the folder a file was chosen in; puts the operator's back, unset included. */
     public static void putTheFolderBack(String folderWas)
     {
-        if (folderWas == null) TrainControlUI.getPrefs().remove(TrainControlUI.LAST_USED_FOLDER);
-        else TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, folderWas);
+        Prefs.putBack(TrainControlUI.LAST_USED_FOLDER, folderWas);
     }
 }

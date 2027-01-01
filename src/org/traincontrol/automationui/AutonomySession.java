@@ -24,6 +24,7 @@ import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 import org.json.JSONObject;
 import org.traincontrol.automation.Edge;
@@ -487,7 +488,7 @@ public class AutonomySession
     /** One diagram edit: what moved (vacated square to destination), and what was built over; either may be null. */
     public boolean moveTiles(Map<TileKey, TileKey> moves, Collection<TileKey> builtOver)
     {
-        boolean any = builtOver != null && !builtOver.isEmpty();
+        boolean moved = false;
 
         if (moves != null)
         {
@@ -496,31 +497,18 @@ public class AutonomySession
                 if (move.getKey() != null && move.getValue() != null
                     && !move.getKey().equals(move.getValue()))
                 {
-                    any = true;
+                    moved = true;
                 }
             }
         }
 
-        if (!any) return false;
+        if (!moved && (builtOver == null || builtOver.isEmpty())) return false;
 
         // Whether the store changed: callers read "something was forgotten, so write the setup"
         boolean changed = store.moveTiles(moves, builtOver);
 
         // No fold of a railway built before the move (`squaresMoved`)
-        boolean moved = false;
-
-        for (Map.Entry<TileKey, TileKey> move : moves == null ? Collections.<TileKey, TileKey>emptyMap().entrySet()
-            : moves.entrySet())
-        {
-            if (move.getKey() != null && move.getValue() != null && !move.getKey().equals(move.getValue()))
-            {
-                moved = true;
-            }
-        }
-
-        if (moved) squaresMoved = true;
-
-        if (builtOver != null && !builtOver.isEmpty()) squaresMoved = true;
+        squaresMoved = true;
 
         // The railway's squares and the carry's memory move with the setup's (`SessionEdits.Remembered`)
         if (moved)
@@ -898,7 +886,7 @@ public class AutonomySession
             Locomotive loc = point.getCurrentLocomotive();
 
             TileKey square = point.getSquare() == null ? null : AutonomyCompanionStore.parseTileKey(point.getSquare());
-            Side facing = SessionEdits.sideNamed(point.getCopyFacing());
+            Side facing = sideNamed(point.getCopyFacing());
 
             if (square == null) square = edits().squareOfNameNow.get(point.getName());
             if (facing == null) facing = edits().facingOfNameNow.get(point.getName());
@@ -940,30 +928,9 @@ public class AutonomySession
     }
 
     /**
-     * The diagram tiles a standing train is lying across, for graying out.
-     *
-     * Asked of the railway: `Layout` decides which edges a train covers, joined back by square, both directions, end
-     * squares excluded (the points are technically unoccupied).  Walked only as far as the train's length reaches
-     * (MT-309), a subset of what the railway holds, the safe direction.  Where the train IS, not what is unavailable
-     * (`CoveredSquares.tilesBlockedByStandingTrains`).
-     *
-     * @param running the layout, which is what knows where the trains are
-     * @return the squares to draw as covered, empty when nothing is
-     */
-    public Set<TileKey> tilesCoveredByStandingTrains(Layout running)
-    {
-        return covered().routesCoveredByStandingTrains(running).keySet();
-    }
-
-    /**
-     * Whether a train standing anywhere on this square could move at all.
-     *
-     * About the SQUARE, not one copy: a dead copy beside a live one must not decide it
+     * Whether a train standing anywhere on this square could move at all: whether at least one copy of it has somewhere
+     * to go.  About the SQUARE, not one copy: a dead copy beside a live one must not decide it
      * (`DiagramTrainKeys.place` asks it).
-     *
-     * @param running the layout
-     * @param tile the square
-     * @return true when at least one copy of it has somewhere to go
      */
     public boolean canDepartFrom(Layout running, TileKey tile)
     {
@@ -1386,6 +1353,35 @@ public class AutonomySession
         store.save();
 
         dirty = unsaved && edits().isUnderWay();
+    }
+
+    /**
+     * As `save`, for a door that goes on either way: null, the failure logged, when a file could not be written.  The
+     * store knows, and what it holds is kept until written (`SetupRepairs.keepUnsaved`, FR-361).
+     */
+    public AutonomyCompanionStore.Reconciliation saveOrLog(ViewListener log)
+    {
+        AutonomyCompanionStore.Reconciliation[] report = {null};
+        orLog(log, () -> report[0] = save());
+        return report[0];
+    }
+
+    /** The same for `saveWithoutReconciling(unsaved)`. */
+    public void saveOrLog(boolean unsaved, ViewListener log)
+    {
+        orLog(log, () -> saveWithoutReconciling(unsaved));
+    }
+
+    private static void orLog(ViewListener log, LayoutDiagram.FileEdit save)
+    {
+        try
+        {
+            save.run();
+        }
+        catch (IOException e)
+        {
+            if (log != null) log.log(e);
+        }
     }
 
     /** The squares of a cut the track editor holds, with their pieces, which count as there until pasted (FR-352). */

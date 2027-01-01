@@ -20,7 +20,6 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
@@ -41,8 +40,10 @@ import support.AutonomyPanel;
 import support.Components;
 import support.Diagrams;
 import support.DiskState;
+import support.LayoutSandbox;
 import support.Menus;
 import support.Scenario;
+import support.ScenarioTest;
 import support.Trees;
 
 /**
@@ -52,12 +53,8 @@ import support.Trees;
  *
  * @author Adam
  */
-public class testTheArrowsTellTheWholeStory
+public class testTheArrowsTellTheWholeStory extends ScenarioTest
 {
-    private static Scenario scenario;
-
-    private static AutonomySession session;
-
     private static TileKey turnout;
 
     private static RouteId main;
@@ -65,14 +62,12 @@ public class testTheArrowsTellTheWholeStory
     private static RouteId spur;
 
     @BeforeClass
-    public static void setUpClass() throws Exception
+    public void setUpClass() throws Exception
     {
         // The sandbox is opened inside Scenario.open, BEFORE the model is built (OB-111).
-        scenario = Scenario.open("single-switch");
+        use(Scenario.open("single-switch"));
 
         scenario.getModel().stop();
-
-        session = scenario.getSession();
 
         turnout = scenario.tile(5, 3);
 
@@ -86,12 +81,6 @@ public class testTheArrowsTellTheWholeStory
         assertNotNull(spur, "precondition: the switch at 5,3 has no spur north");
         assertTrue(session.getGraph().getRoutes(turnout).get(main).touches(Side.W)
             && session.getGraph().getRoutes(turnout).get(spur).touches(Side.W), "precondition: the switch's toe is not west");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (scenario != null) scenario.close();
     }
 
     /**
@@ -459,13 +448,13 @@ public class testTheArrowsTellTheWholeStory
         return green;
     }
 
-    private static Set<Side> arrows(TileKey square)
+    private Set<Side> arrows(TileKey square)
     {
         return arrows(session, square);
     }
 
     /** Whether a train entering the switch by one side may leave it by another. */
-    private static boolean moves(Side entry, Side exit)
+    private boolean moves(Side entry, Side exit)
     {
         for (TileGraph.Exit leaving : session.getGraph().exits(turnout, entry))
         {
@@ -476,7 +465,7 @@ public class testTheArrowsTellTheWholeStory
     }
 
     /** The four moves through the switch, each against the arm it leaves by (Adam's rule). */
-    private static void assertFourMovesFollow(Set<Side> green, String after)
+    private void assertFourMovesFollow(Set<Side> green, String after)
     {
         assertEquals(moves(Side.W, Side.E), green.contains(Side.E), after + ": west to east does not follow the east"
             + " arrow, with " + green + " green");
@@ -491,7 +480,7 @@ public class testTheArrowsTellTheWholeStory
     }
 
     /** Every road of the square stores an answer its blades leave a meaning; a road at its default stores nothing. */
-    private static void assertPossible(AutonomySession on, TileKey square, String after)
+    private void assertPossible(AutonomySession on, TileKey square, String after)
     {
         for (Map.Entry<RouteId, Route> road : on.getGraph().getRoutes(square).entrySet())
         {
@@ -505,30 +494,26 @@ public class testTheArrowsTellTheWholeStory
     }
 
     /** The whole setup's file on disk. */
-    private static File setupFile()
+    private File setupFile()
     {
         return new File(scenario.getFolder(), "config/autonomy/setup.json");
     }
 
     /** The railway opened again from the setup on disk. */
-    private static AutonomySession openedAgain() throws IOException
+    private AutonomySession openedAgain() throws IOException
     {
-        AutonomySession read = new AutonomySession(scenario.getFolder());
-
-        read.open(scenario.getPages());
-
-        return read;
+        return LayoutSandbox.sessionOn(scenario.getFolder(), scenario.getPages());
     }
 
     /** Writes the ways of the switch's two roads straight into the setup, as no door does. */
-    private static void stored(Direction ofTheMainLine, Direction ofTheSpur)
+    private void stored(Direction ofTheMainLine, Direction ofTheSpur)
     {
         session.getStore().setTileDirection(turnout, main, ofTheMainLine);
         session.getStore().setTileDirection(turnout, spur, ofTheSpur);
     }
 
     /** The lines about squares brought to their arrows, taken as the window takes them to say them. */
-    private static List<String> whatWasSaid()
+    private List<String> whatWasSaid()
     {
         return session.migration().takeSquaresBroughtToTheirArrows();
     }
@@ -546,7 +531,7 @@ public class testTheArrowsTellTheWholeStory
     }
 
     /** Both roads of the switch open both ways - every arm green. */
-    private static void allOpen()
+    private void allOpen()
     {
         Map<RouteId, Direction> open = new LinkedHashMap<>();
 
@@ -903,7 +888,7 @@ public class testTheArrowsTellTheWholeStory
         return Components.onTheEventThread(() -> new AutonomyEditorPanel(on, page, () -> { }));
     }
 
-    private static AutonomyEditorPanel panel()
+    private AutonomyEditorPanel panel()
     {
         return panelOn(session, scenario.getPages().get(0).getName());
     }
@@ -1035,9 +1020,7 @@ public class testTheArrowsTellTheWholeStory
                 Diagrams.feedback(page, square.getX() + 1, square.getY(), sensor, sensor++);
             }
 
-            session = new AutonomySession(folder);
-
-            session.open(Arrays.asList(page));
+            session = LayoutSandbox.sessionOn(folder, Arrays.asList(page));
             session.initialize("OB-351");
         }
 

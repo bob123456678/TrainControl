@@ -12,6 +12,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JPanel;
 import org.traincontrol.gui.util.CoalescedWorker;
 import org.traincontrol.gui.widgets.ApplicationLook;
+import org.traincontrol.marklin.file.StationPictures;
 import org.traincontrol.model.ViewListener;
 
 /**
@@ -30,15 +31,13 @@ public final class LocomotiveSelector extends javax.swing.JFrame
     }
 
     /** What the locomotive database, its tiles and their menu reach of the main window. */
-    public interface Main extends LocomotiveMenuItems.Main
+    public interface Main extends LocomotiveMenuItems.Main, org.traincontrol.gui.util.FeatureMain
     {
-        ViewListener getModel();
         void childWindowKeyEvent(KeyEvent evt);
         void doSync(Component c);
         boolean isAlwaysOnTop();
         boolean openAddLocomotive();
         List<String> getAllLocButtonMappings(Locomotive l);
-        java.util.concurrent.ExecutorService getImageLoader();
         javax.swing.ImageIcon getLocIcon(String url, int size) throws java.io.IOException;
         Integer getKeyForCurrentButton();
         LocomotiveSelector getLocSelector();
@@ -109,6 +108,7 @@ public final class LocomotiveSelector extends javax.swing.JFrame
         CoalescedWorker.singlePass(() -> 
         {
             this.MainLocList.removeAll();
+            StationPictures.drop(StationPictures.Turn.DATABASE);
 
             this.MainLocList.setLayout(new FlowLayout(FlowLayout.LEFT, PADDING, PADDING));
 

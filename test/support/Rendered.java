@@ -224,14 +224,7 @@ public final class Rendered
     @SuppressWarnings("unchecked")
     private static <T> T field(Class<?> owner, Object target, String name)
     {
-        try
-        {
-            return (T) Reflect.get(owner, target, name);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError("precondition: " + owner.getSimpleName() + " has no " + name + ": " + missing, missing);
-        }
+        return (T) Reflect.get(owner, target, name);
     }
 
     /**
@@ -322,7 +315,7 @@ public final class Rendered
 
     /**
      * Whether this tile is drawing the mark that says a train is lying across it (MT-309), asked by painting the tile.
-     * By hue rather than against `LayoutLabel.TRAIN_MARK`, which would agree with any value it was changed to.
+     * By hue rather than against `DiagramColours.TRAIN_SEE_THROUGH`, which would agree with any value it was changed to.
      */
     public static boolean showsTheTrainMark(final Component tile) throws Exception
     {
@@ -378,14 +371,7 @@ public final class Rendered
     /** Gives a tile built without a window the square of a diagram it draws; its picture is not decoded. */
     public static void setSquare(LayoutLabel tile, LayoutDiagramComponent square)
     {
-        try
-        {
-            Reflect.set(LayoutLabel.class, tile, "component", square);
-        }
-        catch (ReflectiveOperationException missing)
-        {
-            throw new AssertionError("a tile keeps no component: " + missing, missing);
-        }
+        Reflect.set(LayoutLabel.class, tile, "component", square);
     }
 
     /** How wide the program draws a train's icon on a tile this size. */

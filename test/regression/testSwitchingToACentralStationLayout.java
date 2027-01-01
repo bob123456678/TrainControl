@@ -6,6 +6,7 @@ import java.util.*;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.base.LayoutDiagram;
+import support.DiskState;
 import support.Reflect;
 import support.SourceOf;
 
@@ -195,7 +196,7 @@ public class testSwitchingToACentralStationLayout
      * How many test classes build a model without a sandbox today; MODELS_WITHOUT_A_SANDBOX_NAMES pins which.  Lower
      * it when one is repaired.
      */
-    private static final int MODELS_WITHOUT_A_SANDBOX = 51;
+    private static final int MODELS_WITHOUT_A_SANDBOX = 50;
 
     /** WHICH classes, so a repair and a new violation in the same round cannot cancel out. */
     private static final String[] MODELS_WITHOUT_A_SANDBOX_NAMES = {
@@ -218,7 +219,6 @@ public class testSwitchingToACentralStationLayout
         "testImportRename.java",
         "testInvalidInput.java",
         "testLayoutBfs.java",
-        "testLayoutBfsEquivalence.java",
         "testLayoutFolderRobustness.java",
         "testLayoutPickPath.java",
         "testLayoutReloadFence.java",
@@ -517,8 +517,7 @@ public class testSwitchingToACentralStationLayout
 
         for (java.io.File f : filesUnder(root))
         {
-            String body = new String(java.nio.file.Files.readAllBytes(f.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
+            String body = DiskState.text(f);
 
             // The support class itself is what does the pointing.
             if (f.getName().equals("LayoutSandbox.java")) continue;
@@ -581,8 +580,7 @@ public class testSwitchingToACentralStationLayout
         // Each helper a class may call to get a window opens its sandbox before the call that builds the window.
         for (String[] helper : WINDOW_HELPERS)
         {
-            String source = withoutStringsAndComments(new String(java.nio.file.Files.readAllBytes(
-                new java.io.File("test/support/" + helper[0]).toPath()), java.nio.charset.StandardCharsets.UTF_8));
+            String source = withoutStringsAndComments(DiskState.text(new java.io.File("test/support/" + helper[0])));
 
             int start = source.indexOf(helper[1]);
 
@@ -621,8 +619,7 @@ public class testSwitchingToACentralStationLayout
             // The station's own helper: its callers are counted, each against its own sandbox.
             if (f.getName().equals("TestStation.java")) continue;
 
-            String raw = new String(java.nio.file.Files.readAllBytes(f.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
+            String raw = DiskState.text(f);
 
             // ONE SCAN FOR BOTH INDICES: they are compared with each other, so they must come from the same string.
             String code = withoutStringsAndComments(raw);
@@ -677,8 +674,8 @@ public class testSwitchingToACentralStationLayout
         // placed before a safety check hides it.  Every SAFETY assertion comes first and the numbers that merely record
         // where we are come after.  Raise the count when a class that builds a window and opens its sandbox first is
         // added.
-        assertEquals(checked, 138,
-            checked + " test classes were found to build a window, not the 138 there were when this "
+        assertEquals(checked, 142,
+            checked + " test classes were found to build a window, not the 142 there were when this "
             + "was pinned. Fewer means the pattern has gone stale and is checking less than it "
             + "thinks; more means a new class builds a window and this line wants updating - and "
             + "nothing else in this method is hidden by that any more, because the checks that "
@@ -1028,8 +1025,7 @@ public class testSwitchingToACentralStationLayout
             // The support class is what does the opening and closing.
             if (f.getName().equals("LayoutSandbox.java")) continue;
 
-            String raw = new String(java.nio.file.Files.readAllBytes(f.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
+            String raw = DiskState.text(f);
 
             if (!raw.contains("LayoutSandbox.open(")) continue;
 

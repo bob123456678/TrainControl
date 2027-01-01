@@ -230,8 +230,16 @@ public interface ViewListener
     /** Whether a lost connection to the station is not back, or its sensors not asked yet: no new route starts (OB-625). */
     public boolean isReplacingConnection();
 
+    /** Asks a CS3 for these sensors' states, not one a trip is `awaiting` (null for none), and waits up to `waitMs`. */
+    public void askSensors(java.util.Set<Integer> s88, java.util.function.Function<Integer, Object> awaiting, long waitMs);
+
     /** How many replacements of that connection have begun: two reads tell whether one began and ended in between. */
     public int getReplacementEpoch();
+
+    /** Waits until the sensor and power frames heard are read. */
+    public default void awaitSensorsApplied()
+    {
+    }
 
     /** The protocol frames go by, "TCP" or "UDP", or null with no station. */
     public String getProtocol();
