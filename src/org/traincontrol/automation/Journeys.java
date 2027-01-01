@@ -1051,13 +1051,14 @@ public final class Journeys
 
                 recordedAlready = true;
 
+                mine.sees(loc);
+
                 // Reverse here if shouldReverseAt says so.  Asked before stopping, which is safe because the policy
                 // never blocks, so a train stops only to turn.  Not mayReverseAt, which would stop autonomy dead at
                 // every plain copy.
                 if (owner.isCurrentLayout()
                     && shouldReverseAt(current, path.get(path.size() - 1).getEnd(), loc, reversals))
                 {
-                    mine.sees(loc);
                     loc.setSpeed(0).waitForSpeedBelow(1);
 
                     // Standing again, unless a forced end has already answered this journey, which then arrives.

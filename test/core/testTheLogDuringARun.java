@@ -369,7 +369,7 @@ public class testTheLogDuringARun extends ClosingTest
     /**
      * The same of a train turned and driven on by hand while it is on its way to the point where the trip turns it.
      *
-     * MUTATION: leave out `mine.sees` at the trip's own turn in `Journeys`.
+     * MUTATION: leave out `mine.sees` before the trip's own turn in `Journeys`.
      */
     @Test(timeOut = 120000)
     public void testATrainDrivenOnByHandIsTurnedByItsTrip() throws Exception

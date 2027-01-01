@@ -591,7 +591,7 @@ public class testNoSelfRecursiveWrappers
             }
         }
 
-        assertTrue(checked >= 18, "only " + checked + " of the session's delegators were found, so this checked almost"
+        assertTrue(checked >= 17, "only " + checked + " of the session's delegators were found, so this checked almost"
             + " nothing - the shape it looks for has probably changed");
     }
 

@@ -1824,7 +1824,8 @@ public class testAFailedDispatchSaysWhichKindItWas extends ClosingTest
         assertEquals(two.train.goingForward() != forward, turned, "precondition: whether it was turned");
         assertEquals(two.on(two.train), java.util.Arrays.asList("SO_NEXT", "SO_TO"), "turned " + turned
             + ": the points its new trip holds");
-        assertEquals(two.train.getSpeed(), 30, "turned " + turned + ": the new trip's train has another speed");
+        // Turned, the station stops it (D565)
+        assertEquals(two.train.getSpeed(), turned ? 0 : 30, "turned " + turned + ": the new trip's train has another speed");
     }
 
     /**
